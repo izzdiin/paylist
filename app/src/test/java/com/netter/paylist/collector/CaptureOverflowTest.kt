@@ -30,6 +30,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.withLock
 
 /**
@@ -3853,5 +3854,507 @@ class CaptureOverflowTest {
             runCatching { third.close() }
         }
     }
+
+    @Test
+    fun asyncLog_boundedCoalesced_backlogFullDropsAreCallersCount() {
+        // Audit 7243232078 (A06 regression), object level: the
+        // process-wide async logger's backlog is BOUNDED and
+        // COALESCED. With the sink stuck, repeated offers of
+        // one line coalesce into a single pending entry whose
+        // total is capped; distinct lines are capped too;
+        // offers past the caps return false immediately (the
+        // caller counts those drops — the logger itself keeps
+        // no unbounded state and never blocks the offerer).
+        val received = java.util.Collections.synchronizedList(
+            mutableListOf<String>(),
+        )
+        val blockLatch = AtomicReference<CountDownLatch?>(null)
+        val enteredRef = AtomicReference(CountDownLatch(1))
+        val sink: (String) -> Unit = { line ->
+            received.add(line)
+            val latch = blockLatch.get()
+            if (latch != null) {
+                enteredRef.get().countDown()
+                latch.await(15, TimeUnit.SECONDS)
+            }
+        }
+        // Phase 1: total bound + coalescing.
+        val latch1 = CountDownLatch(1)
+        blockLatch.set(latch1)
+        try {
+            assertTrue(CaptureAsyncLog.offer("async-log-line-a", sink))
+            assertTrue(
+                "worker picked the first line up and is stuck in the sink",
+                enteredRef.get().await(15, TimeUnit.SECONDS),
+            )
+            val started = System.nanoTime()
+            var accepted = 0
+            var rejected = 0
+            repeat(2_000) {
+                if (CaptureAsyncLog.offer("async-log-line-a", sink)) {
+                    accepted++
+                } else {
+                    rejected++
+                }
+            }
+            val elapsedMs = (System.nanoTime() - started) / 1_000_000
+            assertTrue(
+                "2,000 offers against a stuck sink never block the offerer " +
+                    "(was ${elapsedMs}ms)",
+                elapsedMs < 5_000,
+            )
+            assertEquals(
+                "pending total capped at the declared bound",
+                CaptureAsyncLog.MAX_TOTAL_PENDING, accepted,
+            )
+            assertEquals(2_000 - CaptureAsyncLog.MAX_TOTAL_PENDING, rejected)
+            assertEquals(
+                CaptureAsyncLog.MAX_TOTAL_PENDING,
+                CaptureAsyncLog.pendingTotalForTest(),
+            )
+            assertEquals(
+                "2,000 repeats coalesced into ONE pending entry",
+                1, CaptureAsyncLog.pendingDistinctForTest(),
+            )
+        } finally {
+            blockLatch.set(null)
+            latch1.countDown()
+        }
+        // The backlog drains as ONE coalesced line.
+        val drained = CountDownLatch(1)
+        Thread {
+            val deadline = System.currentTimeMillis() + 15_000L
+            while (System.currentTimeMillis() < deadline) {
+                if (CaptureAsyncLog.pendingTotalForTest() == 0) break
+                Thread.sleep(25)
+            }
+            drained.countDown()
+        }.start()
+        assertTrue(drained.await(20, TimeUnit.SECONDS))
+        val aLines = received.filter { it.startsWith("async-log-line-a") }
+        assertEquals(
+            "the stuck batch plus one coalesced drain line, nothing more",
+            2, aLines.size,
+        )
+        assertTrue(
+            "the coalesced line renders its count",
+            aLines.any {
+                it.contains("×${CaptureAsyncLog.MAX_TOTAL_PENDING}")
+            },
+        )
+        // Phase 2: distinct bound.
+        val latch2 = CountDownLatch(1)
+        enteredRef.set(CountDownLatch(1))
+        blockLatch.set(latch2)
+        try {
+            assertTrue(CaptureAsyncLog.offer("async-log-line-b", sink))
+            assertTrue(
+                "worker stuck in the sink again",
+                enteredRef.get().await(15, TimeUnit.SECONDS),
+            )
+            var acceptedDistinct = 0
+            repeat(100) { i ->
+                if (CaptureAsyncLog.offer("async-log-distinct-$i", sink)) {
+                    acceptedDistinct++
+                }
+            }
+            assertEquals(
+                "distinct pending capped at the declared bound " +
+                    "(the stuck line itself was already swapped out)",
+                CaptureAsyncLog.MAX_DISTINCT_PENDING, acceptedDistinct,
+            )
+            assertEquals(
+                CaptureAsyncLog.MAX_DISTINCT_PENDING,
+                CaptureAsyncLog.pendingDistinctForTest(),
+            )
+        } finally {
+            blockLatch.set(null)
+            latch2.countDown()
+        }
+    }
+
+    @Test
+    fun asyncLog_stuckLogger_coordinatorDropsCounted_offerPathStaysBounded() =
+        runBlocking {
+            // Audit 7243232078 (A06 regression), coordinator
+            // level: the production logger is STUCK (its sink
+            // never returns until released) while a slow journal
+            // store makes every offer emit a lag line. The old
+            // per-instance executor queued one task per line
+            // without bound; now the lines coalesce into the
+            // bounded process-wide backlog, the excess is
+            // counted in droppedLogLines (a narrative-loss
+            // metric, independent of incident accounting), and
+            // the capture path itself never waits on the logger.
+            val release = CountDownLatch(1)
+            val stuckLogger = object : CaptureLogSink {
+                override fun logEvent(pkg: String, text: String) = Unit
+
+                override fun logLocal(text: String) {
+                    val deadline = System.currentTimeMillis() + 30_000L
+                    while (release.count > 0 &&
+                        System.currentTimeMillis() < deadline
+                    ) {
+                        try {
+                            release.await(50, TimeUnit.MILLISECONDS)
+                        } catch (_: InterruptedException) {
+                            // Swallowed on purpose (stuck sink).
+                        }
+                    }
+                }
+            }
+            val health = FakeCaptureHealthStore()
+            health.journalWriteDelayMs = 3_000
+            coordinator = newCoordinator(
+                healthStore = health,
+                loggerOverride = stuckLogger,
+            )
+            val latch = blockExecutorWith(POST_TIME)
+            try {
+                val started = System.currentTimeMillis()
+                for (i in 1..600) {
+                    coordinator.capture(
+                        snapshot(postTime = POST_TIME + i * 1_000L),
+                    )
+                }
+                val elapsed = System.currentTimeMillis() - started
+                assertTrue(
+                    "600 dropping captures never wait on the stuck logger " +
+                        "(was ${elapsed}ms)",
+                    elapsed < 15_000,
+                )
+                awaitCondition("excess log lines counted as dropped") {
+                    coordinator.counters().droppedLogLines > 0
+                }
+                assertTrue(
+                    "the shared backlog never exceeds its declared bound",
+                    CaptureAsyncLog.pendingTotalForTest() <=
+                        CaptureAsyncLog.MAX_TOTAL_PENDING,
+                )
+                assertTrue(
+                    "the lag itself is still accounted as journal lag",
+                    coordinator.counters().healthJournalTimeouts > 0,
+                )
+            } finally {
+                release.countDown()
+                latch.countDown()
+                // Leave no slow drain behind: this test's
+                // journal thread holds the PROCESS-WIDE journal
+                // lock inside each 3 s write, and a drain that
+                // outlives the test would delay neighbouring
+                // tests' journal syncs. Heal the store and let
+                // the journal catch up before the test ends
+                // (the same hygiene the burst test uses).
+                health.journalWriteDelayMs = 0
+                runCatching { coordinator.close() }
+                runCatching {
+                    awaitCondition("journal caught up before the test ends") {
+                        val j = JSONObject(health.journal ?: "{}")
+                        val d = JSONObject(health.doc ?: "{}")
+                        j.optLong("offered", 0L) - j.optLong("dropped", 0L) ==
+                            d.optLong("applied_count", 0L)
+                    }
+                }
+            }
+            Unit
+        }
+
+    @Test
+    fun asyncLog_repeatedCoordinatorReplacement_noThreadGrowth() = runBlocking {
+        // Audit 7243232078 (A06 regression): replacing the
+        // coordinator repeatedly must not accumulate logging
+        // threads or queues. The old per-instance executor
+        // started one thread per instance and never shut it
+        // down (five instances = five pinned threads); the
+        // bounded logger is process-wide, so after any number
+        // of replacements exactly one lag-log thread exists.
+        fun lagLogThreads(): Int =
+            Thread.getAllStackTraces().keys.count {
+                it.name == "paylist-journal-laglog" && it.isAlive
+            }
+        // Exercise the logger once so its thread exists.
+        CaptureAsyncLog.offer("async-log-replacement-probe") { }
+        awaitCondition("the single process-wide log thread is running") {
+            lagLogThreads() == 1
+        }
+        repeat(5) { round ->
+            // A fresh store per round with a slow journal:
+            // this instance's saturation drops offer incident
+            // records whose journal sync times out, emitting a
+            // lag line through THIS instance's logger — the
+            // per-instance hand-off the old design leaked a
+            // thread on.
+            val health = FakeCaptureHealthStore()
+            health.journalWriteDelayMs = 3_000
+            val instance = newCoordinator(healthStore = health)
+            val latch = CountDownLatch(1)
+            modeReaderLatch = latch
+            try {
+                val base = eventDao.count()
+                instance.capture(
+                    snapshot(postTime = POST_TIME + round * 100_000L),
+                )
+                awaitCondition("round $round: blocker staged") {
+                    eventDao.count() == base + 1
+                }
+                for (i in 1..4) {
+                    instance.capture(
+                        snapshot(
+                            postTime = POST_TIME + round * 100_000L +
+                                i * 1_000L,
+                        ),
+                    )
+                }
+                awaitCondition("round $round: the instance emitted a lag line") {
+                    instance.counters().healthJournalTimeouts > 0
+                }
+            } finally {
+                modeReaderLatch = null
+                latch.countDown()
+                // Heal before close so this round's journal
+                // drain settles inside the close instead of
+                // holding the process-wide journal lock into
+                // the next round (or the next test).
+                health.journalWriteDelayMs = 0
+                runCatching { instance.close() }
+            }
+            assertEquals(
+                "round $round: still exactly one lag-log thread",
+                1, lagLogThreads(),
+            )
+        }
+    }
+
+    @Test
+    fun closeAdmission_beginCloseBarrier_successorSeesMarkAndClaimTogether() =
+        runBlocking {
+            // Audit 7243232078 (A03 P2), the close-admission
+            // verification: the predecessor's close is parked
+            // INSIDE beginClose — closing mark set, claim not
+            // yet sampled — with its writer stuck alive. A
+            // successor constructed meanwhile cannot complete
+            // a fence verdict at all (its verdict reads the
+            // same registry lock the parked section holds), so
+            // it cannot stage; a concurrent second close()
+            // still returns at once at the one-shot CAS. Once
+            // the close resumes and the writer exits, the
+            // successor proceeds.
+            val health = FakeCaptureHealthStore()
+            coordinator = newCoordinator(healthStore = health)
+            val latch = blockExecutorWith(POST_TIME)
+            val writerLatch = CountDownLatch(1)
+            val beginParked = CountDownLatch(1)
+            val beginResume = CountDownLatch(1)
+            val parkOnce = AtomicBoolean(true)
+            CaptureOwnershipRegistry.beginCloseBarrierHook = {
+                if (parkOnce.compareAndSet(true, false)) {
+                    beginParked.countDown()
+                    beginResume.await(15, TimeUnit.SECONDS)
+                }
+            }
+            try {
+                awaitCondition("blocker capture-log row written") {
+                    store.captureLog.values.any {
+                        it.outcome == CaptureOutcome.CAPTURED
+                    }
+                }
+                for (i in 1..3) {
+                    coordinator.capture(snapshot(postTime = POST_TIME + i * 1_000L))
+                }
+                captureLogDao.insertBlockLatch = writerLatch
+                coordinator.capture(snapshot(postTime = POST_TIME + 4 * 1_000L))
+                awaitCondition("writer stuck inside the overflow insert") {
+                    captureLogDao.insertEntered.get() >= 1
+                }
+                val closeThread = Thread { coordinator.close() }
+                closeThread.start()
+                assertTrue(
+                    "close parked inside beginClose",
+                    beginParked.await(15, TimeUnit.SECONDS),
+                )
+                // Concurrent second close: a no-op at the CAS,
+                // returns immediately even mid-handshake.
+                val secondClose = Thread { coordinator.close() }
+                secondClose.start()
+                secondClose.join(5_000)
+                assertFalse(
+                    "concurrent close() returns at the CAS",
+                    secondClose.isAlive,
+                )
+                // Successor constructed while the close is
+                // parked inside its first registry section.
+                val eventsBefore = eventDao.count()
+                val successor = newCoordinator(healthStore = health)
+                try {
+                    successor.capture(snapshot(postTime = POST_TIME + 9_000L))
+                    Thread.sleep(800)
+                    assertEquals(
+                        "successor cannot stage while the close is " +
+                            "parked inside beginClose",
+                        eventsBefore, eventDao.count(),
+                    )
+                    beginResume.countDown()
+                    writerLatch.countDown()
+                    closeThread.join(20_000)
+                    assertFalse("close() returned", closeThread.isAlive)
+                    awaitCondition(
+                        "successor proceeds once the predecessor's " +
+                            "threads exited",
+                    ) {
+                        eventDao.count() == eventsBefore + 1
+                    }
+                } finally {
+                    runCatching { successor.close() }
+                }
+            } finally {
+                CaptureOwnershipRegistry.beginCloseBarrierHook = null
+                beginResume.countDown()
+                captureLogDao.insertBlockLatch = null
+                writerLatch.countDown()
+                latch.countDown()
+            }
+        }
+
+    @Test
+    fun exitedHalves_retirement_retainedWhileCloseOrThreadsOutstanding_thenRetired() =
+        runBlocking {
+            // Audit 7243232078 (A03 P2): the registry's exit
+            // records are retained exactly while they are
+            // load-bearing — close() not yet returned, or a
+            // pipeline thread not yet exited — and retired
+            // once BOTH facts land, in either order. A stuck
+            // writer keeps its record (and its claim) after
+            // close() returns; its later exit retires both. A
+            // clean close retires the record by the time
+            // close() returns.
+            val baselineRecords =
+                CaptureOwnershipRegistry.trackedExitRecordsForTest()
+            val baselinePending =
+                CaptureOwnershipRegistry.pendingRetirementsForTest()
+            // Order 1: close returns first, exit lands later.
+            val health = FakeCaptureHealthStore()
+            coordinator = newCoordinator(healthStore = health)
+            val latch = blockExecutorWith(POST_TIME)
+            val writerLatch = CountDownLatch(1)
+            try {
+                awaitCondition("blocker capture-log row written") {
+                    store.captureLog.values.any {
+                        it.outcome == CaptureOutcome.CAPTURED
+                    }
+                }
+                for (i in 1..3) {
+                    coordinator.capture(snapshot(postTime = POST_TIME + i * 1_000L))
+                }
+                captureLogDao.insertBlockLatch = writerLatch
+                coordinator.capture(snapshot(postTime = POST_TIME + 4 * 1_000L))
+                awaitCondition("writer stuck inside the overflow insert") {
+                    captureLogDao.insertEntered.get() >= 1
+                }
+                coordinator.close()
+                assertEquals(
+                    "exit record retained while the writer is stuck",
+                    baselineRecords + 1,
+                    CaptureOwnershipRegistry.trackedExitRecordsForTest(),
+                )
+                assertEquals(
+                    "retirement pending on the stuck half",
+                    baselinePending + 1,
+                    CaptureOwnershipRegistry.pendingRetirementsForTest(),
+                )
+                writerLatch.countDown()
+                awaitCondition("record retired once the stuck half exited") {
+                    CaptureOwnershipRegistry.trackedExitRecordsForTest() ==
+                        baselineRecords &&
+                        CaptureOwnershipRegistry.pendingRetirementsForTest() ==
+                        baselinePending
+                }
+            } finally {
+                captureLogDao.insertBlockLatch = null
+                writerLatch.countDown()
+                latch.countDown()
+            }
+            // Order 2: both halves exit inside the close.
+            val clean = newCoordinator(healthStore = FakeCaptureHealthStore())
+            clean.close()
+            awaitCondition("clean close retires its record by return") {
+                CaptureOwnershipRegistry.trackedExitRecordsForTest() ==
+                    baselineRecords &&
+                    CaptureOwnershipRegistry.pendingRetirementsForTest() ==
+                    baselinePending
+            }
+        }
+
+    @Test
+    fun successorConstructedBeforeClose_claimBindsItsVerdictOnceLanded() =
+        runBlocking {
+            // Audit 7243232078 (A03 P2), pre-claim admission,
+            // verified at the boundary the construction
+            // contract states: a successor constructed BEFORE
+            // the predecessor's close begins is a CONCURRENT
+            // instance — it processes, and nothing retroactively
+            // excludes work its threads already admitted. But
+            // the moment the predecessor's close lands its
+            // claim, that claim binds the earlier instance's
+            // verdict and diagnostics (successorFenced), and it
+            // clears when the predecessor's threads exit. (The
+            // supported replacement order — predecessor close
+            // initiated first, successor constructed second —
+            // is what the other admission tests prove; see the
+            // construction contract in
+            // docs/stage-d-capture-health.md.)
+            val health = FakeCaptureHealthStore()
+            val early = newCoordinator(healthStore = health)
+            try {
+                val eventsBefore = eventDao.count()
+                early.capture(snapshot(postTime = POST_TIME + 50_000L))
+                awaitCondition("concurrent instance processes before any close") {
+                    eventDao.count() == eventsBefore + 1
+                }
+                assertFalse(
+                    "no claim stands before the predecessor closes",
+                    early.degradedState().successorFenced,
+                )
+                // The predecessor (the field coordinator) now
+                // closes with its writer stuck: the claim lands.
+                coordinator = newCoordinator(healthStore = health)
+                val latch = CountDownLatch(1)
+                modeReaderLatch = latch
+                val writerLatch = CountDownLatch(1)
+                try {
+                    val predBase = eventDao.count()
+                    coordinator.capture(snapshot(postTime = POST_TIME))
+                    awaitCondition("predecessor blocker staged (worker held)") {
+                        eventDao.count() == predBase + 1
+                    }
+                    for (i in 1..3) {
+                        coordinator.capture(
+                            snapshot(postTime = POST_TIME + i * 1_000L),
+                        )
+                    }
+                    captureLogDao.insertBlockLatch = writerLatch
+                    coordinator.capture(
+                        snapshot(postTime = POST_TIME + 4 * 1_000L),
+                    )
+                    awaitCondition("writer stuck inside the overflow insert") {
+                        captureLogDao.insertEntered.get() >= 1
+                    }
+                    coordinator.close()
+                    assertTrue(
+                        "the landed claim binds the earlier instance's verdict",
+                        early.degradedState().successorFenced,
+                    )
+                    writerLatch.countDown()
+                    awaitCondition("claim clears when the threads exit") {
+                        !early.degradedState().successorFenced
+                    }
+                } finally {
+                    captureLogDao.insertBlockLatch = null
+                    writerLatch.countDown()
+                    latch.countDown()
+                }
+            } finally {
+                runCatching { early.close() }
+            }
+        }
 
 }
