@@ -164,6 +164,19 @@ data class CaptureCounters(
      * before the sync lands.
      */
     val healthJournalTimeouts: Long = 0,
+    /**
+     * Offer-path log lines dropped by the bounded async
+     * logger (audit 7243232078, A06): the process-wide
+     * logger's backlog ([CaptureAsyncLog]) was full, so the
+     * narrative line was not delivered. This is a metric of
+     * lost NARRATIVE only — the events the lines narrate
+     * (journal lag, incident-queue drops) were counted
+     * synchronously in their own counters before the
+     * hand-off. Deliberately INDEPENDENT of incident
+     * accounting: it creates no incident, no journal entry,
+     * and no UNKNOWN_LOSS.
+     */
+    val droppedLogLines: Long = 0,
 )
 
 /**
@@ -596,8 +609,46 @@ object CaptureOwnershipRegistry {
      * [claimIfAlive]. Instance ids are unique per instance
      * and never reused, so an exit record can never be
      * mistaken for a later instance's state.
+     *
+     * RETENTION, bounded (audit 7243232078, A03 P2): an
+     * entry is retired by [markCloseReturned] /
+     * [noteThreadExit] once BOTH facts are established —
+     * the instance's close() sequence has fully returned
+     * (so no publish can ever run for it again: the only
+     * claim call sites live inside close()) AND both halves
+     * have exited. Retiring any earlier would be unsafe: a
+     * claim sampled while a half's exit handler had run but
+     * its thread was still finishing cleanup could insert a
+     * claim no exit will ever release — the orphan claim
+     * this registry exists to prevent. Retention is
+     * therefore bounded by the set of instances whose close
+     * has not returned or whose threads have not exited —
+     * live or closing instances — never by history: a fully
+     * closed, fully exited instance leaves no entry. (An
+     * instance whose thread is stuck forever keeps its one
+     * small entry for exactly as long as it keeps its claim:
+     * the entry is the price of not resurrecting that claim.)
      */
     private val exitedHalves = HashMap<String, Int>()
+
+    /**
+     * Instances whose close() sequence has begun (marked by
+     * [beginClose] in the same critical section that takes
+     * the ownership claim). A closing mark with un-exited
+     * halves blocks successors exactly like a claim — the
+     * two are set atomically together, so no successor
+     * verdict can observe a close that has begun in the
+     * registry but whose claim is not yet visible.
+     */
+    private val closing = HashSet<String>()
+
+    /**
+     * Instances whose close() sequence has fully RETURNED
+     * (marked by [markCloseReturned]) whose halves have not
+     * both exited yet: when the second exit lands, the exit
+     * record retires (see [exitedHalves]).
+     */
+    private val closeReturned = HashSet<String>()
 
     private const val WORKER_HALF = 1
     private const val WRITER_HALF = 2
@@ -615,6 +666,50 @@ object CaptureOwnershipRegistry {
      */
     @Volatile
     internal var claimBarrierHook: (() -> Unit)? = null
+
+    /**
+     * Test seam (audit 7243232078, A03 P2): when set, invoked
+     * INSIDE the registry lock by [beginClose] after the
+     * closing mark is set and before the claim is sampled —
+     * the admission point the audit asked to verify (the old
+     * close() had its one-shot CAS and its claim in separate
+     * steps, and a successor verdict that slipped between
+     * them observed neither). A barrier test parks the close
+     * there; a successor verdict issued meanwhile queues on
+     * this lock and, once released, observes the mark and the
+     * claim together. Null in production.
+     */
+    @Volatile
+    internal var beginCloseBarrierHook: (() -> Unit)? = null
+
+    /**
+     * Marks [instanceId] as CLOSING and takes its ownership
+     * claim in ONE critical section (audit 7243232078, A03
+     * P2 — the close-admission verification): this is the
+     * first registry action of a coordinator's close()
+     * sequence, and a successor's verdict reads the registry
+     * under the same lock, so a verdict either runs before
+     * the close began in the registry (the pre-close state,
+     * governed by the construction contract — see
+     * docs/stage-d-capture-health.md) or observes the closing
+     * mark and the claim together. There is no interleaving
+     * in which a close has visibly begun but its exclusion
+     * is not yet visible. Idempotent: a concurrent second
+     * close() re-enters harmlessly (its one-shot CAS then
+     * returns it without running the sequence).
+     */
+    fun beginClose(
+        instanceId: String,
+        identity: CaptureProcessIdentity,
+        workerAlive: () -> Boolean,
+        writerAlive: () -> Boolean,
+    ): Boolean {
+        lock.withLock {
+            closing.add(instanceId)
+            beginCloseBarrierHook?.invoke()
+            return claimIfAlive(instanceId, identity, workerAlive, writerAlive)
+        }
+    }
 
     /**
      * THE ATOMIC HANDSHAKE (audit 7242084700, A03 residual):
@@ -666,13 +761,67 @@ object CaptureOwnershipRegistry {
             exitedHalves[instanceId] = mask
             if (mask == BOTH_HALVES) {
                 claims.remove(instanceId)
+                closing.remove(instanceId)
+                if (closeReturned.remove(instanceId)) {
+                    // close() already returned and both halves
+                    // are now out: no claim call site can ever
+                    // run for this instance again, so its exit
+                    // record retires instead of being retained
+                    // for the process's lifetime (audit
+                    // 7243232078, A03 P2).
+                    exitedHalves.remove(instanceId)
+                }
             }
         }
     }
 
-    /** True while ANOTHER instance's claim stands. */
+    /**
+     * Marks [instanceId]'s close() sequence as fully
+     * RETURNED (called as the last step of close()). When
+     * both halves have already exited, the exit record
+     * retires immediately; otherwise the mark is held until
+     * the second exit retires it (see [noteThreadExit]).
+     * After this call no claim can be inserted for the
+     * instance: the only claim call sites (close()'s
+     * [beginClose] and its fence publish) run inside the
+     * close() sequence that has just ended.
+     */
+    fun markCloseReturned(instanceId: String) {
+        lock.withLock {
+            if ((exitedHalves[instanceId] ?: 0) == BOTH_HALVES &&
+                !claims.containsKey(instanceId)
+            ) {
+                exitedHalves.remove(instanceId)
+                closing.remove(instanceId)
+            } else {
+                closeReturned.add(instanceId)
+            }
+        }
+    }
+
+    /**
+     * True while ANOTHER instance's claim stands — or while
+     * another instance is marked CLOSING with halves not yet
+     * exited (the mark and the claim are set atomically by
+     * [beginClose]; the mark is the belt-and-braces reading
+     * of the same fact).
+     */
     fun hasForeignClaim(selfInstanceId: String): Boolean =
-        lock.withLock { claims.keys.any { it != selfInstanceId } }
+        lock.withLock {
+            claims.keys.any { it != selfInstanceId } ||
+                closing.any {
+                    it != selfInstanceId &&
+                        (exitedHalves[it] ?: 0) != BOTH_HALVES
+                }
+        }
+
+    /** Test-visible: exit records currently retained (see [exitedHalves]). */
+    internal fun trackedExitRecordsForTest(): Int =
+        lock.withLock { exitedHalves.size }
+
+    /** Test-visible: instances with a close-returned mark awaiting retirement. */
+    internal fun pendingRetirementsForTest(): Int =
+        lock.withLock { closeReturned.size }
 }
 
 /**
@@ -715,6 +864,137 @@ object CaptureLiveInstances {
 object CaptureJournalLock {
     private val lock = ReentrantLock()
     fun <T> withLock(block: () -> T): T = lock.withLock(block)
+}
+
+/**
+ * Process-wide ASYNC LOG for the offer path (audit 7243232078,
+ * A06 regression — replaces the per-instance executor the
+ * previous round introduced): the lag/drop log lines that
+ * must not run synchronously on an offering thread are handed
+ * to ONE daemon thread for the whole process, behind a
+ * BOUNDED, COALESCING backlog:
+ *
+ * - At most [MAX_DISTINCT_PENDING] distinct lines and
+ *   [MAX_TOTAL_PENDING] total lines are ever pending. Repeat
+ *   offers of the same line COALESCE into a counter on the
+ *   pending entry (rendered as a "×N" suffix when drained)
+ *   instead of one task per occurrence.
+ * - [offer] NEVER blocks and never throws: when the backlog
+ *   is full it returns false and the CALLER counts the line
+ *   as dropped (see [CaptureCounters.droppedLogLines]) — the
+ *   metric is the caller's, per instance, and is deliberately
+ *   INDEPENDENT of incident accounting: a dropped LOG line
+ *   never raises an incident, a journal entry, or an offered
+ *   count, because the event the line narrates was already
+ *   counted synchronously by the caller before the hand-off.
+ * - The worker swaps the whole backlog out under the lock
+ *   before writing, so a slow or stuck sink holds at most
+ *   one swapped batch; new offers keep coalescing into the
+ *   fresh backlog, bounded as above.
+ *
+ * LIFECYCLE, stated plainly: there is nothing per-instance
+ * to clean up. The backlog is process-wide, so replacing a
+ * coordinator neither creates a thread nor orphans a queue —
+ * exactly one daemon thread exists per process no matter how
+ * many instances come and go, its backlog is capped by the
+ * constants above, and it dies with the process. (The
+ * per-instance executor this replaces was never shut down in
+ * production and queued without bound: under sustained
+ * overflow with a slow logger it accumulated tasks and held
+ * coordinator references across instance replacement.)
+ */
+object CaptureAsyncLog {
+    /** Max distinct lines held pending at once. */
+    internal const val MAX_DISTINCT_PENDING = 32
+
+    /** Max total lines (counting coalesced repeats) held pending at once. */
+    internal const val MAX_TOTAL_PENDING = 256
+
+    private class PendingLine(
+        val sink: (String) -> Unit,
+        var count: Int,
+    )
+
+    private val lock = ReentrantLock()
+    private val notEmpty = lock.newCondition()
+    private val pending = LinkedHashMap<String, PendingLine>()
+    private var pendingTotal = 0
+    private var worker: Thread? = null
+
+    /**
+     * Offers [text] for asynchronous delivery to [sink].
+     * Returns true when the line is represented in the
+     * backlog (possibly coalesced into an existing entry);
+     * false when the backlog is full and the line is dropped
+     * — the caller counts that drop itself.
+     */
+    fun offer(text: String, sink: (String) -> Unit): Boolean {
+        lock.withLock {
+            val existing = pending[text]
+            if (existing != null) {
+                if (pendingTotal >= MAX_TOTAL_PENDING) return false
+                existing.count++
+                pendingTotal++
+            } else {
+                if (pending.size >= MAX_DISTINCT_PENDING ||
+                    pendingTotal >= MAX_TOTAL_PENDING
+                ) {
+                    return false
+                }
+                pending[text] = PendingLine(sink, 1)
+                pendingTotal++
+            }
+            ensureWorkerLocked()
+            notEmpty.signal()
+            return true
+        }
+    }
+
+    private fun ensureWorkerLocked() {
+        if (worker?.isAlive == true) return
+        worker = Thread({ drainLoop() }, "paylist-journal-laglog").apply {
+            isDaemon = true
+            start()
+        }
+    }
+
+    private fun drainLoop() {
+        while (true) {
+            val batch: List<Pair<String, PendingLine>> = lock.withLock {
+                while (pending.isEmpty()) {
+                    try {
+                        notEmpty.await()
+                    } catch (_: InterruptedException) {
+                        return
+                    }
+                }
+                val copy = pending.entries.map { it.key to it.value }
+                pending.clear()
+                pendingTotal = 0
+                copy
+            }
+            for ((text, line) in batch) {
+                val rendered = if (line.count > 1) {
+                    "$text (×${line.count} baris serupa digabung)"
+                } else {
+                    text
+                }
+                // A throwing or stuck sink must not kill the
+                // worker or strand the rest of the batch.
+                runCatching { line.sink(rendered) }
+            }
+        }
+    }
+
+    /** Test-visible: total lines currently pending (coalesced repeats included). */
+    internal fun pendingTotalForTest(): Int = lock.withLock { pendingTotal }
+
+    /** Test-visible: distinct lines currently pending. */
+    internal fun pendingDistinctForTest(): Int = lock.withLock { pending.size }
+
+    /** Test-visible: whether the single process-wide worker thread is alive. */
+    internal fun workerAliveForTest(): Boolean =
+        lock.withLock { worker?.isAlive == true }
 }
 
 /**
@@ -1200,6 +1480,15 @@ class CaptureCoordinator(
     private val healthIncidentsDropped = AtomicLong()
     private val healthStoreFailures = AtomicLong()
     private val healthJournalTimeouts = AtomicLong()
+
+    /**
+     * Offer-path log lines the bounded async logger could
+     * not represent (audit 7243232078, A06): narrative loss
+     * only — every event those lines narrate was counted
+     * synchronously before the hand-off. Deliberately NOT
+     * part of incident accounting (no incident, no journal).
+     */
+    private val droppedLogLines = AtomicLong()
     private val healthDocCorruptions = AtomicLong()
 
     /** A stored health document failed to parse at least once (see [degradedState]). */
@@ -1475,32 +1764,30 @@ class CaptureCoordinator(
         )
 
     /**
-     * Owns the offer-path log lines that used to be emitted
+     * Offer-path log lines that used to be emitted
      * synchronously inside the journal-wait budget's scope
-     * (audit 7242084700, A06): the production log sink
-     * persists synchronously and can be slow, so a lag or
-     * drop notification emitted on the offering thread was
-     * synchronous work OUTSIDE the wait budget — a slow
-     * logger could extend a callback past the budget the
-     * wait alone respected. Those lines now hand off to this
-     * daemon thread; the caller pays one queue offer. The
-     * events themselves are always counted synchronously
-     * before the hand-off, so a lost log line never loses
-     * the accounting.
+     * (audit 7242084700, A06) are handed to [CaptureAsyncLog]
+     * — ONE bounded, coalescing, process-wide async logger
+     * (audit 7243232078, A06 regression: the per-instance
+     * single-thread executor this replaces had an UNBOUNDED
+     * queue and was never shut down, so under sustained
+     * overflow with a slow logger its tasks accumulated
+     * without bound and pinned coordinator state across
+     * instance replacement). The events themselves are always
+     * counted synchronously before the hand-off, so a dropped
+     * log line never loses accounting; a line the backlog
+     * cannot represent is counted in
+     * [CaptureCounters.droppedLogLines] — a metric of lost
+     * NARRATIVE only, deliberately independent of incident
+     * accounting (it raises no incident, no journal entry).
      */
-    private val lagLogExecutor: java.util.concurrent.ExecutorService =
-        java.util.concurrent.Executors.newSingleThreadExecutor(
-            daemonFactory("paylist-journal-laglog"),
-        )
-
-    /** Emits an offer-path log line off the offering thread (see [lagLogExecutor]). */
     private fun logOfferPathAsync(text: String) {
-        try {
-            lagLogExecutor.execute { logSafely(text) }
-        } catch (t: Throwable) {
-            // Executor gone (never shut down in production;
-            // a test may race it): the lag was already
-            // counted by the caller — the line is best-effort.
+        val sink = logger
+        val accepted = CaptureAsyncLog.offer(text) { line ->
+            runCatching { sink.logLocal(line) }
+        }
+        if (!accepted) {
+            droppedLogLines.incrementAndGet()
         }
     }
 
@@ -4162,6 +4449,7 @@ class CaptureCoordinator(
         healthIncidentsDropped = healthIncidentsDropped.get(),
         healthStoreFailures = healthStoreFailures.get(),
         healthJournalTimeouts = healthJournalTimeouts.get(),
+        droppedLogLines = droppedLogLines.get(),
     )
 
     /**
@@ -4256,6 +4544,12 @@ class CaptureCoordinator(
                 "${c.healthJournalTimeouts} sinkronisasi melampaui batas — " +
                 "penawaran di jendela lag ini terpapar celah residual yang " +
                 "dinyatakan bila proses mati sebelum jurnal mengejar"
+        }
+        if (c.droppedLogLines > 0) {
+            reasons += "${c.droppedLogLines} baris log jalur penawaran gugur " +
+                "di logger async terbatas (backlog penuh saat logger lambat/" +
+                "macet; kejadian yang dinarasikan tetap tercatat di counter " +
+                "dan insiden — yang hilang hanya baris log naratifnya)"
         }
         // Unresolved losses, exposed independently of component
         // health (audit P1-3): identity-keyed loss/unknown
@@ -4406,19 +4700,28 @@ class CaptureCoordinator(
     fun close() {
         if (!closeStarted.compareAndSet(false, true)) return
         // Construction/close serialisation (audit 7242084700,
-        // A03): the ownership claim is taken NOW, at the start
-        // of the one-shot close sequence — not only later in
-        // publishSuccessorFenceIfNeeded. A successor
-        // constructed at any point during this close therefore
-        // sees the claim and waits, instead of racing a close
-        // whose fence publish has not happened yet. The claim
-        // is released by the exit handlers as the pipeline
-        // threads actually exit during the close (the normal
-        // clean-close path removes it before close returns);
+        // A03; admission verified by audit 7243232078, A03
+        // P2): the closing mark and the ownership claim are
+        // taken NOW, atomically in one registry critical
+        // section ([CaptureOwnershipRegistry.beginClose]), as
+        // the first action of the one-shot close sequence —
+        // not only later in publishSuccessorFenceIfNeeded. A
+        // successor constructed at any point during this close
+        // therefore sees the exclusion, instead of racing a
+        // close whose fence publish has not happened yet: its
+        // verdict reads the same registry lock, so it cannot
+        // observe a close that has begun in the registry but
+        // whose claim is not yet visible. (The one-shot CAS
+        // above is instance-local and invisible to successors;
+        // the registry section is the first OBSERVABLE action
+        // of the close.) The claim is released by the exit
+        // handlers as the pipeline threads actually exit
+        // during the close (the normal clean-close path
+        // removes it before close returns);
         // publishSuccessorFenceIfNeeded re-asserts it through
         // the same atomic handshake for any thread that
         // outlives the bounded joins.
-        CaptureOwnershipRegistry.claimIfAlive(
+        CaptureOwnershipRegistry.beginClose(
             instanceId,
             healthStore?.processIdentity()
                 ?: CaptureProcessIdentity(-1, -1),
@@ -4505,6 +4808,20 @@ class CaptureCoordinator(
         // never queued to a dead executor).
         writeJournalBounded()
         journalExecutor.shutdown()
+        // The async offer-path logger ([CaptureAsyncLog]) is
+        // process-wide and is deliberately NOT shut down
+        // here: it holds no per-instance state, its backlog
+        // is bounded, and its single daemon thread serves
+        // every instance in the process (audit 7243232078,
+        // A06 — the per-instance executor this replaced was
+        // the leak). What close() DOES retire is this
+        // instance's ownership-registry exit record
+        // (audit 7243232078, A03 P2): from here on no claim
+        // call site can run for this instance again, so once
+        // both pipeline halves have exited — now or when a
+        // stuck thread finally exits — the record is removed
+        // instead of retained for the process's lifetime.
+        CaptureOwnershipRegistry.markCloseReturned(instanceId)
     }
 
     /**
