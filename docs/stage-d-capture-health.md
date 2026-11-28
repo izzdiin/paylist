@@ -632,6 +632,132 @@ narrower points. What changed:
   the knowledge of an offer. It remains PENDING explicit owner
   review.
 
+## Audit 7243232078 (29 Nov): bounded async logging, exit-record retirement, close admission + construction contract
+
+The follow-up audit of head `ecea9df` accepted the atomic
+handshake and the migration/late-update verification, and
+opened a regression in the previous round's own fix plus a
+retention point. What changed:
+
+- **A06 regression — the async offer-path logger is now
+  bounded, coalesced, and process-wide.** Moving the lag/drop
+  log lines off the offering thread (7242084700) had been done
+  with a per-instance `newSingleThreadExecutor`: an UNBOUNDED
+  queue, one task per line, and no shutdown in production.
+  Under sustained overflow with a slow or stuck logger, tasks
+  accumulated without bound and pinned coordinator state
+  across instance replacement — the bounded-overload behaviour
+  the rest of the design defends, broken by its own logging.
+  The executor is gone. Offer-path lines now hand off to
+  `CaptureAsyncLog`: ONE daemon thread per PROCESS behind a
+  bounded, coalescing backlog — at most 32 distinct lines and
+  256 total lines pending; repeat offers of the same line
+  coalesce into a count on the pending entry (drained with a
+  "×N" suffix) instead of one task per occurrence; the worker
+  swaps the whole backlog out before writing, so a stuck sink
+  holds at most one swapped batch. `offer` never blocks and
+  never throws; when the backlog is full it returns false and
+  the CALLER counts the line in the new
+  `CaptureCounters.droppedLogLines` — an explicit metric of
+  lost NARRATIVE only, deliberately INDEPENDENT of incident
+  accounting: it creates no incident, no journal entry, and no
+  UNKNOWN_LOSS, because every event those lines narrate was
+  already counted synchronously before the hand-off. The
+  metric also surfaces as a degraded-state reason. Lifecycle
+  cleanup is bounded by construction: there is no per-instance
+  logging state to shut down — replacing a coordinator creates
+  no thread and orphans no queue; the single process thread
+  and its capped backlog die with the process. Proven by
+  `asyncLog_boundedCoalesced_backlogFullDropsAreCallersCount`
+  (object level: 2,000 offers of one line against a stuck
+  sink — 256 accepted into ONE coalesced entry, the rest
+  rejected immediately, drained as a single "×256" line; then
+  100 distinct lines capped at 32 pending),
+  `asyncLog_stuckLogger_coordinatorDropsCounted_offerPathStaysBounded`
+  (coordinator level: a fully stuck production logger plus a
+  3 s journal store over 600 dropping captures — the capture
+  path never waits on the logger, `droppedLogLines` counts
+  the excess, the backlog never exceeds its bound), and
+  `asyncLog_repeatedCoordinatorReplacement_noThreadGrowth`
+  (five coordinators constructed, exercised, and closed over
+  gapped journals: exactly one lag-log thread throughout).
+- **A03 P2 — `exitedHalves` retention is bounded, and the
+  retirement is safe.** The registry's per-instance exit
+  records were retained for the process's lifetime. An entry
+  now retires once BOTH facts are established, in either
+  order: the instance's `close()` sequence has fully returned
+  (`markCloseReturned`, called as close()'s last step — after
+  which no claim call site can run for the instance again,
+  because the only call sites live inside close()) AND both
+  pipeline halves have exited. Retiring any earlier would be
+  unsafe: a claim sampled while a half's exit handler had run
+  but its thread was still finishing cleanup could insert a
+  claim no exit will ever release — the orphan claim this
+  registry exists to prevent. Retention is therefore bounded
+  by the instances whose close has not returned or whose
+  threads have not exited (live or closing instances), never
+  by history; a permanently stuck thread keeps its one small
+  entry for exactly as long as it keeps its claim. Proven by
+  `exitedHalves_retirement_retainedWhileCloseOrThreadsOutstanding_thenRetired`
+  (close returns with the writer stuck: record retained,
+  retirement pending; the writer's later exit retires both —
+  and a clean close retires its record by the time it
+  returns).
+- **A03 P2 — close admission is verified, and the supported
+  construction contract is stated.** The audit asked about
+  the gap between close()'s one-shot CAS and its claim, and
+  about a successor admitted before the claim. The CAS is
+  instance-local and invisible to successors; the observable
+  admission surface is the registry. close() now performs
+  `CaptureOwnershipRegistry.beginClose` as its first registry
+  action: the closing mark and the ownership claim are taken
+  in ONE critical section, and a successor's verdict reads the
+  same lock — so a verdict either runs before the close began
+  in the registry, or observes mark and claim together; no
+  interleaving shows a begun close without its exclusion.
+  Proven by
+  `closeAdmission_beginCloseBarrier_successorSeesMarkAndClaimTogether`
+  (the close is parked inside `beginClose`, mark set and
+  claim not yet sampled, writer stuck: a successor
+  constructed meanwhile cannot complete a verdict and cannot
+  stage; a concurrent second close() still returns at the
+  CAS; once the close resumes and the writer exits, the
+  successor proceeds).
+  The supported construction contract, stated plainly:
+  1. Production constructs exactly ONE coordinator per
+     process (`PaylistApplication`'s lazy singleton). A
+     successor in production is a new process after the old
+     process died; cross-process exclusion rests on the
+     durable fence plus the tri-state death proof, unchanged.
+  2. In-process replacement is supported ONLY in this order:
+     the predecessor's `close()` is initiated first (its
+     first registry action atomically marks it closing and
+     takes the claim), and the successor is constructed
+     second. Both of the successor's pipeline threads poll
+     the fence verdict before processing their first task.
+  3. `close()` may only be called after the constructor has
+     returned (the pipeline threads start during
+     construction); concurrent `close()` calls are safe —
+     exactly one runs the sequence, the others return at the
+     CAS, and the claim handshake is idempotent.
+  4. A successor constructed BEFORE the predecessor's close
+     is initiated is a CONCURRENT instance, not a successor:
+     it is not retroactively excluded, and work its threads
+     already admitted may complete. (Concurrent instances are
+     a supported configuration for health/journal accounting —
+     cross-instance sums are exact — but a replacement flow
+     must not rely on retroactive exclusion.) The claim, once
+     landed, does bind the earlier instance's verdict and
+     diagnostics from that moment on, and clears when the
+     predecessor's threads exit — proven by
+     `successorConstructedBeforeClose_claimBindsItsVerdictOnceLanded`.
+  Outside this contract, no exclusion is claimed.
+- **A06 — the residual tradeoff remains PENDING.** Not
+  approved by the auditor, not approved by the owner, and its
+  construction is unchanged by this round. Burst waiting
+  remains a bounded-burst guarantee, not a hard callback-wide
+  latency bound — stated as before.
+
 ## What is NOT claimed
 
 No zero-loss claim is made, anywhere. Accounting is not payment
