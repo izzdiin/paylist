@@ -956,6 +956,47 @@ object CaptureJournalLock {
  * production and queued without bound: under sustained
  * overflow with a slow logger it accumulated tasks and held
  * coordinator references across instance replacement.)
+ *
+ * SINK CONTRACT (audit 7250232206, A06 P2): production
+ * constructs exactly ONE coordinator per process
+ * (PaylistApplication's lazy singleton) and a fresh
+ * [CaptureLogSink] instance for it; the coordinator offers
+ * with its OWN logger instance as the attribution owner.
+ * The supported contract is therefore: one sink instance
+ * per coordinator. Sharing ONE sink object between two
+ * coordinators is NOT a supported configuration — by
+ * construction (reference-identity owner) the two would be
+ * a single owner: their identical lines would coalesce
+ * together and delivery failures would be reported through
+ * the first entry's callback. No production path shares a
+ * sink, and tests construct one logger per coordinator too.
+ *
+ * TRUE IDLE + TEST STOP HANDSHAKE (audit 7250232206, A06
+ * P2 — test reliability): [pendingTotalForTest] == 0 proves
+ * only that a batch was DEQUEUED, not that its delivery
+ * finished — the worker writes the swapped batch outside
+ * the lock. The logger therefore tracks in-flight batches:
+ * a batch is in flight from the swap until every entry in
+ * it has been delivered or has failed. [awaitIdleForTest]
+ * means backlog empty AND no batch in flight — delivery
+ * actually complete — and returns false on timeout instead
+ * of letting a caller proceed on a dequeue-only signal.
+ * [stopWorkerForTest] replaces the old interrupt-and-drop
+ * reset (which cleared the worker reference WITHOUT joining:
+ * a sink that swallows interrupts left the old worker alive
+ * and undetected). The handshake sets a stop request under
+ * the lock, signals the worker, then JOINS it outside the
+ * lock; it reports success ONLY once the thread is
+ * confirmed dead, and only then clears the worker reference
+ * and discards the pending backlog (reset semantics:
+ * undelivered narrative lines pending at a confirmed stop
+ * are dropped, so no stale writer and no stranded line can
+ * leak into a later test). On timeout it returns false and
+ * leaves BOTH the worker reference and the stop request in
+ * place — the caller fails explicitly, and the worker still
+ * exits at its next loop boundary once its sink returns. A
+ * stale stop request dies with its worker: starting a fresh
+ * worker clears it. Production never calls either seam.
  */
 object CaptureAsyncLog {
     /** Max distinct (owner, line) pairs held pending at once. */
@@ -982,9 +1023,29 @@ object CaptureAsyncLog {
 
     private val lock = ReentrantLock()
     private val notEmpty = lock.newCondition()
+    private val idleChanged = lock.newCondition()
     private val pending = LinkedHashMap<PendingKey, PendingLine>()
     private var pendingTotal = 0
     private var worker: Thread? = null
+
+    /**
+     * Batches the worker has swapped out of the backlog but
+     * not yet finished delivering (audit 7250232206: dequeue
+     * alone is not idle). Guarded by [lock]; incremented at
+     * the swap, decremented when the batch's last entry has
+     * been delivered or has failed.
+     */
+    private var inFlightBatches = 0
+
+    /**
+     * Test-only stop request (audit 7250232206): set by
+     * [stopWorkerForTest] under the lock; the worker checks
+     * it at its loop boundary and exits instead of swapping
+     * a new batch. Cleared when a confirmed stop completes
+     * or when a fresh worker is started (a stale request
+     * dies with its worker). Production never sets it.
+     */
+    private var stopRequested = false
 
     /**
      * How the worker thread is created (test seam: a test
@@ -1080,40 +1141,59 @@ object CaptureAsyncLog {
             return false
         }
         worker = created
+        // A fresh worker supersedes any stale test stop
+        // request: the request's target is the previous,
+        // now-dead worker, and a worker that exits at its
+        // first loop boundary would strand every line
+        // offered to it (audit 7250232206).
+        stopRequested = false
         return true
     }
 
     private fun drainLoop() {
         while (true) {
             val batch: List<Pair<PendingKey, PendingLine>> = lock.withLock {
-                while (pending.isEmpty()) {
+                while (pending.isEmpty() && !stopRequested) {
                     try {
                         notEmpty.await()
                     } catch (_: InterruptedException) {
                         return
                     }
                 }
+                // Test stop handshake (audit 7250232206): a
+                // requested stop ends the worker at this loop
+                // boundary — after any in-flight batch has
+                // finished — instead of swapping a new batch.
+                if (stopRequested) return
                 val copy = pending.entries.map { it.key to it.value }
                 pending.clear()
                 pendingTotal = 0
+                inFlightBatches++
                 copy
             }
-            for ((key, line) in batch) {
-                val rendered = if (line.count > 1) {
-                    "${key.text} (×${line.count} baris serupa digabung)"
-                } else {
-                    key.text
+            try {
+                for ((key, line) in batch) {
+                    val rendered = if (line.count > 1) {
+                        "${key.text} (×${line.count} baris serupa digabung)"
+                    } else {
+                        key.text
+                    }
+                    // A throwing or stuck sink must not kill the
+                    // worker or strand the rest of the batch. A
+                    // throw is a DELIVERY failure: counted through
+                    // the entry's callback (the coalesced count is
+                    // the number of narrative lines lost), never
+                    // swallowed silently (audit 7247869993, A06 P2).
+                    try {
+                        line.sink(rendered)
+                    } catch (_: Throwable) {
+                        runCatching { line.onDeliveryFailure(line.count) }
+                    }
                 }
-                // A throwing or stuck sink must not kill the
-                // worker or strand the rest of the batch. A
-                // throw is a DELIVERY failure: counted through
-                // the entry's callback (the coalesced count is
-                // the number of narrative lines lost), never
-                // swallowed silently (audit 7247869993, A06 P2).
-                try {
-                    line.sink(rendered)
-                } catch (_: Throwable) {
-                    runCatching { line.onDeliveryFailure(line.count) }
+            } finally {
+                lock.withLock {
+                    inFlightBatches--
+                    idleChanged.signalAll()
                 }
             }
         }
@@ -1129,18 +1209,88 @@ object CaptureAsyncLog {
     internal fun workerAliveForTest(): Boolean =
         lock.withLock { worker?.isAlive == true }
 
+    /** Test-visible: batches swapped out but not yet fully delivered. */
+    internal fun inFlightBatchesForTest(): Int =
+        lock.withLock { inFlightBatches }
+
     /**
-     * Test-only: stops the current worker (interrupt + drop
-     * the reference) so a test can inject a worker-start
-     * failure through [workerThreadFactory]. Production
-     * never calls this — the worker is process-wide and dies
-     * with the process.
+     * Test-only: waits until the logger is TRULY idle —
+     * backlog empty AND no batch in flight (audit
+     * 7250232206: [pendingTotalForTest] == 0 alone proves
+     * only dequeue, and a test that proceeds on it can race
+     * a delivery still being written). Returns false on
+     * timeout — the timeout is REPORTED, never swallowed;
+     * the caller decides whether that fails the test.
+     * The wait releases the lock (condition wait), so the
+     * worker is never blocked by a waiting test.
      */
-    internal fun resetWorkerForTest() {
+    internal fun awaitIdleForTest(timeoutMs: Long): Boolean {
+        val deadlineNanos =
+            System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
         lock.withLock {
-            worker?.interrupt()
-            worker = null
+            while (pending.isNotEmpty() || inFlightBatches > 0) {
+                val remainingNanos = deadlineNanos - System.nanoTime()
+                if (remainingNanos <= 0L) return false
+                try {
+                    idleChanged.awaitNanos(remainingNanos)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    return false
+                }
+            }
+            return true
         }
+    }
+
+    /**
+     * Test-only stop handshake (audit 7250232206): requests
+     * a stop, signals the worker, then JOINS it — outside
+     * the lock — for up to [timeoutMs]. Returns true ONLY
+     * when the worker thread is confirmed dead; only then
+     * are the worker reference cleared and the pending
+     * backlog discarded (reset semantics: no stale writer,
+     * and no stranded line that a later worker could deliver
+     * into a later test's sink). Returns false when the
+     * worker is still alive at the timeout — a sink stuck
+     * past the bound, e.g. one that swallows interrupts —
+     * and in that case leaves BOTH the worker reference and
+     * the stop request in place: no false-clean state, the
+     * caller fails explicitly, and the worker still exits at
+     * its next loop boundary once its sink returns, after
+     * which a repeated call can confirm the stop. Production
+     * never calls this — the worker is process-wide and dies
+     * with the process. Not safe against concurrent offers;
+     * tests are sequential.
+     */
+    internal fun stopWorkerForTest(timeoutMs: Long): Boolean {
+        val target: Thread? = lock.withLock {
+            stopRequested = true
+            notEmpty.signalAll()
+            worker
+        }
+        if (target != null && timeoutMs > 0L) {
+            try {
+                target.join(timeoutMs)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                return false
+            }
+        }
+        if (target != null && target.isAlive) return false
+        lock.withLock {
+            // A concurrent offer may have started a fresh
+            // worker meanwhile (not in sequential tests):
+            // only reset state that still refers to the
+            // confirmed-dead target.
+            if (target == null || worker === target) {
+                worker = null
+                stopRequested = false
+                pending.clear()
+                pendingTotal = 0
+                idleChanged.signalAll()
+            }
+        }
+        return true
     }
 }
 
