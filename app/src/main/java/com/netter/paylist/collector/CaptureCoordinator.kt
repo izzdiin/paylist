@@ -166,17 +166,36 @@ data class CaptureCounters(
     val healthJournalTimeouts: Long = 0,
     /**
      * Offer-path log lines dropped by the bounded async
-     * logger (audit 7243232078, A06): the process-wide
-     * logger's backlog ([CaptureAsyncLog]) was full, so the
-     * narrative line was not delivered. This is a metric of
-     * lost NARRATIVE only — the events the lines narrate
-     * (journal lag, incident-queue drops) were counted
-     * synchronously in their own counters before the
+     * logger at ADMISSION (audit 7243232078, A06; metric
+     * definition made explicit by audit 7247869993, A06 P2):
+     * [CaptureAsyncLog.offer] returned false — the backlog
+     * was full, or the worker thread could not be started —
+     * so the narrative line never entered the backlog. This
+     * is a metric of lost NARRATIVE only — the events the
+     * lines narrate (journal lag, incident-queue drops) were
+     * counted synchronously in their own counters before the
      * hand-off. Deliberately INDEPENDENT of incident
      * accounting: it creates no incident, no journal entry,
-     * and no UNKNOWN_LOSS.
+     * and no UNKNOWN_LOSS. Lines that WERE admitted but whose
+     * sink threw at delivery are counted separately in
+     * [logDeliveryFailures] — admission drops and delivery
+     * failures are never merged into one number.
      */
     val droppedLogLines: Long = 0,
+    /**
+     * Offer-path log lines admitted by the bounded async
+     * logger but lost at DELIVERY (audit 7247869993, A06
+     * P2): the sink threw when the logger's worker wrote the
+     * line. Counted in narrative lines, coalesced repeats
+     * included (a coalesced entry that fails loses every
+     * line it represented). The throw never kills the worker
+     * and is never swallowed silently — this counter is
+     * where it lands. Like [droppedLogLines], a metric of
+     * lost NARRATIVE only, independent of incident
+     * accounting: no incident, no journal entry, no
+     * UNKNOWN_LOSS.
+     */
+    val logDeliveryFailures: Long = 0,
 )
 
 /**
@@ -892,6 +911,41 @@ object CaptureJournalLock {
  *   one swapped batch; new offers keep coalescing into the
  *   fresh backlog, bounded as above.
  *
+ * METRIC DEFINITIONS, explicit (audit 7247869993, A06 P2):
+ * the two ways a narrative line can be lost are counted
+ * SEPARATELY and neither is silent:
+ *
+ * - ADMISSION drops — [offer] returned false: the backlog
+ *   was full, or the worker thread could not be started.
+ *   The CALLER counts these (production:
+ *   [CaptureCounters.droppedLogLines]).
+ * - DELIVERY failures — the line was admitted but its sink
+ *   THREW when the worker wrote it. The worker catches the
+ *   throw (it never kills the worker; the rest of the batch
+ *   still runs) and reports the number of narrative lines
+ *   lost — coalesced repeats included — through the entry's
+ *   delivery-failure callback (production:
+ *   [CaptureCounters.logDeliveryFailures]).
+ *
+ * SINK ATTRIBUTION (audit 7247869993, A06 P2): coalescing is
+ * keyed by (owner identity, text), never by text alone. An
+ * entry keeps the sink of its first offer, and identical
+ * text offered under a DIFFERENT owner never merges into it
+ * — each owner's lines are delivered to that owner's sink.
+ * Identity is reference identity (`===`), not `equals`: two
+ * distinct sink objects are two owners even if equal.
+ *
+ * NEVER-THROWS, scoped to its construction (audit
+ * 7247869993, A06 P2): worker creation/start failures are
+ * caught inside the offer lock; a failed start leaves NO
+ * half-live worker state (the worker reference stays null),
+ * the offer is rolled back out of the backlog and reported
+ * as an admission drop, and the next offer retries the
+ * start — attempts are serialised by the same lock, so at
+ * most one start is ever in flight. [offer] therefore
+ * returns normally on every path it controls: lock, map
+ * mutation, and the guarded start.
+ *
  * LIFECYCLE, stated plainly: there is nothing per-instance
  * to clean up. The backlog is process-wide, so replacing a
  * coordinator neither creates a thread nor orphans a queue —
@@ -904,33 +958,71 @@ object CaptureJournalLock {
  * coordinator references across instance replacement.)
  */
 object CaptureAsyncLog {
-    /** Max distinct lines held pending at once. */
+    /** Max distinct (owner, line) pairs held pending at once. */
     internal const val MAX_DISTINCT_PENDING = 32
 
     /** Max total lines (counting coalesced repeats) held pending at once. */
     internal const val MAX_TOTAL_PENDING = 256
 
+    /** Reference-identity key for the offering owner (sink attribution). */
+    private class OwnerKey(val owner: Any) {
+        override fun equals(other: Any?): Boolean =
+            other is OwnerKey && other.owner === owner
+
+        override fun hashCode(): Int = System.identityHashCode(owner)
+    }
+
+    private data class PendingKey(val owner: OwnerKey, val text: String)
+
     private class PendingLine(
         val sink: (String) -> Unit,
+        val onDeliveryFailure: (Int) -> Unit,
         var count: Int,
     )
 
     private val lock = ReentrantLock()
     private val notEmpty = lock.newCondition()
-    private val pending = LinkedHashMap<String, PendingLine>()
+    private val pending = LinkedHashMap<PendingKey, PendingLine>()
     private var pendingTotal = 0
     private var worker: Thread? = null
 
     /**
-     * Offers [text] for asynchronous delivery to [sink].
-     * Returns true when the line is represented in the
-     * backlog (possibly coalesced into an existing entry);
-     * false when the backlog is full and the line is dropped
-     * — the caller counts that drop itself.
+     * How the worker thread is created (test seam: a test
+     * may substitute a factory whose thread refuses to
+     * start, to prove [offer] still never throws). The
+     * factory must return an UNSTARTED thread; [offer]
+     * starts it under the lock and owns the reference.
      */
-    fun offer(text: String, sink: (String) -> Unit): Boolean {
+    internal var workerThreadFactory: () -> Thread = {
+        Thread({ drainLoop() }, "paylist-journal-laglog").apply {
+            isDaemon = true
+        }
+    }
+
+    /**
+     * Offers [text] for asynchronous delivery to [sink] on
+     * behalf of [owner] (the sink-attribution identity: use
+     * a stable per-owner object, e.g. the owner's log sink).
+     * Returns true when the line is represented in the
+     * backlog (possibly coalesced into an existing entry for
+     * the same owner + text); false when the line is dropped
+     * — backlog full, or the worker thread could not be
+     * started — in which case the caller counts an ADMISSION
+     * drop. When the sink later throws at delivery time,
+     * [onDeliveryFailure] is invoked by the worker with the
+     * number of narrative lines lost (coalesced repeats
+     * included). Never blocks, never throws.
+     */
+    fun offer(
+        owner: Any,
+        text: String,
+        sink: (String) -> Unit,
+        onDeliveryFailure: (Int) -> Unit = {},
+    ): Boolean {
         lock.withLock {
-            val existing = pending[text]
+            val key = PendingKey(OwnerKey(owner), text)
+            val existing = pending[key]
+            var addedEntry = false
             if (existing != null) {
                 if (pendingTotal >= MAX_TOTAL_PENDING) return false
                 existing.count++
@@ -941,26 +1033,59 @@ object CaptureAsyncLog {
                 ) {
                     return false
                 }
-                pending[text] = PendingLine(sink, 1)
+                pending[key] = PendingLine(sink, onDeliveryFailure, 1)
                 pendingTotal++
+                addedEntry = true
             }
-            ensureWorkerLocked()
+            if (!ensureWorkerLocked()) {
+                // The worker could not be started: roll this
+                // offer back out of the backlog and report an
+                // admission drop instead of throwing. Entries
+                // already pending from earlier offers stay —
+                // the next successful offer retries the start.
+                if (addedEntry) {
+                    pending.remove(key)
+                } else {
+                    existing!!.count--
+                }
+                pendingTotal--
+                return false
+            }
             notEmpty.signal()
             return true
         }
     }
 
-    private fun ensureWorkerLocked() {
-        if (worker?.isAlive == true) return
-        worker = Thread({ drainLoop() }, "paylist-journal-laglog").apply {
-            isDaemon = true
-            start()
+    /**
+     * Convenience for callers with no separate owner object:
+     * the sink instance itself is the attribution identity.
+     */
+    fun offer(text: String, sink: (String) -> Unit): Boolean =
+        offer(sink, text, sink)
+
+    /**
+     * Starts the worker if it is not alive. Returns false —
+     * having caught whatever creation/start threw — when no
+     * worker is running afterwards; the worker reference is
+     * left null in that case, never half-started.
+     */
+    private fun ensureWorkerLocked(): Boolean {
+        if (worker?.isAlive == true) return true
+        val created = try {
+            val thread = workerThreadFactory()
+            thread.start()
+            thread
+        } catch (_: Throwable) {
+            worker = null
+            return false
         }
+        worker = created
+        return true
     }
 
     private fun drainLoop() {
         while (true) {
-            val batch: List<Pair<String, PendingLine>> = lock.withLock {
+            val batch: List<Pair<PendingKey, PendingLine>> = lock.withLock {
                 while (pending.isEmpty()) {
                     try {
                         notEmpty.await()
@@ -973,15 +1098,23 @@ object CaptureAsyncLog {
                 pendingTotal = 0
                 copy
             }
-            for ((text, line) in batch) {
+            for ((key, line) in batch) {
                 val rendered = if (line.count > 1) {
-                    "$text (×${line.count} baris serupa digabung)"
+                    "${key.text} (×${line.count} baris serupa digabung)"
                 } else {
-                    text
+                    key.text
                 }
                 // A throwing or stuck sink must not kill the
-                // worker or strand the rest of the batch.
-                runCatching { line.sink(rendered) }
+                // worker or strand the rest of the batch. A
+                // throw is a DELIVERY failure: counted through
+                // the entry's callback (the coalesced count is
+                // the number of narrative lines lost), never
+                // swallowed silently (audit 7247869993, A06 P2).
+                try {
+                    line.sink(rendered)
+                } catch (_: Throwable) {
+                    runCatching { line.onDeliveryFailure(line.count) }
+                }
             }
         }
     }
@@ -989,12 +1122,26 @@ object CaptureAsyncLog {
     /** Test-visible: total lines currently pending (coalesced repeats included). */
     internal fun pendingTotalForTest(): Int = lock.withLock { pendingTotal }
 
-    /** Test-visible: distinct lines currently pending. */
+    /** Test-visible: distinct (owner, line) pairs currently pending. */
     internal fun pendingDistinctForTest(): Int = lock.withLock { pending.size }
 
     /** Test-visible: whether the single process-wide worker thread is alive. */
     internal fun workerAliveForTest(): Boolean =
         lock.withLock { worker?.isAlive == true }
+
+    /**
+     * Test-only: stops the current worker (interrupt + drop
+     * the reference) so a test can inject a worker-start
+     * failure through [workerThreadFactory]. Production
+     * never calls this — the worker is process-wide and dies
+     * with the process.
+     */
+    internal fun resetWorkerForTest() {
+        lock.withLock {
+            worker?.interrupt()
+            worker = null
+        }
+    }
 }
 
 /**
@@ -1487,8 +1634,21 @@ class CaptureCoordinator(
      * only — every event those lines narrate was counted
      * synchronously before the hand-off. Deliberately NOT
      * part of incident accounting (no incident, no journal).
+     * This is the ADMISSION-drop counter; lines admitted but
+     * lost when the sink throws are counted separately in
+     * [logDeliveryFailures] (audit 7247869993, A06 P2).
      */
     private val droppedLogLines = AtomicLong()
+
+    /**
+     * Offer-path log lines admitted by the bounded async
+     * logger but whose sink threw at delivery (audit
+     * 7247869993, A06 P2), reported by the logger's worker
+     * through the delivery-failure callback. Narrative loss
+     * only, independent of incident accounting — see
+     * [CaptureCounters.logDeliveryFailures].
+     */
+    private val logDeliveryFailures = AtomicLong()
     private val healthDocCorruptions = AtomicLong()
 
     /** A stored health document failed to parse at least once (see [degradedState]). */
@@ -1780,12 +1940,31 @@ class CaptureCoordinator(
      * [CaptureCounters.droppedLogLines] — a metric of lost
      * NARRATIVE only, deliberately independent of incident
      * accounting (it raises no incident, no journal entry).
+     * A line the backlog DID represent whose sink then throws
+     * at delivery is counted separately in
+     * [CaptureCounters.logDeliveryFailures] (audit 7247869993,
+     * A06 P2): admission drops and delivery failures are two
+     * metrics, never one merged number.
      */
     private fun logOfferPathAsync(text: String) {
-        val sink = logger
-        val accepted = CaptureAsyncLog.offer(text) { line ->
-            runCatching { sink.logLocal(line) }
-        }
+        val logSink = logger
+        // The coordinator's log sink is the attribution
+        // owner (audit 7247869993, A06 P2): this instance's
+        // lines coalesce only with this instance's lines and
+        // are delivered to this instance's sink. The sink is
+        // NOT wrapped in runCatching here — a throw must
+        // reach the logger's worker so it is counted as a
+        // delivery failure (logDeliveryFailures), not
+        // swallowed; admission rejection (offer() == false)
+        // is the separate droppedLogLines metric.
+        val accepted = CaptureAsyncLog.offer(
+            owner = logSink,
+            text = text,
+            sink = { line -> logSink.logLocal(line) },
+            onDeliveryFailure = { lost ->
+                logDeliveryFailures.addAndGet(lost.toLong())
+            },
+        )
         if (!accepted) {
             droppedLogLines.incrementAndGet()
         }
@@ -4450,6 +4629,7 @@ class CaptureCoordinator(
         healthStoreFailures = healthStoreFailures.get(),
         healthJournalTimeouts = healthJournalTimeouts.get(),
         droppedLogLines = droppedLogLines.get(),
+        logDeliveryFailures = logDeliveryFailures.get(),
     )
 
     /**
@@ -4550,6 +4730,13 @@ class CaptureCoordinator(
                 "di logger async terbatas (backlog penuh saat logger lambat/" +
                 "macet; kejadian yang dinarasikan tetap tercatat di counter " +
                 "dan insiden — yang hilang hanya baris log naratifnya)"
+        }
+        if (c.logDeliveryFailures > 0) {
+            reasons += "${c.logDeliveryFailures} baris log jalur penawaran " +
+                "gagal terkirim dari logger async (sink log melempar saat " +
+                "penulisan; baris sempat diterima backlog — terpisah dari " +
+                "yang gugur saat penawaran; kejadian yang dinarasikan tetap " +
+                "tercatat di counter dan insiden)"
         }
         // Unresolved losses, exposed independently of component
         // health (audit P1-3): identity-keyed loss/unknown
