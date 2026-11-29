@@ -1006,6 +1006,108 @@ review, not touched); B14 and the capture flag remain
 false; the three owner proposals remain PENDING and
 unbuilt.
 
+## Review 6101863656 (29 Nov): latency evidence accepted at coordinator-path scope; the measurement's own test reliability fixed
+
+The focused audit of head `e6a1d4c` accepted the reported
+JVM measurements as coordinator-path evidence only — no
+production latency or zero-loss inference — and left the
+owner's A06 diagnostic-record tradeoff unchanged. It
+raised one P2 against the measurement tests themselves,
+plus a tracker instruction. All addressed here; no
+production code changed in this round.
+
+**P2 (1) — swallowed cleanup.** `healAndSettleLatency`
+wrapped close(), the journal catch-up wait and the
+async-log idle assertion in `runCatching` without
+checking results, so a failed cleanup or a failed settle
+assertion passed silently and could contaminate a later
+test. The latency tests now run through
+`runLatencyScenario`: the scenario body's failure stays
+primary, a settle failure is attached to it as
+suppressed, and a settle failure after a passing body
+fails the test. Nothing in the settle is wrapped
+anymore.
+
+**P2 (2) — terminal outcomes asserted, not merely
+awaited.** The settle now asserts the terminal state
+explicitly: the journal closes exactly
+(offered − dropped == applied_count, with the actual
+numbers in the failure message), `overflowRecordDropped`
+is zero, the async-log backlog is truly idle, and a
+successor start against the same store claims no
+UNKNOWN_LOSS.
+
+**P2 (3) — explicit barrier replaces the 10 s
+auto-release.** The repeated-bursts scenario outlived
+the fake mode read's own 10 s latch timeout, which
+released the blocked worker mid-test and admitted 1 of
+the 121 measured calls (recorded in the previous
+section's honesty note). The latency tests now hold the
+worker on an explicit barrier (`modeReadBarrier` in the
+test harness): the mode read waits with NO timeout
+until the test counts the latch down, or an interrupt
+(close / simulated death) breaks it. Every measured
+call's outcome is deterministic: scenario (d) asserts
+the exact drop count (121) and the exact dropped
+identities (the overflow rows' postTimes are exactly
+indices 1..121); scenarios (a)–(c) assert their exact
+dropped identities (indices 1..10) the same way. No
+harness timeout is involved anywhere in the latency
+suite.
+
+**Fresh measurement (local clean build, this round).**
+Same scenarios, barrier held; all 121 measured calls
+dropped.
+
+| Scenario | Calls | Per-call max | Per-call mean | Total |
+| --- | --- | --- | --- | --- |
+| (a) Healthy store | 10 | 5 ms | 1.1 ms | 11 ms |
+| (b) Slow journal (3 s/write), single burst | 10 | 251 ms | 50.1 ms | 501 ms |
+| (c) Failing journal writes | 10 | 1 ms | 0.1 ms | 1 ms |
+| (d) Slow journal, 12 bursts of 10 | 120 | 295 ms | ≈50 ms | 499–507 ms per burst |
+| (e) Isolated call after the bursts | 1 | 250 ms | — | 250 ms |
+
+The reading is unchanged from the previous round: the
+burst pays one budget window (≈500 ms) across its first
+calls, failing storage holds the caller least, nothing
+accumulates across episodes, and the isolated call pays
+one per-sync bound. The small differences from the
+previous table are run-to-run jitter on the shared box
+plus the removal of the admitted-call artifact; no
+reading changes.
+
+**Measurement rails, stated plainly.** The 1 500
+ms-class rails in these tests are measurement rails:
+they catch gross violations of the budget arithmetic
+with stated slack. They are NOT enforcement of the
+500 ms burst budget — enforcement is the construction
+itself (the 250 ms per-sync bound and the shared
+per-burst budget in the offer path), exercised exactly
+by the `journalBudget_*` tests.
+
+**Flake tracker — still unresolved.** The
+`lostRecordRecovery` full-suite timing flake (seen once
+in the latency round's first full run and once in the
+audit8 round, green on class rerun and on a full clean
+rerun each time) and the A03-area
+`constructionDuringClose` timing flake remain
+UNRESOLVED tracker items. They are not dismissed on
+rerun: closure requires deterministic entrypoint
+barriers on those paths and repeated clean full-suite
+runs. This round's barrier work covers only the latency
+tests' mode read — a different path — and claims no
+closure there. This round's local gate: class run
+77/77, and the full clean build green on the first
+attempt (568 unit tests, 0 failures/errors/skipped —
+the baseline count, as this round adds no tests, it
+hardens four).
+
+**Unchanged by this round:** the A06 construction and
+the owner's accepted tradeoff; the A03/A05 residual
+tracker beyond the flake note above; B14 and the
+capture flag remain false; the three owner proposals
+remain PENDING and unbuilt.
+
 ## What is NOT claimed
 
 No zero-loss claim is made, anywhere. Accounting is not payment
