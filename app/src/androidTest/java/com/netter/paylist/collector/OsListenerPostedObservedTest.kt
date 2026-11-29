@@ -263,9 +263,18 @@ class OsListenerPostedObservedTest {
         // --- Post three distinct payments through the OS. ---
         for ((id, amount) in POSTS) postPayment(id, amount)
 
-        // --- Read back the identities the OS assigned. ---
+        // --- Read back the identities the OS assigned. Posting is
+        // async in system_server: poll until all three are active
+        // (an immediate read raced in CI run 46319187018 and saw 2). ---
+        val allPosted = awaitCondition(OBSERVE_TIMEOUT_MS) {
+            nm.activeNotifications.count { sbn -> POSTS.any { it.first == sbn.id } } == POSTS.size
+        }
+        assertTrue(
+            "all three posts must become active in the shade; active ids=" +
+                nm.activeNotifications.map { it.id }.toString(),
+            allPosted,
+        )
         val posted = nm.activeNotifications.filter { sbn -> POSTS.any { it.first == sbn.id } }
-        assertEquals("all three posts must be active in the shade", POSTS.size, posted.size)
         val observed = mutableListOf<String>()
         for ((id, amount) in POSTS) {
             val sbn = posted.first { it.id == id }
