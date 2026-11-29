@@ -4126,6 +4126,324 @@ class CaptureOverflowTest {
     }
 
     @Test
+    fun asyncLog_sinkAttribution_sameTextDifferentOwners_eachSinkGetsOwnCoalescedLine() =
+        runBlocking {
+            // Audit 7247869993 (A06 P2): coalescing used to be
+            // keyed by TEXT alone — an identical line offered
+            // by a second owner merged into the first owner's
+            // entry and was delivered to the FIRST owner's
+            // sink (attribution lost). The key is now (owner
+            // identity, text): identical text from different
+            // owners stays in separate entries and reaches its
+            // own sink, while repeats from the SAME owner
+            // still coalesce into one entry.
+            awaitCondition("backlog drained before the test") {
+                CaptureAsyncLog.pendingTotalForTest() == 0
+            }
+            val receivedA = java.util.Collections.synchronizedList(
+                mutableListOf<String>(),
+            )
+            val receivedB = java.util.Collections.synchronizedList(
+                mutableListOf<String>(),
+            )
+            val ownerA = Any()
+            val ownerB = Any()
+            val sinkA: (String) -> Unit = { receivedA.add(it) }
+            val sinkB: (String) -> Unit = { receivedB.add(it) }
+            // Park the worker in a blocking sink so the
+            // offers below accumulate instead of racing drains.
+            val release = CountDownLatch(1)
+            val entered = CountDownLatch(1)
+            try {
+                assertTrue(
+                    CaptureAsyncLog.offer(
+                        Any(),
+                        "async-log-attribution-blocker",
+                        { _ ->
+                            entered.countDown()
+                            release.await(15, TimeUnit.SECONDS)
+                        },
+                    ),
+                )
+                assertTrue(
+                    "worker parked in the blocking sink",
+                    entered.await(15, TimeUnit.SECONDS),
+                )
+                repeat(3) {
+                    assertTrue(
+                        CaptureAsyncLog.offer(
+                            ownerA, "async-log-shared-text", sinkA,
+                        ),
+                    )
+                    assertTrue(
+                        CaptureAsyncLog.offer(
+                            ownerB, "async-log-shared-text", sinkB,
+                        ),
+                    )
+                }
+                assertEquals(
+                    "identical text from two owners = two pending entries",
+                    2, CaptureAsyncLog.pendingDistinctForTest(),
+                )
+                assertEquals(
+                    "three offers per owner pending",
+                    6, CaptureAsyncLog.pendingTotalForTest(),
+                )
+            } finally {
+                release.countDown()
+            }
+            awaitCondition("each sink received its own coalesced line") {
+                receivedA.size == 1 && receivedB.size == 1
+            }
+            assertTrue(
+                "owner A's sink got A's line, coalesced ×3",
+                receivedA[0].startsWith("async-log-shared-text") &&
+                    receivedA[0].contains("×3"),
+            )
+            assertTrue(
+                "owner B's sink got B's line, coalesced ×3",
+                receivedB[0].startsWith("async-log-shared-text") &&
+                    receivedB[0].contains("×3"),
+            )
+            // Hygiene: leave the shared backlog empty — the
+            // bounded-backlog test counts pending lines
+            // exactly and must not inherit residue.
+            awaitCondition("backlog drained before the test ends") {
+                CaptureAsyncLog.pendingTotalForTest() == 0
+            }
+            Unit
+        }
+
+    @Test
+    fun asyncLog_deliveryFailure_throwingSink_countedExactly_workerSurvives() =
+        runBlocking {
+            // Audit 7247869993 (A06 P2): a sink exception used
+            // to be swallowed silently by the worker, so the
+            // admission-drop metric never showed DELIVERY
+            // failures. Now the worker catches the throw,
+            // reports the number of narrative lines lost
+            // (coalesced repeats included) through the entry's
+            // delivery-failure callback, and keeps delivering
+            // the rest of the batch.
+            awaitCondition("backlog drained before the test") {
+                CaptureAsyncLog.pendingTotalForTest() == 0
+            }
+            val lostLines = AtomicLong(0)
+            val failureCalls = AtomicInteger(0)
+            val throwingOwner = Any()
+            val throwingSink: (String) -> Unit = {
+                throw RuntimeException("injected sink failure")
+            }
+            val received = java.util.Collections.synchronizedList(
+                mutableListOf<String>(),
+            )
+            val goodOwner = Any()
+            val release = CountDownLatch(1)
+            val entered = CountDownLatch(1)
+            try {
+                assertTrue(
+                    CaptureAsyncLog.offer(
+                        Any(),
+                        "async-log-delivery-blocker",
+                        { _ ->
+                            entered.countDown()
+                            release.await(15, TimeUnit.SECONDS)
+                        },
+                    ),
+                )
+                assertTrue(
+                    "worker parked in the blocking sink",
+                    entered.await(15, TimeUnit.SECONDS),
+                )
+                repeat(3) {
+                    assertTrue(
+                        CaptureAsyncLog.offer(
+                            throwingOwner,
+                            "async-log-throwing-line",
+                            throwingSink,
+                        ) { lost ->
+                            failureCalls.incrementAndGet()
+                            lostLines.addAndGet(lost.toLong())
+                        },
+                    )
+                }
+                assertTrue(
+                    CaptureAsyncLog.offer(
+                        goodOwner,
+                        "async-log-after-throw",
+                        { line -> received.add(line) },
+                    ),
+                )
+            } finally {
+                release.countDown()
+            }
+            awaitCondition("the coalesced delivery failure was reported") {
+                lostLines.get() == 3L
+            }
+            assertEquals(
+                "one coalesced entry = one delivery attempt = one report",
+                1, failureCalls.get(),
+            )
+            awaitCondition("worker survived and delivered the next entry") {
+                received.any { it.startsWith("async-log-after-throw") }
+            }
+            assertTrue(
+                "the worker thread is still alive after the throw",
+                CaptureAsyncLog.workerAliveForTest(),
+            )
+            awaitCondition("backlog drained before the test ends") {
+                CaptureAsyncLog.pendingTotalForTest() == 0
+            }
+            Unit
+        }
+
+    @Test
+    fun asyncLog_deliveryFailure_coordinatorCounter_independentOfIncidents() =
+        runBlocking {
+            // Audit 7247869993 (A06 P2), coordinator level:
+            // the production logger's logLocal THROWS on every
+            // lag line. Those lines were ADMITTED by the async
+            // logger, so they must land in the separate
+            // logDeliveryFailures counter — not in
+            // droppedLogLines (admission), and never in any
+            // incident or journal counter.
+            val throwingLogger = object : CaptureLogSink {
+                override fun logEvent(pkg: String, text: String) = Unit
+
+                override fun logLocal(text: String) {
+                    throw RuntimeException("injected log failure")
+                }
+            }
+            val health = FakeCaptureHealthStore()
+            health.journalWriteDelayMs = 3_000
+            coordinator = newCoordinator(
+                healthStore = health,
+                loggerOverride = throwingLogger,
+            )
+            val latch = blockExecutorWith(POST_TIME)
+            try {
+                for (i in 1..200) {
+                    coordinator.capture(
+                        snapshot(postTime = POST_TIME + i * 1_000L),
+                    )
+                }
+                awaitCondition("lag lines failed delivery and were counted") {
+                    coordinator.counters().logDeliveryFailures > 0
+                }
+                assertTrue(
+                    "the lag itself is still accounted as journal lag",
+                    coordinator.counters().healthJournalTimeouts > 0,
+                )
+            } finally {
+                latch.countDown()
+                // Same hygiene as the stuck-logger test: heal
+                // the store and let the journal catch up before
+                // the test ends, so no slow drain holds the
+                // process-wide journal lock into other tests.
+                health.journalWriteDelayMs = 0
+                runCatching { coordinator.close() }
+                runCatching {
+                    awaitCondition("journal caught up before the test ends") {
+                        val j = JSONObject(health.journal ?: "{}")
+                        val d = JSONObject(health.doc ?: "{}")
+                        j.optLong("offered", 0L) - j.optLong("dropped", 0L) ==
+                            d.optLong("applied_count", 0L)
+                    }
+                }
+                // Hygiene: lag lines offered during close()
+                // must be fully delivered (here: failed and
+                // counted) before the test ends — the shared
+                // backlog is counted exactly by other tests.
+                runCatching {
+                    awaitCondition("backlog drained before the test ends") {
+                        CaptureAsyncLog.pendingTotalForTest() == 0
+                    }
+                }
+            }
+            Unit
+        }
+
+    @Test
+    fun asyncLog_threadStartFailure_offerReturnsFalse_recoversWhenFactoryRestored() =
+        runBlocking {
+            // Audit 7247869993 (A06 P2): worker creation/start
+            // used to be able to throw out of offer(),
+            // contradicting its never-throws contract. A
+            // failed start is now caught inside the offer
+            // lock: the offer is rolled back and reported as
+            // an admission drop (offer returns false), no
+            // half-live worker state remains, and the next
+            // offer retries the start.
+            awaitCondition("backlog drained before the test") {
+                CaptureAsyncLog.pendingTotalForTest() == 0
+            }
+            fun lagLogThreads(): Int =
+                Thread.getAllStackTraces().keys.count {
+                    it.name == "paylist-journal-laglog" && it.isAlive
+                }
+            CaptureAsyncLog.resetWorkerForTest()
+            awaitCondition("previous worker thread is gone") {
+                lagLogThreads() == 0
+            }
+            val defaultFactory = CaptureAsyncLog.workerThreadFactory
+            val startAttempts = AtomicInteger(0)
+            CaptureAsyncLog.workerThreadFactory = {
+                startAttempts.incrementAndGet()
+                object : Thread() {
+                    override fun start() {
+                        throw RuntimeException("injected start failure")
+                    }
+                }
+            }
+            try {
+                assertFalse(
+                    "offer reports an admission drop instead of throwing",
+                    CaptureAsyncLog.offer(
+                        Any(), "async-log-start-failure", { },
+                    ),
+                )
+                assertFalse(
+                    CaptureAsyncLog.offer(
+                        Any(), "async-log-start-failure-again", { },
+                    ),
+                )
+                assertEquals(
+                    "failed offers are rolled back, nothing stays pending",
+                    0, CaptureAsyncLog.pendingTotalForTest(),
+                )
+                assertEquals(
+                    "each failed offer retried the start once, under the lock",
+                    2, startAttempts.get(),
+                )
+                assertFalse(
+                    "no half-live worker after the failed starts",
+                    CaptureAsyncLog.workerAliveForTest(),
+                )
+            } finally {
+                CaptureAsyncLog.workerThreadFactory = defaultFactory
+            }
+            // With the factory restored, the next offer
+            // starts the worker and the line is delivered.
+            val delivered = CountDownLatch(1)
+            assertTrue(
+                CaptureAsyncLog.offer(
+                    Any(),
+                    "async-log-after-start-failure",
+                    { delivered.countDown() },
+                ),
+            )
+            assertTrue(
+                "line delivered after the factory was restored",
+                delivered.await(15, TimeUnit.SECONDS),
+            )
+            assertTrue(CaptureAsyncLog.workerAliveForTest())
+            awaitCondition("backlog drained before the test ends") {
+                CaptureAsyncLog.pendingTotalForTest() == 0
+            }
+            Unit
+        }
+
+    @Test
     fun closeAdmission_beginCloseBarrier_successorSeesMarkAndClaimTogether() =
         runBlocking {
             // Audit 7243232078 (A03 P2), the close-admission
