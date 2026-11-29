@@ -758,6 +758,83 @@ retention point. What changed:
   remains a bounded-burst guarantee, not a hard callback-wide
   latency bound — stated as before.
 
+## Audit 7247869993 (29 Nov): async-log P2 residuals — sink attribution, delivery failures, guarded worker start
+
+The follow-up audit of head `5c0a97a` closed the P1 logging
+regression structurally ("bounded shared backlog"), did not
+mention the A03 P2 items at all (neither accepted nor
+rejected — they stand as built), and left one P2 on the
+async logger itself, in three parts. What changed:
+
+- **Coalescing no longer loses sink attribution.** The
+  backlog key was the line TEXT alone: an identical line
+  offered by a second owner merged into the first owner's
+  pending entry and was delivered to the FIRST owner's sink.
+  The key is now (owner identity, text) — reference identity,
+  not `equals` — and each entry keeps its first offer's sink:
+  identical text from different owners stays in separate
+  entries and is delivered to its own sink, while repeats
+  from the same owner still coalesce. Production passes the
+  coordinator's own log sink as the owner. Proven by
+  `asyncLog_sinkAttribution_sameTextDifferentOwners_eachSinkGetsOwnCoalescedLine`
+  (worker parked: three offers of one text from each of two
+  owners = two pending entries, six total; on release each
+  sink receives exactly its own "×3" line).
+- **Delivery failures are a separate, explicit metric.**
+  The worker used to swallow a sink's throw silently, so
+  `droppedLogLines` never showed lines that were admitted
+  but failed at write time. The two loss modes are now
+  defined and counted separately, and neither is silent:
+  ADMISSION drops (`offer` returned false — backlog full or
+  worker start failed) remain the caller's
+  `CaptureCounters.droppedLogLines`; DELIVERY failures (the
+  sink threw when the worker wrote the line) are reported
+  through the entry's delivery-failure callback with the
+  number of narrative lines lost, coalesced repeats
+  included, into the new
+  `CaptureCounters.logDeliveryFailures`. The production
+  hand-off no longer wraps the sink in `runCatching` — a
+  throw must reach the worker to be counted. The throw still
+  never kills the worker: the rest of the batch runs. Both
+  metrics are narrative-loss only, independent of incident
+  accounting (no incident, no journal entry, no
+  UNKNOWN_LOSS), and both surface as degraded-state reasons.
+  Proven by
+  `asyncLog_deliveryFailure_throwingSink_countedExactly_workerSurvives`
+  (a coalesced ×3 entry whose sink throws = exactly one
+  report of 3 lost lines; the next entry is still delivered;
+  the worker stays alive) and
+  `asyncLog_deliveryFailure_coordinatorCounter_independentOfIncidents`
+  (a production logger whose `logLocal` always throws, over
+  a 3 s journal store: `logDeliveryFailures` grows while the
+  journal-lag accounting itself stays intact).
+- **Worker start can no longer throw out of `offer()`.**
+  Creation/start happened inside the offer lock unguarded,
+  contradicting the never-throws claim. Start is now guarded:
+  a failure is caught, the worker reference is left null
+  (never half-started), the offer is rolled back out of the
+  backlog and reported as an admission drop, and the next
+  offer retries — attempts are serialised by the same lock,
+  so at most one start is ever in flight. The never-throws
+  claim is thereby true of every path `offer` controls
+  (lock, map mutation, guarded start) and is stated as
+  exactly that, no wider. Proven by
+  `asyncLog_threadStartFailure_offerReturnsFalse_recoversWhenFactoryRestored`
+  (injected start failure: two offers return false, nothing
+  stays pending, exactly two start attempts; factory
+  restored: the next offer starts the worker and the line
+  is delivered).
+- **Unchanged by this round:** everything the earlier
+  audits accepted (atomic claim/exit handshake, `beginClose`,
+  bounded `exitedHalves` retirement, the construction
+  contract, /proc death proof, A05 keyed identity,
+  per-instance reconciliation, mixed-journal migration and
+  late updates), the A06 residual tradeoff (still PENDING
+  owner review, not approved by anyone, construction
+  unchanged), and the narrative log's non-durability — the
+  audit explicitly does not require narrative logs to be
+  durable.
+
 ## What is NOT claimed
 
 No zero-loss claim is made, anywhere. Accounting is not payment
