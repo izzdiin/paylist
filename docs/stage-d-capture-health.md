@@ -373,7 +373,16 @@ Three residual findings from the independent audit of head
   move neither counter. `UNKNOWN_LOSS` therefore counts lost
   health-incident **records** — the persistent evidence —
   and says nothing about payments or captures: a lost
-  incident record is not a lost payment. (c) *Concurrency:*
+  incident record is not a lost payment. Clarification
+  (review 6101454156): that sentence is a statement about
+  what the journal COUNTS — the journal's contents are
+  incident records, never payments or captures. It is NOT
+  a proof about the offering callback's latency: the
+  bounded wait (≤250 ms per sync, ≤500 ms per burst) is
+  synchronous time on the listener thread, and whether it
+  can contribute to upstream loss is an empirical
+  question — measured, not asserted, in the 6101454156
+  section below. (c) *Concurrency:*
   each journal write is a read-modify-write under a
   dedicated journal lock — deliberately NOT the
   health-document lock, so a health writer stuck inside a
@@ -914,6 +923,88 @@ production path are unchanged:
   A03/A05 residual tracker as "not closed by this patch";
   it stated no new acceptance criteria for them, and this
   round does not touch them.
+
+## Review 6101454156 (29 Nov): A06 tradeoff accepted by the owner; listener latency measured
+
+The re-review of head `b66ea41` closed the async-log
+test-reliability P2 at source scope and recorded the
+owner's decision on the A06 residual tradeoff (comment
+7250867229: ACCEPTED as constructed) as an acceptance of
+the diagnostic-record residual only — not an authorization
+for capture loss or launch. It left one measurement
+demand: the "never payments or captures" wording describes
+the journal's contents, not a proof that waiting up to
+500 ms on a callback cannot cause upstream loss; measure
+the actual listener latency under slow/failing storage
+and repeated burst episodes. The clarification itself is
+recorded in the A06 *Meaning* paragraph above. The
+measurement:
+
+**What was measured.** Caller-thread latency of
+`capture()` calls that drop (saturation evictions), timed
+per call on the monotonic clock — the exact path that
+offers an incident record and waits, bounded, on the
+journal sync, i.e. what a NotificationListenerService
+callback thread feels. Four scenarios against the fake
+health store, in `CaptureOverflowTest` (`listenerLatency_*`
+tests, which print their per-call samples as
+`LATENCY-MEASURE` lines in the test output): (a) a healthy
+store; (b) journal writes taking 3 s, one burst of ten
+dropping captures; (c) journal writes failing (throwing);
+(d) twelve bursts of ten under the 3 s store, bursts
+separated by 700 ms of caller quiet (a fresh budget window
+per burst), plus (e) one isolated dropping capture after
+the last burst. The figures below are from the local clean
+build's test run on the development box.
+
+**Construction bounds, for comparison:** ≤250 ms per sync
+wait; ≤2 syncs per offer; ≤500 ms of waiting per burst.
+
+| Scenario | Calls | Per-call max | Per-call mean | Total |
+| --- | --- | --- | --- | --- |
+| (a) Healthy store | 10 | 2 ms | 0.5 ms | 5 ms |
+| (b) Slow journal (3 s/write), single burst | 10 | 251 ms | 50.0 ms | 500 ms |
+| (c) Failing journal writes | 10 | 2 ms | 0.2 ms | 2 ms |
+| (d) Slow journal, 12 bursts of 10 | 120 | 467 ms | ≈50 ms | 499–506 ms per burst |
+| (e) Isolated call after the bursts | 1 | 251 ms | — | 251 ms |
+
+**Reading.** On a healthy store the sync settles inside
+its wait and the caller's cost is the pipeline's own
+(~1 ms per call). Under a 3 s store the burst's ~500 ms
+of waiting is paid by its first one or two calls — ~250 ms
+per bounded sync (in the measured run one call paid
+467 ms where both of its two syncs waited; every other
+waiting call paid ≈250 ms) — and the remaining calls
+return immediately; the burst total lands on the budget
+(≈500 ms), not on ten per-record waits.
+Failing writes fail fast on the journal thread: the
+caller's wait ends with the failure, not the timeout, so
+failing storage holds the caller even less than slow
+storage. Across twelve episodes the per-burst totals do
+not drift upward (no accumulation), and the isolated call
+after them pays exactly one per-sync bound — no leftover
+wait is carried between episodes. One honesty note: in
+scenario (d) 120 of the 121 measured calls dropped; one
+was admitted through a queue slot freed when the test
+harness's own 10 s mode-read timeout released the blocked
+worker mid-test — an admitted call waits nothing, so the
+totals remain upper-bound evidence.
+
+**Evidence bound, stated plainly.** These are JVM unit
+tests with a fake store on a development box: they measure
+the coordinator's caller path and its budget arithmetic,
+not an Android device's NotificationListenerService under
+the OS (Binder scheduling, real flash I/O and process
+lifecycle are outside this evidence). No device-side
+latency claim is made.
+
+**Unchanged by this round:** the A06 construction itself
+(budget, journal thread, reconciliation) — measurement
+and documentation only, per the owner's accepted
+tradeoff; the A03/A05 residual tracker (noted by the
+review, not touched); B14 and the capture flag remain
+false; the three owner proposals remain PENDING and
+unbuilt.
 
 ## What is NOT claimed
 
