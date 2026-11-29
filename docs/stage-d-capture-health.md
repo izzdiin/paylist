@@ -1108,6 +1108,45 @@ tracker beyond the flake note above; B14 and the
 capture flag remain false; the three owner proposals
 remain PENDING and unbuilt.
 
+## Review 6102587353 (29 Nov): minor follow-up — terminal journal assertions are persistence evidence
+
+The re-review of `d761a9b` accepted the audit9 latency
+test-reliability fixes at source scope and left one
+minor follow-up (explicitly not a release blocker): the
+latency settle's terminal journal equality read ABSENT
+documents as zero (`JSONObject(health.journal ?: "{}")`),
+so 0 = 0 could pass with nothing persisted at all. The
+settle now, in `CaptureOverflowTest`:
+
+- asserts both durable documents (offer journal and
+  health document) are PRESENT before any number is
+  read — every latency scenario offers records, so
+  absence is a failure, never a defaulted zero;
+- asserts the journal's offered total EXACTLY per
+  scenario (10 / 10 / 10 / 121 — the measured dropping
+  calls, each offering exactly one record), the
+  journal's dropped exactly 0, and `applied_count`
+  exactly equal to offered. Exactness is made
+  deterministic by draining the queue before close:
+  the released worker first processes the blocker and
+  the still-queued snapshots, so close() strands no
+  capture and adds no close-time records of its own
+  (the previous shape raced the drain and landed at
+  offered = measured + 2–3, varying run to run);
+- proves the successor's flush from durable evidence
+  rather than its return: `flushHealthIncidents`
+  returns Unit and is silent on timeout, so the settle
+  polls for the `reconciled_by` stamp the successor's
+  startup reconciliation lands in the document, then
+  asserts the stamp and `applied_by` are present, no
+  UNKNOWN_LOSS was claimed, and `applied_count` did
+  not move.
+
+Test-only change: no production code, no measurement
+rail, and no existing assertion was weakened; the
+`lostRecordRecovery` / A03 flakes remain UNRESOLVED
+per the tracker above.
+
 ## What is NOT claimed
 
 No zero-loss claim is made, anywhere. Accounting is not payment
