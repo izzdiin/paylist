@@ -407,6 +407,16 @@ class CaptureOverflowTest {
     /** When non-null, the executor thread blocks here (mode read) until released. */
     private var modeReaderLatch: CountDownLatch? = null
 
+    /**
+     * When true, the mode read waits on [modeReaderLatch] with
+     * NO timeout — an explicit barrier only the test releases
+     * (countDown) or an interrupt breaks (close / simulated
+     * death). The latency measurements set this: their blocked
+     * worker must never free a queue slot on a harness timeout
+     * (audit 6101863656; see the latency section below).
+     */
+    private val modeReadBarrier = AtomicBoolean(false)
+
     private val routes = listOf(
         Route(
             id = ROUTE_ID,
@@ -436,6 +446,7 @@ class CaptureOverflowTest {
 
     @After
     fun tearDown() {
+        modeReadBarrier.set(false)
         runCatching { coordinator.close() }
     }
 
@@ -464,6 +475,18 @@ class CaptureOverflowTest {
                         } catch (_: InterruptedException) {
                             // Swallowed on purpose (stubborn task).
                         }
+                    }
+                } else if (modeReadBarrier.get()) {
+                    // Explicit barrier (audit 6101863656): NO
+                    // timeout — the worker stays held until the
+                    // test counts the latch down, or an interrupt
+                    // (close / simulated death) breaks the wait,
+                    // with the same completion semantics as the
+                    // timed path below.
+                    try {
+                        latch.await()
+                    } catch (_: InterruptedException) {
+                        Thread.currentThread().interrupt()
                     }
                 } else {
                     try {
@@ -3710,6 +3733,22 @@ class CaptureOverflowTest {
     // sync, 500 ms per burst) with the slack stated per
     // assertion — this is measurement evidence on a 2 GB
     // shared-CPU box, not a tight timing gate.
+    //
+    // Audit 6101863656 sharpened three things, all applied
+    // below: (1) the rails are MEASUREMENT rails — they catch
+    // gross violations of the budget arithmetic with stated
+    // slack; they are NOT enforcement of the 500 ms burst
+    // budget. (Enforcement is the construction itself: the
+    // 250 ms per-sync bound and the shared per-burst budget
+    // in the offer path, exercised exactly by the
+    // journalBudget_* tests.) (2) End-of-test cleanup is
+    // fail-visible — a cleanup or settle failure fails the
+    // test (suppressed under the body's own failure when both
+    // fail), never swallowed. (3) The blocked worker is held
+    // by an explicit barrier (modeReadBarrier), never by the
+    // mode read's 10 s timeout, so every measured call's
+    // drop/admit outcome is deterministic and the dropped
+    // identities are asserted exactly.
 
     /**
      * Times [count] sequential dropping captures on THIS
@@ -3752,31 +3791,114 @@ class CaptureOverflowTest {
     }
 
     /**
-     * End-of-test hygiene for the latency measurements (the
+     * Runs one latency scenario body, then ALWAYS settles —
+     * with failures VISIBLE (audit 6101863656): the body's own
+     * failure stays primary, a cleanup/settle failure is
+     * attached to it as suppressed, and a settle failure after
+     * a passing body fails the test outright. (The previous
+     * shape wrapped close, the journal catch-up and the idle
+     * assertion in runCatching inside the settle, so a failed
+     * cleanup passed silently and could contaminate the next
+     * test.)
+     */
+    private suspend fun runLatencyScenario(
+        health: FakeCaptureHealthStore,
+        latch: CountDownLatch,
+        body: suspend () -> Unit,
+    ) {
+        var failure: Throwable? = null
+        try {
+            body()
+        } catch (t: Throwable) {
+            failure = t
+        }
+        latch.countDown()
+        try {
+            healAndSettleLatency(health)
+        } catch (t: Throwable) {
+            val primary = failure
+            if (primary == null) failure = t else primary.addSuppressed(t)
+        }
+        failure?.let { throw it }
+    }
+
+    /**
+     * End-of-test settle for the latency measurements (the
      * same discipline as the burst tests): heal the store,
      * close, let the journal catch up exactly, and wait for
      * the shared async-log backlog to reach TRUE idle — so no
      * slow drain or pending line leaks into a neighbour test.
+     * NOTHING here is wrapped in runCatching (audit
+     * 6101863656): every step's failure propagates to
+     * [runLatencyScenario]. The terminal state is then
+     * ASSERTED, not merely awaited: the journal closes exactly
+     * (offered − dropped == applied_count, with the actual
+     * numbers in the failure message), no overflow record was
+     * lost on its way to a row, and a successor start against
+     * the same store claims no UNKNOWN_LOSS.
      */
     private suspend fun healAndSettleLatency(health: FakeCaptureHealthStore) {
         health.journalWriteDelayMs = 0
         health.failJournalWrites = false
         health.failWrites = false
-        runCatching { coordinator.close() }
-        runCatching {
-            awaitCondition("journal caught up before the test ends", 15_000L) {
-                val j = JSONObject(health.journal ?: "{}")
-                val d = JSONObject(health.doc ?: "{}")
-                j.optLong("offered", 0L) - j.optLong("dropped", 0L) ==
-                    d.optLong("applied_count", 0L)
-            }
+        coordinator.close()
+        awaitCondition("journal caught up before the test ends", 15_000L) {
+            val j = JSONObject(health.journal ?: "{}")
+            val d = JSONObject(health.doc ?: "{}")
+            j.optLong("offered", 0L) - j.optLong("dropped", 0L) ==
+                d.optLong("applied_count", 0L)
         }
-        runCatching {
-            assertTrue(
-                "async-log backlog fully delivered before the test ends",
-                CaptureAsyncLog.awaitIdleForTest(15_000),
+        val j = JSONObject(health.journal ?: "{}")
+        val d = JSONObject(health.doc ?: "{}")
+        assertEquals(
+            "terminal journal state closes exactly " +
+                "(offered=${j.optLong("offered", 0L)}, " +
+                "journalDropped=${j.optLong("dropped", 0L)}, " +
+                "applied=${d.optLong("applied_count", 0L)})",
+            j.optLong("offered", 0L) - j.optLong("dropped", 0L),
+            d.optLong("applied_count", 0L),
+        )
+        assertEquals(
+            "no overflow record was lost on its way to a row",
+            0L,
+            coordinator.counters().overflowRecordDropped,
+        )
+        assertTrue(
+            "async-log backlog fully delivered before the test ends",
+            CaptureAsyncLog.awaitIdleForTest(15_000),
+        )
+        val successor = newCoordinator(healthStore = health)
+        try {
+            successor.flushHealthIncidents(5_000)
+            assertEquals(
+                "a successor start after a clean settle claims " +
+                    "no unknown loss",
+                null,
+                health.incident(CaptureIncidentCategory.UNKNOWN_LOSS),
             )
+        } finally {
+            successor.close()
         }
+    }
+
+    /**
+     * Waits for the overflow writer to land exactly the rows
+     * for [indices] (postTime = POST_TIME + index × 1 s), then
+     * asserts the dropped identity set EXACTLY — every
+     * eviction in the latency scenarios is one of these
+     * indices, and nothing else may have dropped. Called while
+     * the executor is still barrier-held, so the set cannot
+     * grow underneath the assertion.
+     */
+    private suspend fun assertExactOverflowRows(indices: IntRange) {
+        awaitCondition("overflow rows for the exact dropped set landed", 15_000L) {
+            overflowRows().size == indices.count()
+        }
+        assertEquals(
+            "dropped identities are exactly the expected evictions",
+            indices.map { POST_TIME + it * 1_000L }.toSet(),
+            overflowRows().map { it.postTimeMs }.toSet(),
+        )
     }
 
     @Test
@@ -3787,15 +3909,17 @@ class CaptureOverflowTest {
         // under the 250 ms per-sync bound. Rail: per-call
         // max < 500 ms (bound + 250 ms slack), total < 1.5 s.
         val health = FakeCaptureHealthStore()
+        modeReadBarrier.set(true)
         coordinator = newCoordinator(healthStore = health)
         val latch = blockExecutorWith(POST_TIME)
-        try {
+        runLatencyScenario(health, latch) {
             for (i in 1..3) {
                 coordinator.capture(snapshot(postTime = POST_TIME + i * 1_000L))
             }
             val samples = measureDroppingCaptures(10, 4)
             reportLatency("healthy", samples)
             assertEquals(10, coordinator.counters().droppedOverflow)
+            assertExactOverflowRows(1..10)
             assertTrue(
                 "healthy-store per-call latency stays under the " +
                     "250 ms per-sync bound + 250 ms slack " +
@@ -3806,9 +3930,6 @@ class CaptureOverflowTest {
                 "healthy-store burst total (was ${samples.sum()}ms)",
                 samples.sum() < 1_500L,
             )
-        } finally {
-            latch.countDown()
-            healAndSettleLatency(health)
         }
     }
 
@@ -3823,15 +3944,17 @@ class CaptureOverflowTest {
         // test (journalBudget_burstOfDrops) used.
         val health = FakeCaptureHealthStore()
         health.journalWriteDelayMs = 3_000
+        modeReadBarrier.set(true)
         coordinator = newCoordinator(healthStore = health)
         val latch = blockExecutorWith(POST_TIME)
-        try {
+        runLatencyScenario(health, latch) {
             for (i in 1..3) {
                 coordinator.capture(snapshot(postTime = POST_TIME + i * 1_000L))
             }
             val samples = measureDroppingCaptures(10, 4)
             reportLatency("slow-3s-single-burst", samples)
             assertEquals(10, coordinator.counters().droppedOverflow)
+            assertExactOverflowRows(1..10)
             assertTrue(
                 "slow-store per-call max within one sync bound + " +
                     "750 ms slack (was ${samples.maxOrNull()}ms)",
@@ -3842,9 +3965,6 @@ class CaptureOverflowTest {
                     "+ 1 000 ms slack (was ${samples.sum()}ms)",
                 samples.sum() < 1_500L,
             )
-        } finally {
-            latch.countDown()
-            healAndSettleLatency(health)
         }
     }
 
@@ -3859,15 +3979,17 @@ class CaptureOverflowTest {
         // once the store heals, at close below.)
         val health = FakeCaptureHealthStore()
         health.failJournalWrites = true
+        modeReadBarrier.set(true)
         coordinator = newCoordinator(healthStore = health)
         val latch = blockExecutorWith(POST_TIME)
-        try {
+        runLatencyScenario(health, latch) {
             for (i in 1..3) {
                 coordinator.capture(snapshot(postTime = POST_TIME + i * 1_000L))
             }
             val samples = measureDroppingCaptures(10, 4)
             reportLatency("failing-journal", samples)
             assertEquals(10, coordinator.counters().droppedOverflow)
+            assertExactOverflowRows(1..10)
             assertTrue(
                 "journal failures were counted, not silent",
                 coordinator.counters().healthStoreFailures > 0,
@@ -3881,9 +4003,6 @@ class CaptureOverflowTest {
                 "failing-store burst total (was ${samples.sum()}ms)",
                 samples.sum() < 1_500L,
             )
-        } finally {
-            latch.countDown()
-            healAndSettleLatency(health)
         }
     }
 
@@ -3903,23 +4022,24 @@ class CaptureOverflowTest {
             // quiet gap pays at most one per-sync bound — not a
             // remainder carried over from the bursts.
             //
-            // Drop-count honesty: this test runs longer than
-            // the fake mode read's own 10 s latch timeout, so
-            // partway through, the blocked worker's mode read
-            // times out, it takes ONE queued task, and one
-            // queue slot briefly frees — a small number of
-            // measured captures (one per 10 s of wall time)
-            // are then ADMITTED instead of dropping. An
-            // admitted call offers no incident and waits
-            // nothing, so it can only lower the samples; the
-            // per-burst totals remain upper-bound evidence.
-            // The exact drop count is printed, and the rail
-            // below is a floor, not an equality.
+            // Drop-count determinism (audit 6101863656): the
+            // executor is held by the explicit mode-read
+            // BARRIER (modeReadBarrier — no timeout), so the
+            // worker cannot free a queue slot mid-test the way
+            // the mode read's own 10 s latch timeout once did
+            // (that timeout admitted 1 of the 121 measured
+            // calls in the first measured run). Every measured
+            // call therefore evicts exactly one queued
+            // snapshot: the 120 burst calls and the one
+            // isolated call drop indices 1..121 exactly,
+            // asserted below by count AND by identity — no
+            // floor, no harness-timeout dependence.
             val health = FakeCaptureHealthStore()
             health.journalWriteDelayMs = 3_000
+            modeReadBarrier.set(true)
             coordinator = newCoordinator(healthStore = health)
             val latch = blockExecutorWith(POST_TIME)
-            try {
+            runLatencyScenario(health, latch) {
                 for (i in 1..3) {
                     coordinator.capture(
                         snapshot(postTime = POST_TIME + i * 1_000L),
@@ -3944,13 +4064,14 @@ class CaptureOverflowTest {
                         "droppedOverflow=${coordinator.counters().droppedOverflow} " +
                         "of ${bursts * 10 + 1} measured calls",
                 )
-                assertTrue(
-                    "nearly every measured call dropped (the rest " +
-                        "were admitted through the harness-timeout " +
-                        "slot described above; was " +
-                        "${coordinator.counters().droppedOverflow})",
-                    coordinator.counters().droppedOverflow >= bursts * 10,
+                assertEquals(
+                    "every measured call dropped exactly one " +
+                        "queued snapshot (barrier-held worker; " +
+                        "was ${coordinator.counters().droppedOverflow})",
+                    121,
+                    coordinator.counters().droppedOverflow,
                 )
+                assertExactOverflowRows(1..121)
                 for (b in 0 until bursts) {
                     assertTrue(
                         "burst ${b + 1} total within one budget " +
@@ -3977,9 +4098,6 @@ class CaptureOverflowTest {
                         "(was ${isolated[0]}ms)",
                     isolated[0] < 1_000L,
                 )
-            } finally {
-                latch.countDown()
-                healAndSettleLatency(health)
             }
         }
 
