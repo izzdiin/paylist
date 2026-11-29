@@ -3749,6 +3749,20 @@ class CaptureOverflowTest {
     // mode read's 10 s timeout, so every measured call's
     // drop/admit outcome is deterministic and the dropped
     // identities are asserted exactly.
+    //
+    // Review 6102587353 follow-up (minor, test-only): the
+    // settle's terminal journal equality used to read absent
+    // documents as zero, so 0 = 0 could pass with nothing
+    // persisted. The settle now (1) asserts both durable
+    // documents are PRESENT before reading any number,
+    // (2) asserts the journal's offered total EXACTLY (the
+    // scenario's measured dropping calls — made exact by
+    // draining the queue before close, so close() strands
+    // nothing and adds no records of its own), and
+    // (3) proves the successor's flush from durable evidence
+    // (the reconciliation stamp it lands in the document),
+    // since flushHealthIncidents returns Unit and is silent
+    // on timeout. The measurement rails are unchanged.
 
     /**
      * Times [count] sequential dropping captures on THIS
@@ -3800,10 +3814,25 @@ class CaptureOverflowTest {
      * assertion in runCatching inside the settle, so a failed
      * cleanup passed silently and could contaminate the next
      * test.)
+     *
+     * The settle is DETERMINISTIC about the terminal journal
+     * totals (follow-up to review 6102587353): once the latch
+     * releases the worker, the test first waits for the worker
+     * to process everything still queued (the blocker plus the
+     * snapshots no measured call evicted — four legacy
+     * enqueues in every latency scenario). Only then does it
+     * close. close() therefore strands no queued capture, so
+     * the ONLY incident records ever offered are the measured
+     * calls' evictions — exactly [expectedOffered] of them —
+     * and the terminal totals can be asserted EXACTLY instead
+     * of being read off a race between the draining worker
+     * and close()'s stranded-task accounting (which used to
+     * add 2–3 close-time records, varying run to run).
      */
     private suspend fun runLatencyScenario(
         health: FakeCaptureHealthStore,
         latch: CountDownLatch,
+        expectedOffered: Long,
         body: suspend () -> Unit,
     ) {
         var failure: Throwable? = null
@@ -3814,7 +3843,11 @@ class CaptureOverflowTest {
         }
         latch.countDown()
         try {
-            healAndSettleLatency(health)
+            awaitCondition(
+                "released worker drained the queue before close",
+                15_000L,
+            ) { legacyQueue.size == 4 }
+            healAndSettleLatency(health, expectedOffered)
         } catch (t: Throwable) {
             val primary = failure
             if (primary == null) failure = t else primary.addSuppressed(t)
@@ -3830,32 +3863,89 @@ class CaptureOverflowTest {
      * slow drain or pending line leaks into a neighbour test.
      * NOTHING here is wrapped in runCatching (audit
      * 6101863656): every step's failure propagates to
-     * [runLatencyScenario]. The terminal state is then
-     * ASSERTED, not merely awaited: the journal closes exactly
-     * (offered − dropped == applied_count, with the actual
-     * numbers in the failure message), no overflow record was
-     * lost on its way to a row, and a successor start against
-     * the same store claims no UNKNOWN_LOSS.
+     * [runLatencyScenario].
+     *
+     * The terminal state is ASSERTED as persistence evidence,
+     * never merely awaited (follow-up to review 6102587353,
+     * which flagged that the previous equality read ABSENT
+     * documents as zero — `JSONObject(health.journal ?: "{}")`
+     * — so 0 = 0 could pass with nothing persisted at all):
+     *
+     * 1. PRESENCE: both durable documents must EXIST. Every
+     *    latency scenario offers records, so an absent journal
+     *    or health document is a failure in its own right,
+     *    asserted before any number is read. No latency
+     *    scenario has a legitimate absent-document outcome,
+     *    so absence is never defaulted to zero here.
+     * 2. EXACT TOTALS: the journal's offered must equal
+     *    [expectedOffered] — the scenario's measured dropping
+     *    calls, each offering exactly one record, with the
+     *    queue drained before close so nothing else can have
+     *    offered — its dropped must be exactly 0, and the
+     *    document's applied_count must equal offered exactly.
+     * 3. SUCCESSOR FLUSH, PROVEN: flushHealthIncidents returns
+     *    Unit and is silent on timeout, so its return is not
+     *    evidence. The successor's startup reconciliation is
+     *    its writer's first action and stamps `reconciled_by`
+     *    into the document when it lands; the settle polls
+     *    for that durable stamp, then asserts it (plus
+     *    `applied_by`) is present, that the flush claimed no
+     *    UNKNOWN_LOSS, and that applied_count did not move.
      */
-    private suspend fun healAndSettleLatency(health: FakeCaptureHealthStore) {
+    private suspend fun healAndSettleLatency(
+        health: FakeCaptureHealthStore,
+        expectedOffered: Long,
+    ) {
         health.journalWriteDelayMs = 0
         health.failJournalWrites = false
         health.failWrites = false
         coordinator.close()
+        awaitCondition(
+            "journal and health documents present at the " +
+                "terminal settle",
+            15_000L,
+        ) { health.journal != null && health.doc != null }
+        assertTrue(
+            "journal document present at the terminal settle " +
+                "(absence must never default to zero)",
+            health.journal != null,
+        )
+        assertTrue(
+            "health document present at the terminal settle " +
+                "(absence must never default to zero)",
+            health.doc != null,
+        )
         awaitCondition("journal caught up before the test ends", 15_000L) {
             val j = JSONObject(health.journal ?: "{}")
             val d = JSONObject(health.doc ?: "{}")
-            j.optLong("offered", 0L) - j.optLong("dropped", 0L) ==
+            j.optLong("offered", 0L) == expectedOffered &&
+                j.optLong("offered", 0L) - j.optLong("dropped", 0L) ==
                 d.optLong("applied_count", 0L)
         }
-        val j = JSONObject(health.journal ?: "{}")
-        val d = JSONObject(health.doc ?: "{}")
+        val j = JSONObject(health.journal!!)
+        val d = JSONObject(health.doc!!)
+        assertEquals(
+            "journal offered is exactly the scenario's " +
+                "measured dropping calls",
+            expectedOffered,
+            j.optLong("offered", 0L),
+        )
+        assertEquals(
+            "no offered record was dropped in process",
+            0L,
+            j.optLong("dropped", 0L),
+        )
         assertEquals(
             "terminal journal state closes exactly " +
                 "(offered=${j.optLong("offered", 0L)}, " +
                 "journalDropped=${j.optLong("dropped", 0L)}, " +
                 "applied=${d.optLong("applied_count", 0L)})",
             j.optLong("offered", 0L) - j.optLong("dropped", 0L),
+            d.optLong("applied_count", 0L),
+        )
+        assertEquals(
+            "every offered record was durably applied",
+            expectedOffered,
             d.optLong("applied_count", 0L),
         )
         assertEquals(
@@ -3870,6 +3960,30 @@ class CaptureOverflowTest {
         val successor = newCoordinator(healthStore = health)
         try {
             successor.flushHealthIncidents(5_000)
+            awaitCondition(
+                "successor reconciliation flush landed " +
+                    "(reconciled_by stamped into the document)",
+                15_000L,
+            ) {
+                JSONObject(health.doc ?: "{}").has("reconciled_by")
+            }
+            val settled = JSONObject(health.doc!!)
+            assertTrue(
+                "successor flush proof: reconciliation stamp " +
+                    "present in the document",
+                settled.has("reconciled_by"),
+            )
+            assertTrue(
+                "successor flush proof: per-instance applied " +
+                    "attribution present in the document",
+                settled.has("applied_by"),
+            )
+            assertEquals(
+                "the successor flush applied nothing new and " +
+                    "lost nothing",
+                expectedOffered,
+                settled.optLong("applied_count", 0L),
+            )
             assertEquals(
                 "a successor start after a clean settle claims " +
                     "no unknown loss",
@@ -3912,7 +4026,7 @@ class CaptureOverflowTest {
         modeReadBarrier.set(true)
         coordinator = newCoordinator(healthStore = health)
         val latch = blockExecutorWith(POST_TIME)
-        runLatencyScenario(health, latch) {
+        runLatencyScenario(health, latch, 10L) {
             for (i in 1..3) {
                 coordinator.capture(snapshot(postTime = POST_TIME + i * 1_000L))
             }
@@ -3947,7 +4061,7 @@ class CaptureOverflowTest {
         modeReadBarrier.set(true)
         coordinator = newCoordinator(healthStore = health)
         val latch = blockExecutorWith(POST_TIME)
-        runLatencyScenario(health, latch) {
+        runLatencyScenario(health, latch, 10L) {
             for (i in 1..3) {
                 coordinator.capture(snapshot(postTime = POST_TIME + i * 1_000L))
             }
@@ -3982,7 +4096,7 @@ class CaptureOverflowTest {
         modeReadBarrier.set(true)
         coordinator = newCoordinator(healthStore = health)
         val latch = blockExecutorWith(POST_TIME)
-        runLatencyScenario(health, latch) {
+        runLatencyScenario(health, latch, 10L) {
             for (i in 1..3) {
                 coordinator.capture(snapshot(postTime = POST_TIME + i * 1_000L))
             }
@@ -4039,7 +4153,7 @@ class CaptureOverflowTest {
             modeReadBarrier.set(true)
             coordinator = newCoordinator(healthStore = health)
             val latch = blockExecutorWith(POST_TIME)
-            runLatencyScenario(health, latch) {
+            runLatencyScenario(health, latch, 121L) {
                 for (i in 1..3) {
                     coordinator.capture(
                         snapshot(postTime = POST_TIME + i * 1_000L),
