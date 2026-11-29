@@ -226,12 +226,26 @@ class OsListenerPostedObservedTest {
     private suspend fun deliveryCount(): Int =
         app.db.deliveryDao().countByState().sumOf { it.count }
 
-    /** Asserts the counts stay at [events] for a full settle window. */
-    private fun assertCountsStable(events: Int) {
+    /** Diagnostic dump of every durable event (dedupe keys embed
+     * pkg|postTime|amount, so an unexpected row explains itself). */
+    private fun eventTable(): String = runBlocking {
+        app.db.eventDao().listPaymentEvents(null, null)
+            .joinToString(separator = "\n") { "event dedupe=${it.dedupeKey}" }
+            .ifEmpty { "(no events)" }
+    }
+
+    /** Asserts the counts stay at [events] for a full settle window;
+     * on mismatch the failure carries the full event table. */
+    private fun assertCountsStable(events: Int, phase: String) {
         val deadline = System.currentTimeMillis() + SETTLE_WINDOW_MS
         while (System.currentTimeMillis() < deadline) {
             val count = runBlocking { app.db.eventDao().count() }
-            assertEquals("no new event may appear during settle", events, count)
+            if (count != events) {
+                fail(
+                    "new event appeared during settle ($phase): expected $events but was $count\n" +
+                        eventTable(),
+                )
+            }
             Thread.sleep(POLL_MS)
         }
     }
@@ -269,13 +283,21 @@ class OsListenerPostedObservedTest {
         assertEquals(0, app.store.queueSnapshot().size)
 
         // --- A re-post (update) of the same id is absorbed. ---
+        val originalPostTime = posted.first { it.id == POSTS[0].first }.postTime
         postPayment(POSTS[0].first, POSTS[0].second)
-        assertCountsStable(POSTS.size)
+        Thread.sleep(1_000)
+        val repostPostTime = nm.activeNotifications
+            .firstOrNull { it.id == POSTS[0].first }?.postTime
+        android.util.Log.i(
+            "A07-OS",
+            "repost id=${POSTS[0].first}: postTime before=$originalPostTime after=$repostPostTime",
+        )
+        assertCountsStable(POSTS.size, "repost")
         assertEquals(POSTS.size, deliveryCount())
 
         // --- A rescan re-delivers everything; dedupe absorbs it. ---
         app.sendBroadcast(Intent(PaylistListenerService.ACTION_RESCAN))
-        assertCountsStable(POSTS.size)
+        assertCountsStable(POSTS.size, "rescan")
         assertEquals(POSTS.size, deliveryCount())
 
         val summary = buildString {
