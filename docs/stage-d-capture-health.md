@@ -835,6 +835,86 @@ async logger itself, in three parts. What changed:
   audit explicitly does not require narrative logs to be
   durable.
 
+## Audit 7250232206 (29 Nov): async-log test reliability — true idle, stop handshake, sink contract
+
+The follow-up audit of head `4293a83` VERIFIED all three
+7247869993 residuals (attribution, admission/delivery
+separation, guarded worker start — for distinct sink owners
+and tested paths) and independently verified the CI artifact
+contents. Its one new P2 was about TEST reliability, not
+production semantics: `pendingTotal == 0` proves only that a
+batch was dequeued, not that delivery completed; and the
+test reset interrupted the worker and dropped its reference
+without joining, so a sink that swallows interrupts left the
+old worker alive and undetected. What changed — test seams
+and minimal in-flight bookkeeping only; the bounded/
+coalesced semantics, the metric definitions, and every
+production path are unchanged:
+
+- **In-flight batches are tracked; idle means idle.** The
+  worker increments an in-flight counter when it swaps a
+  batch out of the backlog and decrements it when the
+  batch's last entry has been delivered or has failed.
+  `awaitIdleForTest(timeoutMs)` waits for backlog empty AND
+  no batch in flight — delivery actually complete — and
+  returns false on timeout instead of letting the caller
+  proceed on a dequeue-only signal (the timeout is reported,
+  never swallowed). The async-log tests' start/end hygiene
+  waits now use it. Proven by
+  `asyncLog_awaitIdle_waitsForInFlightDelivery_notJustDequeue`
+  (worker parked mid-write: pending == 0, one batch in
+  flight, the idle wait refuses to return; after the sink
+  is released it returns and the write has completed).
+- **Stop is a handshake, not an interrupt-and-forget.**
+  `stopWorkerForTest(timeoutMs)` sets a stop request under
+  the lock, signals the worker, then JOINS it outside the
+  lock. It returns true only once the thread is confirmed
+  dead; only then are the worker reference cleared and the
+  pending backlog discarded (reset semantics — no stale
+  writer, and no stranded line a later worker could deliver
+  into a later test's sink). On timeout it returns false and
+  leaves the worker reference AND the stop request in place:
+  the caller fails explicitly, and the worker still exits at
+  its next loop boundary once its sink returns, after which
+  a repeated call can confirm the stop. A stale stop request
+  dies with its worker — starting a fresh worker clears it.
+  `resetWorkerForTest` is gone. Proven by
+  `asyncLog_stopHandshake_sinkSwallowsInterrupt_noFalseCleanReset`
+  (interrupt swallowed by a stuck sink: the stop reports
+  false and the worker stays tracked-alive; after release a
+  second stop confirms termination and no lag-log thread
+  remains) and
+  `asyncLog_stopHandshake_confirmedStop_noStaleWritesIntoNextSink`
+  (after a confirmed stop the old sink receives nothing
+  further and exactly one fresh worker serves the next
+  sink). The thread-start-failure test now stops through
+  the handshake instead of polling thread enumeration.
+- **The sink contract is documented and locked.**
+  Production constructs exactly one coordinator per process
+  (PaylistApplication's lazy singleton) with a fresh
+  `CaptureLogSink` instance of its own, and the coordinator
+  offers with that instance as the attribution owner. The
+  supported contract is one sink instance per coordinator;
+  sharing one sink object between two coordinators is NOT a
+  supported configuration (by reference-identity ownership
+  they would be a single owner, and delivery failures would
+  report through the first entry's callback). No production
+  path shares a sink. Locked by
+  `asyncLog_twoCoordinatorsOwnSinks_deliveryFailuresAttributedPerCoordinator`
+  (two coordinators, each with its own throwing logger,
+  emitting identical lag-line texts over slow journals: BOTH
+  coordinators' `logDeliveryFailures` counters move — under
+  text-only coalescing the second would have stayed zero).
+- **Unchanged by this round:** the verified async-log
+  mechanisms themselves (bounded backlog, (owner, text)
+  coalescing, admission/delivery metrics, guarded start),
+  everything earlier audits accepted, and the A06 residual
+  tradeoff (still PENDING owner review, not approved by
+  anyone, construction unchanged). The audit noted the
+  A03/A05 residual tracker as "not closed by this patch";
+  it stated no new acceptance criteria for them, and this
+  round does not touch them.
+
 ## What is NOT claimed
 
 No zero-loss claim is made, anywhere. Accounting is not payment
