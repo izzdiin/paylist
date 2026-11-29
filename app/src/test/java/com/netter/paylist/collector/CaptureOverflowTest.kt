@@ -3691,6 +3691,298 @@ class CaptureOverflowTest {
         }
     }
 
+    // --- Listener latency measurement (review 6101454156) ---
+    //
+    // The review recorded the owner's A06 tradeoff acceptance
+    // (comment 7250867229) as covering the diagnostic-record
+    // residual only, and demanded MEASUREMENT, not inference:
+    // "measure actual listener latency under slow/failing
+    // storage and repeated burst episodes". The four tests
+    // below time capture() calls that drop — the caller path
+    // that offers an incident record and waits (bounded) on
+    // the journal sync, i.e. exactly what a
+    // NotificationListenerService callback thread feels.
+    // Every test prints one LATENCY-MEASURE line per scenario
+    // (n / max / mean / total / per-call) into the test output;
+    // those printed numbers are the evidence and are quoted in
+    // the PR comment and the docs. Assertions are deliberately
+    // loose rails around the construction bounds (250 ms per
+    // sync, 500 ms per burst) with the slack stated per
+    // assertion — this is measurement evidence on a 2 GB
+    // shared-CPU box, not a tight timing gate.
+
+    /**
+     * Times [count] sequential dropping captures on THIS
+     * (calling) thread and returns each call's duration in
+     * whole milliseconds (monotonic). The caller must already
+     * have blocked the executor and filled the queue, so every
+     * measured capture evicts one queued snapshot and offers
+     * exactly one incident record. [firstIndex] keeps the
+     * postTimes unique and increasing within the test.
+     */
+    private fun measureDroppingCaptures(
+        count: Int,
+        firstIndex: Int,
+    ): LongArray {
+        val samples = LongArray(count)
+        for (i in 0 until count) {
+            val t0 = System.nanoTime()
+            coordinator.capture(
+                snapshot(postTime = POST_TIME + (firstIndex + i) * 1_000L),
+            )
+            samples[i] = (System.nanoTime() - t0) / 1_000_000
+        }
+        return samples
+    }
+
+    /** Prints one LATENCY-MEASURE line (lands in the test XML's system-out). */
+    private fun reportLatency(label: String, samples: LongArray) {
+        val total = samples.sum()
+        val mean = if (samples.isEmpty()) {
+            0.0
+        } else {
+            total.toDouble() / samples.size
+        }
+        println(
+            "LATENCY-MEASURE $label n=${samples.size} " +
+                "maxMs=${samples.maxOrNull() ?: 0L} " +
+                "meanMs=${String.format(java.util.Locale.US, "%.1f", mean)} " +
+                "totalMs=$total perCallMs=${samples.joinToString(",")}",
+        )
+    }
+
+    /**
+     * End-of-test hygiene for the latency measurements (the
+     * same discipline as the burst tests): heal the store,
+     * close, let the journal catch up exactly, and wait for
+     * the shared async-log backlog to reach TRUE idle — so no
+     * slow drain or pending line leaks into a neighbour test.
+     */
+    private suspend fun healAndSettleLatency(health: FakeCaptureHealthStore) {
+        health.journalWriteDelayMs = 0
+        health.failJournalWrites = false
+        health.failWrites = false
+        runCatching { coordinator.close() }
+        runCatching {
+            awaitCondition("journal caught up before the test ends", 15_000L) {
+                val j = JSONObject(health.journal ?: "{}")
+                val d = JSONObject(health.doc ?: "{}")
+                j.optLong("offered", 0L) - j.optLong("dropped", 0L) ==
+                    d.optLong("applied_count", 0L)
+            }
+        }
+        runCatching {
+            assertTrue(
+                "async-log backlog fully delivered before the test ends",
+                CaptureAsyncLog.awaitIdleForTest(15_000),
+            )
+        }
+    }
+
+    @Test
+    fun listenerLatency_healthyStore_measuredPerCall() = runBlocking {
+        // Scenario (a): healthy store. Every journal sync
+        // settles inside its wait, so the caller's per-call
+        // latency is the pipeline's own cost — expected far
+        // under the 250 ms per-sync bound. Rail: per-call
+        // max < 500 ms (bound + 250 ms slack), total < 1.5 s.
+        val health = FakeCaptureHealthStore()
+        coordinator = newCoordinator(healthStore = health)
+        val latch = blockExecutorWith(POST_TIME)
+        try {
+            for (i in 1..3) {
+                coordinator.capture(snapshot(postTime = POST_TIME + i * 1_000L))
+            }
+            val samples = measureDroppingCaptures(10, 4)
+            reportLatency("healthy", samples)
+            assertEquals(10, coordinator.counters().droppedOverflow)
+            assertTrue(
+                "healthy-store per-call latency stays under the " +
+                    "250 ms per-sync bound + 250 ms slack " +
+                    "(max was ${samples.maxOrNull()}ms)",
+                (samples.maxOrNull() ?: 0L) < 500L,
+            )
+            assertTrue(
+                "healthy-store burst total (was ${samples.sum()}ms)",
+                samples.sum() < 1_500L,
+            )
+        } finally {
+            latch.countDown()
+            healAndSettleLatency(health)
+        }
+    }
+
+    @Test
+    fun listenerLatency_slowStore_singleBurst_measuredPerCall() = runBlocking {
+        // Scenario (b): journal store takes 3 s per write.
+        // One burst of ten dropping captures on one thread.
+        // Construction bounds: ≤250 ms per sync wait, ≤500 ms
+        // of waiting per burst. Rails (slack stated): per-call
+        // max < 250 + 750 = 1 000 ms; burst total < 500 +
+        // 1 000 = 1 500 ms — the same total the earlier budget
+        // test (journalBudget_burstOfDrops) used.
+        val health = FakeCaptureHealthStore()
+        health.journalWriteDelayMs = 3_000
+        coordinator = newCoordinator(healthStore = health)
+        val latch = blockExecutorWith(POST_TIME)
+        try {
+            for (i in 1..3) {
+                coordinator.capture(snapshot(postTime = POST_TIME + i * 1_000L))
+            }
+            val samples = measureDroppingCaptures(10, 4)
+            reportLatency("slow-3s-single-burst", samples)
+            assertEquals(10, coordinator.counters().droppedOverflow)
+            assertTrue(
+                "slow-store per-call max within one sync bound + " +
+                    "750 ms slack (was ${samples.maxOrNull()}ms)",
+                (samples.maxOrNull() ?: 0L) < 1_000L,
+            )
+            assertTrue(
+                "slow-store burst total within one budget window " +
+                    "+ 1 000 ms slack (was ${samples.sum()}ms)",
+                samples.sum() < 1_500L,
+            )
+        } finally {
+            latch.countDown()
+            healAndSettleLatency(health)
+        }
+    }
+
+    @Test
+    fun listenerLatency_failingJournalStore_measuredPerCall() = runBlocking {
+        // Scenario (c): journal writes FAIL (throw) instead of
+        // lagging. The sync fails fast on the journal thread,
+        // so the caller's bounded wait ends with that failure
+        // rather than with the 250 ms timeout — the caller is
+        // not held by failing storage. (Nothing is journaled
+        // while the failure lasts; the offers are re-synced
+        // once the store heals, at close below.)
+        val health = FakeCaptureHealthStore()
+        health.failJournalWrites = true
+        coordinator = newCoordinator(healthStore = health)
+        val latch = blockExecutorWith(POST_TIME)
+        try {
+            for (i in 1..3) {
+                coordinator.capture(snapshot(postTime = POST_TIME + i * 1_000L))
+            }
+            val samples = measureDroppingCaptures(10, 4)
+            reportLatency("failing-journal", samples)
+            assertEquals(10, coordinator.counters().droppedOverflow)
+            assertTrue(
+                "journal failures were counted, not silent",
+                coordinator.counters().healthStoreFailures > 0,
+            )
+            assertTrue(
+                "failing-store per-call max within one sync bound " +
+                    "+ 750 ms slack (was ${samples.maxOrNull()}ms)",
+                (samples.maxOrNull() ?: 0L) < 1_000L,
+            )
+            assertTrue(
+                "failing-store burst total (was ${samples.sum()}ms)",
+                samples.sum() < 1_500L,
+            )
+        } finally {
+            latch.countDown()
+            healAndSettleLatency(health)
+        }
+    }
+
+    @Test
+    fun listenerLatency_slowStore_repeatedBursts_noAccumulation_measured() =
+        runBlocking {
+            // Scenarios (d) + (e): TWELVE burst episodes under
+            // the 3 s journal store. Each burst is ten dropping
+            // captures back-to-back (one listener-callback
+            // shape); bursts are separated by 700 ms of caller
+            // quiet — past the 500 ms quiet gap, so each burst
+            // opens a FRESH budget window. Under measurement:
+            // every burst pays at most one budget window, later
+            // bursts are not slower than earlier ones (no
+            // latency debt accumulates across episodes), and
+            // (e) one isolated dropping capture after the last
+            // quiet gap pays at most one per-sync bound — not a
+            // remainder carried over from the bursts.
+            //
+            // Drop-count honesty: this test runs longer than
+            // the fake mode read's own 10 s latch timeout, so
+            // partway through, the blocked worker's mode read
+            // times out, it takes ONE queued task, and one
+            // queue slot briefly frees — a small number of
+            // measured captures (one per 10 s of wall time)
+            // are then ADMITTED instead of dropping. An
+            // admitted call offers no incident and waits
+            // nothing, so it can only lower the samples; the
+            // per-burst totals remain upper-bound evidence.
+            // The exact drop count is printed, and the rail
+            // below is a floor, not an equality.
+            val health = FakeCaptureHealthStore()
+            health.journalWriteDelayMs = 3_000
+            coordinator = newCoordinator(healthStore = health)
+            val latch = blockExecutorWith(POST_TIME)
+            try {
+                for (i in 1..3) {
+                    coordinator.capture(
+                        snapshot(postTime = POST_TIME + i * 1_000L),
+                    )
+                }
+                val bursts = 12
+                val perBurstTotals = LongArray(bursts)
+                var nextIndex = 4
+                for (b in 0 until bursts) {
+                    val samples = measureDroppingCaptures(10, nextIndex)
+                    nextIndex += 10
+                    perBurstTotals[b] = samples.sum()
+                    reportLatency("slow-3s-burst-${b + 1}", samples)
+                    if (b < bursts - 1) Thread.sleep(700)
+                }
+                Thread.sleep(700)
+                val isolated = measureDroppingCaptures(1, nextIndex)
+                reportLatency("slow-3s-isolated-after-bursts", isolated)
+                println(
+                    "LATENCY-MEASURE slow-3s-burst-totals " +
+                        "perBurstTotalMs=${perBurstTotals.joinToString(",")} " +
+                        "droppedOverflow=${coordinator.counters().droppedOverflow} " +
+                        "of ${bursts * 10 + 1} measured calls",
+                )
+                assertTrue(
+                    "nearly every measured call dropped (the rest " +
+                        "were admitted through the harness-timeout " +
+                        "slot described above; was " +
+                        "${coordinator.counters().droppedOverflow})",
+                    coordinator.counters().droppedOverflow >= bursts * 10,
+                )
+                for (b in 0 until bursts) {
+                    assertTrue(
+                        "burst ${b + 1} total within one budget " +
+                            "window + 1 000 ms slack " +
+                            "(was ${perBurstTotals[b]}ms)",
+                        perBurstTotals[b] < 1_500L,
+                    )
+                }
+                val firstHalfMean =
+                    perBurstTotals.slice(0 until bursts / 2).average()
+                val secondHalfMean =
+                    perBurstTotals.slice(bursts / 2 until bursts).average()
+                assertTrue(
+                    "no accumulation across episodes: second-half " +
+                        "mean burst total (${secondHalfMean}ms) does " +
+                        "not exceed first-half mean " +
+                        "(${firstHalfMean}ms) by more than the " +
+                        "stated 250 ms slack",
+                    secondHalfMean <= firstHalfMean + 250.0,
+                )
+                assertTrue(
+                    "isolated call after the bursts pays one " +
+                        "per-sync bound + 750 ms slack " +
+                        "(was ${isolated[0]}ms)",
+                    isolated[0] < 1_000L,
+                )
+            } finally {
+                latch.countDown()
+                healAndSettleLatency(health)
+            }
+        }
+
     @Test
     fun reconcile_mixedJournal_legacyRemainderAndAttributed_claimedExactlyOnce() =
         runBlocking {
