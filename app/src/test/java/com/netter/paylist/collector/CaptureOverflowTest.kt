@@ -3920,17 +3920,13 @@ class CaptureOverflowTest {
             blockLatch.set(null)
             latch1.countDown()
         }
-        // The backlog drains as ONE coalesced line.
-        val drained = CountDownLatch(1)
-        Thread {
-            val deadline = System.currentTimeMillis() + 15_000L
-            while (System.currentTimeMillis() < deadline) {
-                if (CaptureAsyncLog.pendingTotalForTest() == 0) break
-                Thread.sleep(25)
-            }
-            drained.countDown()
-        }.start()
-        assertTrue(drained.await(20, TimeUnit.SECONDS))
+        // The backlog drains as ONE coalesced line. The wait
+        // is for TRUE idle (audit 7250232206): pending == 0
+        // alone proves only dequeue, not completed delivery.
+        assertTrue(
+            "backlog fully delivered (true idle), not just dequeued",
+            CaptureAsyncLog.awaitIdleForTest(15_000),
+        )
         val aLines = received.filter { it.startsWith("async-log-line-a") }
         assertEquals(
             "the stuck batch plus one coalesced drain line, nothing more",
@@ -3971,6 +3967,14 @@ class CaptureOverflowTest {
             blockLatch.set(null)
             latch2.countDown()
         }
+        // Hygiene (audit 7250232206): end truly idle — the
+        // phase-2 batch must be fully DELIVERED, not merely
+        // dequeued, before the next test counts the shared
+        // backlog exactly.
+        assertTrue(
+            "backlog fully delivered before the test ends",
+            CaptureAsyncLog.awaitIdleForTest(15_000),
+        )
     }
 
     @Test
@@ -4055,6 +4059,16 @@ class CaptureOverflowTest {
                             d.optLong("applied_count", 0L)
                     }
                 }
+                // Hygiene (audit 7250232206): the released
+                // sink drains the shared backlog — wait for
+                // TRUE idle (delivery complete), not just
+                // dequeue, before the next test counts it.
+                runCatching {
+                    assertTrue(
+                        "backlog fully delivered before the test ends",
+                        CaptureAsyncLog.awaitIdleForTest(15_000),
+                    )
+                }
             }
             Unit
         }
@@ -4137,9 +4151,10 @@ class CaptureOverflowTest {
             // owners stays in separate entries and reaches its
             // own sink, while repeats from the SAME owner
             // still coalesce into one entry.
-            awaitCondition("backlog drained before the test") {
-                CaptureAsyncLog.pendingTotalForTest() == 0
-            }
+            assertTrue(
+                "logger truly idle (delivery complete) before the test",
+                CaptureAsyncLog.awaitIdleForTest(15_000),
+            )
             val receivedA = java.util.Collections.synchronizedList(
                 mutableListOf<String>(),
             )
@@ -4207,10 +4222,12 @@ class CaptureOverflowTest {
             )
             // Hygiene: leave the shared backlog empty — the
             // bounded-backlog test counts pending lines
-            // exactly and must not inherit residue.
-            awaitCondition("backlog drained before the test ends") {
-                CaptureAsyncLog.pendingTotalForTest() == 0
-            }
+            // exactly and must not inherit residue. True idle
+            // (audit 7250232206), not dequeue-only.
+            assertTrue(
+                "backlog fully delivered before the test ends",
+                CaptureAsyncLog.awaitIdleForTest(15_000),
+            )
             Unit
         }
 
@@ -4225,9 +4242,10 @@ class CaptureOverflowTest {
             // (coalesced repeats included) through the entry's
             // delivery-failure callback, and keeps delivering
             // the rest of the batch.
-            awaitCondition("backlog drained before the test") {
-                CaptureAsyncLog.pendingTotalForTest() == 0
-            }
+            assertTrue(
+                "logger truly idle (delivery complete) before the test",
+                CaptureAsyncLog.awaitIdleForTest(15_000),
+            )
             val lostLines = AtomicLong(0)
             val failureCalls = AtomicInteger(0)
             val throwingOwner = Any()
@@ -4291,9 +4309,10 @@ class CaptureOverflowTest {
                 "the worker thread is still alive after the throw",
                 CaptureAsyncLog.workerAliveForTest(),
             )
-            awaitCondition("backlog drained before the test ends") {
-                CaptureAsyncLog.pendingTotalForTest() == 0
-            }
+            assertTrue(
+                "backlog fully delivered before the test ends",
+                CaptureAsyncLog.awaitIdleForTest(15_000),
+            )
             Unit
         }
 
@@ -4354,10 +4373,12 @@ class CaptureOverflowTest {
                 // must be fully delivered (here: failed and
                 // counted) before the test ends — the shared
                 // backlog is counted exactly by other tests.
+                // True idle (audit 7250232206), not dequeue.
                 runCatching {
-                    awaitCondition("backlog drained before the test ends") {
-                        CaptureAsyncLog.pendingTotalForTest() == 0
-                    }
+                    assertTrue(
+                        "backlog fully delivered before the test ends",
+                        CaptureAsyncLog.awaitIdleForTest(15_000),
+                    )
                 }
             }
             Unit
@@ -4374,17 +4395,27 @@ class CaptureOverflowTest {
             // an admission drop (offer returns false), no
             // half-live worker state remains, and the next
             // offer retries the start.
-            awaitCondition("backlog drained before the test") {
-                CaptureAsyncLog.pendingTotalForTest() == 0
-            }
+            assertTrue(
+                "logger truly idle (delivery complete) before the test",
+                CaptureAsyncLog.awaitIdleForTest(15_000),
+            )
             fun lagLogThreads(): Int =
                 Thread.getAllStackTraces().keys.count {
                     it.name == "paylist-journal-laglog" && it.isAlive
                 }
-            CaptureAsyncLog.resetWorkerForTest()
-            awaitCondition("previous worker thread is gone") {
-                lagLogThreads() == 0
-            }
+            // Stop handshake (audit 7250232206): success is
+            // returned ONLY once the previous worker thread
+            // is confirmed dead — the old reset interrupted
+            // and dropped the reference, then this test
+            // POLLED thread enumeration to guess the rest.
+            assertTrue(
+                "stop handshake confirms the previous worker is dead",
+                CaptureAsyncLog.stopWorkerForTest(15_000),
+            )
+            assertEquals(
+                "previous worker thread is gone",
+                0, lagLogThreads(),
+            )
             val defaultFactory = CaptureAsyncLog.workerThreadFactory
             val startAttempts = AtomicInteger(0)
             CaptureAsyncLog.workerThreadFactory = {
@@ -4437,8 +4468,277 @@ class CaptureOverflowTest {
                 delivered.await(15, TimeUnit.SECONDS),
             )
             assertTrue(CaptureAsyncLog.workerAliveForTest())
-            awaitCondition("backlog drained before the test ends") {
-                CaptureAsyncLog.pendingTotalForTest() == 0
+            assertTrue(
+                "backlog fully delivered before the test ends",
+                CaptureAsyncLog.awaitIdleForTest(15_000),
+            )
+            Unit
+        }
+
+    @Test
+    fun asyncLog_awaitIdle_waitsForInFlightDelivery_notJustDequeue() {
+        // Audit 7250232206 (A06 P2, test reliability):
+        // pendingTotal == 0 proves only that the worker
+        // DEQUEUED the batch — delivery happens afterwards,
+        // outside the lock. awaitIdleForTest must therefore
+        // track the in-flight batch: it must NOT return
+        // while the sink is still parked mid-write, and must
+        // return once the write actually completes.
+        assertTrue(
+            "logger truly idle before the test",
+            CaptureAsyncLog.awaitIdleForTest(15_000),
+        )
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val delivered = AtomicBoolean(false)
+        val sink: (String) -> Unit = { _ ->
+            entered.countDown()
+            release.await(15, TimeUnit.SECONDS)
+            delivered.set(true)
+        }
+        assertTrue(
+            CaptureAsyncLog.offer(Any(), "async-log-inflight-line", sink),
+        )
+        assertTrue(
+            "worker is parked inside the sink write",
+            entered.await(15, TimeUnit.SECONDS),
+        )
+        assertEquals(
+            "the batch is dequeued: nothing pending",
+            0, CaptureAsyncLog.pendingTotalForTest(),
+        )
+        assertEquals(
+            "but one batch is still in flight",
+            1, CaptureAsyncLog.inFlightBatchesForTest(),
+        )
+        assertFalse(
+            "idle wait must NOT return while delivery is in flight",
+            CaptureAsyncLog.awaitIdleForTest(300),
+        )
+        assertFalse("the sink write has not completed", delivered.get())
+        release.countDown()
+        assertTrue(
+            "idle once delivery actually completes",
+            CaptureAsyncLog.awaitIdleForTest(15_000),
+        )
+        assertTrue(delivered.get())
+        assertEquals(0, CaptureAsyncLog.inFlightBatchesForTest())
+    }
+
+    @Test
+    fun asyncLog_stopHandshake_sinkSwallowsInterrupt_noFalseCleanReset() {
+        // Audit 7250232206 (A06 P2, test reliability): the
+        // old reset interrupted the worker and dropped its
+        // reference WITHOUT joining — a sink that swallows
+        // the interrupt left the old worker alive while the
+        // reset reported clean. The handshake must instead
+        // FAIL EXPLICITLY (return false) while the worker is
+        // still alive, keep the reference so the stop can be
+        // re-confirmed later, and only report success once
+        // the thread is really dead.
+        assertTrue(
+            "logger truly idle before the test",
+            CaptureAsyncLog.awaitIdleForTest(15_000),
+        )
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val swallowingSink: (String) -> Unit = { _ ->
+            entered.countDown()
+            // Swallows interrupts on purpose and keeps
+            // waiting: only the release latch ends this
+            // write, so neither interrupt nor patience with
+            // a short bound can stop this worker.
+            val deadline = System.currentTimeMillis() + 30_000L
+            while (release.count > 0 &&
+                System.currentTimeMillis() < deadline
+            ) {
+                try {
+                    release.await(50, TimeUnit.MILLISECONDS)
+                } catch (_: InterruptedException) {
+                    // Swallowed on purpose (stuck sink).
+                }
+            }
+        }
+        assertTrue(
+            CaptureAsyncLog.offer(
+                Any(), "async-log-stop-line", swallowingSink,
+            ),
+        )
+        assertTrue(
+            "worker is parked inside the swallowing sink",
+            entered.await(15, TimeUnit.SECONDS),
+        )
+        // Interrupt the worker exactly as the old reset did:
+        // the sink swallows it and the worker stays alive.
+        Thread.getAllStackTraces().keys
+            .filter { it.name == "paylist-journal-laglog" && it.isAlive }
+            .forEach { it.interrupt() }
+        assertFalse(
+            "stop must NOT report clean while the worker lives",
+            CaptureAsyncLog.stopWorkerForTest(500),
+        )
+        assertTrue(
+            "the worker reference was kept: worker still tracked alive",
+            CaptureAsyncLog.workerAliveForTest(),
+        )
+        release.countDown()
+        assertTrue(
+            "once the sink returns, the stop confirms termination",
+            CaptureAsyncLog.stopWorkerForTest(15_000),
+        )
+        assertFalse(
+            "no worker remains after the confirmed stop",
+            CaptureAsyncLog.workerAliveForTest(),
+        )
+        assertEquals(
+            "no lag-log thread remains after the confirmed stop",
+            0,
+            Thread.getAllStackTraces().keys.count {
+                it.name == "paylist-journal-laglog" && it.isAlive
+            },
+        )
+        assertTrue(
+            "logger idle after the confirmed stop",
+            CaptureAsyncLog.awaitIdleForTest(15_000),
+        )
+    }
+
+    @Test
+    fun asyncLog_stopHandshake_confirmedStop_noStaleWritesIntoNextSink() =
+        runBlocking {
+            // Audit 7250232206 (A06 P2, test reliability):
+            // after a CONFIRMED stop, no stale worker may
+            // write into the next test's sink: the old worker
+            // is dead, a fresh worker serves later offers, and
+            // the old sink receives nothing further.
+            assertTrue(
+                "logger truly idle before the test",
+                CaptureAsyncLog.awaitIdleForTest(15_000),
+            )
+            val receivedA = java.util.Collections.synchronizedList(
+                mutableListOf<String>(),
+            )
+            val entered = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            val sinkA: (String) -> Unit = { line ->
+                receivedA.add(line)
+                entered.countDown()
+                release.await(15, TimeUnit.SECONDS)
+            }
+            assertTrue(
+                CaptureAsyncLog.offer(Any(), "async-log-stop-a", sinkA),
+            )
+            assertTrue(
+                "worker parked inside sink A",
+                entered.await(15, TimeUnit.SECONDS),
+            )
+            release.countDown()
+            assertTrue(
+                "stop confirms the old worker is dead",
+                CaptureAsyncLog.stopWorkerForTest(15_000),
+            )
+            val aCountAtStop = receivedA.size
+            assertEquals("sink A got exactly its one line", 1, aCountAtStop)
+            val receivedB = java.util.Collections.synchronizedList(
+                mutableListOf<String>(),
+            )
+            assertTrue(
+                CaptureAsyncLog.offer(
+                    Any(), "async-log-next-sink",
+                    { line -> receivedB.add(line) },
+                ),
+            )
+            awaitCondition("the fresh worker delivered to sink B") {
+                receivedB.any { it.startsWith("async-log-next-sink") }
+            }
+            assertEquals(
+                "sink A received nothing after the confirmed stop",
+                aCountAtStop, receivedA.size,
+            )
+            assertEquals(
+                "exactly one (fresh) lag-log thread serves sink B",
+                1,
+                Thread.getAllStackTraces().keys.count {
+                    it.name == "paylist-journal-laglog" && it.isAlive
+                },
+            )
+            assertTrue(
+                "backlog fully delivered before the test ends",
+                CaptureAsyncLog.awaitIdleForTest(15_000),
+            )
+            Unit
+        }
+
+    @Test
+    fun asyncLog_twoCoordinatorsOwnSinks_deliveryFailuresAttributedPerCoordinator() =
+        runBlocking {
+            // Audit 7250232206 (A06 P2): the sink contract,
+            // locked at coordinator level. Production wires
+            // ONE coordinator per process with its OWN
+            // CaptureLogSink instance (PaylistApplication),
+            // and the coordinator offers with that instance
+            // as the attribution owner — sharing one sink
+            // object between coordinators is not a supported
+            // configuration. Here two coordinators with their
+            // OWN throwing loggers emit IDENTICAL lag-line
+            // texts against slow journals: under the old
+            // text-only coalescing key those lines would have
+            // merged into the FIRST coordinator's entry, only
+            // its delivery-failure callback would have fired,
+            // and the second coordinator's counter would have
+            // stayed at zero. Both counters moving proves the
+            // failures are attributed per coordinator.
+            fun throwingLogger() = object : CaptureLogSink {
+                override fun logEvent(pkg: String, text: String) = Unit
+
+                override fun logLocal(text: String) {
+                    throw RuntimeException("injected log failure")
+                }
+            }
+            val healthA = FakeCaptureHealthStore()
+            healthA.journalWriteDelayMs = 3_000
+            val healthB = FakeCaptureHealthStore()
+            healthB.journalWriteDelayMs = 3_000
+            val coordA = newCoordinator(
+                healthStore = healthA,
+                loggerOverride = throwingLogger(),
+            )
+            val coordB = newCoordinator(
+                healthStore = healthB,
+                loggerOverride = throwingLogger(),
+            )
+            try {
+                for (i in 1..120) {
+                    coordA.capture(
+                        snapshot(postTime = POST_TIME + i * 1_000L),
+                    )
+                    coordB.capture(
+                        snapshot(
+                            postTime = POST_TIME + 500_000L + i * 1_000L,
+                        ),
+                    )
+                }
+                awaitCondition(
+                    "each coordinator counted its OWN delivery failures",
+                    timeoutMs = 30_000,
+                ) {
+                    coordA.counters().logDeliveryFailures > 0 &&
+                        coordB.counters().logDeliveryFailures > 0
+                }
+            } finally {
+                healthA.journalWriteDelayMs = 0
+                healthB.journalWriteDelayMs = 0
+                runCatching { coordA.close() }
+                runCatching { coordB.close() }
+                // Hygiene: lines offered during close() must
+                // be fully delivered (failed + counted) so no
+                // residue reaches the exact-count tests.
+                runCatching {
+                    assertTrue(
+                        "backlog fully delivered before the test ends",
+                        CaptureAsyncLog.awaitIdleForTest(15_000),
+                    )
+                }
             }
             Unit
         }
