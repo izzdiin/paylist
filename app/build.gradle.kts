@@ -15,15 +15,16 @@ android {
         versionCode = 4
         versionName = "2.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // Process-death oracle phases (PR #5 re-review 28 Nov):
-        // CaptureDeathPhaseA kills its own process, so the phases
-        // must NEVER run under connectedDebugAndroidTest — they run
-        // only through scripts/capture_death_tests.sh, as separate
-        // `am instrument` invocations with the runner's death
-        // checks. Same pattern as the Stage C oracle on the audit
-        // branch.
+        // Process-death oracle phases (combined branch A07):
+        // CaptureDeathPhaseA/B (PR #5) and ProcessDeathPhaseA/B
+        // (PR #4) both kill their own process, so the phases must
+        // NEVER run under connectedDebugAndroidTest — they run
+        // only through scripts/capture_death_tests.sh and
+        // scripts/process_death_tests.sh respectively, as separate
+        // `am instrument` invocations with each runner's death
+        // checks.
         testInstrumentationRunnerArguments["notClass"] =
-            "com.netter.paylist.CaptureDeathPhaseA,com.netter.paylist.CaptureDeathPhaseB"
+            "com.netter.paylist.CaptureDeathPhaseA,com.netter.paylist.CaptureDeathPhaseB,com.netter.paylist.ProcessDeathPhaseA,com.netter.paylist.ProcessDeathPhaseB"
     }
 
     buildTypes {
@@ -58,9 +59,10 @@ dependencies {
     // Real org.json for JVM unit tests: android.jar's org.json stubs throw.
     testImplementation("org.json:json:20240303")
 
-    // Stage B androidTest (OutboxMigrationTest + DeliveryLeaseTest): real
-    // Room on-device. These COMPILE in CI/on laptopgrt2 but cannot EXECUTE
-    // there (no device/emulator); execution needs a device or an emulator.
+    // androidTest: Stage B (OutboxMigrationTest + DeliveryLeaseTest,
+    // real Room on-device) + Stage C end-to-end (SenderRetentionTest +
+    // CutoverEndToEndTest). These COMPILE in CI/on laptopgrt2 but cannot
+    // EXECUTE there (no device/emulator); execution needs a device or an emulator.
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test:core:1.6.1")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")

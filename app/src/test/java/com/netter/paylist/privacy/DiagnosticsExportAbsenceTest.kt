@@ -45,6 +45,13 @@ class DiagnosticsExportAbsenceTest {
             "ReconciliationExportTest.kt", "DiagnosticsExportAbsenceTest.kt",
             // LH-T08 names the same APIs as its own scan terms.
             "HistoryTest.kt",
+            // A07 combined branch: PR #4's androidTest fake-server
+            // ledger (P1-2/R02 exactly-once harness). Test-only code:
+            // it writes a JSON ledger inside the app files dir on
+            // the test device so the ledger survives the process
+            // kills the harness performs; it is not an app export
+            // path and ships in no APK.
+            "LedgerTransport.kt",
         )
         val violations = mutableListOf<String>()
         for (scanRoot in scanRoots) {
