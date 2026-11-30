@@ -22,6 +22,7 @@ import com.netter.paylist.data.entity.ClassificationEntity
 import com.netter.paylist.data.entity.CollectorStateEntity
 import com.netter.paylist.data.entity.DeliveryAttemptEntity
 import com.netter.paylist.data.entity.DeliveryEntity
+import com.netter.paylist.data.entity.HopOutcome
 import com.netter.paylist.data.entity.EventEntity
 import com.netter.paylist.data.entity.ExportAuditEntity
 import com.netter.paylist.data.entity.MatchResultEntity
@@ -502,13 +503,41 @@ class FakeDeliveryDao(private val store: FakeStore) : DeliveryDao {
         1
     }
 
-    override suspend fun retryManual(id: String, now: Long): Int = store.lock.withLock {
+    override suspend fun retryManual(id: String, now: Long): Int {
+        // Mirrors the real DAO's transactional default method
+        // (review 6109536238): rewind only the trailing NO_POST
+        // run of an all_routes_skipped delivery.
+        val row = getById(id) ?: return 0
+        if (row.state != DeliveryState.BLOCKED) return 0
+        var nextRouteIndex = row.nextRouteIndex
+        var hopOutcomesJson = row.hopOutcomesJson
+        if (row.lastErrorCode == "all_routes_skipped") {
+            val outcomes = HopOutcome.fromJsonArray(row.hopOutcomesJson)
+            val trailingSkips =
+                outcomes.asReversed().takeWhile { it.outcome == "NO_POST" }.size
+            if (trailingSkips > 0) {
+                nextRouteIndex =
+                    (row.nextRouteIndex - trailingSkips).coerceAtLeast(0)
+                hopOutcomesJson =
+                    HopOutcome.toJsonArray(outcomes.dropLast(trailingSkips))
+            }
+        }
+        return retryManualRow(id, now, nextRouteIndex, hopOutcomesJson)
+    }
+
+    override suspend fun retryManualRow(
+        id: String,
+        now: Long,
+        nextRouteIndex: Int,
+        hopOutcomesJson: String,
+    ): Int = store.lock.withLock {
         val row = store.deliveries[id] ?: return@withLock 0
         if (row.state != DeliveryState.BLOCKED) return@withLock 0
         val retried = row.copy(
             state = DeliveryState.PENDING, attempts = 0, nextRetryAtMs = null,
             leaseOwner = null, leaseUntilMs = null, lastErrorCode = null,
-            lastErrorSummary = null, updatedAtMs = now,
+            lastErrorSummary = null, nextRouteIndex = nextRouteIndex,
+            hopOutcomesJson = hopOutcomesJson, updatedAtMs = now,
         )
         store.deliveries[id] = retried
         retried.legacyQkey?.let { store.deliveriesByQkey[it] = retried }

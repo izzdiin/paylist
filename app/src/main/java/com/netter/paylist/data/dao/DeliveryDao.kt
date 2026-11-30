@@ -8,6 +8,7 @@ import androidx.room.Transaction
 import com.netter.paylist.core.model.DeliveryState
 import com.netter.paylist.data.entity.CollectorStateKeys
 import com.netter.paylist.data.entity.DeliveryEntity
+import com.netter.paylist.data.entity.HopOutcome
 import org.json.JSONObject
 import java.util.UUID
 
@@ -354,30 +355,64 @@ interface DeliveryDao {
      * (design §5).
      *
      * A07 Stage 5 fix (owner mandate, 30 Nov 2026): when the block
-     * reason is `all_routes_skipped`, the hop checkpoint is reset
-     * too. Such a delivery exhausted its chain with NO_POST skips
-     * only — nothing was ever POSTed — so its checkpoint
-     * (`next_route_index` at the chain end, outcomes all NO_POST)
-     * is not crash-resume state worth keeping; without the reset
-     * the retried delivery resumed past the chain end and
-     * re-blocked instantly, never re-checking the gate (e.g. the
-     * secret) the operator had just fixed. Every other block
-     * reason keeps its checkpoint: hops that may have sent are
-     * never re-evaluated by a manual retry. The CASE expressions
-     * read the pre-update row, so they still see the block reason
-     * this same statement clears.
+     * reason is `all_routes_skipped`, the hop checkpoint is rewound
+     * so the retried delivery re-checks the gate (e.g. the secret)
+     * the operator had just fixed; without a rewind it resumed past
+     * the chain end and re-blocked instantly.
+     *
+     * Corrective fix (independent review 6109536238, 30 Nov 2026):
+     * the first version reset the checkpoint wholesale on the
+     * assumption that an `all_routes_skipped` chain never POSTed.
+     * That assumption is false: a `LOGGED` hop POSTs and advances
+     * the chain, and the chain can still exhaust afterwards
+     * ([LOGGED, NO_POST]) — a wholesale reset would erase the
+     * posted hop's record and re-POST its route on retry. The
+     * rewind therefore covers ONLY the trailing run of `NO_POST`
+     * outcomes: those hops provably never sent, and they sit after
+     * the last hop that may have sent. Everything earlier in the
+     * history (LOGGED, unknown, any posted hop) is preserved
+     * verbatim and is never re-evaluated; the retried pass resumes
+     * at the first skipped hop. An all-NO_POST chain rewinds fully
+     * (the original Stage 5 case). If no trailing NO_POST exists
+     * (defensive — exhaustion normally ends on a skip), the
+     * checkpoint is held exactly as stored rather than rewound
+     * past a hop that may have sent. Every other block reason
+     * keeps its checkpoint untouched.
      */
+    @Transaction
+    suspend fun retryManual(id: String, now: Long): Int {
+        val delivery = getById(id) ?: return 0
+        if (delivery.state != DeliveryState.BLOCKED) return 0
+        var nextRouteIndex = delivery.nextRouteIndex
+        var hopOutcomesJson = delivery.hopOutcomesJson
+        if (delivery.lastErrorCode == "all_routes_skipped") {
+            val outcomes = HopOutcome.fromJsonArray(delivery.hopOutcomesJson)
+            val trailingSkips =
+                outcomes.asReversed().takeWhile { it.outcome == "NO_POST" }.size
+            if (trailingSkips > 0) {
+                nextRouteIndex =
+                    (delivery.nextRouteIndex - trailingSkips).coerceAtLeast(0)
+                hopOutcomesJson =
+                    HopOutcome.toJsonArray(outcomes.dropLast(trailingSkips))
+            }
+        }
+        return retryManualRow(id, now, nextRouteIndex, hopOutcomesJson)
+    }
+
+    /** The row update behind [retryManual]; see its doc. */
     @Query(
         "UPDATE deliveries SET state = 'PENDING', attempts = 0, next_retry_at_ms = NULL, " +
             "lease_owner = NULL, lease_until_ms = NULL, last_error_code = NULL, " +
-            "last_error_summary = NULL, updated_at_ms = :now, " +
-            "next_route_index = CASE WHEN last_error_code = 'all_routes_skipped' " +
-            "THEN 0 ELSE next_route_index END, " +
-            "hop_outcomes_json = CASE WHEN last_error_code = 'all_routes_skipped' " +
-            "THEN '[]' ELSE hop_outcomes_json END " +
+            "last_error_summary = NULL, next_route_index = :nextRouteIndex, " +
+            "hop_outcomes_json = :hopOutcomesJson, updated_at_ms = :now " +
             "WHERE delivery_id = :id AND state = 'BLOCKED'",
     )
-    suspend fun retryManual(id: String, now: Long): Int
+    suspend fun retryManualRow(
+        id: String,
+        now: Long,
+        nextRouteIndex: Int,
+        hopOutcomesJson: String,
+    ): Int
 
     /**
      * `PENDING → BLOCKED` for the route-lifecycle sweep (D5, F16/F21):

@@ -1195,14 +1195,24 @@ listener is unbound, cancelled before it rebinds — leaves no
 trace: no event, no delivery, no incident, no `UNKNOWN_LOSS`
 (that accounting covers only losses the process itself
 observed), and no §7.7A export row (the export is built from
-Room events only). Detection is operator-side: compare
-server settlements against the export; a settled payment
-with no export row is the signature, handled by server-side
-manual matching. Owner decision (30 Nov): the
-characterization + procedure close Stage 4; no fix mandate —
-an `onNotificationRemoved` recorder only fires while bound
+Room events only). Detection is operator-side, and the
+comparison source matters (corrected per independent review
+6109536238): the billing server's notify log is fed BY
+Paylist, so it cannot reveal a payment that is absent from
+both systems. Reconcile the INDEPENDENT merchant/bank
+transaction history (e.g. the GoPay Merchant history, the
+bank statement) against BOTH the billing records and the
+capture export, using a stable receipt reference where one
+is available; a payment present in the merchant history
+with no counterpart in either system is the signature, and
+it is handled by server-side manual matching. Do not wait
+for a settled-only mismatch — an unmatched payment settles
+nowhere. Owner decision (30 Nov): the characterization +
+procedure close Stage 4; no fix mandate — an
+`onNotificationRemoved` recorder only fires while bound
 and cannot close a window that exists while unbound. Reopen
-trigger: the first real reconciliation hit.
+trigger: the first real reconciliation hit under this
+procedure.
 
 **Stage 5 — missing secret, two paths; one defect found
 and fixed under owner mandate.** Legacy Sender: a missing
@@ -1215,13 +1225,14 @@ Found: such a delivery could never be re-driven —
 reactivation does not cover this error code, and nothing
 reset the hop index, contradicting the processor's own
 "until an operator fixes the routes" contract. Fixed
-(`f0cd304`): `retryManual` resets `next_route_index` /
-`hop_outcomes_json` in the same UPDATE, CASE-scoped to
-`all_routes_skipped` — a chain that never POSTed cannot
-double-send on re-evaluation, and every other block reason
+(`f0cd304`): `retryManual` resets the hop checkpoint,
+scoped to `all_routes_skipped`; every other block reason
 keeps its checkpoint (pinned by a `secret_unavailable`
 test whose BLOCKED_SECRET outcome survives its successful
-retry). Post-commit re-drain also proven on this branch: an
+retry). The blanket form of that reset was then found
+unsafe by independent review 6109536238 and corrected the
+same day — see the follow-up paragraph at the end of this
+section. Post-commit re-drain also proven on this branch: an
 item landing in the legacy queue after the WORKER_ONLY
 commit imports exactly once via the post-commit re-drain,
 a fresh quarantine record from that run is stamped
@@ -1243,6 +1254,29 @@ not change: B14 stays fail-closed, the A03 timing flakes
 (`constructionDuringClose`, `lostRecordRecovery`) remain
 UNRESOLVED per the tracker, and nothing here authorizes
 merge, pilot, or activation.
+
+**Corrective follow-up (30 Nov, review 6109536238).** The
+review accepted the six-stage evidence as substantial
+progress (not release sign-off) and raised one P1 against
+the Stage 5 fix itself: an `all_routes_skipped` chain is
+NOT necessarily all-NO_POST — a `LOGGED` hop POSTs and
+advances the chain, which can still exhaust afterwards
+([LOGGED, NO_POST]), so the blanket checkpoint reset
+would have erased a posted hop's record and re-POSTed its
+route on retry. `retryManual` is now transactional and
+rewinds ONLY the trailing run of `NO_POST` outcomes:
+posted/unknown history is preserved verbatim, the retried
+pass resumes at the first skipped hop, and an all-NO_POST
+chain still rewinds fully. Pinned by two deterministic
+real-DAO tests in `Stage5RecoveryPathsTest`: a mixed
+LOGGED+NO_POST chain (route-1 POSTed exactly once across
+the retry; the LOGGED record's timestamp survives; the
+delivery ACKs via hop 2) and the same chain across a
+database close/reopen (the rewind derives from the durable
+record alone). The same review's Stage 4 procedure
+correction (independent merchant/bank history as the
+reconciliation source) is folded into the Stage 4
+paragraph above.
 
 ## What is NOT claimed
 

@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.netter.paylist.FakeTransport
+import com.netter.paylist.MapSecrets
 import com.netter.paylist.ModeGate
 import com.netter.paylist.Route
 import com.netter.paylist.Sender
@@ -19,10 +20,13 @@ import com.netter.paylist.data.entity.CollectorStateEntity
 import com.netter.paylist.data.entity.CollectorStateKeys
 import com.netter.paylist.delivery.DeliveryProcessor
 import com.netter.paylist.delivery.StoreRouteSource
+import com.netter.paylist.data.entity.HopOutcome
 import com.netter.paylist.delivery.TransportRequest
+import com.netter.paylist.delivery.TransportResult
 import com.netter.paylist.paymentPayload
 import com.netter.paylist.privacy.CutoverPrivacyPreflight
 import com.netter.paylist.privacy.GateBackedInspector
+import com.netter.paylist.security.SecretProvider
 import com.netter.paylist.security.SecretResult
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
@@ -69,6 +73,22 @@ import java.util.concurrent.TimeUnit
  * recorded BLOCKED_SECRET hop outcome is still in the history
  * after the successful retry; only an all-NO_POST pass (nothing
  * ever sent) earns a fresh chain evaluation.
+ *
+ * (a4) Mixed chain (corrective fix, review 6109536238): the
+ * first hop POSTs and the server answers `logged`, so the chain
+ * advances; the second hop has no secret and NO_POSTs; the chain
+ * exhausts into the SAME `all_routes_skipped` block — but this
+ * chain DID send. The manual retry must rewind ONLY the trailing
+ * NO_POST: the LOGGED hop's record is preserved verbatim, its
+ * route is never POSTed again, and the retried pass resumes at
+ * the skipped hop, which then delivers. The first version of
+ * the fix reset the whole checkpoint and would have re-POSTed
+ * the logged route.
+ *
+ * (a5) The same mixed chain across a process restart: the
+ * database is closed and reopened between the blocked pass and
+ * the manual retry, proving the scoped rewind derives from the
+ * durable record (outcomes + block reason), not from memory.
  *
  * (b) Post-commit leftover: with the cutover fully committed to
  * WORKER_ONLY on an EMPTY queue, a clean item and a
@@ -170,7 +190,7 @@ class Stage5RecoveryPathsTest {
 
     private fun newWorkerProcessor(
         transport: FakeTransport,
-        secrets: ToggleSecrets,
+        secrets: SecretProvider,
     ): DeliveryProcessor =
         DeliveryProcessor(
             deliveryDao = db.deliveryDao(),
@@ -402,6 +422,142 @@ class Stage5RecoveryPathsTest {
             "the BLOCKED_SECRET outcome must remain in the hop history " +
                 "(was: ${delivery.hopOutcomesJson})",
             delivery.hopOutcomesJson.contains("BLOCKED_SECRET"),
+        )
+        assertEquals(1, db.eventDao().count())
+        Unit
+    }
+
+    // ---- (a4) Mixed chain: LOGGED hop, then a NO_POST skip ----
+
+    private fun loggedThenMatchedTransport(): FakeTransport =
+        FakeTransport { req ->
+            if (req.url.contains("notify-1")) {
+                TransportResult.Http(
+                    200, emptyMap(),
+                    """{"match":{"status":"logged"}}""",
+                )
+            } else {
+                FakeTransport.matchedResponse()
+            }
+        }
+
+    private suspend fun seedMixedChainDelivery(tag: String): String {
+        setBootId(BOOT)
+        seedQueue(listOf(chainQueueItem(paymentPayload(tag), ROUTES)))
+        val coordinator = newCoordinator(storeQueueSource())
+        requestDrainOrFail(coordinator)
+        preflightAndCommitDraining(coordinator)
+        drainAndCommitWorkerOnly(coordinator)
+        return chainQkey(tag, ROUTES)
+    }
+
+    @Test
+    fun mixedChain_loggedThenMissingSecret_retryRewindsOnlyTheSkip() = runBlocking {
+        val tag = "s5-mixed"
+        val qkey = seedMixedChainDelivery(tag)
+        val secrets = MapSecrets(
+            mutableMapOf("route-1" to SecretResult.Present("s3cr3t")),
+        )
+        val transport = loggedThenMatchedTransport()
+        val processor = newWorkerProcessor(transport, secrets)
+
+        // Hop 1 POSTs and is LOGGED (chain advances); hop 2 has
+        // no secret and NO_POSTs; the chain exhausts into
+        // all_routes_skipped WITH a sent hop in its history.
+        processor.processDueWork()
+        var delivery = db.deliveryDao().getByLegacyQkey(qkey)!!
+        assertEquals(DeliveryState.BLOCKED, delivery.state)
+        assertEquals("all_routes_skipped", delivery.lastErrorCode)
+        assertEquals(2, delivery.nextRouteIndex)
+        val blockedOutcomes = HopOutcome.fromJsonArray(delivery.hopOutcomesJson)
+        assertEquals(listOf("LOGGED", "NO_POST"), blockedOutcomes.map { it.outcome })
+        assertEquals(
+            "exactly one POST so far (the logged hop)",
+            1,
+            transport.requests.size,
+        )
+        val loggedAtMs = blockedOutcomes[0].attemptedAtMs
+
+        // The operator enters route-2's secret and retries. The
+        // rewind covers ONLY the trailing NO_POST: index back to
+        // the skipped hop, the LOGGED record preserved verbatim.
+        secrets.set("route-2", SecretResult.Present("s3cr3t"))
+        assertEquals(1, db.deliveryDao().retryManual(delivery.deliveryId, NOW))
+        delivery = db.deliveryDao().getByLegacyQkey(qkey)!!
+        assertEquals(DeliveryState.PENDING, delivery.state)
+        assertEquals(1, delivery.nextRouteIndex)
+        val rewound = HopOutcome.fromJsonArray(delivery.hopOutcomesJson)
+        assertEquals(1, rewound.size)
+        assertEquals("LOGGED", rewound[0].outcome)
+        assertEquals("the posted hop's record is preserved verbatim", loggedAtMs, rewound[0].attemptedAtMs)
+
+        // The retried pass resumes at hop 2: route-1 is NEVER
+        // posted again, route-2 posts once and the delivery ACKs.
+        processor.processDueWork()
+        delivery = db.deliveryDao().getByLegacyQkey(qkey)!!
+        assertEquals(DeliveryState.ACKED, delivery.state)
+        assertEquals(2, transport.requests.size)
+        assertEquals(
+            "route-1 must not be re-POSTed",
+            1,
+            transport.requests.count { it.url.contains("notify-1") },
+        )
+        assertEquals(
+            1,
+            transport.requests.count { it.url.contains("notify-2") },
+        )
+        val finalOutcomes = HopOutcome.fromJsonArray(delivery.hopOutcomesJson)
+        assertEquals(
+            listOf("LOGGED", "MATCHED_SETTLED"),
+            finalOutcomes.map { it.outcome },
+        )
+        assertEquals(loggedAtMs, finalOutcomes[0].attemptedAtMs)
+        assertEquals(1, db.eventDao().count())
+        Unit
+    }
+
+    // ---- (a5) Mixed chain across a restart ----
+
+    @Test
+    fun mixedChain_restartAfterLogged_retryRewindsOnlyTheSkip() = runBlocking {
+        val tag = "s5-mixed-restart"
+        val qkey = seedMixedChainDelivery(tag)
+        val secrets = MapSecrets(
+            mutableMapOf("route-1" to SecretResult.Present("s3cr3t")),
+        )
+        val transport = loggedThenMatchedTransport()
+        val processor = newWorkerProcessor(transport, secrets)
+        processor.processDueWork()
+        var delivery = db.deliveryDao().getByLegacyQkey(qkey)!!
+        assertEquals(DeliveryState.BLOCKED, delivery.state)
+        assertEquals("all_routes_skipped", delivery.lastErrorCode)
+        val deliveryId = delivery.deliveryId
+        val loggedAtMs =
+            HopOutcome.fromJsonArray(delivery.hopOutcomesJson)[0].attemptedAtMs
+        assertEquals(1, transport.requests.size)
+
+        // Restart: close and reopen the database; every actor
+        // below is rebuilt from the durable record alone.
+        db.close()
+        db = Room.databaseBuilder(ctx, PaylistDatabase::class.java, TEST_DB_NAME).build()
+        val processor2 = newWorkerProcessor(transport, secrets)
+
+        secrets.set("route-2", SecretResult.Present("s3cr3t"))
+        assertEquals(1, db.deliveryDao().retryManual(deliveryId, NOW))
+        delivery = db.deliveryDao().getByLegacyQkey(qkey)!!
+        assertEquals(1, delivery.nextRouteIndex)
+        val rewound = HopOutcome.fromJsonArray(delivery.hopOutcomesJson)
+        assertEquals(listOf("LOGGED"), rewound.map { it.outcome })
+        assertEquals(loggedAtMs, rewound[0].attemptedAtMs)
+
+        processor2.processDueWork()
+        delivery = db.deliveryDao().getByLegacyQkey(qkey)!!
+        assertEquals(DeliveryState.ACKED, delivery.state)
+        assertEquals(2, transport.requests.size)
+        assertEquals(
+            "route-1 must not be re-POSTed after the restart either",
+            1,
+            transport.requests.count { it.url.contains("notify-1") },
         )
         assertEquals(1, db.eventDao().count())
         Unit
