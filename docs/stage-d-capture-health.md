@@ -1147,6 +1147,24 @@ rail, and no existing assertion was weakened; the
 `lostRecordRecovery` / A03 flakes remain UNRESOLVED
 per the tracker above.
 
+Further follow-up (1 Dec, review 6102950769): the
+successor-flush proof above rested on the stamp's
+PRESENCE, which is not a fresh-startup proof — a stamp
+left by an earlier start satisfies it equally. The
+settle now asserts the stamp ABSENT before the
+successor is created (absent-before / present-after;
+absence holds by construction in these scenarios, and
+a change that breaks that fails loudly instead of
+silently degrading the proof) and asserts the stamp
+claims NOTHING after the flush. Separately, the
+settle — which owns `coordinator.close()` — now runs
+even when the pre-close drain wait fails, so a drain
+failure can no longer leak the coordinator into the
+next test; the drain failure stays the primary error
+and the settle's failures attach as suppressed.
+Test-only again: no production code, no rail, no
+assertion weakened.
+
 ## A07 (29–30 Nov): combined branch — OS-path evidence, dismissed-before-stage, missing-secret paths, post-commit re-drain
 
 PR #7 (`a07/combined-pr4-pr5`) merges PR #4's Stage C

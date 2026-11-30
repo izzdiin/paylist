@@ -3873,6 +3873,18 @@ class CaptureOverflowTest {
                 "released worker drained the queue before close",
                 15_000L,
             ) { legacyQueue.size == 4 }
+        } catch (t: Throwable) {
+            val primary = failure
+            if (primary == null) failure = t else primary.addSuppressed(t)
+        }
+        // The settle runs even when the drain wait failed
+        // (follow-up to review 6102950769): the settle owns
+        // coordinator.close(), and skipping it on a drain
+        // failure leaked the coordinator into the next test.
+        // On that path its exact-total assertions fail too;
+        // they attach as suppressed and the drain failure
+        // stays primary.
+        try {
             healAndSettleLatency(health, expectedOffered)
         } catch (t: Throwable) {
             val primary = failure
@@ -3912,11 +3924,22 @@ class CaptureOverflowTest {
      * 3. SUCCESSOR FLUSH, PROVEN: flushHealthIncidents returns
      *    Unit and is silent on timeout, so its return is not
      *    evidence. The successor's startup reconciliation is
-     *    its writer's first action and stamps `reconciled_by`
-     *    into the document when it lands; the settle polls
-     *    for that durable stamp, then asserts it (plus
-     *    `applied_by`) is present, that the flush claimed no
-     *    UNKNOWN_LOSS, and that applied_count did not move.
+     *    its writer's first action and creates the
+     *    `reconciled_by` object in the document when it lands.
+     *    Presence ALONE is not proof of THIS start (review
+     *    6102950769): a stamp left by an earlier start would
+     *    satisfy it just as well. The settle therefore asserts
+     *    the stamp ABSENT before the successor is created
+     *    (absent-before / present-after) — in these scenarios
+     *    only a per-instance startup reconciliation creates
+     *    it, and the first coordinator started on an empty
+     *    journal, so absence holds by construction and a
+     *    future change that breaks that fails loudly here
+     *    instead of silently degrading the proof — then polls
+     *    for it after the flush, and asserts the stamp claims
+     *    NOTHING (a clean settle leaves no gap to claim),
+     *    that `applied_by` is present, that the flush claimed
+     *    no UNKNOWN_LOSS, and that applied_count did not move.
      */
     private suspend fun healAndSettleLatency(
         health: FakeCaptureHealthStore,
@@ -3983,6 +4006,13 @@ class CaptureOverflowTest {
             "async-log backlog fully delivered before the test ends",
             CaptureAsyncLog.awaitIdleForTest(15_000),
         )
+        assertFalse(
+            "successor flush proof precondition: no " +
+                "reconciliation stamp before the successor " +
+                "starts (presence afterwards must be THIS " +
+                "start's work, not a leftover)",
+            JSONObject(health.doc!!).has("reconciled_by"),
+        )
         val successor = newCoordinator(healthStore = health)
         try {
             successor.flushHealthIncidents(5_000)
@@ -4003,6 +4033,13 @@ class CaptureOverflowTest {
                 "successor flush proof: per-instance applied " +
                     "attribution present in the document",
                 settled.has("applied_by"),
+            )
+            assertEquals(
+                "successor flush proof: the reconciliation " +
+                    "stamp claims nothing (a clean settle " +
+                    "leaves no gap to claim)",
+                0,
+                settled.getJSONObject("reconciled_by").length(),
             )
             assertEquals(
                 "the successor flush applied nothing new and " +
