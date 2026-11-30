@@ -569,10 +569,17 @@ class CaptureOverflowTest {
     private fun overflowRows(): List<CaptureLogEntity> =
         store.captureLog.values.filter { it.outcome == CaptureOutcome.OVERFLOW_DROPPED }
 
-    /** Polls until [check] holds, or fails after the timeout. */
+    /**
+     * Polls until [check] holds, or fails after the timeout.
+     * Every condition in this class is a deterministic STATE
+     * (a counter, a row, an incident status): the bound exists
+     * to fail a genuinely stuck pipeline, not to race the
+     * scheduler, so it is sized for loaded CI runners (30 s),
+     * not for an idle machine (review 6111224930, A03).
+     */
     private suspend fun awaitCondition(
         message: String,
-        timeoutMs: Long = 5_000L,
+        timeoutMs: Long = 30_000L,
         check: suspend () -> Boolean,
     ) {
         val deadline = System.currentTimeMillis() + timeoutMs
@@ -1952,7 +1959,7 @@ class CaptureOverflowTest {
                 awaitCondition("unrelated overflow row persisted") {
                     overflowRows().any { it.postTimeMs == POST_TIME + 101_000L }
                 }
-                coordinator.flushHealthIncidents(5_000)
+                coordinator.flushHealthIncidents(30_000)
                 assertEquals(
                     "the DB component incident recovers on a landed insert",
                     CaptureIncidentStatus.RECOVERED,
@@ -2001,7 +2008,7 @@ class CaptureOverflowTest {
                 awaitCondition("V1's re-dropped overflow row persisted") {
                     overflowRows().any { it.postTimeMs == POST_TIME + 1_000L }
                 }
-                coordinator.flushHealthIncidents(5_000)
+                coordinator.flushHealthIncidents(30_000)
                 assertEquals(
                     "identity-level reconciliation recovers V1's incident",
                     CaptureIncidentStatus.RECOVERED,
@@ -3510,6 +3517,17 @@ class CaptureOverflowTest {
                 claimParked.countDown()
                 claimResume.await(15, TimeUnit.SECONDS)
             }
+            // Successor fence barrier (review 6111224930): the
+            // successor's threads provably ENTER the fence wait
+            // (fenceWaitHook) before the must-not-stage
+            // assertions — the deterministic replacement for a
+            // fixed sleep. (The successor fences by READING the
+            // registry, not by claiming, so the claim hook never
+            // fires for it.)
+            val successorFenceEntered = CountDownLatch(1)
+            CaptureOwnershipRegistry.fenceWaitHook = {
+                successorFenceEntered.countDown()
+            }
             try {
                 awaitCondition("blocker capture-log row written") {
                     store.captureLog.values.any {
@@ -3534,19 +3552,26 @@ class CaptureOverflowTest {
                 )
                 // Concurrent second close: returns at once,
                 // changes nothing.
-                val secondClose = Thread { coordinator.close() }
+                val secondCloseReturned = CountDownLatch(1)
+                val secondClose = Thread {
+                    coordinator.close()
+                    secondCloseReturned.countDown()
+                }
                 secondClose.start()
-                secondClose.join(5_000)
-                assertFalse(
-                    "concurrent close() is a no-op and returns",
-                    secondClose.isAlive,
+                assertTrue(
+                    "concurrent close() is a no-op and returns while " +
+                        "the first close is still parked at the barrier",
+                    secondCloseReturned.await(15, TimeUnit.SECONDS),
                 )
                 // Successor constructed during the parked close.
                 val eventsBefore = eventDao.count()
                 val successor = newCoordinator(healthStore = health)
                 try {
+                    assertTrue(
+                        "successor's threads entered the fence wait",
+                        successorFenceEntered.await(15, TimeUnit.SECONDS),
+                    )
                     successor.capture(snapshot(postTime = POST_TIME + 9_000L))
-                    Thread.sleep(800)
                     assertEquals(
                         "successor constructed during close must not stage",
                         eventsBefore, eventDao.count(),
@@ -3569,6 +3594,7 @@ class CaptureOverflowTest {
                 }
             } finally {
                 CaptureOwnershipRegistry.claimBarrierHook = null
+                CaptureOwnershipRegistry.fenceWaitHook = null
                 claimResume.countDown()
                 captureLogDao.insertBlockLatch = null
                 writerLatch.countDown()
@@ -4383,7 +4409,8 @@ class CaptureOverflowTest {
     fun asyncLog_boundedCoalesced_backlogFullDropsAreCallersCount() {
         // Audit 7243232078 (A06 regression), object level: the
         // process-wide async logger's backlog is BOUNDED and
-        // COALESCED. With the sink stuck, repeated offers of
+        // COALESCED. With the writer parked at the test gate,
+        // repeated offers of
         // one line coalesce into a single pending entry whose
         // total is capped; distinct lines are capped too;
         // offers past the caps return false immediately (the
@@ -4392,25 +4419,28 @@ class CaptureOverflowTest {
         val received = java.util.Collections.synchronizedList(
             mutableListOf<String>(),
         )
-        val blockLatch = AtomicReference<CountDownLatch?>(null)
-        val enteredRef = AtomicReference(CountDownLatch(1))
-        val sink: (String) -> Unit = { line ->
-            received.add(line)
-            val latch = blockLatch.get()
-            if (latch != null) {
-                enteredRef.get().countDown()
-                latch.await(15, TimeUnit.SECONDS)
-            }
-        }
-        // Phase 1: total bound + coalescing.
-        val latch1 = CountDownLatch(1)
-        blockLatch.set(latch1)
+        val sink: (String) -> Unit = { line -> received.add(line) }
+        // Phase 1: total bound + coalescing. The writer is
+        // parked at the test writer gate BEFORE it can swap
+        // any batch (review 6111224930), so it cannot drain
+        // mid-assertion. The previous shape parked the worker
+        // inside a sink whose latch had a 15 s timeout — under
+        // load the "stuck" worker timed out and swapped
+        // mid-assertion (observed: pending 253 of the 256 cap).
+        // Start from a QUIET backlog; foreign lines can still
+        // arrive during the phases (the backlog is process-wide
+        // and other coordinators wind down on their own
+        // threads), so the assertions are per-entry and as
+        // global bounds, never as exact global splits.
+        assertTrue(
+            "backlog quiet before the gated phases",
+            CaptureAsyncLog.awaitIdleForTest(15_000),
+        )
+        val gate1 = CountDownLatch(1)
+        CaptureAsyncLog.testWriterGate = gate1
+        var phase1EntryCount = 0
         try {
             assertTrue(CaptureAsyncLog.offer("async-log-line-a", sink))
-            assertTrue(
-                "worker picked the first line up and is stuck in the sink",
-                enteredRef.get().await(15, TimeUnit.SECONDS),
-            )
             val started = System.nanoTime()
             var accepted = 0
             var rejected = 0
@@ -4428,21 +4458,33 @@ class CaptureOverflowTest {
                 elapsedMs < 5_000,
             )
             assertEquals(
-                "pending total capped at the declared bound",
-                CaptureAsyncLog.MAX_TOTAL_PENDING, accepted,
+                "every offer is accounted: accepted, or a drop the caller counted",
+                2_000, accepted + rejected,
             )
-            assertEquals(2_000 - CaptureAsyncLog.MAX_TOTAL_PENDING, rejected)
+            assertTrue(
+                "the total cap binds: a 2,000-offer flood against a " +
+                    "${CaptureAsyncLog.MAX_TOTAL_PENDING} cap drops some",
+                rejected > 0,
+            )
             assertEquals(
+                "pending total sits AT the declared bound under the flood",
                 CaptureAsyncLog.MAX_TOTAL_PENDING,
                 CaptureAsyncLog.pendingTotalForTest(),
             )
             assertEquals(
-                "2,000 repeats coalesced into ONE pending entry",
-                1, CaptureAsyncLog.pendingDistinctForTest(),
+                "every accepted repeat coalesced into the line's single entry",
+                accepted + 1,
+                CaptureAsyncLog.pendingCountForTest(sink, "async-log-line-a"),
+            )
+            phase1EntryCount = accepted + 1
+            assertTrue(
+                "distinct count stays within its bound",
+                CaptureAsyncLog.pendingDistinctForTest() <=
+                    CaptureAsyncLog.MAX_DISTINCT_PENDING,
             )
         } finally {
-            blockLatch.set(null)
-            latch1.countDown()
+            CaptureAsyncLog.testWriterGate = null
+            gate1.countDown()
         }
         // The backlog drains as ONE coalesced line. The wait
         // is for TRUE idle (audit 7250232206): pending == 0
@@ -4453,43 +4495,50 @@ class CaptureOverflowTest {
         )
         val aLines = received.filter { it.startsWith("async-log-line-a") }
         assertEquals(
-            "the stuck batch plus one coalesced drain line, nothing more",
-            2, aLines.size,
+            "one coalesced drain line, nothing more",
+            1, aLines.size,
         )
         assertTrue(
             "the coalesced line renders its count",
-            aLines.any {
-                it.contains("×${CaptureAsyncLog.MAX_TOTAL_PENDING}")
-            },
+            aLines.any { it.contains("×$phase1EntryCount") },
         )
-        // Phase 2: distinct bound.
-        val latch2 = CountDownLatch(1)
-        enteredRef.set(CountDownLatch(1))
-        blockLatch.set(latch2)
+        // Phase 2: distinct bound, same gate discipline: the
+        // first line occupies one distinct slot, so the 100
+        // distinct offers fill the remaining MAX-1.
+        val gate2 = CountDownLatch(1)
+        CaptureAsyncLog.testWriterGate = gate2
         try {
             assertTrue(CaptureAsyncLog.offer("async-log-line-b", sink))
-            assertTrue(
-                "worker stuck in the sink again",
-                enteredRef.get().await(15, TimeUnit.SECONDS),
-            )
             var acceptedDistinct = 0
+            var rejectedDistinct = 0
             repeat(100) { i ->
                 if (CaptureAsyncLog.offer("async-log-distinct-$i", sink)) {
                     acceptedDistinct++
+                } else {
+                    rejectedDistinct++
                 }
             }
             assertEquals(
-                "distinct pending capped at the declared bound " +
-                    "(the stuck line itself was already swapped out)",
-                CaptureAsyncLog.MAX_DISTINCT_PENDING, acceptedDistinct,
+                "every distinct offer is accounted: accepted, or caller-counted",
+                100, acceptedDistinct + rejectedDistinct,
+            )
+            assertTrue(
+                "the distinct cap binds under a 100-distinct flood",
+                rejectedDistinct > 0,
             )
             assertEquals(
+                "distinct pending sits AT the declared bound under the flood",
                 CaptureAsyncLog.MAX_DISTINCT_PENDING,
                 CaptureAsyncLog.pendingDistinctForTest(),
             )
+            assertEquals(
+                "the first line is a single entry of count 1",
+                1,
+                CaptureAsyncLog.pendingCountForTest(sink, "async-log-line-b"),
+            )
         } finally {
-            blockLatch.set(null)
-            latch2.countDown()
+            CaptureAsyncLog.testWriterGate = null
+            gate2.countDown()
         }
         // Hygiene (audit 7250232206): end truly idle — the
         // phase-2 batch must be fully DELIVERED, not merely

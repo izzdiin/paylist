@@ -687,6 +687,16 @@ object CaptureOwnershipRegistry {
     internal var claimBarrierHook: (() -> Unit)? = null
 
     /**
+     * Test seam (review 6111224930): invoked when a
+     * coordinator's pipeline thread enters the successor-fence
+     * wait, so a test can prove the successor reached the fence
+     * instead of sleeping a fixed window and hoping it tried.
+     * Production never sets it.
+     */
+    @Volatile
+    internal var fenceWaitHook: (() -> Unit)? = null
+
+    /**
      * Test seam (audit 7243232078, A03 P2): when set, invoked
      * INSIDE the registry lock by [beginClose] after the
      * closing mark is set and before the claim is sampled —
@@ -1054,6 +1064,19 @@ object CaptureAsyncLog {
      * factory must return an UNSTARTED thread; [offer]
      * starts it under the lock and owns the reference.
      */
+    /**
+     * Test-only writer barrier (review 6111224930): while set,
+     * the worker parks BEFORE swapping a batch out of the
+     * backlog, so a test can fill the backlog to its caps and
+     * assert the exact accounting without racing the drain.
+     * Awaited outside the lock; offers never wait on it.
+     * Production never sets it. A test that sets it must clear
+     * it before relying on [stopWorkerForTest], whose handshake
+     * runs at the swap boundary past this barrier.
+     */
+    @Volatile
+    internal var testWriterGate: CountDownLatch? = null
+
     internal var workerThreadFactory: () -> Thread = {
         Thread({ drainLoop() }, "paylist-journal-laglog").apply {
             isDaemon = true
@@ -1152,7 +1175,9 @@ object CaptureAsyncLog {
 
     private fun drainLoop() {
         while (true) {
-            val batch: List<Pair<PendingKey, PendingLine>> = lock.withLock {
+            // Phase 1: wait until there is work (or a stop
+            // request) — WITHOUT swapping anything out.
+            val stopped = lock.withLock {
                 while (pending.isEmpty() && !stopRequested) {
                     try {
                         notEmpty.await()
@@ -1160,10 +1185,32 @@ object CaptureAsyncLog {
                         return
                     }
                 }
-                // Test stop handshake (audit 7250232206): a
-                // requested stop ends the worker at this loop
-                // boundary — after any in-flight batch has
-                // finished — instead of swapping a new batch.
+                stopRequested
+            }
+            // Test stop handshake (audit 7250232206): a
+            // requested stop ends the worker at this loop
+            // boundary — after any in-flight batch has
+            // finished — instead of swapping a new batch.
+            if (stopped) return
+            // Test writer barrier (see testWriterGate): park
+            // BEFORE the swap, outside the lock, so offers keep
+            // flowing into the backlog while the writer waits.
+            // The check sits after the wait, in the same
+            // iteration that will swap, so a gate set before a
+            // burst's first offer cannot be slipped past by a
+            // worker that was already waiting for work (review
+            // 6111224930: the loop-top check let a live worker
+            // swap the first offer out before parking).
+            val gate = testWriterGate
+            if (gate != null) {
+                try {
+                    gate.await()
+                } catch (_: InterruptedException) {
+                    return
+                }
+            }
+            // Phase 2: swap the whole backlog out.
+            val batch: List<Pair<PendingKey, PendingLine>> = lock.withLock {
                 if (stopRequested) return
                 val copy = pending.entries.map { it.key to it.value }
                 pending.clear()
@@ -1201,6 +1248,16 @@ object CaptureAsyncLog {
 
     /** Test-visible: total lines currently pending (coalesced repeats included). */
     internal fun pendingTotalForTest(): Int = lock.withLock { pendingTotal }
+
+    /**
+     * Test-visible: the coalesced count of ONE (owner, line)
+     * entry, 0 when absent. The backlog is process-wide, so
+     * exact per-entry accounting is the assertable unit —
+     * global splits shift with foreign lines from other
+     * owners winding down (review 6111224930).
+     */
+    internal fun pendingCountForTest(owner: Any, text: String): Int =
+        lock.withLock { pending[PendingKey(OwnerKey(owner), text)]?.count ?: 0 }
 
     /** Test-visible: distinct (owner, line) pairs currently pending. */
     internal fun pendingDistinctForTest(): Int = lock.withLock { pending.size }
@@ -4142,6 +4199,7 @@ class CaptureCoordinator(
      */
     private fun awaitSuccessorFence() {
         if (healthStore == null) return
+        CaptureOwnershipRegistry.fenceWaitHook?.invoke()
         var unreadableLogged = false
         var corruptLogged = false
         while (!closedFlag) {
