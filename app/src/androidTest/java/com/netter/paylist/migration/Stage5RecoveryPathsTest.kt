@@ -53,19 +53,22 @@ import java.util.concurrent.TimeUnit
  * records a NO_POST hop outcome and advances; when every hop is
  * skipped the delivery parks BLOCKED with `all_routes_skipped`
  * ("a payment that reached no route must stay visible until an
- * operator fixes the routes"). STAGE 5 FINDING: that documented
- * remedy does not work for this block reason. `retryManual`
- * resets state/attempts/lease/error but NOT the hop checkpoint
- * (`next_route_index` / `hop_outcomes_json`), and
- * `processDelivery` resumes from that checkpoint — with the
- * index already exhausted, the retried delivery re-blocks
- * instantly without re-checking the secret. Route reactivation
- * does not cover it either (`all_routes_skipped` is not one of
- * its lifecycle error codes). No code path resets the hop index,
- * so an all-skipped delivery can never be sent, even after the
- * operator enters the secret; its only exits are discard or a
- * future fix. This test pins the behaviour as-is; the fix is a
- * separate mandate, not part of A07.
+ * operator fixes the routes"). Entering the secret does NOT
+ * re-drive it on its own (BLOCKED is never claimed). The manual
+ * retry then sends it — exactly one POST, no re-capture — since
+ * the Stage 5 fix (owner mandate, 30 Nov 2026): `retryManual`
+ * resets the hop checkpoint when the block reason is
+ * `all_routes_skipped`. The finding this pins down first: before
+ * the fix the retry resumed past the chain end and re-blocked
+ * instantly, because the checkpoint was never reset and route
+ * reactivation does not cover this error code.
+ *
+ * (a3) The fix is scoped: a delivery blocked for a DIFFERENT
+ * reason (`secret_unavailable` — the secret exists but cannot be
+ * read) keeps its hop checkpoint across a manual retry. Its
+ * recorded BLOCKED_SECRET hop outcome is still in the history
+ * after the successful retry; only an all-NO_POST pass (nothing
+ * ever sent) earns a fresh chain evaluation.
  *
  * (b) Post-commit leftover: with the cutover fully committed to
  * WORKER_ONLY on an EMPTY queue, a clean item and a
@@ -292,7 +295,7 @@ class Stage5RecoveryPathsTest {
     // ---- (a2) Room DeliveryProcessor path ----
 
     @Test
-    fun missingSecret_roomDelivery_blocks_andRetryCannotRedrive_finding() = runBlocking {
+    fun missingSecret_roomDelivery_blocksUntilOperatorRetry() = runBlocking {
         setBootId(BOOT)
         val tag = "s5-room"
         seedQueue(listOf(chainQueueItem(paymentPayload(tag), ROUTES)))
@@ -330,26 +333,77 @@ class Stage5RecoveryPathsTest {
         assertEquals(DeliveryState.BLOCKED, delivery.state)
         assertTrue("still nothing posted", transport.requests.isEmpty())
 
-        // And the manual retry cannot re-drive it either (Stage 5
-        // finding): retryManual does not reset the hop checkpoint,
-        // so the resumed pass finds the chain already exhausted
-        // and re-blocks without ever re-checking the secret.
+        // The operator retry (with the Stage 5 fix): the hop
+        // checkpoint of an all-skipped delivery is reset, the
+        // chain is re-evaluated from hop 0, the now-present secret
+        // lets the SAME delivery post exactly once and ACK. No
+        // re-capture: the event count never moved, and the fresh
+        // pass leaves no NO_POST outcomes behind.
         assertEquals(1, db.deliveryDao().retryManual(delivery.deliveryId, NOW))
         processor.processDueWork()
         delivery = db.deliveryDao().getByLegacyQkey(qkey)!!
+        assertEquals(DeliveryState.ACKED, delivery.state)
         assertEquals(
-            "FINDING: a retried all-skipped delivery re-blocks (hop checkpoint never reset)",
-            DeliveryState.BLOCKED,
-            delivery.state,
+            "exactly one POST for the payment across the whole scenario",
+            1,
+            workerPostsForDedupe(dedupeKey(tag), transport).size,
         )
-        assertEquals("all_routes_skipped", delivery.lastErrorCode)
-        assertEquals(
-            "the hop index stays exhausted",
-            ROUTES.size,
-            delivery.nextRouteIndex,
+        assertTrue(
+            "the fresh pass must not retain the first pass's NO_POST outcomes " +
+                "(was: ${delivery.hopOutcomesJson})",
+            !delivery.hopOutcomesJson.contains("NO_POST"),
         )
-        assertTrue("it never posted, before or after the retry", transport.requests.isEmpty())
         assertEquals("no re-capture: still exactly one event", 1, db.eventDao().count())
+        Unit
+    }
+
+    // ---- (a3) The fix is scoped: other block reasons keep their checkpoint ----
+
+    @Test
+    fun unreadableSecret_roomDelivery_retryKeepsHopCheckpoint() = runBlocking {
+        setBootId(BOOT)
+        val tag = "s5-room-unreadable"
+        seedQueue(listOf(chainQueueItem(paymentPayload(tag), ROUTES)))
+        val coordinator = newCoordinator(storeQueueSource())
+        requestDrainOrFail(coordinator)
+        preflightAndCommitDraining(coordinator)
+        drainAndCommitWorkerOnly(coordinator)
+
+        val qkey = chainQkey(tag, ROUTES)
+        val secrets = ToggleSecrets(SecretResult.Unavailable("keystore locked"))
+        val transport = FakeTransport()
+        val processor = newWorkerProcessor(transport, secrets)
+
+        // Unreadable secret at the first hop: BLOCKED_SECRET, the
+        // delivery blocks with secret_unavailable and the hop
+        // index does NOT advance.
+        processor.processDueWork()
+        assertTrue(transport.requests.isEmpty())
+        var delivery = db.deliveryDao().getByLegacyQkey(qkey)!!
+        assertEquals(DeliveryState.BLOCKED, delivery.state)
+        assertEquals("secret_unavailable", delivery.lastErrorCode)
+        assertEquals(0, delivery.nextRouteIndex)
+        assertTrue(delivery.hopOutcomesJson.contains("BLOCKED_SECRET"))
+
+        // The vault recovers; the operator retries. The checkpoint
+        // is NOT reset for this block reason: the BLOCKED_SECRET
+        // outcome stays in the history, and the same hop then
+        // posts and ACKs.
+        secrets.result = SecretResult.Present("s3cr3t")
+        assertEquals(1, db.deliveryDao().retryManual(delivery.deliveryId, NOW))
+        processor.processDueWork()
+        delivery = db.deliveryDao().getByLegacyQkey(qkey)!!
+        assertEquals(DeliveryState.ACKED, delivery.state)
+        assertEquals(
+            1,
+            workerPostsForDedupe(dedupeKey(tag), transport).size,
+        )
+        assertTrue(
+            "the BLOCKED_SECRET outcome must remain in the hop history " +
+                "(was: ${delivery.hopOutcomesJson})",
+            delivery.hopOutcomesJson.contains("BLOCKED_SECRET"),
+        )
+        assertEquals(1, db.eventDao().count())
         Unit
     }
 

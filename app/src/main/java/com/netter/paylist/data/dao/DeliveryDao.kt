@@ -349,11 +349,32 @@ interface DeliveryDao {
     )
     suspend fun markExpired(id: String, now: Long): Int
 
-    /** `BLOCKED → PENDING` on explicit operator action: attempts reset (design §5). */
+    /**
+     * `BLOCKED → PENDING` on explicit operator action: attempts reset
+     * (design §5).
+     *
+     * A07 Stage 5 fix (owner mandate, 30 Nov 2026): when the block
+     * reason is `all_routes_skipped`, the hop checkpoint is reset
+     * too. Such a delivery exhausted its chain with NO_POST skips
+     * only — nothing was ever POSTed — so its checkpoint
+     * (`next_route_index` at the chain end, outcomes all NO_POST)
+     * is not crash-resume state worth keeping; without the reset
+     * the retried delivery resumed past the chain end and
+     * re-blocked instantly, never re-checking the gate (e.g. the
+     * secret) the operator had just fixed. Every other block
+     * reason keeps its checkpoint: hops that may have sent are
+     * never re-evaluated by a manual retry. The CASE expressions
+     * read the pre-update row, so they still see the block reason
+     * this same statement clears.
+     */
     @Query(
         "UPDATE deliveries SET state = 'PENDING', attempts = 0, next_retry_at_ms = NULL, " +
             "lease_owner = NULL, lease_until_ms = NULL, last_error_code = NULL, " +
-            "last_error_summary = NULL, updated_at_ms = :now " +
+            "last_error_summary = NULL, updated_at_ms = :now, " +
+            "next_route_index = CASE WHEN last_error_code = 'all_routes_skipped' " +
+            "THEN 0 ELSE next_route_index END, " +
+            "hop_outcomes_json = CASE WHEN last_error_code = 'all_routes_skipped' " +
+            "THEN '[]' ELSE hop_outcomes_json END " +
             "WHERE delivery_id = :id AND state = 'BLOCKED'",
     )
     suspend fun retryManual(id: String, now: Long): Int
