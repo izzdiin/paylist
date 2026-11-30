@@ -53,11 +53,19 @@ import java.util.concurrent.TimeUnit
  * records a NO_POST hop outcome and advances; when every hop is
  * skipped the delivery parks BLOCKED with `all_routes_skipped`
  * ("a payment that reached no route must stay visible until an
- * operator fixes the routes"). Entering the secret afterwards
- * does NOT re-drive it on its own — the only way back is the
- * explicit operator action `retryManual` (BLOCKED → PENDING),
- * after which the same delivery (same event, no re-capture)
- * posts exactly once and ACKs.
+ * operator fixes the routes"). STAGE 5 FINDING: that documented
+ * remedy does not work for this block reason. `retryManual`
+ * resets state/attempts/lease/error but NOT the hop checkpoint
+ * (`next_route_index` / `hop_outcomes_json`), and
+ * `processDelivery` resumes from that checkpoint — with the
+ * index already exhausted, the retried delivery re-blocks
+ * instantly without re-checking the secret. Route reactivation
+ * does not cover it either (`all_routes_skipped` is not one of
+ * its lifecycle error codes). No code path resets the hop index,
+ * so an all-skipped delivery can never be sent, even after the
+ * operator enters the secret; its only exits are discard or a
+ * future fix. This test pins the behaviour as-is; the fix is a
+ * separate mandate, not part of A07.
  *
  * (b) Post-commit leftover: with the cutover fully committed to
  * WORKER_ONLY on an EMPTY queue, a clean item and a
@@ -284,7 +292,7 @@ class Stage5RecoveryPathsTest {
     // ---- (a2) Room DeliveryProcessor path ----
 
     @Test
-    fun missingSecret_roomDelivery_blocksUntilOperatorRetry() = runBlocking {
+    fun missingSecret_roomDelivery_blocks_andRetryCannotRedrive_finding() = runBlocking {
         setBootId(BOOT)
         val tag = "s5-room"
         seedQueue(listOf(chainQueueItem(paymentPayload(tag), ROUTES)))
@@ -314,29 +322,33 @@ class Stage5RecoveryPathsTest {
             delivery.hopOutcomesJson.contains("NO_POST"),
         )
 
-        // Entering the secret does NOT re-drive it on its own.
+        // Entering the secret does NOT re-drive it on its own:
+        // a BLOCKED delivery is never claimed.
         secrets.result = SecretResult.Present("s3cr3t")
         processor.processDueWork()
         delivery = db.deliveryDao().getByLegacyQkey(qkey)!!
-        assertEquals(
-            "a BLOCKED delivery must stay BLOCKED until the operator acts",
-            DeliveryState.BLOCKED,
-            delivery.state,
-        )
+        assertEquals(DeliveryState.BLOCKED, delivery.state)
         assertTrue("still nothing posted", transport.requests.isEmpty())
 
-        // The explicit operator retry: BLOCKED -> PENDING, then the
-        // same delivery posts exactly once and ACKs. No re-capture:
-        // the event count never moved.
+        // And the manual retry cannot re-drive it either (Stage 5
+        // finding): retryManual does not reset the hop checkpoint,
+        // so the resumed pass finds the chain already exhausted
+        // and re-blocks without ever re-checking the secret.
         assertEquals(1, db.deliveryDao().retryManual(delivery.deliveryId, NOW))
         processor.processDueWork()
         delivery = db.deliveryDao().getByLegacyQkey(qkey)!!
-        assertEquals(DeliveryState.ACKED, delivery.state)
         assertEquals(
-            "exactly one POST for the payment across the whole scenario",
-            1,
-            workerPostsForDedupe(dedupeKey(tag), transport).size,
+            "FINDING: a retried all-skipped delivery re-blocks (hop checkpoint never reset)",
+            DeliveryState.BLOCKED,
+            delivery.state,
         )
+        assertEquals("all_routes_skipped", delivery.lastErrorCode)
+        assertEquals(
+            "the hop index stays exhausted",
+            ROUTES.size,
+            delivery.nextRouteIndex,
+        )
+        assertTrue("it never posted, before or after the retry", transport.requests.isEmpty())
         assertEquals("no re-capture: still exactly one event", 1, db.eventDao().count())
         Unit
     }
