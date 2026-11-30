@@ -505,19 +505,29 @@ class FakeDeliveryDao(private val store: FakeStore) : DeliveryDao {
 
     override suspend fun retryManual(id: String, now: Long): Int {
         // Mirrors the real DAO's transactional default method
-        // (review 6109536238): rewind only the trailing NO_POST
-        // run of an all_routes_skipped delivery.
+        // (reviews 6109536238 + 6111224930): rewind only the
+        // trailing NO_POST run of an all_routes_skipped delivery,
+        // and only over a history validated against the immutable
+        // route chain; inconsistency rejects the retry untouched.
         val row = getById(id) ?: return 0
         if (row.state != DeliveryState.BLOCKED) return 0
         var nextRouteIndex = row.nextRouteIndex
         var hopOutcomesJson = row.hopOutcomesJson
         if (row.lastErrorCode == "all_routes_skipped") {
-            val outcomes = HopOutcome.fromJsonArray(row.hopOutcomesJson)
+            val chain = try {
+                Route.jsonStrings(org.json.JSONArray(row.routeIdsJson))
+            } catch (e: Exception) {
+                return 0
+            }
+            val outcomes =
+                HopOutcome.fromJsonArrayStrict(row.hopOutcomesJson) ?: return 0
+            if (outcomes.size != row.nextRouteIndex) return 0
+            if (row.nextRouteIndex != chain.size) return 0
+            if (outcomes.indices.any { outcomes[it].routeId != chain[it] }) return 0
             val trailingSkips =
                 outcomes.asReversed().takeWhile { it.outcome == "NO_POST" }.size
             if (trailingSkips > 0) {
-                nextRouteIndex =
-                    (row.nextRouteIndex - trailingSkips).coerceAtLeast(0)
+                nextRouteIndex = row.nextRouteIndex - trailingSkips
                 hopOutcomesJson =
                     HopOutcome.toJsonArray(outcomes.dropLast(trailingSkips))
             }

@@ -56,6 +56,26 @@ data class HopOutcome(
             return arr.toString()
         }
 
+        /**
+         * Strict variant of [fromJsonArray] for checkpoint validation:
+         * returns null when the input is blank, unparseable, or any
+         * element lacks a route id or an outcome — the cases the
+         * lenient parser would silently flatten to an empty or
+         * partial list. Callers that rewrite durable history from
+         * the parse (the retryManual rewind) must use this and
+         * refuse to guess on null.
+         */
+        fun fromJsonArrayStrict(json: String?): List<HopOutcome>? {
+            if (json.isNullOrBlank()) return null
+            return try {
+                val arr = JSONArray(json)
+                val out = (0 until arr.length()).map { fromJson(arr.getJSONObject(it)) }
+                if (out.any { it.routeId.isBlank() || it.outcome.isBlank() }) null else out
+            } catch (e: Exception) {
+                null
+            }
+        }
+
         /** Parses a hop list; blank/invalid input becomes an empty list. */
         fun fromJsonArray(json: String?): List<HopOutcome> {
             if (json.isNullOrBlank()) return emptyList()

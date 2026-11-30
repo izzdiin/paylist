@@ -5,10 +5,12 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import com.netter.paylist.Route
 import com.netter.paylist.core.model.DeliveryState
 import com.netter.paylist.data.entity.CollectorStateKeys
 import com.netter.paylist.data.entity.DeliveryEntity
 import com.netter.paylist.data.entity.HopOutcome
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
@@ -378,6 +380,21 @@ interface DeliveryDao {
      * checkpoint is held exactly as stored rather than rewound
      * past a hop that may have sent. Every other block reason
      * keeps its checkpoint untouched.
+     *
+     * Hardening (review 6111224930): the rewind is computed ONLY
+     * over a history that provably matches the delivery's
+     * immutable route chain (`route_ids_json`, set at capture and
+     * never rewritten): the outcomes JSON must parse strictly,
+     * the outcome count must equal the checkpoint index, the
+     * checkpoint must sit at the chain end (the exhaustion this
+     * block reason claims), and every outcome's route id must
+     * equal the chain's id at the same index. Any inconsistency
+     * REJECTS the retry — 0, the row left exactly as stored —
+     * rather than coercing a guessed checkpoint
+     * (`coerceAtLeast(0)` is gone: the validated bounds make the
+     * subtraction exact). An operator facing a rejected retry
+     * still has the discard path; what they no longer get is a
+     * silent rewrite of a history the code could not verify.
      */
     @Transaction
     suspend fun retryManual(id: String, now: Long): Int {
@@ -386,12 +403,16 @@ interface DeliveryDao {
         var nextRouteIndex = delivery.nextRouteIndex
         var hopOutcomesJson = delivery.hopOutcomesJson
         if (delivery.lastErrorCode == "all_routes_skipped") {
-            val outcomes = HopOutcome.fromJsonArray(delivery.hopOutcomesJson)
+            val chain = parseRouteChain(delivery.routeIdsJson) ?: return 0
+            val outcomes =
+                HopOutcome.fromJsonArrayStrict(delivery.hopOutcomesJson) ?: return 0
+            if (outcomes.size != delivery.nextRouteIndex) return 0
+            if (delivery.nextRouteIndex != chain.size) return 0
+            if (outcomes.indices.any { outcomes[it].routeId != chain[it] }) return 0
             val trailingSkips =
                 outcomes.asReversed().takeWhile { it.outcome == "NO_POST" }.size
             if (trailingSkips > 0) {
-                nextRouteIndex =
-                    (delivery.nextRouteIndex - trailingSkips).coerceAtLeast(0)
+                nextRouteIndex = delivery.nextRouteIndex - trailingSkips
                 hopOutcomesJson =
                     HopOutcome.toJsonArray(outcomes.dropLast(trailingSkips))
             }
@@ -445,6 +466,20 @@ interface DeliveryDao {
     suspend fun deleteById(id: String): Int
 
     companion object {
+        /**
+         * Parses the immutable route chain (`route_ids_json`); null
+         * when unparseable. Mirrors DeliveryProcessor's parse
+         * (which blocks `corrupt_route_ids` on null) so validation
+         * reads the chain exactly as the runtime does.
+         */
+        internal fun parseRouteChain(routeIdsJson: String): List<String>? {
+            return try {
+                Route.jsonStrings(JSONArray(routeIdsJson))
+            } catch (e: Exception) {
+                null
+            }
+        }
+
         /** Parses the `mode` field out of a `cutover_state` JSON document. */
         internal fun parseMode(modeJson: String): String? {
             return try {
