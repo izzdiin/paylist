@@ -148,11 +148,10 @@ class OsCallbackLatencyTest {
             override fun logEvent(pkg: String, text: String) {}
             override fun logLocal(text: String) {}
         },
-        // captureLogDao stays null on purpose: LH-T08 allowlists
-        // the files that may touch the capture log, and these
-        // latency scenarios assert counters + the offer journal,
-        // never capture-log rows.
-        captureLogDao = null,
+        // The capture-log DAO argument is intentionally omitted
+        // (its default is null): LH-T08 allowlists the files that
+        // may reference it, and these latency scenarios assert
+        // counters + the offer journal, never capture-log rows.
         executorCapacity = CAPACITY,
         healthStore = health,
         observationKeyProvider = { ByteArray(32) { 7 } },
