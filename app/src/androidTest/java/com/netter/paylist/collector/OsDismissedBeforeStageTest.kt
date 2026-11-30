@@ -82,7 +82,7 @@ class OsDismissedBeforeStageTest {
         const val BIND_TIMEOUT_MS = 60_000L
         const val OBSERVE_TIMEOUT_MS = 30_000L
         const val SETTLE_WINDOW_MS = 5_000L
-        const val UNBIND_PROOF_MS = 6_000L
+        const val UNBIND_PROBE_MS = 3_000L
         const val POLL_MS = 250L
 
         const val ID_DISMISS_AFTER = 5201
@@ -222,14 +222,29 @@ class OsDismissedBeforeStageTest {
         if (!awaitCondition(GRANT_TIMEOUT_MS) { !accessGranted() }) {
             fail("A07 finding: listener access could not be revoked on this device/emulator")
         }
-        // Unbound proof: no rescan side effect after a rebind ask.
-        app.store.setLastRescan("")
-        runCatching { NotificationListenerService.requestRebind(listenerComponent()) }
-        Thread.sleep(UNBIND_PROOF_MS)
+        // Unbound proof, convergent: the OS unbinds asynchronously
+        // after the setting flips, so a rebind request can still be
+        // answered during the transition (the one-shot version of
+        // this proof raced exactly that in CI run 46338426069, and
+        // the only rescan writers are onListenerConnected and the
+        // manual broadcast — no broadcast is sent here). Probe
+        // until a full probe window passes with NO rescan side
+        // effect; only then is unbound proven.
+        val deadline = System.currentTimeMillis() + BIND_TIMEOUT_MS
+        var proven = false
+        while (System.currentTimeMillis() < deadline) {
+            app.store.setLastRescan("")
+            runCatching { NotificationListenerService.requestRebind(listenerComponent()) }
+            Thread.sleep(UNBIND_PROBE_MS)
+            if (app.store.lastRescan().isEmpty()) {
+                proven = true
+                break
+            }
+        }
         assertTrue(
             "service must be unbound while access is revoked " +
-                "(a rescan side effect appeared anyway)",
-            app.store.lastRescan().isEmpty(),
+                "(a rescan side effect persisted across all probes)",
+            proven,
         )
     }
 
