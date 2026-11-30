@@ -1,0 +1,429 @@
+package com.netter.paylist.migration
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.netter.paylist.FakeTransport
+import com.netter.paylist.ModeGate
+import com.netter.paylist.Route
+import com.netter.paylist.Sender
+import com.netter.paylist.SenderLock
+import com.netter.paylist.Store
+import com.netter.paylist.ToggleSecrets
+import com.netter.paylist.chainQkey
+import com.netter.paylist.chainQueueItem
+import com.netter.paylist.core.model.DeliveryState
+import com.netter.paylist.data.PaylistDatabase
+import com.netter.paylist.data.entity.CollectorStateEntity
+import com.netter.paylist.data.entity.CollectorStateKeys
+import com.netter.paylist.delivery.DeliveryProcessor
+import com.netter.paylist.delivery.StoreRouteSource
+import com.netter.paylist.delivery.TransportRequest
+import com.netter.paylist.paymentPayload
+import com.netter.paylist.privacy.CutoverPrivacyPreflight
+import com.netter.paylist.privacy.GateBackedInspector
+import com.netter.paylist.security.SecretResult
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.concurrent.TimeUnit
+
+/**
+ * A07 Stage 5: missing-secret behaviour and post-commit re-drain,
+ * proven on the COMBINED branch against the code as it actually
+ * is. The two send paths treat a missing secret DIFFERENTLY, by
+ * design, and this class pins both behaviours plus the operator
+ * remedy each one implies:
+ *
+ * (a1) Legacy Sender path: a missing secret RETAINS the item at
+ * its hop — no skip, no dequeue — with the operator-visible error
+ * "secret belum diatur untuk rute ini; masukkan secret" on the
+ * item and in the store's last-failure slot. Once the secret is
+ * entered, the SAME retained item delivers (exactly one POST,
+ * carrying the entered secret); nothing is re-captured.
+ *
+ * (a2) Room DeliveryProcessor path (§5.5 row 6): a missing secret
+ * records a NO_POST hop outcome and advances; when every hop is
+ * skipped the delivery parks BLOCKED with `all_routes_skipped`
+ * ("a payment that reached no route must stay visible until an
+ * operator fixes the routes"). Entering the secret afterwards
+ * does NOT re-drive it on its own — the only way back is the
+ * explicit operator action `retryManual` (BLOCKED → PENDING),
+ * after which the same delivery (same event, no re-capture)
+ * posts exactly once and ACKs.
+ *
+ * (b) Post-commit leftover: with the cutover fully committed to
+ * WORKER_ONLY on an EMPTY queue, a clean item and a
+ * privacy-quarantined item land in the legacy queue afterwards
+ * (an old writer, an import — the queue is still writable). The
+ * post-commit re-drain (the same call the app makes after commit)
+ * imports the clean item exactly once and the worker delivers
+ * it; the quarantined item's durable record is stamped
+ * SOURCE_REDRAIN — the fresh-record case the earlier tests did
+ * not pin (they covered re-drain RESOLVING drain-stamped records
+ * and not overwriting them). A second re-drain imports nothing
+ * and neither duplicates nor overwrites the record
+ * (putIfAbsent); the main drain's phase marker is untouched.
+ */
+@RunWith(AndroidJUnit4::class)
+class Stage5RecoveryPathsTest {
+
+    companion object {
+        const val NOW: Long = 1_795_000_000_000L
+        const val BOOT: String = "boot-s5-a"
+        const val TEST_DB_NAME: String = "paylist-stage5-test.db"
+        val ROUTES: List<String> = listOf("route-1", "route-2")
+    }
+
+    private lateinit var ctx: Context
+    private lateinit var db: PaylistDatabase
+    private lateinit var store: Store
+
+    @Before
+    fun setUp() {
+        ctx = ApplicationProvider.getApplicationContext()
+        ctx.getSharedPreferences("paylist", Context.MODE_PRIVATE).edit().clear().commit()
+        store = Store(ctx)
+        store.saveRoutes(
+            listOf(
+                Route(
+                    "route-1", "v2New", listOf("com.gojek.gopaymerchant"),
+                    "https://example.invalid/notify-1", Route.DEFAULT_KEYWORDS, true,
+                ),
+                Route(
+                    "route-2", "warganet", listOf("com.gojek.gopaymerchant"),
+                    "https://example.invalid/notify-2", Route.DEFAULT_KEYWORDS, true,
+                ),
+            ),
+        )
+        ctx.deleteDatabase(TEST_DB_NAME)
+        db = Room.databaseBuilder(ctx, PaylistDatabase::class.java, TEST_DB_NAME).build()
+    }
+
+    @After
+    fun tearDown() {
+        db.close()
+        ctx.deleteDatabase(TEST_DB_NAME)
+        ctx.getSharedPreferences("paylist", Context.MODE_PRIVATE).edit().clear().commit()
+    }
+
+    // ---- Harness (the R08 pattern, as in QuarantineReconciliationTest) ----
+
+    private fun storeQueueSource(): LegacyQueueSnapshotSource =
+        object : LegacyQueueSnapshotSource {
+            override fun queueSnapshot(): List<JSONObject> = store.queueSnapshot()
+            override fun saveQueueSync(items: List<JSONObject>): Boolean =
+                store.saveQueueSync(items)
+        }
+
+    private fun newCoordinator(queueSource: LegacyQueueSnapshotSource): CutoverCoordinator {
+        val migration = LegacyQueueMigration(
+            db.eventDao(),
+            db.deliveryDao(),
+            db.attemptDao(),
+            db.promotionReceiptDao(),
+            db.transactionRunner(),
+        )
+        return CutoverCoordinator(
+            db.collectorStateDao(),
+            db.deliveryDao(),
+            db.attemptDao(),
+            db.transactionRunner(),
+            migration,
+            queueSource,
+            SenderLock.lock,
+            neverSentGatePassed = true,
+        )
+    }
+
+    private suspend fun setBootId(bootId: String) {
+        db.collectorStateDao().put(
+            CollectorStateEntity(
+                CollectorStateKeys.BOOT_ID,
+                JSONObject().put("boot_id", bootId).put("boot_started_at_ms", NOW).toString(),
+                NOW,
+            ),
+        )
+    }
+
+    private fun seedQueue(items: List<JSONObject>) {
+        assertTrue("queue seed must commit", store.saveQueueSync(items))
+    }
+
+    private fun newWorkerProcessor(
+        transport: FakeTransport,
+        secrets: ToggleSecrets,
+    ): DeliveryProcessor =
+        DeliveryProcessor(
+            deliveryDao = db.deliveryDao(),
+            eventDao = db.eventDao(),
+            attemptDao = db.attemptDao(),
+            transactions = db.transactionRunner(),
+            routes = StoreRouteSource(store),
+            secrets = secrets,
+            transport = transport,
+        )
+
+    private suspend fun <T> withSenderLock(block: suspend () -> T): T {
+        val locked = try {
+            SenderLock.lock.tryLock(5, TimeUnit.SECONDS)
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            false
+        }
+        assertTrue("sender lock must be acquirable in tests", locked)
+        try {
+            return block()
+        } finally {
+            SenderLock.lock.unlock()
+        }
+    }
+
+    private suspend fun requestDrainOrFail(coordinator: CutoverCoordinator) {
+        val requested = coordinator.requestDrain(NOW)
+        assertTrue("requestDrain must succeed: $requested", requested is CutoverCommit.Success)
+    }
+
+    private suspend fun preflightAndCommitDraining(coordinator: CutoverCoordinator) {
+        withSenderLock {
+            val preflight = CutoverPrivacyPreflight().run(storeQueueSource(), NOW)
+            assertTrue("preflight must succeed: ${preflight.reason}", preflight.ok)
+            val snapshot = store.queueSnapshot()
+            val flushed = CutoverFlushGate.flushOrAbort(
+                coordinator, storeQueueSource(), snapshot, NOW,
+            )
+            assertTrue(
+                "flush gate must verify: ${(flushed as? FlushResult.Failed)?.reason}",
+                flushed is FlushResult.Verified,
+            )
+            val committed = coordinator.commitDraining(NOW)
+            assertTrue("commitDraining must succeed: $committed", committed is CutoverCommit.Success)
+        }
+    }
+
+    private suspend fun drainAndCommitWorkerOnly(coordinator: CutoverCoordinator): DrainResult {
+        val drained = coordinator.drain(GateBackedInspector, NOW)
+        assertTrue("drain must succeed: ${drained.error}", drained.ok)
+        val workerOnly = coordinator.commitWorkerOnly(NOW)
+        assertTrue("commitWorkerOnly must succeed: $workerOnly", workerOnly is CutoverCommit.Success)
+        assertEquals(CutoverMode.WORKER_ONLY, coordinator.getMode())
+        return drained
+    }
+
+    private suspend fun redrainLeftoversOrFail(coordinator: CutoverCoordinator): DrainResult {
+        return withSenderLock {
+            val preflight = CutoverPrivacyPreflight().run(storeQueueSource(), NOW)
+            assertTrue("redrain preflight must succeed: ${preflight.reason}", preflight.ok)
+            val redrained = coordinator.redrainLeftovers(GateBackedInspector, NOW)
+            assertTrue("redrain must succeed: ${redrained.error}", redrained.ok)
+            redrained
+        }
+    }
+
+    private fun dedupeKey(tag: String): String =
+        paymentPayload(tag).optString("dedupe_key")
+
+    private fun workerPostsForDedupe(dedupe: String, transport: FakeTransport): List<TransportRequest> =
+        transport.requests.filter {
+            try {
+                JSONObject(it.body).optString("dedupe_key") == dedupe
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+    // ---- (a1) Legacy Sender path ----
+
+    @Test
+    fun missingSecret_legacySender_retainsThenDeliversAfterEntry() {
+        val tag = "s5-legacy"
+        seedQueue(listOf(chainQueueItem(paymentPayload(tag), listOf("route-1"))))
+        val secrets = ToggleSecrets(SecretResult.Missing)
+        val transport = FakeTransport()
+        val sender = Sender(
+            ctx,
+            ModeGate.ALWAYS_LEGACY,
+            secrets = secrets,
+            transport = transport,
+        )
+
+        // No secret: the item is retained at its hop, nothing is
+        // posted, and the failure is operator-visible.
+        sender.flush()
+        assertTrue("nothing may be posted without a secret", transport.requests.isEmpty())
+        val queue = store.queueSnapshot()
+        assertEquals("the item must be retained, not dropped", 1, queue.size)
+        assertTrue(
+            "the item carries the operator error (was: ${queue.single().optString("last_error")})",
+            queue.single().optString("last_error").contains("secret belum diatur"),
+        )
+        assertTrue(
+            "the store last-failure slot carries the operator error (was: ${store.lastFailure()})",
+            store.lastFailure().contains("secret belum diatur"),
+        )
+
+        // The operator enters the secret: the SAME retained item
+        // delivers — exactly one POST, carrying the entered secret.
+        secrets.result = SecretResult.Present("s3cr3t")
+        sender.flush()
+        assertEquals("exactly one POST after the secret is entered", 1, transport.requests.size)
+        assertEquals("s3cr3t", transport.requests.single().authSecret)
+        assertTrue(
+            "the queue must be empty after delivery",
+            store.queueSnapshot().isEmpty(),
+        )
+    }
+
+    // ---- (a2) Room DeliveryProcessor path ----
+
+    @Test
+    fun missingSecret_roomDelivery_blocksUntilOperatorRetry() = runBlocking {
+        setBootId(BOOT)
+        val tag = "s5-room"
+        seedQueue(listOf(chainQueueItem(paymentPayload(tag), ROUTES)))
+        val coordinator = newCoordinator(storeQueueSource())
+        requestDrainOrFail(coordinator)
+        preflightAndCommitDraining(coordinator)
+        drainAndCommitWorkerOnly(coordinator)
+
+        val qkey = chainQkey(tag, ROUTES)
+        val imported = db.deliveryDao().getByLegacyQkey(qkey)
+        assertNotNull("the cutover must import the item as a Room delivery", imported)
+        assertEquals(1, db.eventDao().count())
+
+        val secrets = ToggleSecrets(SecretResult.Missing)
+        val transport = FakeTransport()
+        val processor = newWorkerProcessor(transport, secrets)
+
+        // Missing secret on every hop: NO_POST outcomes, nothing
+        // sent, and the delivery parks BLOCKED — visible, not lost.
+        processor.processDueWork()
+        assertTrue("nothing may be posted without a secret", transport.requests.isEmpty())
+        var delivery = db.deliveryDao().getByLegacyQkey(qkey)!!
+        assertEquals(DeliveryState.BLOCKED, delivery.state)
+        assertEquals("all_routes_skipped", delivery.lastErrorCode)
+        assertTrue(
+            "hop outcomes must record the NO_POST skips (was: ${delivery.hopOutcomesJson})",
+            delivery.hopOutcomesJson.contains("NO_POST"),
+        )
+
+        // Entering the secret does NOT re-drive it on its own.
+        secrets.result = SecretResult.Present("s3cr3t")
+        processor.processDueWork()
+        delivery = db.deliveryDao().getByLegacyQkey(qkey)!!
+        assertEquals(
+            "a BLOCKED delivery must stay BLOCKED until the operator acts",
+            DeliveryState.BLOCKED,
+            delivery.state,
+        )
+        assertTrue("still nothing posted", transport.requests.isEmpty())
+
+        // The explicit operator retry: BLOCKED -> PENDING, then the
+        // same delivery posts exactly once and ACKs. No re-capture:
+        // the event count never moved.
+        assertEquals(1, db.deliveryDao().retryManual(delivery.deliveryId, NOW))
+        processor.processDueWork()
+        delivery = db.deliveryDao().getByLegacyQkey(qkey)!!
+        assertEquals(DeliveryState.ACKED, delivery.state)
+        assertEquals(
+            "exactly one POST for the payment across the whole scenario",
+            1,
+            workerPostsForDedupe(dedupeKey(tag), transport).size,
+        )
+        assertEquals("no re-capture: still exactly one event", 1, db.eventDao().count())
+        Unit
+    }
+
+    // ---- (b) Post-commit leftover re-drain ----
+
+    @Test
+    fun postCommitLeftover_redrainImportsOnce_andStampsRedrainQuarantine() = runBlocking {
+        setBootId(BOOT)
+        val coordinator = newCoordinator(storeQueueSource())
+
+        // Full cutover on an EMPTY queue.
+        requestDrainOrFail(coordinator)
+        preflightAndCommitDraining(coordinator)
+        drainAndCommitWorkerOnly(coordinator)
+        val marker = coordinator.getPhaseMarker()
+        assertNotNull(marker)
+        assertEquals(0, marker!!.snapshotCount)
+        assertEquals(0, marker.importedCount)
+        assertEquals(0, marker.quarantinedCount)
+
+        // AFTER the commit, two items land in the legacy queue: a
+        // clean payment and a privacy-quarantined one.
+        val cleanTag = "s5-late-clean"
+        val ambTag = "s5-late-amb"
+        seedQueue(
+            listOf(
+                chainQueueItem(paymentPayload(cleanTag), ROUTES),
+                chainQueueItem(
+                    paymentPayload(ambTag, "Pembayaran Rp100.800 diterima. 123456"),
+                    ROUTES,
+                ),
+            ),
+        )
+
+        // The post-commit re-drain (the app's own post-commit call).
+        val redrained = redrainLeftoversOrFail(coordinator)
+        assertEquals(1, redrained.imported)
+        assertEquals(1, redrained.quarantined)
+
+        // The quarantined item's record is stamped by THIS run:
+        // source = redrain, unresolved.
+        val records = coordinator.getQuarantineRecords()
+        assertEquals(1, records.size)
+        assertEquals(QuarantineRecord.SOURCE_REDRAIN, records.single().source)
+        assertEquals(null, records.single().resolution)
+        assertEquals(dedupeKey(ambTag), records.single().dedupeKey)
+
+        // The clean item is delivered by the worker exactly once;
+        // the quarantined one stays in the queue, unposted.
+        val transport = FakeTransport()
+        val processor = newWorkerProcessor(
+            transport,
+            ToggleSecrets(SecretResult.Present("s3cr3t")),
+        )
+        processor.processDueWork()
+        val delivery = db.deliveryDao().getByLegacyQkey(chainQkey(cleanTag, ROUTES))
+        assertNotNull(delivery)
+        assertEquals(DeliveryState.ACKED, delivery!!.state)
+        assertEquals(
+            1,
+            workerPostsForDedupe(dedupeKey(cleanTag), transport).size,
+        )
+        assertTrue(
+            "the quarantined item must never be posted",
+            workerPostsForDedupe(dedupeKey(ambTag), transport).isEmpty(),
+        )
+        assertEquals(1, db.eventDao().count())
+
+        // A second re-drain imports nothing again (exactly once),
+        // and the record is neither duplicated nor overwritten.
+        val second = redrainLeftoversOrFail(coordinator)
+        assertEquals(0, second.imported)
+        val recordsAfter = coordinator.getQuarantineRecords()
+        assertEquals(1, recordsAfter.size)
+        assertEquals(QuarantineRecord.SOURCE_REDRAIN, recordsAfter.single().source)
+        assertEquals(null, recordsAfter.single().resolution)
+        val reconciliation = coordinator.reconcileQuarantine()
+        assertNotNull(reconciliation)
+        assertTrue("marker and records must reconcile", reconciliation!!.ok)
+
+        // The main drain's phase marker is untouched by re-drain.
+        val markerAfter = coordinator.getPhaseMarker()
+        assertNotNull(markerAfter)
+        assertEquals(0, markerAfter!!.snapshotCount)
+        assertEquals(0, markerAfter.importedCount)
+        assertEquals(0, markerAfter.quarantinedCount)
+        Unit
+    }
+}
