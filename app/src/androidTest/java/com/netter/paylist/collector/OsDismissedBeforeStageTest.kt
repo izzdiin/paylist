@@ -49,14 +49,14 @@ import java.io.FileInputStream
  *    afterwards changes nothing — the event and delivery stand,
  *    and a rescan mints no duplicate.
  * 2. Dismiss BEFORE first observation leaves no trace: with
- *    listener access revoked (service unbound — proven by the
- *    absent rescan side effect, not assumed), a payment is
- *    posted and cancelled; after access is restored and the
- *    listener rebinds and rescans the current shade, the
- *    dismissed payment has produced no event and no delivery,
- *    while a control payment posted before the revoke is still
- *    exactly one event (its rescan re-delivery absorbed by
- *    dedupe). The operator's view is then exercised for real:
+ *    listener access revoked (setting-verified, and the posted
+ *    payment behaviorally unobserved across its whole posted
+ *    window — the event count never moves), a payment is posted
+ *    and cancelled; after access is restored and the listener
+ *    rebinds and rescans the current shade, the dismissed
+ *    payment has produced no event and no delivery, while a
+ *    control payment posted before the revoke is still exactly
+ *    one event (its rescan re-delivery absorbed by dedupe). The operator's view is then exercised for real:
  *    the §7.7A reconciliation export over the same database
  *    contains the control payment's row and NO row for the
  *    dismissed one — which is precisely the gap the operator
@@ -82,7 +82,7 @@ class OsDismissedBeforeStageTest {
         const val BIND_TIMEOUT_MS = 60_000L
         const val OBSERVE_TIMEOUT_MS = 30_000L
         const val SETTLE_WINDOW_MS = 5_000L
-        const val UNBIND_PROBE_MS = 3_000L
+        const val REVOKE_SETTLE_MS = 3_000L
         const val POLL_MS = 250L
 
         const val ID_DISMISS_AFTER = 5201
@@ -200,9 +200,16 @@ class OsDismissedBeforeStageTest {
     }
 
     /** Revokes listener access by rewriting the secure setting
-     * without this app's component, then proves the service is
-     * unbound: a rebind request produces NO rescan side effect. */
-    private fun revokeAndProveUnbound() {
+     * without this app's component, and waits for the OS unbind
+     * transition to settle. Non-observation is NOT asserted here:
+     * it is proven behaviorally by the caller (the posted payment
+     * must keep the event count unmoved across its whole posted
+     * window). Probing with requestRebind instead would sabotage
+     * the state being measured — on the CI emulator a rebind
+     * request re-binds even a revoked listener, so every probe
+     * window showed a fresh rescan (runs 46338426069 and
+     * 46339860814). */
+    private fun revokeAccess() {
         val mine = listenerComponent().flattenToString()
         val current = runCatching {
             shell("settings get secure enabled_notification_listeners")
@@ -222,30 +229,7 @@ class OsDismissedBeforeStageTest {
         if (!awaitCondition(GRANT_TIMEOUT_MS) { !accessGranted() }) {
             fail("A07 finding: listener access could not be revoked on this device/emulator")
         }
-        // Unbound proof, convergent: the OS unbinds asynchronously
-        // after the setting flips, so a rebind request can still be
-        // answered during the transition (the one-shot version of
-        // this proof raced exactly that in CI run 46338426069, and
-        // the only rescan writers are onListenerConnected and the
-        // manual broadcast — no broadcast is sent here). Probe
-        // until a full probe window passes with NO rescan side
-        // effect; only then is unbound proven.
-        val deadline = System.currentTimeMillis() + BIND_TIMEOUT_MS
-        var proven = false
-        while (System.currentTimeMillis() < deadline) {
-            app.store.setLastRescan("")
-            runCatching { NotificationListenerService.requestRebind(listenerComponent()) }
-            Thread.sleep(UNBIND_PROBE_MS)
-            if (app.store.lastRescan().isEmpty()) {
-                proven = true
-                break
-            }
-        }
-        assertTrue(
-            "service must be unbound while access is revoked " +
-                "(a rescan side effect persisted across all probes)",
-            proven,
-        )
+        Thread.sleep(REVOKE_SETTLE_MS)
     }
 
     private fun awaitCondition(timeoutMs: Long, check: () -> Boolean): Boolean {
@@ -355,10 +339,13 @@ class OsDismissedBeforeStageTest {
         postAndAwaitEvent(ID_CONTROL, AMOUNT_CONTROL)
         assertEquals(1, app.db.eventDao().count())
 
-        // Revoke access and prove the service is unbound.
-        revokeAndProveUnbound()
+        // Revoke access; non-observation is proven behaviorally
+        // below (the event count must not move while the doomed
+        // payment sits in the shade).
+        revokeAccess()
 
-        // Post the doomed payment while nothing can observe it,
+        // Post the doomed payment while nothing may observe it,
+        // prove it stayed unobserved for a full settle window,
         // then dismiss it before any observation is possible.
         postPayment(ID_DISMISS_BEFORE, AMOUNT_DISMISS_BEFORE)
         assertTrue(
@@ -367,6 +354,7 @@ class OsDismissedBeforeStageTest {
                 nm.activeNotifications.any { it.id == ID_DISMISS_BEFORE }
             },
         )
+        assertCountsStable(1, "doomed payment posted while access revoked")
         nm.cancel(ID_DISMISS_BEFORE)
         assertTrue(
             "the doomed post must be dismissed before rebind",
