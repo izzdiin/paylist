@@ -148,7 +148,11 @@ class OsCallbackLatencyTest {
             override fun logEvent(pkg: String, text: String) {}
             override fun logLocal(text: String) {}
         },
-        captureLogDao = db.captureLogDao(),
+        // captureLogDao stays null on purpose: LH-T08 allowlists
+        // the files that may touch the capture log, and these
+        // latency scenarios assert counters + the offer journal,
+        // never capture-log rows.
+        captureLogDao = null,
         executorCapacity = CAPACITY,
         healthStore = health,
         observationKeyProvider = { ByteArray(32) { 7 } },
@@ -217,7 +221,6 @@ class OsCallbackLatencyTest {
         health: FakeHealthStore,
         sbns: List<StatusBarNotification>,
         measured: Int,
-        healBeforeClose: Boolean,
         rails: (LongArray) -> Unit,
     ): LongArray {
         val barrier = CountDownLatch(1)
@@ -257,7 +260,13 @@ class OsCallbackLatencyTest {
         } catch (t: Throwable) {
             primary = t
         }
-        // Settle (fail-visible).
+        // Settle (fail-visible), mirroring the JVM
+        // healAndSettleLatency discipline: release, drain, heal
+        // BOTH the delay and the failure BEFORE close (a still-slow
+        // journal would otherwise need seconds per catch-up write
+        // past close's bounded waits), close, then await the
+        // durable documents and assert them as persistence
+        // evidence — presence first, exact totals after.
         try {
             barrier.countDown()
             assertTrue(
@@ -266,15 +275,10 @@ class OsCallbackLatencyTest {
                     runBlocking { db.eventDao().count() } == 1 + CAPACITY
                 },
             )
-            if (healBeforeClose) health.failJournalWrites = false
+            health.journalWriteDelayMs = 0
+            health.failJournalWrites = false
             coordinator.close()
-            val journal = JSONObject(health.journal ?: "{}")
-            assertEquals(
-                "terminal journal offered equals the measured drops " +
-                    "(journal=${health.journal})",
-                measured.toLong(),
-                journal.optLong("offered", -1L),
-            )
+            assertTerminalJournal(health, measured.toLong())
         } catch (t: Throwable) {
             if (primary != null) {
                 primary!!.addSuppressed(t)
@@ -288,10 +292,46 @@ class OsCallbackLatencyTest {
         return samples
     }
 
+    /** Terminal journal + health-doc assertions (presence, then
+     * exact totals: offered == [expectedOffered], dropped == 0,
+     * applied_count == offered). */
+    private fun assertTerminalJournal(health: FakeHealthStore, expectedOffered: Long) {
+        assertTrue(
+            "journal and health documents present at the terminal settle",
+            awaitCondition(AWAIT_TIMEOUT_MS) {
+                health.journal != null && health.doc != null
+            },
+        )
+        assertTrue(
+            "journal document present (absence must never default to zero)",
+            health.journal != null,
+        )
+        assertTrue(
+            "health document present (absence must never default to zero)",
+            health.doc != null,
+        )
+        assertTrue(
+            "journal caught up at the terminal settle " +
+                "(journal=${health.journal}, doc=${health.doc})",
+            awaitCondition(AWAIT_TIMEOUT_MS) {
+                val j = JSONObject(health.journal ?: "{}")
+                val d = JSONObject(health.doc ?: "{}")
+                j.optLong("offered", -1L) == expectedOffered &&
+                    j.optLong("offered", -1L) - j.optLong("dropped", -1L) ==
+                    d.optLong("applied_count", -1L)
+            },
+        )
+        val j = JSONObject(health.journal!!)
+        val d = JSONObject(health.doc!!)
+        assertEquals("journal offered is exactly the measured drops", expectedOffered, j.optLong("offered", -1L))
+        assertEquals("no offered record was dropped in process", 0L, j.optLong("dropped", -1L))
+        assertEquals("every offered record was durably applied", expectedOffered, d.optLong("applied_count", -1L))
+    }
+
     @Test
     fun osLatency_healthyStore_measuredPerCall() {
         val sbns = postAndHarvest(1 + CAPACITY + MEASURED, 4300)
-        runScenario("os-healthy", FakeHealthStore(), sbns, MEASURED, healBeforeClose = false) { samples ->
+        runScenario("os-healthy", FakeHealthStore(), sbns, MEASURED) { samples ->
             assertTrue(
                 "healthy per-call max < 500 ms (was ${samples.maxOrNull()} ms)",
                 (samples.maxOrNull() ?: 0L) < 500L,
@@ -308,7 +348,7 @@ class OsCallbackLatencyTest {
         val health = FakeHealthStore()
         health.journalWriteDelayMs = 3_000
         val sbns = postAndHarvest(1 + CAPACITY + MEASURED, 4400)
-        runScenario("os-slow-3s-single-burst", health, sbns, MEASURED, healBeforeClose = false) { samples ->
+        runScenario("os-slow-3s-single-burst", health, sbns, MEASURED) { samples ->
             assertTrue(
                 "slow-journal per-call max < 1000 ms (was ${samples.maxOrNull()} ms)",
                 (samples.maxOrNull() ?: 0L) < 1_000L,
@@ -325,8 +365,7 @@ class OsCallbackLatencyTest {
         val health = FakeHealthStore()
         health.failJournalWrites = true
         val sbns = postAndHarvest(1 + CAPACITY + MEASURED, 4500)
-        val coordinatorHealth = health
-        runScenario("os-failing-journal", health, sbns, MEASURED, healBeforeClose = true) { samples ->
+        runScenario("os-failing-journal", health, sbns, MEASURED) { samples ->
             assertTrue(
                 "failing-journal per-call max < 1000 ms (was ${samples.maxOrNull()} ms)",
                 (samples.maxOrNull() ?: 0L) < 1_000L,
@@ -338,11 +377,12 @@ class OsCallbackLatencyTest {
         }
         // The scenario's terminal journal assertion is the proof
         // for this scenario: during the burst every journal write
-        // failed, and after the heal the close-time re-sync still
-        // landed all ten offers (offered == 10 in the journal doc).
+        // failed, and after the settle's heal the close-time
+        // re-sync still landed all ten offers (offered == 10,
+        // applied_count == 10 in the durable documents).
         assertTrue(
             "journal doc present after heal + close",
-            coordinatorHealth.journal != null,
+            health.journal != null,
         )
     }
 
@@ -420,13 +460,10 @@ class OsCallbackLatencyTest {
                     runBlocking { db.eventDao().count() } == 1 + CAPACITY
                 },
             )
+            health.journalWriteDelayMs = 0
+            health.failJournalWrites = false
             coordinator.close()
-            val journal = JSONObject(health.journal ?: "{}")
-            assertEquals(
-                "terminal journal offered equals all burst drops",
-                (bursts * MEASURED).toLong(),
-                journal.optLong("offered", -1L),
-            )
+            assertTerminalJournal(health, (bursts * MEASURED).toLong())
         } catch (t: Throwable) {
             if (primary != null) primary!!.addSuppressed(t) else primary = t
         } finally {
