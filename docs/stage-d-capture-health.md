@@ -1147,6 +1147,103 @@ rail, and no existing assertion was weakened; the
 `lostRecordRecovery` / A03 flakes remain UNRESOLVED
 per the tracker above.
 
+## A07 (29–30 Nov): combined branch — OS-path evidence, dismissed-before-stage, missing-secret paths, post-commit re-drain
+
+PR #7 (`a07/combined-pr4-pr5`) merges PR #4's Stage C
+queue-safety branch into PR #5's Stage D collector-security
+head (merge commit `c76f3f1`; seven both-touched files, one
+hidden semantic conflict in `CutoverCoordinator.kt` resolved
+to PR #4's marker/checksum quarantine basis with PR #5's
+superset record/store ported — PR #5's `reconcileQuarantine()`
+shape was dead API, zero callers). All evidence below is from
+the CI API 28 emulator; the production phone was never used.
+`CAPTURE_TO_ROOM_READY` and the recorder gate stay false.
+
+**Stage 2 — the OS listener is real, and OS updates defeat
+postTime dedupe.** `OsListenerPostedObservedTest` proves the
+binding by its side effect (the `onListenerConnected` rescan),
+posts payments through `NotificationManager`, and matches the
+captured events to the shade identities. Three posts →
+three events. Characterization: an OS update/re-post of the
+same notification carries a NEW `postTime`, so the
+postTime-keyed dedupe mints a second event + delivery for the
+same payment (same amount, same text hash; posted distinct 3,
+observed 4). Unchanged re-deliveries (rescan) are absorbed.
+Double-settlement protection for such duplicates lives at
+the billing server's amount/unique-code matching, not at
+capture dedupe.
+
+**Stage 3 — OS callback latency matches the JVM
+construction.** `OsCallbackLatencyTest` feeds the coordinator
+(real Room repository, JVM constructor seam) snapshots
+normalized from real OS notifications: healthy storage max
+3 ms/call (burst total 11 ms); a 3 s journal write is bounded
+to ≤253 ms/call and ≤500 ms per burst by the shared budget;
+a failing journal ≤251 ms/call; four repeated slow bursts
+show no accumulation (500/499/499/499 ms). Decomposition is
+stated in the test: the application singleton exposes no
+coordinator seam, so Stage 2 proves OS delivery into the
+singleton and Stage 3 measures the coordinator path the
+singleton also uses.
+
+**Stage 4 — dismissed-before-stage, characterized; owner
+accepted.** No `onNotificationRemoved` exists anywhere.
+Dismiss AFTER capture is a non-event (the snapshot is taken
+synchronously at post; events/deliveries stay 1 after a
+rescan). Dismiss BEFORE first observation — posted while the
+listener is unbound, cancelled before it rebinds — leaves no
+trace: no event, no delivery, no incident, no `UNKNOWN_LOSS`
+(that accounting covers only losses the process itself
+observed), and no §7.7A export row (the export is built from
+Room events only). Detection is operator-side: compare
+server settlements against the export; a settled payment
+with no export row is the signature, handled by server-side
+manual matching. Owner decision (30 Nov): the
+characterization + procedure close Stage 4; no fix mandate —
+an `onNotificationRemoved` recorder only fires while bound
+and cannot close a window that exists while unbound. Reopen
+trigger: the first real reconciliation hit.
+
+**Stage 5 — missing secret, two paths; one defect found
+and fixed under owner mandate.** Legacy Sender: a missing
+secret retains the item at its hop with the operator-visible
+error on the item and in the last-failure slot; after entry,
+the same item posts exactly once. Room processor (§5.5
+row 6): NO_POST hops, then BLOCKED `all_routes_skipped`.
+Found: such a delivery could never be re-driven —
+`retryManual` did not reset the hop checkpoint, route
+reactivation does not cover this error code, and nothing
+reset the hop index, contradicting the processor's own
+"until an operator fixes the routes" contract. Fixed
+(`f0cd304`): `retryManual` resets `next_route_index` /
+`hop_outcomes_json` in the same UPDATE, CASE-scoped to
+`all_routes_skipped` — a chain that never POSTed cannot
+double-send on re-evaluation, and every other block reason
+keeps its checkpoint (pinned by a `secret_unavailable`
+test whose BLOCKED_SECRET outcome survives its successful
+retry). Post-commit re-drain also proven on this branch: an
+item landing in the legacy queue after the WORKER_ONLY
+commit imports exactly once via the post-commit re-drain,
+a fresh quarantine record from that run is stamped
+`SOURCE_REDRAIN`, a second re-drain imports nothing and
+overwrites nothing, and the main drain's phase marker is
+untouched.
+
+**Stage 6 — cutover evidence on the combined head.** The
+PR #4 cutover suites (`CutoverEndToEndTest`,
+`CaptureDuringCutoverTest`, `QuarantineReconciliationTest`,
+`ConcurrencyFenceTest`) run in the combined branch's
+instrumented suite, and both process-death oracle families
+run in CI on the final code head (`f0cd304`): run
+46368157797 — unit 611/611, instrumented 80/80, oracle
+ALL PASSED, process-death tests + negative control green.
+What this closes: A07's
+demand for integrated evidence on ONE branch. What it does
+not change: B14 stays fail-closed, the A03 timing flakes
+(`constructionDuringClose`, `lostRecordRecovery`) remain
+UNRESOLVED per the tracker, and nothing here authorizes
+merge, pilot, or activation.
+
 ## What is NOT claimed
 
 No zero-loss claim is made, anywhere. Accounting is not payment
