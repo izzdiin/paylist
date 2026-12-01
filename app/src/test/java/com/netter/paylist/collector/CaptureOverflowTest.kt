@@ -2355,6 +2355,288 @@ class CaptureOverflowTest {
             }
         }
 
+    // --- A05 verification: key loss/rotation + legacy form ---
+    //
+    // The design states (docs/stage-d-capture-health.md, A05):
+    // if the SecretVault key is lost or rotated, identities
+    // persisted under the old key can no longer be re-derived,
+    // so identity-keyed incidents from before the rotation
+    // cannot be reconciled by a later rescan (they stay OPEN
+    // until an operator disposition); identities persisted in
+    // the pre-keying unkeyed form likewise never match a keyed
+    // re-derivation. The two tests below prove exactly that at
+    // system level, each with a same-derivation control leg
+    // showing the incident DOES reconcile when the re-drop is
+    // derived the way the incident was recorded.
+
+    @Test
+    fun keyRotation_redropUnderNewKeyDoesNotRecover_sameKeyControlDoes() =
+        runBlocking {
+            val health = FakeCaptureHealthStore()
+            val keyB = ByteArray(32) { 0x5A }
+            val lostSnap = snapshot(
+                postTime = POST_TIME + 1_000L,
+                text = "Pembayaran Rp133.000 berhasil",
+            )
+            fun identityUnder(key: ByteArray?): String =
+                if (key != null) {
+                    CaptureCoordinator.observationIdentity(
+                        lostSnap.packageName,
+                        lostSnap.postTimeMs,
+                        CaptureCoordinator.sha256Hex(lostSnap.combined),
+                        key,
+                    )
+                } else {
+                    CaptureCoordinator.observationIdentity(lostSnap)
+                }
+            val identityA = identityUnder(TEST_OBSERVATION_KEY)
+            assertTrue(identityA != identityUnder(keyB))
+
+            // Phase 1 (key A): the snapshot's overflow record is
+            // LOST; the incident is recorded under A's identity.
+            coordinator = newCoordinator(healthStore = health)
+            var latch = blockExecutorWith(POST_TIME)
+            try {
+                coordinator.capture(lostSnap)
+                coordinator.capture(snapshot(postTime = POST_TIME + 2_000L))
+                coordinator.capture(snapshot(postTime = POST_TIME + 3_000L))
+                captureLogDao.failNextInserts.set(Int.MAX_VALUE)
+                coordinator.capture(snapshot(postTime = POST_TIME + 4_000L))
+                awaitCondition("overflow record given up under key A") {
+                    coordinator.counters().overflowRecordDropped == 1L
+                }
+                captureLogDao.failNextInserts.set(0)
+                awaitCondition("lost incident recorded under key A's identity") {
+                    health.incident(
+                        CaptureIncidentCategory.OVERFLOW_RECORD_LOST, identityA,
+                    ) != null
+                }
+            } finally {
+                captureLogDao.failNextInserts.set(0)
+                latch.countDown()
+            }
+            awaitCondition("first queue drained") { legacyQueue.size == 4 }
+            coordinator.flushHealthIncidents(5_000)
+            coordinator.close()
+
+            // Phase 2 (key B — the vault key was lost/rotated
+            // across the restart): the SAME snapshot is re-dropped
+            // and its overflow row LANDS. The landing proves the
+            // database component works (its aggregate incident
+            // recovers), but the identity it reconciles is B's
+            // derivation, not A's — A's incident must stay OPEN.
+            coordinator = newCoordinator(healthStore = health, observationKey = keyB)
+            val latch2 = CountDownLatch(1)
+            modeReaderLatch = latch2
+            try {
+                coordinator.capture(snapshot(postTime = POST_TIME + 100_000L))
+                awaitCondition("second blocker staged") { eventDao.count() == 5 }
+                coordinator.capture(lostSnap)
+                coordinator.capture(snapshot(postTime = POST_TIME + 102_000L))
+                coordinator.capture(snapshot(postTime = POST_TIME + 103_000L))
+                coordinator.capture(snapshot(postTime = POST_TIME + 104_000L))
+                awaitCondition("re-dropped overflow row persisted under key B") {
+                    overflowRows().any { it.postTimeMs == POST_TIME + 1_000L }
+                }
+                awaitCondition("DB component incident recovered by the landed insert") {
+                    health.incident(CaptureIncidentCategory.DB_PERMANENT_FAILURE)
+                        ?.optString("status") == CaptureIncidentStatus.RECOVERED
+                }
+                coordinator.flushHealthIncidents(5_000)
+                assertEquals(
+                    "a pre-rotation incident is NOT reconciled by a landing under the new key",
+                    CaptureIncidentStatus.OPEN,
+                    health.incident(
+                        CaptureIncidentCategory.OVERFLOW_RECORD_LOST, identityA,
+                    )?.optString("status"),
+                )
+                assertTrue(
+                    "the pre-rotation loss stays exposed as unresolved",
+                    coordinator.degradedState().unresolvedLosses.any {
+                        it.category == CaptureIncidentCategory.OVERFLOW_RECORD_LOST &&
+                            it.identity == identityA
+                    },
+                )
+            } finally {
+                modeReaderLatch = null
+                latch2.countDown()
+            }
+            awaitCondition("second queue drained") { legacyQueue.size == 8 }
+            coordinator.flushHealthIncidents(5_000)
+            coordinator.close()
+
+            // Phase 3 (control — key A again, e.g. the vault key
+            // is restored from backup): the same re-drop now
+            // derives A's identity, and THAT reconciles it. The
+            // only variable across phases 2 and 3 is the key.
+            coordinator = newCoordinator(healthStore = health)
+            val latch3 = CountDownLatch(1)
+            modeReaderLatch = latch3
+            try {
+                coordinator.capture(snapshot(postTime = POST_TIME + 200_000L))
+                awaitCondition("third blocker staged") { eventDao.count() == 9 }
+                coordinator.capture(snapshot(postTime = POST_TIME + 201_000L))
+                coordinator.capture(snapshot(postTime = POST_TIME + 202_000L))
+                coordinator.capture(snapshot(postTime = POST_TIME + 203_000L))
+                coordinator.capture(lostSnap)
+                coordinator.capture(snapshot(postTime = POST_TIME + 204_000L))
+                coordinator.capture(snapshot(postTime = POST_TIME + 205_000L))
+                coordinator.capture(snapshot(postTime = POST_TIME + 206_000L))
+                awaitCondition("control re-drop persisted") {
+                    overflowRows().count { it.postTimeMs == POST_TIME + 1_000L } >= 2
+                }
+                awaitCondition("the same-key landing reconciles the incident") {
+                    health.incident(
+                        CaptureIncidentCategory.OVERFLOW_RECORD_LOST, identityA,
+                    )?.optString("status") == CaptureIncidentStatus.RECOVERED
+                }
+                coordinator.flushHealthIncidents(5_000)
+                assertEquals(
+                    "the same-key landing reconciles the incident",
+                    CaptureIncidentStatus.RECOVERED,
+                    health.incident(
+                        CaptureIncidentCategory.OVERFLOW_RECORD_LOST, identityA,
+                    )?.optString("status"),
+                )
+            } finally {
+                modeReaderLatch = null
+                latch3.countDown()
+            }
+        }
+
+    @Test
+    fun legacyUnkeyedIncident_keyedRedropDoesNotRecover_unkeyedControlDoes() =
+        runBlocking {
+            val health = FakeCaptureHealthStore()
+            val lostSnap = snapshot(
+                postTime = POST_TIME + 1_000L,
+                text = "Pembayaran Rp144.000 berhasil",
+            )
+            // The pre-keying form: plain SHA-256, no key.
+            val legacyIdentity = CaptureCoordinator.observationIdentity(lostSnap)
+            assertTrue(
+                legacyIdentity != CaptureCoordinator.observationIdentity(
+                    lostSnap.packageName,
+                    lostSnap.postTimeMs,
+                    CaptureCoordinator.sha256Hex(lostSnap.combined),
+                    TEST_OBSERVATION_KEY,
+                ),
+            )
+
+            // Phase 1 (no key wired — the pre-keying build, or a
+            // vault that could not persist a key): the record is
+            // LOST and the incident is recorded under the UNKEYED
+            // identity.
+            coordinator = newCoordinator(healthStore = health, observationKey = null)
+            var latch = blockExecutorWith(POST_TIME)
+            try {
+                coordinator.capture(lostSnap)
+                coordinator.capture(snapshot(postTime = POST_TIME + 2_000L))
+                coordinator.capture(snapshot(postTime = POST_TIME + 3_000L))
+                captureLogDao.failNextInserts.set(Int.MAX_VALUE)
+                coordinator.capture(snapshot(postTime = POST_TIME + 4_000L))
+                awaitCondition("overflow record given up under the unkeyed form") {
+                    coordinator.counters().overflowRecordDropped == 1L
+                }
+                captureLogDao.failNextInserts.set(0)
+                awaitCondition("lost incident recorded under the unkeyed identity") {
+                    health.incident(
+                        CaptureIncidentCategory.OVERFLOW_RECORD_LOST, legacyIdentity,
+                    ) != null
+                }
+            } finally {
+                captureLogDao.failNextInserts.set(0)
+                latch.countDown()
+            }
+            awaitCondition("first queue drained") { legacyQueue.size == 4 }
+            coordinator.flushHealthIncidents(5_000)
+            coordinator.close()
+
+            // Phase 2 (keyed successor — production today): the
+            // same snapshot is re-dropped and its row LANDS, but
+            // the landing reconciles only the KEYED derivation;
+            // the legacy incident must stay OPEN. There is no
+            // silent migration of unkeyed identities.
+            coordinator = newCoordinator(healthStore = health)
+            val latch2 = CountDownLatch(1)
+            modeReaderLatch = latch2
+            try {
+                coordinator.capture(snapshot(postTime = POST_TIME + 100_000L))
+                awaitCondition("second blocker staged") { eventDao.count() == 5 }
+                coordinator.capture(lostSnap)
+                coordinator.capture(snapshot(postTime = POST_TIME + 102_000L))
+                coordinator.capture(snapshot(postTime = POST_TIME + 103_000L))
+                coordinator.capture(snapshot(postTime = POST_TIME + 104_000L))
+                awaitCondition("re-dropped overflow row persisted under the key") {
+                    overflowRows().any { it.postTimeMs == POST_TIME + 1_000L }
+                }
+                awaitCondition("DB component incident recovered by the landed insert") {
+                    health.incident(CaptureIncidentCategory.DB_PERMANENT_FAILURE)
+                        ?.optString("status") == CaptureIncidentStatus.RECOVERED
+                }
+                coordinator.flushHealthIncidents(5_000)
+                assertEquals(
+                    "a legacy unkeyed incident is NOT reconciled by a keyed landing",
+                    CaptureIncidentStatus.OPEN,
+                    health.incident(
+                        CaptureIncidentCategory.OVERFLOW_RECORD_LOST, legacyIdentity,
+                    )?.optString("status"),
+                )
+                assertTrue(
+                    "the legacy loss stays exposed as unresolved",
+                    coordinator.degradedState().unresolvedLosses.any {
+                        it.category == CaptureIncidentCategory.OVERFLOW_RECORD_LOST &&
+                            it.identity == legacyIdentity
+                    },
+                )
+            } finally {
+                modeReaderLatch = null
+                latch2.countDown()
+            }
+            awaitCondition("second queue drained") { legacyQueue.size == 8 }
+            coordinator.flushHealthIncidents(5_000)
+            coordinator.close()
+
+            // Phase 3 (control — unkeyed derivation again): the
+            // re-drop derives the legacy identity and reconciles
+            // it, proving the incident was recoverable all along
+            // under its own derivation and only the derivation
+            // changed.
+            coordinator = newCoordinator(healthStore = health, observationKey = null)
+            val latch3 = CountDownLatch(1)
+            modeReaderLatch = latch3
+            try {
+                coordinator.capture(snapshot(postTime = POST_TIME + 200_000L))
+                awaitCondition("third blocker staged") { eventDao.count() == 9 }
+                coordinator.capture(snapshot(postTime = POST_TIME + 201_000L))
+                coordinator.capture(snapshot(postTime = POST_TIME + 202_000L))
+                coordinator.capture(snapshot(postTime = POST_TIME + 203_000L))
+                coordinator.capture(lostSnap)
+                coordinator.capture(snapshot(postTime = POST_TIME + 204_000L))
+                coordinator.capture(snapshot(postTime = POST_TIME + 205_000L))
+                coordinator.capture(snapshot(postTime = POST_TIME + 206_000L))
+                awaitCondition("control re-drop persisted") {
+                    overflowRows().count { it.postTimeMs == POST_TIME + 1_000L } >= 2
+                }
+                awaitCondition("the unkeyed landing reconciles the legacy incident") {
+                    health.incident(
+                        CaptureIncidentCategory.OVERFLOW_RECORD_LOST, legacyIdentity,
+                    )?.optString("status") == CaptureIncidentStatus.RECOVERED
+                }
+                coordinator.flushHealthIncidents(5_000)
+                assertEquals(
+                    "the unkeyed landing reconciles the legacy incident",
+                    CaptureIncidentStatus.RECOVERED,
+                    health.incident(
+                        CaptureIncidentCategory.OVERFLOW_RECORD_LOST, legacyIdentity,
+                    )?.optString("status"),
+                )
+            } finally {
+                modeReaderLatch = null
+                latch3.countDown()
+            }
+        }
+
     @Test
     fun preDurableLoss_exposedAsUnknownLossAfterRestart_exactCount() = runBlocking {
         // Audit A06: incidents offered while the health document

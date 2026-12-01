@@ -525,6 +525,12 @@ with harder acceptance criteria. What changed:
   persisted by pre-keying builds (the unkeyed form) likewise
   never match a keyed re-derivation. The mechanism is
   unchanged this round by design.
+  Proven by `keyRotation_redropUnderNewKeyDoesNotRecover_sameKeyControlDoes`
+  (a landing under the rotated key recovers the component
+  incident but leaves the pre-rotation identity incident OPEN;
+  the same landing under the original key reconciles it) and
+  `legacyUnkeyedIncident_keyedRedropDoesNotRecover_unkeyedControlDoes`
+  (same shape for the pre-keying unkeyed form).
 
 ## Audit 7242084700 (28 Nov): atomic ownership handshake, monotonic burst budget, migration + late-update verification
 
