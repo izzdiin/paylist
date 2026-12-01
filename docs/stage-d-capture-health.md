@@ -1302,6 +1302,25 @@ correction (independent merchant/bank history as the
 reconciliation source) is folded into the Stage 4
 paragraph above.
 
+**UNKNOWN terminal state (1 Dec, audit 7301206809 P2).** The
+P2 retryManual package proved at the DAO level that an
+UNKNOWN hop outcome survives a retry verbatim (test a11).
+`UnknownTerminalStateTest` now proves the subsequent
+processor behaviour end to end, with the transport scripted
+to an indeterminate network error: on the B path the first
+attempt records UNKNOWN and RETRY_WAITs; the designed
+re-POST then reaches the FallbackGate with an UNKNOWN hop
+and no authoritative reconciliation answer (the Stage D §9
+query is unwired), so the gate holds BEFORE the socket —
+no resend — and the delivery lands in RAW_UNAVAILABLE,
+never ACKED, UNKNOWN preserved across further passes. On
+the non-B path the single designed re-POST (same
+dedupe_key) is made, and its own indeterminate failure
+holds the delivery in HELD_AWAITING_RECONCILIATION; later
+passes never resend. A delivery whose hop is UNKNOWN
+therefore always ends in a reconciliation-required state,
+never a false DONE.
+
 ## What is NOT claimed
 
 No zero-loss claim is made, anywhere. Accounting is not payment
