@@ -1321,6 +1321,31 @@ passes never resend. A delivery whose hop is UNKNOWN
 therefore always ends in a reconciliation-required state,
 never a false DONE.
 
+**B14 integrated fallback evidence (1 Dec, audit 7301206809).**
+`RecorderFallbackIntegrationTest` exercises the A' fallback against
+a recorder route through the real processor: with the gate enabled
+(test wiring only) and consent valid, a raw-lost B delivery
+dispatches the section 7.2 constructed text (`Diterima Rp100.800`)
+under the original dedupe_key and ACKs on the recorder's
+fresh-payment answer; with production wiring (gate false) the same
+delivery holds RAW_UNAVAILABLE with zero posts; consent expired
+holds BLOCKED; unknown direction holds RAW_UNAVAILABLE; a lost ACK
+on the A' post is never resent (UNKNOWN preserved, RAW_UNAVAILABLE).
+A stored-payload recorder delivery that loses its ACK re-POSTs
+under the same dedupe_key, and the recorder's duplicate answer
+(recorded:false, logged) still holds it for reconciliation per
+section 5.5 rows 8-10 - only matched+apply=ok settles a re-POST,
+and the recorder has no such vocabulary. Endpoint parity against
+the live staging recorder (harness b12, 12/12): the three
+constructed forms record exactly the intended directions; the
+server classifies title+text with OUT first, so a carried-over
+title can dominate the constructed text; and the server's word
+lists are a superset of the app's replicated lists (extra OUT:
+pengeluaran, spent; extra IN: pemasukan, received) - the
+constructed forms are immune because they contain no list words
+beyond their template cue, but the divergence is recorded here.
+The recorder gate flag remains false in production wiring.
+
 ## What is NOT claimed
 
 No zero-loss claim is made, anywhere. Accounting is not payment
