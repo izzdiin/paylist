@@ -39,12 +39,14 @@ import java.util.UUID
  * these tests raise the same signal directly on the shared store
  * from inside the transport, at exactly the in-flight moment.
  *
- * The A′ fallback body is characterised separately (second test):
- * it carries no snapshot and therefore no fence generation — the
- * final consent check for a fallback is the §7.3B criterion-6
- * evaluation at claim time in the same `processDueWork` pass, and
- * the body contains structured fields only (never raw text). The
- * test pins that boundary so it is examined, not assumed.
+ * The A′ fallback body is covered separately (second test): it
+ * carries no snapshot, but since audit 7324097013 it DOES carry
+ * the fence generation recorded at its §7.3B evaluation, so the
+ * same checkpoint aborts a fallback dispatch when revocation
+ * lands in flight. The point of no return is the checkpoint
+ * read: a revocation landing after it cannot recall a dispatch
+ * already being written (the B20 case-(b) residual) and takes
+ * effect from the next claim onward.
  */
 class ConsentRevocationInFlightTest {
 
@@ -253,30 +255,38 @@ class ConsentRevocationInFlightTest {
     }
 
     /**
-     * Fallback path (characterisation): the raw snapshot is lost,
-     * the §7.3B evaluation passes with consent valid, and the
-     * revocation lands after that evaluation, inside the same
-     * dispatch. A fallback body carries no fence generation (the
-     * fence is recorded only for snapshot-backed raw bodies), so
-     * this dispatch completes; the revocation takes effect from
-     * the next claim onward. The body sent is the structured
-     * stored payload — no raw text exists to leak. This pins the
-     * exact boundary of the in-flight guarantee for the auditor.
+     * Fallback path (audit 7324097013): the raw snapshot is lost,
+     * the §7.3B evaluation authorises with consent valid, and the
+     * revocation signal lands after that evaluation, inside the
+     * same dispatch. The authorised fallback body carries the
+     * fence generation recorded at evaluation time, so the
+     * SOCKET_OPEN checkpoint aborts this dispatch exactly like a
+     * raw one: zero posts, BLOCKED `route_revoked`, terminal.
+     * Production revocation raises this same signal —
+     * RouteLifecycle pairs ConsentStore.revoke with
+     * RawSnapshotStore.dropRoute, which bumps the fence.
      */
     @Test
-    fun revocationAfterFallbackEvaluation_completesStructuredDispatch() = runBlocking {
+    fun revocationAfterFallbackEvaluation_abortsBeforeFirstByte() = runBlocking {
         val h = Harness()
         h.setup()
         val event = h.event("crf-fb|1")
         val delivery = h.delivery(event)
         // No snapshot seeded: raw lost, A′ fallback evaluation.
-        h.transport.beforeCheckpoint = { h.consentStore.revoke("r1") }
+        // The revocation lands mid-flight, after the evaluation.
+        h.transport.beforeCheckpoint = { h.snapshots.bumpFence("r1") }
 
         h.processor.processDueWork()
-        val e = h.state(delivery.deliveryId)
-        assertEquals(1, h.transport.posted.size)
-        assertEquals(DeliveryState.ACKED, e.state)
-        val body = JSONObject(h.transport.posted[0].body)
-        assertEquals("crf-fb|1", body.getString("dedupe_key"))
+        var e = h.state(delivery.deliveryId)
+        assertEquals(0, h.transport.posted.size)
+        assertEquals(DeliveryState.BLOCKED, e.state)
+        assertEquals("route_revoked", e.lastErrorCode)
+
+        // Terminal: a later pass changes nothing.
+        h.now += 3600 * 1000L
+        h.processor.processDueWork()
+        e = h.state(delivery.deliveryId)
+        assertEquals(0, h.transport.posted.size)
+        assertEquals(DeliveryState.BLOCKED, e.state)
     }
 }

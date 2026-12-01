@@ -479,7 +479,7 @@ class DeliveryProcessor(
                             deliveryDao.blockIfLeaseHeld(
                                 delivery.deliveryId, leaseOwner, finishedAt,
                                 "route_revoked",
-                                "persetujuan dicabut sebelum pengiriman raw; tidak ada byte terkirim",
+                                "persetujuan dicabut sebelum pengiriman; tidak ada byte terkirim",
                             )
                         }
                         attemptDao.markCompleted(
@@ -912,7 +912,12 @@ class DeliveryProcessor(
             val payload: JSONObject,
             /** The taken raw snapshot, if any — returned to the store when the POST never starts. */
             val snapshotTaken: RawSnapshotStore.RawSnapshot?,
-            /** The fence generation recorded at the pre-send gate (B deliveries only). */
+            /**
+             * The fence generation recorded at the pre-send gate:
+             * raw bodies record it at snapshot claim, authorised
+             * fallback bodies at §7.3B evaluation (B deliveries
+             * only; null when no snapshot store is wired).
+             */
             val fenceGeneration: Long?,
             /** True when the body is an authorised A′ fallback (raw lost). */
             val isFallback: Boolean,
@@ -1062,7 +1067,25 @@ class DeliveryProcessor(
                 summary = "teks fallback tidak dapat dibangun dari field terstruktur",
                 rawLost = true,
             )
-        return ClaimBody.Body(fallback, null, null, isFallback = true)
+        // Admission fence (§7.3A(e), extended to the fallback by
+        // audit 7324097013): stamp the CURRENT fence generation,
+        // exactly as the raw path stamps it at snapshot claim. The
+        // SOCKET_OPEN checkpoint re-reads the fence as its final
+        // step before the first byte, so a revocation landing
+        // after this evaluation aborts the dispatch with zero
+        // bytes written (BLOCKED route_revoked), identically to a
+        // raw body. Production revocation raises that signal
+        // synchronously: RouteLifecycle pairs the consent record
+        // change with RawSnapshotStore.dropRoute, which bumps the
+        // fence. The point of no return is the checkpoint read
+        // itself: a revocation landing after it cannot recall a
+        // dispatch already being written (the B20 case-(b)
+        // residual documented for the raw path) and takes effect
+        // from the next claim onward.
+        return ClaimBody.Body(
+            fallback, null, rawSnapshotStore?.fence(routeId),
+            isFallback = true,
+        )
     }
 
     /**
