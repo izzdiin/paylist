@@ -87,6 +87,28 @@ data class HopOutcome(
             }
         }
 
+        /**
+         * Every outcome token the pipeline writes (§5.5 and the
+         * DeliveryProcessor hop writers, including the stamp/secret
+         * blocks and the classifier). A stored token outside this
+         * set is a history the checkpoint-rewriting paths must not
+         * interpret: it did not come from the current writers, so
+         * its send semantics are unknowable. The unknown-result
+         * token is [UNKNOWN_PENDING_RECONCILIATION] in full — a
+         * bare "UNKNOWN" is NOT a writer token.
+         */
+        val KNOWN_OUTCOME_TOKENS: Set<String> = setOf(
+            "NO_POST", "LOGGED", "ACK", "REJECTED-4xx",
+            "MATCHED_SETTLED", "MATCHED_NOT_APPLIED",
+            "MATCHED_UNCONFIRMED", "AMBIGUOUS",
+            "UNKNOWN_PENDING_RECONCILIATION",
+            "BLOCKED_SECRET", "BLOCKED_CONSENT", "BLOCKED_CONFIG",
+        )
+
+        /** True when [outcome] is a token the pipeline itself writes. */
+        fun isKnownOutcome(outcome: String): Boolean =
+            outcome in KNOWN_OUTCOME_TOKENS
+
         /** Outcomes that prove a hop terminal with no unknown flag (§5.5 rows 1/3/6). */
         fun isTerminalHopOutcome(outcome: String): Boolean =
             outcome == "LOGGED" || outcome == "REJECTED-4xx" || outcome == "NO_POST"

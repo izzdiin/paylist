@@ -1,5 +1,7 @@
 package com.netter.paylist.migration
 
+import com.netter.paylist.data.dao.RetryRejection
+
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -383,7 +385,7 @@ class Stage5RecoveryPathsTest {
         // lets the SAME delivery post exactly once and ACK. No
         // re-capture: the event count never moved, and the fresh
         // pass leaves no NO_POST outcomes behind.
-        assertEquals(1, db.deliveryDao().retryManual(delivery.deliveryId, NOW))
+        assertEquals(1, db.deliveryDao().retryManual(delivery.deliveryId, NOW).updated)
         processor.processDueWork()
         delivery = db.deliveryDao().getByLegacyQkey(qkey)!!
         assertEquals(DeliveryState.ACKED, delivery.state)
@@ -434,7 +436,7 @@ class Stage5RecoveryPathsTest {
         // outcome stays in the history, and the same hop then
         // posts and ACKs.
         secrets.result = SecretResult.Present("s3cr3t")
-        assertEquals(1, db.deliveryDao().retryManual(delivery.deliveryId, NOW))
+        assertEquals(1, db.deliveryDao().retryManual(delivery.deliveryId, NOW).updated)
         processor.processDueWork()
         delivery = db.deliveryDao().getByLegacyQkey(qkey)!!
         assertEquals(DeliveryState.ACKED, delivery.state)
@@ -506,7 +508,7 @@ class Stage5RecoveryPathsTest {
         // rewind covers ONLY the trailing NO_POST: index back to
         // the skipped hop, the LOGGED record preserved verbatim.
         secrets.set("route-2", SecretResult.Present("s3cr3t"))
-        assertEquals(1, db.deliveryDao().retryManual(delivery.deliveryId, NOW))
+        assertEquals(1, db.deliveryDao().retryManual(delivery.deliveryId, NOW).updated)
         delivery = db.deliveryDao().getByLegacyQkey(qkey)!!
         assertEquals(DeliveryState.PENDING, delivery.state)
         assertEquals(1, delivery.nextRouteIndex)
@@ -567,7 +569,7 @@ class Stage5RecoveryPathsTest {
         val processor2 = newWorkerProcessor(transport, secrets)
 
         secrets.set("route-2", SecretResult.Present("s3cr3t"))
-        assertEquals(1, db.deliveryDao().retryManual(deliveryId, NOW))
+        assertEquals(1, db.deliveryDao().retryManual(deliveryId, NOW).updated)
         delivery = db.deliveryDao().getByLegacyQkey(qkey)!!
         assertEquals(1, delivery.nextRouteIndex)
         val rewound = HopOutcome.fromJsonArray(delivery.hopOutcomesJson)
@@ -642,7 +644,7 @@ class Stage5RecoveryPathsTest {
         // only the LOGGED record kept.
         secrets.set("route-2", SecretResult.Present("s3cr3t"))
         secrets.set("route-3", SecretResult.Present("s3cr3t"))
-        assertEquals(1, db.deliveryDao().retryManual(delivery.deliveryId, NOW))
+        assertEquals(1, db.deliveryDao().retryManual(delivery.deliveryId, NOW).updated)
         delivery = db.deliveryDao().getByLegacyQkey(qkey)!!
         assertEquals(1, delivery.nextRouteIndex)
         assertEquals(
@@ -686,7 +688,7 @@ class Stage5RecoveryPathsTest {
         // First retry WITHOUT the secret entered: the skip rewinds,
         // the pass NO_POSTs it again and re-blocks in the same
         // shape.
-        assertEquals(1, db.deliveryDao().retryManual(delivery.deliveryId, NOW))
+        assertEquals(1, db.deliveryDao().retryManual(delivery.deliveryId, NOW).updated)
         processor.processDueWork()
         delivery = db.deliveryDao().getByLegacyQkey(qkey)!!
         assertEquals(DeliveryState.BLOCKED, delivery.state)
@@ -702,7 +704,7 @@ class Stage5RecoveryPathsTest {
         // rewinds again and the delivery completes. Route-1 was
         // POSTed exactly once across all three passes.
         secrets.set("route-2", SecretResult.Present("s3cr3t"))
-        assertEquals(1, db.deliveryDao().retryManual(delivery.deliveryId, NOW))
+        assertEquals(1, db.deliveryDao().retryManual(delivery.deliveryId, NOW).updated)
         delivery = db.deliveryDao().getByLegacyQkey(qkey)!!
         assertEquals(1, delivery.nextRouteIndex)
         processor.processDueWork()
@@ -737,14 +739,17 @@ class Stage5RecoveryPathsTest {
         val good = HopOutcome.fromJsonArray(base.hopOutcomesJson)
         assertEquals(2, good.size)
 
-        suspend fun assertRejected(label: String, outcomesJson: String, index: Int) {
+        suspend fun assertRejected(
+            label: String,
+            outcomesJson: String,
+            index: Int,
+            expected: RetryRejection,
+        ) {
             rewriteDelivery(base.deliveryId, outcomesJson, index)
             val before = db.deliveryDao().getById(base.deliveryId)!!
-            assertEquals(
-                "retry must be rejected ($label)",
-                0,
-                db.deliveryDao().retryManual(base.deliveryId, NOW),
-            )
+            val result = db.deliveryDao().retryManual(base.deliveryId, NOW)
+            assertEquals("retry must be rejected ($label)", 0, result.updated)
+            assertEquals("rejection reason ($label)", expected, result.rejection)
             assertEquals(
                 "row must be untouched ($label)",
                 before,
@@ -754,18 +759,23 @@ class Stage5RecoveryPathsTest {
 
         // Unparseable outcomes JSON (the lenient parser would
         // flatten this to an empty history and guess).
-        assertRejected("unparseable outcomes JSON", "[{broken", 2)
+        assertRejected(
+            "unparseable outcomes JSON", "[{broken", 2,
+            RetryRejection.HISTORY_UNPARSEABLE,
+        )
         // Outcome count no longer equals the checkpoint index.
         assertRejected(
             "outcome count != checkpoint index",
             HopOutcome.toJsonArray(good.take(1)),
             2,
+            RetryRejection.HISTORY_LENGTH_MISMATCH,
         )
         // A route id that does not match the chain at its index.
         assertRejected(
             "route identity mismatch",
             HopOutcome.toJsonArray(listOf(good[0], good[1].copy(routeId = "route-X"))),
             2,
+            RetryRejection.HISTORY_ROUTE_MISMATCH,
         )
         // Self-consistent prefix, but the checkpoint sits short of
         // the chain end — not the exhaustion this block claims.
@@ -773,6 +783,7 @@ class Stage5RecoveryPathsTest {
             "checkpoint short of the chain end",
             HopOutcome.toJsonArray(good.take(1)),
             1,
+            RetryRejection.CHECKPOINT_NOT_AT_CHAIN_END,
         )
         Unit
     }
@@ -804,13 +815,131 @@ class Stage5RecoveryPathsTest {
             2,
         )
 
-        assertEquals(1, db.deliveryDao().retryManual(base.deliveryId, NOW))
+        assertEquals(1, db.deliveryDao().retryManual(base.deliveryId, NOW).updated)
         val after = db.deliveryDao().getById(base.deliveryId)!!
         assertEquals(DeliveryState.PENDING, after.state)
         assertEquals(1, after.nextRouteIndex)
         val outcomes = HopOutcome.fromJsonArray(after.hopOutcomesJson)
         assertEquals(1, outcomes.size)
         assertEquals(unknown, outcomes[0])
+        Unit
+    }
+
+    // ---- (a10) Foreign outcome tokens: rejected by name (P2) ----
+
+    @Test
+    fun foreignOutcomeTokens_retryRejectedWithReason() = runBlocking {
+        val qkey = seedMixedChainDelivery("s5-foreign")
+        val secrets = MapSecrets(
+            mutableMapOf("route-1" to SecretResult.Present("s3cr3t")),
+        )
+        val processor = newWorkerProcessor(loggedThenMatchedTransport(), secrets)
+        processor.processDueWork()
+        val base = db.deliveryDao().getByLegacyQkey(qkey)!!
+        assertEquals("all_routes_skipped", base.lastErrorCode)
+        val good = HopOutcome.fromJsonArray(base.hopOutcomesJson)
+        assertEquals(2, good.size)
+
+        suspend fun assertForeign(label: String, outcomes: List<HopOutcome>) {
+            rewriteDelivery(base.deliveryId, HopOutcome.toJsonArray(outcomes), 2)
+            val before = db.deliveryDao().getById(base.deliveryId)!!
+            val result = db.deliveryDao().retryManual(base.deliveryId, NOW)
+            assertEquals("retry must be rejected ($label)", 0, result.updated)
+            assertEquals(
+                "rejection reason ($label)",
+                RetryRejection.HISTORY_OUTCOME_UNKNOWN,
+                result.rejection,
+            )
+            assertEquals(
+                "row must be untouched ($label)",
+                before,
+                db.deliveryDao().getById(base.deliveryId)!!,
+            )
+        }
+
+        // A token no writer emits, in the trailing (skippable) slot.
+        assertForeign(
+            "garbage trailing token",
+            listOf(good[0], good[1].copy(outcome = "BOGUS")),
+        )
+        // Lowercase variant of the genuine unknown token: tokens
+        // are exact; this is foreign, not unknown-result.
+        assertForeign(
+            "lowercase unknown",
+            listOf(good[0], good[1].copy(outcome = "unknown")),
+        )
+        // A bare UNKNOWN is likewise NOT the writer token (the real
+        // one is UNKNOWN_PENDING_RECONCILIATION, covered in (a9)/(a11)).
+        assertForeign(
+            "bare UNKNOWN",
+            listOf(good[0], good[1].copy(outcome = "UNKNOWN")),
+        )
+        // Foreign token ahead of a genuine trailing skip: validation
+        // precedes the rewind, so the skip is not consumed either.
+        assertForeign(
+            "garbage leading token",
+            listOf(good[0].copy(outcome = "BOGUS"), good[1]),
+        )
+        Unit
+    }
+
+    // ---- (a11) UNKNOWN as the last hop: checkpoint held (P2) ----
+
+    @Test
+    fun unknownTokenAtChainEnd_checkpointHeldVerbatim() = runBlocking {
+        val qkey = seedMixedChainDelivery("s5-unknown-end")
+        val secrets = MapSecrets(
+            mutableMapOf("route-1" to SecretResult.Present("s3cr3t")),
+        )
+        val processor = newWorkerProcessor(loggedThenMatchedTransport(), secrets)
+        processor.processDueWork()
+        val base = db.deliveryDao().getByLegacyQkey(qkey)!!
+        assertEquals("all_routes_skipped", base.lastErrorCode)
+
+        // [NO_POST, UNKNOWN_PENDING_RECONCILIATION]: the trailing
+        // run of skips is empty — the unknown hop is last — so the
+        // retry applies WITHOUT a rewind: checkpoint and history
+        // are carried verbatim, and the retried pass resumes at
+        // the chain end instead of stepping over the unknown hop.
+        val skip = HopOutcome("route-1", "NO_POST", null, null, null, 111L)
+        val unknown = HopOutcome(
+            "route-2", "UNKNOWN_PENDING_RECONCILIATION", null, null, null, 222L,
+        )
+        rewriteDelivery(
+            base.deliveryId,
+            HopOutcome.toJsonArray(listOf(skip, unknown)),
+            2,
+        )
+
+        val result = db.deliveryDao().retryManual(base.deliveryId, NOW)
+        assertEquals(1, result.updated)
+        assertEquals(null, result.rejection)
+        val after = db.deliveryDao().getById(base.deliveryId)!!
+        assertEquals(DeliveryState.PENDING, after.state)
+        assertEquals(2, after.nextRouteIndex)
+        assertEquals(
+            listOf(skip, unknown),
+            HopOutcome.fromJsonArray(after.hopOutcomesJson),
+        )
+        Unit
+    }
+
+    // ---- (a12) Rejection reasons without a history (P2) ----
+
+    @Test
+    fun rejectionReasons_notFoundAndNotBlocked() = runBlocking {
+        val missing = db.deliveryDao().retryManual("no-such-delivery", NOW)
+        assertEquals(0, missing.updated)
+        assertEquals(RetryRejection.NOT_FOUND, missing.rejection)
+
+        // A freshly seeded delivery is PENDING, not BLOCKED.
+        val qkey = seedMixedChainDelivery("s5-notblocked")
+        val pending = db.deliveryDao().getByLegacyQkey(qkey)!!
+        assertEquals(DeliveryState.PENDING, pending.state)
+        val res = db.deliveryDao().retryManual(pending.deliveryId, NOW)
+        assertEquals(0, res.updated)
+        assertEquals(RetryRejection.NOT_BLOCKED, res.rejection)
+        assertEquals(pending, db.deliveryDao().getById(pending.deliveryId)!!)
         Unit
     }
 

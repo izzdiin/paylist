@@ -8,6 +8,7 @@ import com.netter.paylist.core.model.RouteStamp
 import com.netter.paylist.data.RouteStampMap
 import com.netter.paylist.data.TransactionRunner
 import com.netter.paylist.data.dao.DeliveryDao
+import com.netter.paylist.data.dao.RetryRejection
 import com.netter.paylist.delivery.RouteSource
 import org.json.JSONArray
 import org.json.JSONObject
@@ -105,6 +106,13 @@ class RouteLifecycle(
         val releasedQueueItems: Int,
         /** Non-empty when the reactivation was refused. */
         val refusedReason: String? = null,
+        /**
+         * Per-delivery retry rejections from this sweep
+         * (deliveryId → reason code, P2 review 7295100107). Empty
+         * when every candidate retry applied. Codes only — never
+         * history contents — so the result is safe to log or show.
+         */
+        val retryRejections: Map<String, RetryRejection> = emptyMap(),
     )
 
     /**
@@ -184,6 +192,7 @@ class RouteLifecycle(
         val epoch = consent.epoch
         val urlSha = sha256Hex(route.url)
         var reactivated = 0
+        val retryRejections = mutableMapOf<String, RetryRejection>()
         val blocked = deliveryDao.getByState(DeliveryState.BLOCKED)
         for (delivery in blocked) {
             if (delivery.lastErrorCode !in LIFECYCLE_ERRORS) continue
@@ -204,11 +213,16 @@ class RouteLifecycle(
                     RouteStampMap.toJsonString(stamps),
                     now,
                 )
-                if (deliveryDao.retryManual(delivery.deliveryId, now) == 1) reactivated++
+                val retry = deliveryDao.retryManual(delivery.deliveryId, now)
+                if (retry.updated == 1) {
+                    reactivated++
+                } else if (retry.rejection != null) {
+                    retryRejections[delivery.deliveryId] = retry.rejection
+                }
             }
         }
         val released = releaseHeldQueueItems(routeId)
-        return ReactivateResult(reactivated, released)
+        return ReactivateResult(reactivated, released, retryRejections = retryRejections)
     }
 
     /**

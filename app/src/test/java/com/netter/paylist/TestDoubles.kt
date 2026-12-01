@@ -7,6 +7,8 @@ import com.netter.paylist.data.dao.AttributionOutcome
 import com.netter.paylist.data.dao.CaptureLogDao
 import com.netter.paylist.data.dao.CollectorStateDao
 import com.netter.paylist.data.dao.DeliveryDao
+import com.netter.paylist.data.dao.RetryRejection
+import com.netter.paylist.data.dao.RetryManualResult
 import com.netter.paylist.data.dao.DeliveryStateCount
 import com.netter.paylist.data.dao.EventDao
 import com.netter.paylist.data.dao.ExportAuditDao
@@ -503,27 +505,41 @@ class FakeDeliveryDao(private val store: FakeStore) : DeliveryDao {
         1
     }
 
-    override suspend fun retryManual(id: String, now: Long): Int {
+    override suspend fun retryManual(id: String, now: Long): RetryManualResult {
         // Mirrors the real DAO's transactional default method
-        // (reviews 6109536238 + 6111224930): rewind only the
-        // trailing NO_POST run of an all_routes_skipped delivery,
-        // and only over a history validated against the immutable
-        // route chain; inconsistency rejects the retry untouched.
-        val row = getById(id) ?: return 0
-        if (row.state != DeliveryState.BLOCKED) return 0
+        // (reviews 6109536238 + 6111224930 + 7295100107): rewind
+        // only the trailing NO_POST run of an all_routes_skipped
+        // delivery, and only over a history validated against the
+        // immutable route chain; inconsistency rejects the retry
+        // untouched and NAMES the reason (P2).
+        val row = getById(id)
+            ?: return RetryManualResult(0, RetryRejection.NOT_FOUND)
+        if (row.state != DeliveryState.BLOCKED) {
+            return RetryManualResult(0, RetryRejection.NOT_BLOCKED)
+        }
         var nextRouteIndex = row.nextRouteIndex
         var hopOutcomesJson = row.hopOutcomesJson
         if (row.lastErrorCode == "all_routes_skipped") {
             val chain = try {
                 Route.jsonStrings(org.json.JSONArray(row.routeIdsJson))
             } catch (e: Exception) {
-                return 0
+                return RetryManualResult(0, RetryRejection.CHAIN_UNPARSEABLE)
             }
             val outcomes =
-                HopOutcome.fromJsonArrayStrict(row.hopOutcomesJson) ?: return 0
-            if (outcomes.size != row.nextRouteIndex) return 0
-            if (row.nextRouteIndex != chain.size) return 0
-            if (outcomes.indices.any { outcomes[it].routeId != chain[it] }) return 0
+                HopOutcome.fromJsonArrayStrict(row.hopOutcomesJson)
+                    ?: return RetryManualResult(0, RetryRejection.HISTORY_UNPARSEABLE)
+            if (outcomes.size != row.nextRouteIndex) {
+                return RetryManualResult(0, RetryRejection.HISTORY_LENGTH_MISMATCH)
+            }
+            if (row.nextRouteIndex != chain.size) {
+                return RetryManualResult(0, RetryRejection.CHECKPOINT_NOT_AT_CHAIN_END)
+            }
+            if (outcomes.indices.any { outcomes[it].routeId != chain[it] }) {
+                return RetryManualResult(0, RetryRejection.HISTORY_ROUTE_MISMATCH)
+            }
+            if (outcomes.any { !HopOutcome.isKnownOutcome(it.outcome) }) {
+                return RetryManualResult(0, RetryRejection.HISTORY_OUTCOME_UNKNOWN)
+            }
             val trailingSkips =
                 outcomes.asReversed().takeWhile { it.outcome == "NO_POST" }.size
             if (trailingSkips > 0) {
@@ -532,7 +548,12 @@ class FakeDeliveryDao(private val store: FakeStore) : DeliveryDao {
                     HopOutcome.toJsonArray(outcomes.dropLast(trailingSkips))
             }
         }
-        return retryManualRow(id, now, nextRouteIndex, hopOutcomesJson)
+        val updated = retryManualRow(id, now, nextRouteIndex, hopOutcomesJson)
+        return if (updated == 1) {
+            RetryManualResult(1, null)
+        } else {
+            RetryManualResult(0, RetryRejection.UPDATE_NOT_APPLIED)
+        }
     }
 
     override suspend fun retryManualRow(

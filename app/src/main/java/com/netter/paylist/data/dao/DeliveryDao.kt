@@ -47,6 +47,52 @@ data class DeliveryStateCount(
  * expired must discard its in-flight result and must not write any
  * state for that delivery.
  */
+/**
+ * Why a manual retry changed nothing (P2, review 7295100107).
+ * Reason codes only — a rejection never carries history contents,
+ * route URLs, or any other stored data, so callers may surface a
+ * code to the operator or a log verbatim. Every rejection leaves
+ * the delivery row exactly as stored, checkpoint included.
+ */
+enum class RetryRejection {
+    /** No delivery with that id. */
+    NOT_FOUND,
+
+    /** The delivery is not BLOCKED, so there is nothing to retry. */
+    NOT_BLOCKED,
+
+    /** `route_ids_json` does not parse — the immutable chain is unreadable. */
+    CHAIN_UNPARSEABLE,
+
+    /** `hop_outcomes_json` fails strict parsing (blank/garbled/partial). */
+    HISTORY_UNPARSEABLE,
+
+    /** Outcome count differs from the checkpoint index. */
+    HISTORY_LENGTH_MISMATCH,
+
+    /** The checkpoint is not at the chain end this block reason claims. */
+    CHECKPOINT_NOT_AT_CHAIN_END,
+
+    /** An outcome's route id differs from the chain's id at that index. */
+    HISTORY_ROUTE_MISMATCH,
+
+    /** An outcome token the pipeline never writes (see HopOutcome.KNOWN_OUTCOME_TOKENS). */
+    HISTORY_OUTCOME_UNKNOWN,
+
+    /** Validation passed but the guarded row update applied to no row. */
+    UPDATE_NOT_APPLIED,
+}
+
+/**
+ * Outcome of [DeliveryDao.retryManual]: [updated] mirrors the row
+ * count the guarded update reported (1 or 0); [rejection] is null
+ * exactly when [updated] is 1.
+ */
+data class RetryManualResult(
+    val updated: Int,
+    val rejection: RetryRejection?,
+)
+
 @Dao
 interface DeliveryDao {
 
@@ -395,20 +441,47 @@ interface DeliveryDao {
      * subtraction exact). An operator facing a rejected retry
      * still has the discard path; what they no longer get is a
      * silent rewrite of a history the code could not verify.
+     *
+     * P2 (review 7295100107): a rejection now NAMES its reason
+     * ([RetryRejection]) instead of collapsing into a bare 0, so
+     * the operator-facing caller can say what to fix; the reason
+     * is a code, never history contents. The validated history
+     * must additionally consist only of outcome tokens the
+     * pipeline itself writes ([HopOutcome.KNOWN_OUTCOME_TOKENS]):
+     * a foreign token — a bare "UNKNOWN", a lowercase variant, any
+     * string no writer emits — rejects the retry untouched rather
+     * than being carried by the rewind. The genuine unknown token
+     * (UNKNOWN_PENDING_RECONCILIATION) is a known token and, not
+     * being NO_POST, still stops the trailing rewind cold: it is
+     * never rewound past, dropped, or reinterpreted.
      */
     @Transaction
-    suspend fun retryManual(id: String, now: Long): Int {
-        val delivery = getById(id) ?: return 0
-        if (delivery.state != DeliveryState.BLOCKED) return 0
+    suspend fun retryManual(id: String, now: Long): RetryManualResult {
+        val delivery = getById(id)
+            ?: return RetryManualResult(0, RetryRejection.NOT_FOUND)
+        if (delivery.state != DeliveryState.BLOCKED) {
+            return RetryManualResult(0, RetryRejection.NOT_BLOCKED)
+        }
         var nextRouteIndex = delivery.nextRouteIndex
         var hopOutcomesJson = delivery.hopOutcomesJson
         if (delivery.lastErrorCode == "all_routes_skipped") {
-            val chain = parseRouteChain(delivery.routeIdsJson) ?: return 0
+            val chain = parseRouteChain(delivery.routeIdsJson)
+                ?: return RetryManualResult(0, RetryRejection.CHAIN_UNPARSEABLE)
             val outcomes =
-                HopOutcome.fromJsonArrayStrict(delivery.hopOutcomesJson) ?: return 0
-            if (outcomes.size != delivery.nextRouteIndex) return 0
-            if (delivery.nextRouteIndex != chain.size) return 0
-            if (outcomes.indices.any { outcomes[it].routeId != chain[it] }) return 0
+                HopOutcome.fromJsonArrayStrict(delivery.hopOutcomesJson)
+                    ?: return RetryManualResult(0, RetryRejection.HISTORY_UNPARSEABLE)
+            if (outcomes.size != delivery.nextRouteIndex) {
+                return RetryManualResult(0, RetryRejection.HISTORY_LENGTH_MISMATCH)
+            }
+            if (delivery.nextRouteIndex != chain.size) {
+                return RetryManualResult(0, RetryRejection.CHECKPOINT_NOT_AT_CHAIN_END)
+            }
+            if (outcomes.indices.any { outcomes[it].routeId != chain[it] }) {
+                return RetryManualResult(0, RetryRejection.HISTORY_ROUTE_MISMATCH)
+            }
+            if (outcomes.any { !HopOutcome.isKnownOutcome(it.outcome) }) {
+                return RetryManualResult(0, RetryRejection.HISTORY_OUTCOME_UNKNOWN)
+            }
             val trailingSkips =
                 outcomes.asReversed().takeWhile { it.outcome == "NO_POST" }.size
             if (trailingSkips > 0) {
@@ -417,7 +490,12 @@ interface DeliveryDao {
                     HopOutcome.toJsonArray(outcomes.dropLast(trailingSkips))
             }
         }
-        return retryManualRow(id, now, nextRouteIndex, hopOutcomesJson)
+        val updated = retryManualRow(id, now, nextRouteIndex, hopOutcomesJson)
+        return if (updated == 1) {
+            RetryManualResult(1, null)
+        } else {
+            RetryManualResult(0, RetryRejection.UPDATE_NOT_APPLIED)
+        }
     }
 
     /** The row update behind [retryManual]; see its doc. */
