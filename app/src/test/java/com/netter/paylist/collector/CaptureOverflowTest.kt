@@ -3879,10 +3879,23 @@ class CaptureOverflowTest {
                     writerLatch.countDown()
                     closeThread.join(20_000)
                     assertFalse("close() returned", closeThread.isAlive)
+                    // By dedupe key, not by exact count: the
+                    // predecessor's own settling work can land
+                    // further events in the same window, so the
+                    // shared counter can move past
+                    // eventsBefore + 1 before this await starts
+                    // (observed under load, audit 7324097013 A03
+                    // follow-up). What must hold is that the
+                    // SUCCESSOR's capture staged.
                     awaitCondition(
                         "successor proceeds once the predecessor's threads exited",
                     ) {
-                        eventDao.count() == eventsBefore + 1
+                        eventDao.getByDedupeKey(
+                            CaptureCoordinator.legacyDedupeKey(
+                                PKG, POST_TIME + 9_000L, 100800L,
+                                snapshot(postTime = POST_TIME + 9_000L).combined,
+                            ),
+                        ) != null
                     }
                 } finally {
                     runCatching { successor.close() }

@@ -3105,12 +3105,25 @@ class CaptureCoordinator(
             )
         }
         while (true) {
+            // Busy is raised BEFORE the poll (audit 7324097013,
+            // A03 follow-up): the poll REMOVES the op from the
+            // queue, so a flush observer checking
+            // "queue empty && !busy" between the poll and a
+            // later busy=true would see an idle writer while
+            // the op is still unapplied — flushHealthIncidents
+            // could return before the write landed, breaking
+            // its contract (close and the process-death harness
+            // rely on it). Holding busy across poll+apply makes
+            // the observation sound: busy=false means nothing
+            // is in flight.
+            healthWriterBusy = true
             val first = try {
                 incidentQueue.poll(100, TimeUnit.MILLISECONDS)
             } catch (_: InterruptedException) {
                 null
             }
             if (first == null) {
+                healthWriterBusy = false
                 if (healthWriterShutdown) {
                     val exit = healthStateLock.withLock {
                         if (incidentQueue.isEmpty()) {
@@ -3124,7 +3137,6 @@ class CaptureCoordinator(
                 }
                 continue
             }
-            healthWriterBusy = true
             try {
                 val batch = ArrayList<HealthOp>()
                 batch.add(first)
