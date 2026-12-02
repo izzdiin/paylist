@@ -16,6 +16,7 @@ import com.netter.paylist.data.entity.CollectorStateKeys
 import com.netter.paylist.data.entity.DeliveryEntity
 import com.netter.paylist.data.entity.EventEntity
 import com.netter.paylist.data.entity.HopOutcome
+import com.netter.paylist.parser.DirectionVocabularyGuardTest
 import com.netter.paylist.security.SecretProvider
 import com.netter.paylist.security.SecretResult
 import kotlinx.coroutines.runBlocking
@@ -137,13 +138,17 @@ class RecorderFallbackIntegrationTest {
             }.toString()
         }
 
-        suspend fun event(dedupeKey: String, direction: String?): EventEntity {
+        suspend fun event(
+            dedupeKey: String,
+            direction: String?,
+            title: String = "GoPay",
+        ): EventEntity {
             val payload = JSONObject().apply {
                 put("type", "payment")
                 put("device", "Moto g57")
                 put("pkg", "com.gojek.gopay")
                 put("amount", 100800)
-                put("title", "GoPay")
+                put("title", title)
                 put("text", "Kode [REDACTED]. Rp100.800 diterima di GoPay kamu")
                 put("notif_time", "2026-11-18T00:00:00Z")
                 put("dedupe_key", dedupeKey)
@@ -222,9 +227,39 @@ class RecorderFallbackIntegrationTest {
         assertEquals(1, h.transport.posted.size)
         val body = JSONObject(h.transport.posted[0].body)
         assertEquals("Diterima Rp100.800", body.getString("text"))
+        assertEquals("", body.getString("title"))
         assertEquals("b14-t1|1", body.getString("dedupe_key"))
         assertEquals("payment", body.getString("type"))
         assertEquals(DeliveryState.ACKED, e.state)
+    }
+
+    /**
+     * Retained title (audit 7324097013 item 6): the stored
+     * payload's title is banking-app free text — here carrying an
+     * OUT cue ("Pembayaran") and a personal name. The A' body must
+     * send an EMPTY title: catat.php classifies direction over
+     * title + ' ' + text, so a retained title could flip this
+     * incoming payment to OUT on the server and would leak the
+     * name the A' path exists to keep off the wire.
+     */
+    @Test
+    fun fallback_retainedTitle_sendsEmptyTitleSoServerCannotMisclassify() = runBlocking {
+        val h = Harness()
+        h.setup()
+        val event = h.event("b14-t6|1", "in", title = "Pembayaran dari Budi Santoso")
+        val delivery = h.delivery(event, rawEphemeral = true)
+
+        h.processor.processDueWork()
+        assertEquals(1, h.transport.posted.size)
+        val body = JSONObject(h.transport.posted[0].body)
+        assertEquals("", body.getString("title"))
+        assertEquals("Diterima Rp100.800", body.getString("text"))
+        // The server's own scan over the wire title + text now
+        // agrees with the intended direction.
+        val serverSees = DirectionVocabularyGuardTest.classifyWithServerVocabulary(
+            body.getString("title") + " " + body.getString("text")
+        )
+        assertEquals(com.netter.paylist.parser.Direction.IN, serverSees)
     }
 
     /**

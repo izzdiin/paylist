@@ -1136,8 +1136,9 @@ class DeliveryProcessor(
     /**
      * The A′ fallback body (§7.2/§7.3B). NOTIFY routes post the
      * stored structured fields (the matcher reads `amount` only);
-     * recorder routes post the §7.2 constructed text. Returns null
-     * when the constructed text needs operator review (a token was
+     * recorder routes post the §7.2 constructed text with an
+     * EMPTY title (the §7.2 contract). Returns null when the
+     * constructed text needs operator review (a token was
      * sanitised) — the gate authorised the fallback, but the text
      * itself is not safe to send as constructed.
      */
@@ -1158,6 +1159,14 @@ class DeliveryProcessor(
         if (built.needsReview) return null
         val fallback = JSONObject(base.toString())
         fallback.put("text", built.text)
+        // §7.2: title is sent empty. The retained (redacted) title
+        // must NOT ride along: catat.php classifies direction over
+        // title + ' ' + text, so a free-text title can flip the
+        // direction of an A' submission (a title carrying an OUT
+        // cue on an incoming payment), and it carries banking-app
+        // free text the A' path exists to keep off the wire
+        // (audit 7324097013 item 6).
+        fallback.put("title", "")
         return fallback
     }
 
