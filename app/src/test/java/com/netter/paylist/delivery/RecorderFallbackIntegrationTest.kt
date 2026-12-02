@@ -350,6 +350,36 @@ class RecorderFallbackIntegrationTest {
     }
 
     /**
+     * B14 (live E2E owner-1647/1700): the A' fallback's FIRST
+     * dispatch meets a dedupe_key the recorder already holds, so
+     * the endpoint answers 200 {recorded:false, match:logged}.
+     * That answer proves this submission was not recorded; the
+     * classifier's LOGGED -> ACK must not retire a delivery whose
+     * raw text is gone. It holds RAW_UNAVAILABLE for operator
+     * reconciliation, like a gate hold.
+     */
+    @Test
+    fun fallback_duplicateAnswer_recordedFalse_holdsRawUnavailable() = runBlocking {
+        val h = Harness()
+        h.setup()
+        h.transport.script = {
+            TransportResult.Http(
+                200, emptyMap(),
+                """{"ok":true,"recorded":false,"direction":"in","match":{"status":"logged"}}"""
+            )
+        }
+        val event = h.event("b14-t9|1", "in")
+        val delivery = h.delivery(event, rawEphemeral = true)
+
+        h.processor.processDueWork()
+        val e = h.state(delivery.deliveryId)
+        assertEquals(1, h.transport.posted.size)
+        assertEquals(DeliveryState.RAW_UNAVAILABLE, e.state)
+        assertNotEquals(DeliveryState.ACKED, e.state)
+        assertEquals(listOf("FALLBACK_UNRECORDED"), h.outcomes(e))
+    }
+
+    /**
      * Stored-payload (non-B) recorder delivery whose first post
      * loses its ACK: the designed re-POST reuses the same
      * dedupe_key, and the recorder's real duplicate answer

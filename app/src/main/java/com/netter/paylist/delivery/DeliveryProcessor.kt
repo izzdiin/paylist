@@ -544,6 +544,47 @@ class DeliveryProcessor(
                         result.status, result.headers, result.body,
                         event.category, isRepost
                     )
+                    if (body.isFallback && !isRepost &&
+                        event.category == "payment" &&
+                        result.status in 200..299 &&
+                        isUnrecordedResponse(result.body)
+                    ) {
+                        // B14 (live E2E owner-1647/1700): the
+                        // recorder endpoint answers a duplicate
+                        // dedupe_key with recorded:false — THIS
+                        // submission was not recorded, so the
+                        // classifier's LOGGED -> ACK must not
+                        // retire the delivery. The raw text is
+                        // gone; hold RAW_UNAVAILABLE for operator
+                        // reconciliation, exactly like a gate hold.
+                        outcomes += HopOutcome(
+                            routeId, "FALLBACK_UNRECORDED", result.status,
+                            outcome.matchStatus, null, finishedAt
+                        )
+                        transactions.run {
+                            attemptDao.markCompleted(
+                                attemptId, finishedAt, result.status,
+                                "FALLBACK_UNRECORDED", "fallback_unrecorded",
+                                durationMs, "recorded=false",
+                                HopOutcome.toJsonArray(outcomes)
+                            )
+                            deliveryDao.checkpointHopIfLeaseHeld(
+                                delivery.deliveryId, leaseOwner, finishedAt,
+                                nextIndex, HopOutcome.toJsonArray(outcomes)
+                            )
+                            deliveryDao.holdIfLeaseHeld(
+                                delivery.deliveryId, leaseOwner, finishedAt,
+                                DeliveryState.RAW_UNAVAILABLE,
+                                "fallback_unrecorded",
+                                "server tidak mencatat fallback ini " +
+                                    "(recorded=false); ditahan untuk " +
+                                    "rekonsiliasi operator",
+                                true, nextIndex,
+                                HopOutcome.toJsonArray(outcomes)
+                            )
+                        }
+                        return
+                    }
                     val advance = handleClassified(
                         delivery, leaseOwner, route, routeId, nextIndex,
                         outcomes, attemptId, finishedAt, durationMs,
@@ -1005,6 +1046,20 @@ class DeliveryProcessor(
      * is not wired in Stage D, so a prior POST can never be
      * reconciled here (fail-closed).
      */
+    /**
+     * True only when the response body carries an explicit
+     * `recorded: false` — the recorder endpoint's duplicate answer.
+     * An absent field never fires: other endpoints do not send it.
+     */
+    private fun isUnrecordedResponse(bodyText: String): Boolean {
+        val body = try {
+            JSONObject(bodyText)
+        } catch (e: Exception) {
+            return false
+        }
+        return body.has("recorded") && !body.optBoolean("recorded", true)
+    }
+
     private suspend fun evaluateFallback(
         delivery: DeliveryEntity,
         event: EventEntity,
