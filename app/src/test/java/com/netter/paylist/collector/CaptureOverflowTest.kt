@@ -1960,12 +1960,23 @@ class CaptureOverflowTest {
                     overflowRows().any { it.postTimeMs == POST_TIME + 101_000L }
                 }
                 coordinator.flushHealthIncidents(30_000)
-                assertEquals(
+                // A03 (audit 7324097013 item 7): the recovery op
+                // is enqueued by the overflow writer as part of
+                // settling the record, AFTER the row is already
+                // visible to other readers; flush drains only
+                // the ops queued SO FAR, so a direct assert here
+                // races the enqueue (stress 1 Dec failed the
+                // phase-3 twin of this assert; the isolated
+                // repro 2 Dec failed THIS one). The deterministic
+                // wait is on the state itself, per this class's
+                // awaitCondition doctrine — the assertion's
+                // content is unchanged: RECOVERED must arrive.
+                awaitCondition(
                     "the DB component incident recovers on a landed insert",
-                    CaptureIncidentStatus.RECOVERED,
+                ) {
                     health.incident(CaptureIncidentCategory.DB_PERMANENT_FAILURE)
-                        ?.optString("status"),
-                )
+                        ?.optString("status") == CaptureIncidentStatus.RECOVERED
+                }
                 assertEquals(
                     "V1's lost record is still lost",
                     CaptureIncidentStatus.OPEN,
@@ -2009,13 +2020,15 @@ class CaptureOverflowTest {
                     overflowRows().any { it.postTimeMs == POST_TIME + 1_000L }
                 }
                 coordinator.flushHealthIncidents(30_000)
-                assertEquals(
+                // A03 (audit 7324097013 item 7): same enqueue
+                // boundary as phase 2 above — await the state.
+                awaitCondition(
                     "identity-level reconciliation recovers V1's incident",
-                    CaptureIncidentStatus.RECOVERED,
+                ) {
                     health.incident(
                         CaptureIncidentCategory.OVERFLOW_RECORD_LOST, lostIdentity,
-                    )?.optString("status"),
-                )
+                    )?.optString("status") == CaptureIncidentStatus.RECOVERED
+                }
             } finally {
                 modeReaderLatch = null
                 latch3.countDown()

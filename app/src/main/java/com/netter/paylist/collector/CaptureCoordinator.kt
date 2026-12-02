@@ -2958,6 +2958,20 @@ class CaptureCoordinator(
                     val loaded = loadHealthDocLocked()
                         ?: return@withLock false
                     corruptRaw = loaded.corruptRaw
+                    if (corruptRaw != null) {
+                        // A03 (audit 7324097013 item 7): the
+                        // corruption's fence implication must be
+                        // adopted HERE, atomically with the
+                        // document replacement — not only by the
+                        // fence evaluator. A mutation that
+                        // quarantines a corrupt document before
+                        // the first fence evaluation would
+                        // otherwise launder it into a clean,
+                        // fence-less document and open the gate
+                        // (the evaluator's unseparated-corruption
+                        // branch would never see the corruption).
+                        adoptUnknownOwnerFenceIfUnseparatedLocked()
+                    }
                     block(loaded.doc)
                     loaded.doc.put("updated_ms", clock())
                     store.writeCaptureHealth(loaded.doc.toString())
@@ -3819,6 +3833,34 @@ class CaptureCoordinator(
         fence.put("writer_alive", true)
         fence.put("reason", reason)
         return fence
+    }
+
+    /**
+     * Adopts the conservative unknown-owner fence into the
+     * lifecycle record when the health document was found
+     * corrupt and NO lifecycle record exists yet — the same
+     * unseparated-state branch the fence evaluator takes
+     * ([evaluateLifecycleFenceLocked]). Caller holds both locks.
+     * An existing record (active or inactive) is never touched:
+     * post-separation the record is the authority and a corrupt
+     * document cannot resurrect or create a fence there.
+     */
+    private fun adoptUnknownOwnerFenceIfUnseparatedLocked() {
+        val store = healthStore ?: return
+        val raw = try {
+            store.readCaptureLifecycle()
+        } catch (t: Throwable) {
+            return
+        }
+        if (!raw.isNullOrBlank()) return
+        writeLifecycleLocked(
+            unknownOwnerFence(
+                "dokumen kesehatan rusak saat catatan pagar belum " +
+                    "terpisah — kepemilikan pendahulu tidak dapat " +
+                    "disingkirkan, jadi pagar dianggap aktif " +
+                    "(diadopsi dari jalur mutasi kesehatan)",
+            ),
+        )
     }
 
     /** Writes the lifecycle record (caller holds both locks); failures are counted + logged. */
