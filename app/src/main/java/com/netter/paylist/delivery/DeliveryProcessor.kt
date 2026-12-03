@@ -1057,7 +1057,13 @@ class DeliveryProcessor(
         } catch (e: Exception) {
             return false
         }
-        return body.has("recorded") && !body.optBoolean("recorded", true)
+        // Strict boolean only: the recorder contract sends a real
+        // JSON boolean. A string/number/null `recorded` is not
+        // evidence of a duplicate — optBoolean() would coerce
+        // strings like "false"/"yes", so compare against
+        // Boolean.FALSE explicitly. Missing or malformed values
+        // fall through to the classifier, like a missing field.
+        return body.has("recorded") && (body.opt("recorded") as? Boolean) == false
     }
 
     private suspend fun evaluateFallback(

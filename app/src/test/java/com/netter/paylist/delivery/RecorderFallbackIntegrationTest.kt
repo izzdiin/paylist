@@ -380,6 +380,103 @@ class RecorderFallbackIntegrationTest {
     }
 
     /**
+     * Strict-boolean guard (audit 7375060503): a `recorded` value
+     * that is not a real JSON boolean is not duplicate evidence.
+     * A string "false" must NOT hold the delivery — the
+     * classifier's LOGGED -> ACK stands.
+     */
+    @Test
+    fun fallback_recordedStringFalse_ackedNotHeld() = runBlocking {
+        val h = Harness()
+        h.setup()
+        h.transport.script = {
+            TransportResult.Http(
+                200, emptyMap(),
+                """{"ok":true,"recorded":"false","direction":"in","match":{"status":"logged"}}"""
+            )
+        }
+        val event = h.event("b14-t10|1", "in")
+        val delivery = h.delivery(event, rawEphemeral = true)
+
+        h.processor.processDueWork()
+        val e = h.state(delivery.deliveryId)
+        assertEquals(DeliveryState.ACKED, e.state)
+        assertTrue(h.outcomes(e).none { it == "FALLBACK_UNRECORDED" })
+    }
+
+    /**
+     * Missing `recorded` field: not duplicate evidence either —
+     * the intercept never fires on an absent field.
+     */
+    @Test
+    fun fallback_recordedMissing_ackedNotHeld() = runBlocking {
+        val h = Harness()
+        h.setup()
+        h.transport.script = {
+            TransportResult.Http(
+                200, emptyMap(),
+                """{"ok":true,"direction":"in","match":{"status":"logged"}}"""
+            )
+        }
+        val event = h.event("b14-t11|1", "in")
+        val delivery = h.delivery(event, rawEphemeral = true)
+
+        h.processor.processDueWork()
+        val e = h.state(delivery.deliveryId)
+        assertEquals(DeliveryState.ACKED, e.state)
+        assertTrue(h.outcomes(e).none { it == "FALLBACK_UNRECORDED" })
+    }
+
+    /**
+     * Malformed `recorded` value ("yes"): garbage is not a
+     * boolean; the intercept must not fire.
+     */
+    @Test
+    fun fallback_recordedGarbageValue_ackedNotHeld() = runBlocking {
+        val h = Harness()
+        h.setup()
+        h.transport.script = {
+            TransportResult.Http(
+                200, emptyMap(),
+                """{"ok":true,"recorded":"yes","direction":"in","match":{"status":"logged"}}"""
+            )
+        }
+        val event = h.event("b14-t12|1", "in")
+        val delivery = h.delivery(event, rawEphemeral = true)
+
+        h.processor.processDueWork()
+        val e = h.state(delivery.deliveryId)
+        assertEquals(DeliveryState.ACKED, e.state)
+        assertTrue(h.outcomes(e).none { it == "FALLBACK_UNRECORDED" })
+    }
+
+    /**
+     * Recorder-only scope: a stored (non-fallback) first POST
+     * answered recorded:false is NOT intercepted — the
+     * classifier's LOGGED -> ACK retires it. The intercept is
+     * scoped to fallback bodies, whose raw text is gone.
+     */
+    @Test
+    fun storedFirstPost_recordedFalse_ackedNotIntercepted() = runBlocking {
+        val h = Harness()
+        h.setup()
+        h.transport.script = {
+            TransportResult.Http(
+                200, emptyMap(),
+                """{"ok":true,"recorded":false,"direction":"in","match":{"status":"logged"}}"""
+            )
+        }
+        val event = h.event("b14-t13|1", "in")
+        val delivery = h.delivery(event, rawEphemeral = false)
+
+        h.processor.processDueWork()
+        val e = h.state(delivery.deliveryId)
+        assertEquals(1, h.transport.posted.size)
+        assertEquals(DeliveryState.ACKED, e.state)
+        assertTrue(h.outcomes(e).none { it == "FALLBACK_UNRECORDED" })
+    }
+
+    /**
      * Stored-payload (non-B) recorder delivery whose first post
      * loses its ACK: the designed re-POST reuses the same
      * dedupe_key, and the recorder's real duplicate answer
