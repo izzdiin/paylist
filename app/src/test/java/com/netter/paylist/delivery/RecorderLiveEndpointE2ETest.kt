@@ -63,7 +63,7 @@ class RecorderLiveEndpointE2ETest {
             map[routeId] ?: SecretResult.Missing
     }
 
-    private class Harness {
+    private class Harness(keySuffix: String = "") {
         val store = FakeStore()
         val eventDao = FakeEventDao(store)
         val deliveryDao = FakeDeliveryDao(store)
@@ -78,7 +78,7 @@ class RecorderLiveEndpointE2ETest {
         val consentStore = ConsentStore(collectorDao, clock = { now })
         val url: String = System.getenv("PAYLIST_E2E_CATAT_URL")!!
         val runId: String = System.getenv("PAYLIST_E2E_RUN_ID") ?: "1"
-        val dedupeKey: String = "b14-e2e|$runId"
+        val dedupeKey: String = "b14-e2e|$runId$keySuffix"
 
         val processor: DeliveryProcessor
             get() = DeliveryProcessor(
@@ -206,11 +206,14 @@ class RecorderLiveEndpointE2ETest {
      * Fresh dedupe_key: the real staging recorder stores the
      * constructed text and the processor ACKs on its live
      * {recorded:true, match:{status:logged}} answer.
+     * Self-contained: this test owns the "-fresh" key suffix, so it
+     * does not share server state with the duplicate test and the
+     * pair passes in any execution order.
      */
     @Test
     fun liveEndpoint_freshFallback_recordedAndAcked() = runBlocking {
         assumeEnv()
-        val h = Harness()
+        val h = Harness("-fresh")
         h.setup()
         val delivery = h.delivery(h.event())
         // No snapshot seeded: raw lost, A′ fallback dispatch.
@@ -224,11 +227,25 @@ class RecorderLiveEndpointE2ETest {
      * {recorded:false} and the processor holds the delivery for
      * reconciliation instead of ACKing a phantom success — the
      * recorder's idempotency, proven end to end.
+     * Self-contained: a first harness (its own store) records this
+     * test's "-dup" key on the server, asserted ACKED; a second
+     * harness then submits a new delivery under the same key. The
+     * two harnesses are separate because the event store itself
+     * dedupes by key — a duplicate delivery is by definition a new
+     * arrival, not a second row in the same store. Before this fix
+     * the test silently depended on the fresh test running first —
+     * on the owner-1633 run JUnit executed this test first and the
+     * pair swapped roles.
      */
     @Test
     fun liveEndpoint_duplicateDedupeKey_heldNotAcked() = runBlocking {
         assumeEnv()
-        val h = Harness()
+        val h1 = Harness("-dup")
+        h1.setup()
+        val first = h1.delivery(h1.event())
+        h1.processor.processDueWork()
+        assertEquals(DeliveryState.ACKED, h1.state(first.deliveryId).state)
+        val h = Harness("-dup")
         h.setup()
         val delivery = h.delivery(h.event())
         h.processor.processDueWork()
