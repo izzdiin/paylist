@@ -544,10 +544,36 @@ class DeliveryProcessor(
                         result.status, result.headers, result.body,
                         event.category, isRepost
                     )
-                    if (body.isFallback && !isRepost &&
-                        event.category == "payment" &&
-                        result.status in 200..299 &&
-                        isUnrecordedResponse(result.body)
+                    val fallbackVerdict =
+                        if (body.isFallback && !isRepost &&
+                            event.category == "payment" &&
+                            result.status in 200..299
+                        ) recordedVerdict(result.body)
+                        else RecordedVerdict.RECORDED
+                    if (fallbackVerdict ==
+                        RecordedVerdict.UNVERIFIED
+                    ) {
+                        // P1 (audit 7377327191): for a recorder
+                        // fallback the raw text is gone; a response
+                        // without explicit Boolean recorded=true is
+                        // not positive recording evidence. Hold for
+                        // reconciliation — never ACK-retire it and
+                        // never blindly resend it.
+                        outcomes += HopOutcome(
+                            routeId, "FALLBACK_RECORDED_UNVERIFIED",
+                            result.status, outcome.matchStatus, null,
+                            finishedAt
+                        )
+                        completeAndHold(
+                            delivery, leaseOwner, attemptId, finishedAt,
+                            "FALLBACK_RECORDED_UNVERIFIED",
+                            "fallback_recorded_unverified",
+                            durationMs, nextIndex, outcomes, result.status
+                        )
+                        return
+                    }
+                    if (fallbackVerdict ==
+                        RecordedVerdict.UNRECORDED
                     ) {
                         // B14 (live E2E owner-1647/1700): the
                         // recorder endpoint answers a duplicate
@@ -1046,24 +1072,33 @@ class DeliveryProcessor(
      * is not wired in Stage D, so a prior POST can never be
      * reconciled here (fail-closed).
      */
+    /** Verdict of the recorder endpoint's `recorded` field. */
+    private enum class RecordedVerdict {
+        RECORDED, UNRECORDED, UNVERIFIED
+    }
+
     /**
-     * True only when the response body carries an explicit
-     * `recorded: false` — the recorder endpoint's duplicate answer.
-     * An absent field never fires: other endpoints do not send it.
+     * Three-state reading of `recorded` (audit 7377327191 P1):
+     * only an explicit JSON Boolean counts as evidence. `true`
+     * lets the classifier's success contract decide the ACK;
+     * `false` is the endpoint's duplicate answer. Anything else
+     * — field absent, null, string, number, or an unparseable
+     * body — is UNVERIFIED: absence of duplicate evidence is not
+     * positive recording evidence, so a fallback must not be
+     * retired on it.
      */
-    private fun isUnrecordedResponse(bodyText: String): Boolean {
+    private fun recordedVerdict(bodyText: String): RecordedVerdict {
         val body = try {
             JSONObject(bodyText)
         } catch (e: Exception) {
-            return false
+            return RecordedVerdict.UNVERIFIED
         }
-        // Strict boolean only: the recorder contract sends a real
-        // JSON boolean. A string/number/null `recorded` is not
-        // evidence of a duplicate — optBoolean() would coerce
-        // strings like "false"/"yes", so compare against
-        // Boolean.FALSE explicitly. Missing or malformed values
-        // fall through to the classifier, like a missing field.
-        return body.has("recorded") && (body.opt("recorded") as? Boolean) == false
+        if (!body.has("recorded")) return RecordedVerdict.UNVERIFIED
+        return when (body.opt("recorded")) {
+            true -> RecordedVerdict.RECORDED
+            false -> RecordedVerdict.UNRECORDED
+            else -> RecordedVerdict.UNVERIFIED
+        }
     }
 
     private suspend fun evaluateFallback(

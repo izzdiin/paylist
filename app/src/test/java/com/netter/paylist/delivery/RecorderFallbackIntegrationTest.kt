@@ -380,13 +380,13 @@ class RecorderFallbackIntegrationTest {
     }
 
     /**
-     * Strict-boolean guard (audit 7375060503): a `recorded` value
-     * that is not a real JSON boolean is not duplicate evidence.
-     * A string "false" must NOT hold the delivery — the
-     * classifier's LOGGED -> ACK stands.
+     * P1 (audit 7377327191): a string "false" is not Boolean
+     * evidence either way — not a duplicate proof, and not
+     * positive recording proof. The fallback is held for
+     * reconciliation, never ACK-retired.
      */
     @Test
-    fun fallback_recordedStringFalse_ackedNotHeld() = runBlocking {
+    fun fallback_recordedStringFalse_heldForReconciliation() = runBlocking {
         val h = Harness()
         h.setup()
         h.transport.script = {
@@ -400,16 +400,17 @@ class RecorderFallbackIntegrationTest {
 
         h.processor.processDueWork()
         val e = h.state(delivery.deliveryId)
-        assertEquals(DeliveryState.ACKED, e.state)
-        assertTrue(h.outcomes(e).none { it == "FALLBACK_UNRECORDED" })
+        assertEquals(DeliveryState.HELD_AWAITING_RECONCILIATION, e.state)
+        assertNotEquals(DeliveryState.ACKED, e.state)
+        assertEquals(listOf("FALLBACK_RECORDED_UNVERIFIED"), h.outcomes(e))
     }
 
     /**
-     * Missing `recorded` field: not duplicate evidence either —
-     * the intercept never fires on an absent field.
+     * Missing `recorded` field: no positive recording evidence —
+     * held for reconciliation (P1 audit 7377327191).
      */
     @Test
-    fun fallback_recordedMissing_ackedNotHeld() = runBlocking {
+    fun fallback_recordedMissing_heldForReconciliation() = runBlocking {
         val h = Harness()
         h.setup()
         h.transport.script = {
@@ -423,16 +424,17 @@ class RecorderFallbackIntegrationTest {
 
         h.processor.processDueWork()
         val e = h.state(delivery.deliveryId)
-        assertEquals(DeliveryState.ACKED, e.state)
-        assertTrue(h.outcomes(e).none { it == "FALLBACK_UNRECORDED" })
+        assertEquals(DeliveryState.HELD_AWAITING_RECONCILIATION, e.state)
+        assertNotEquals(DeliveryState.ACKED, e.state)
+        assertEquals(listOf("FALLBACK_RECORDED_UNVERIFIED"), h.outcomes(e))
     }
 
     /**
-     * Malformed `recorded` value ("yes"): garbage is not a
-     * boolean; the intercept must not fire.
+     * Malformed `recorded` value ("yes"): garbage is not
+     * evidence — held for reconciliation (P1 audit 7377327191).
      */
     @Test
-    fun fallback_recordedGarbageValue_ackedNotHeld() = runBlocking {
+    fun fallback_recordedGarbageValue_heldForReconciliation() = runBlocking {
         val h = Harness()
         h.setup()
         h.transport.script = {
@@ -446,8 +448,54 @@ class RecorderFallbackIntegrationTest {
 
         h.processor.processDueWork()
         val e = h.state(delivery.deliveryId)
+        assertEquals(DeliveryState.HELD_AWAITING_RECONCILIATION, e.state)
+        assertNotEquals(DeliveryState.ACKED, e.state)
+        assertEquals(listOf("FALLBACK_RECORDED_UNVERIFIED"), h.outcomes(e))
+    }
+
+    /**
+     * Positive control (P1 audit 7377327191): explicit Boolean
+     * recorded:true lets the classifier's success contract run —
+     * LOGGED -> ACK retires the fallback.
+     */
+    @Test
+    fun fallback_recordedTrue_ackedByClassifier() = runBlocking {
+        val h = Harness()
+        h.setup()
+        h.transport.script = {
+            TransportResult.Http(
+                200, emptyMap(),
+                """{"ok":true,"recorded":true,"direction":"in","match":{"status":"logged"}}"""
+            )
+        }
+        val event = h.event("b14-t14|1", "in")
+        val delivery = h.delivery(event, rawEphemeral = true)
+
+        h.processor.processDueWork()
+        val e = h.state(delivery.deliveryId)
         assertEquals(DeliveryState.ACKED, e.state)
-        assertTrue(h.outcomes(e).none { it == "FALLBACK_UNRECORDED" })
+        assertTrue(h.outcomes(e).none { it.startsWith("FALLBACK") })
+    }
+
+    /**
+     * Unparseable body: no contract at all — UNVERIFIED, held
+     * for reconciliation (P1 audit 7377327191).
+     */
+    @Test
+    fun fallback_malformedBody_heldForReconciliation() = runBlocking {
+        val h = Harness()
+        h.setup()
+        h.transport.script = {
+            TransportResult.Http(200, emptyMap(), "bukan json")
+        }
+        val event = h.event("b14-t15|1", "in")
+        val delivery = h.delivery(event, rawEphemeral = true)
+
+        h.processor.processDueWork()
+        val e = h.state(delivery.deliveryId)
+        assertEquals(DeliveryState.HELD_AWAITING_RECONCILIATION, e.state)
+        assertNotEquals(DeliveryState.ACKED, e.state)
+        assertEquals(listOf("FALLBACK_RECORDED_UNVERIFIED"), h.outcomes(e))
     }
 
     /**

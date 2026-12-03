@@ -66,7 +66,7 @@ class ClaimBTest {
     private class FakeTransport : TransportClient {
         val posted = mutableListOf<PostedRequest>()
         var script: (TransportRequest) -> TransportResult = {
-            TransportResult.Http(200, emptyMap(), """{"ok":true,"match":{"status":"matched","apply":"ok"}}""")
+            TransportResult.Http(200, emptyMap(), """{"ok":true,"recorded":true,"match":{"status":"matched","apply":"ok"}}""")
         }
         /** Runs after the checkpoint callback returns, before the first write (B20 latch). */
         var afterCheckpoint: (suspend () -> Unit)? = null
