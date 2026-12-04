@@ -49,3 +49,5 @@ balik ESTABLISHED diterima; seluruh egress lain dari jaringan
 staging di-DROP; koneksi NEW lain ke container di-DROP. IPv6:
 seluruh forwarding di bridge staging di-DROP (container tidak
 memiliki alamat IPv6 global).
+
+v5 (audit 7416938417): semua operasi bangun tercek + rantai divalidasi persis kanonis sebelum dirujuk lompatan; jalur pemulihan NEW basi membangun pengganti tervalidasi di nama OLD (tidak pernah menunjuk rantai kosong); check_ok memeriksa presedensi lompatan (pertama di DOCKER-USER/INPUT v4/INPUT v6, FW6 sebelum ACCEPT/RETURN, hanya lompatan DOCKER-USER sebelum guard); ensure_guard sisip-dulu-baru-buang; guard v5 tercek + verifikasi presedensi + exit nonzero; Docker menjadi fail-closed lewat drop-in `docker-10-staging-guard.conf` (Requires + ExecStartPre — terbukti: guard gagal => docker tidak start); rantai STAGING-IN6 menjatuhkan lalu lintas bridge->host v6. Rehearsal fungsi produksi + injeksi kegagalan: 14/14.
