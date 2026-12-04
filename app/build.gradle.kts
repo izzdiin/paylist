@@ -24,7 +24,7 @@ android {
         // `am instrument` invocations with each runner's death
         // checks.
         testInstrumentationRunnerArguments["notClass"] =
-            "com.netter.paylist.CaptureDeathPhaseA,com.netter.paylist.CaptureDeathPhaseB,com.netter.paylist.ProcessDeathPhaseA,com.netter.paylist.ProcessDeathPhaseB"
+            "com.netter.paylist.CaptureDeathPhaseA,com.netter.paylist.CaptureDeathPhaseB,com.netter.paylist.ProcessDeathPhaseA,com.netter.paylist.ProcessDeathPhaseB,com.netter.paylist.RecorderHoldDeathPhaseA,com.netter.paylist.RecorderHoldDeathPhaseB"
     }
 
     buildTypes {

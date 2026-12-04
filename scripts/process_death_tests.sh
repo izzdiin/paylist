@@ -78,6 +78,14 @@ SCENARIOS=(
   "r05KillAfterPostBeforeAckPersistence:r05RetryDeliversExactlyOnce"
 )
 
+# B14 recorder hold (audit 7409631844): the unverified-answer hold
+# must survive real process death over the production Room database,
+# with no blind resend after restart. Separate phase classes; the
+# loop below re-points PHASE_A/PHASE_B at them.
+RECORDER_SCENARIOS=(
+  "b14HoldBeforeKill:b14HoldSurvivesDeathNoBlindResend"
+)
+
 # Negative control: PhaseA writes the marker but deliberately does
 # NOT kill. The harness must fail this run.
 NEGATIVE_CONTROL="r06NegativeControlMarkerWithoutKill:r06NegativeControlMustFail"
@@ -365,6 +373,21 @@ if [ "$negative_control" -eq 1 ]; then
 fi
 
 for pair in "${SCENARIOS[@]}"; do
+  method_a="${pair%%:*}"
+  method_b="${pair##*:}"
+  if ! run_phase_a "$method_a"; then
+    echo "SCENARIO $method_a: FAILED at PhaseA ($PHASE_A_VERDICT) — skipping PhaseB"
+    fail=1
+    continue
+  fi
+  if ! run_phase_b "$method_b"; then
+    fail=1
+  fi
+done
+
+PHASE_A="com.netter.paylist.RecorderHoldDeathPhaseA"
+PHASE_B="com.netter.paylist.RecorderHoldDeathPhaseB"
+for pair in "${RECORDER_SCENARIOS[@]}"; do
   method_a="${pair%%:*}"
   method_b="${pair##*:}"
   if ! run_phase_a "$method_a"; then
