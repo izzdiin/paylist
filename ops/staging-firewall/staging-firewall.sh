@@ -1,24 +1,27 @@
 #!/bin/sh
-# staging-firewall v2 — firewall container warganet-staging.
+# staging-firewall v3 — firewall container warganet-staging.
 #
-# Menjawab audit 7398540007 (P1 SEC-FW):
-# - Rantai KHUSUS staging (STAGING-FW / STAGING-FW6); DOCKER-USER
-#   hanya menerima SATU aturan lompat — kebijakan Docker lain
-#   tidak ditimpa.
-# - Penggantian ATOMIK: rantai baru dibangun lengkap di
-#   STAGING-FW-NEW, lalu lompatan dialihkan dengan satu
-#   penggantian aturan (-R); rantai lama diganti nama + dibuang.
-#   Tidak ada jendela tanpa kebijakan; kegagalan di tengah
+# v3 memperbaiki cacat v2 yang terbukti saat uji reboot 4 Des 2026:
+# pemasangan boot (staging-egress.service) dan timer self-heal
+# berjalan BERSAMAAN tanpa kunci — dua pemasangan saling sela,
+# lompatan DOCKER-USER tergandakan, isi rantai tercampur, dan
+# perhitungan posisi -R v2 runtuh pada lompatan ganda
+# ("Illegal number"). Perbaikan v3:
+# - SEMUA jalur (install penuh + --check) diserialkan flock.
+# - Lompatan dikelola deklaratif: hapus SEMUA lompatan ke rantai
+#   staging, lalu pasang tepat SATU. Tanpa aritmetika posisi -R.
+# - Rantai dibangun di nama sementara, dirujuk lompatan tunggal,
+#   lalu diganti nama ke nama kanonis (rujukan ikut berganti) —
+#   jendela tanpa kebijakan tidak ada; kegagalan di tengah
 #   meninggalkan rantai lama tetap berlaku (fail-closed).
-# - Mode --check: verifikasi lompatan + isi rantai; pasang ulang
-#   hanya bila menyimpang (dipakai timer self-heal 1 menit,
-#   menutup restart Docker yang membilas DOCKER-USER).
-# - IPv6: rantai STAGING-FW6 menjatuhkan seluruh forwarding di
-#   bridge staging (container tidak punya alamat IPv6 global;
-#   deny-all adalah kontrol yang jujur).
-# - Sesudah pemasangan, entri conntrack jaringan staging dibuang
-#   supaya sesi egress pra-perbaikan tidak lestari lewat aturan
-#   ESTABLISHED.
+# - --check memverifikasi: tepat satu lompatan, isi rantai v4
+#   persis, rantai v6 ada + dirujuk. Menyimpang -> pasang ulang
+#   (di bawah kunci yang sama).
+#
+# Kebijakan: rantai khusus STAGING-FW/STAGING-FW6; DOCKER-USER
+# hanya menerima satu aturan lompat. Sesudah pemasangan, entri
+# conntrack jaringan staging dibuang supaya sesi egress lama
+# tidak lestari lewat aturan ESTABLISHED.
 set -u
 CHAIN=STAGING-FW
 CHAIN_NEW=STAGING-FW-NEW
@@ -27,6 +30,10 @@ CHAIN6=STAGING-FW6
 CHAIN6_NEW=STAGING-FW6-NEW
 CHAIN6_OLD=STAGING-FW6-OLD
 SUBNET=172.21.0.0/16
+LOCK=/run/staging-firewall.lock
+
+exec 9>"$LOCK"
+flock -w 60 9 || { echo "tidak dapat kunci $LOCK"; exit 1; }
 
 IP=""
 for i in $(seq 1 30); do
@@ -51,66 +58,76 @@ rules_v4() {
 }
 
 current_v4() {
-    iptables -S "$CHAIN" 2>/dev/null | grep '^-A' | sed "s/^-A $CHAIN/-A $CHAIN/"
+    iptables -S "$CHAIN" 2>/dev/null | grep '^-A'
 }
 
-desired_v4() {
-    rules_v4 "$CHAIN"
+jump_count() {
+    iptables -S DOCKER-USER 2>/dev/null | grep -c "^-A DOCKER-USER -j $CHAIN\$"
 }
 
-jump_ok() {
-    iptables -C DOCKER-USER -j "$CHAIN" 2>/dev/null
+check_ok() {
+    [ "$(jump_count)" = "1" ] || return 1
+    [ "$(current_v4)" = "$(rules_v4 "$CHAIN")" ] || return 1
+    ip6tables -S "$CHAIN6" >/dev/null 2>&1 || return 1
+    ip6tables -C FORWARD -j "$CHAIN6" 2>/dev/null || return 1
+    return 0
 }
 
 if [ "${1:-}" = "--check" ]; then
-    if jump_ok && [ "$(current_v4)" = "$(desired_v4)" ]; then
+    if check_ok; then
         exit 0
     fi
     echo "drift terdeteksi — memasang ulang"
 fi
 
-# --- bangun rantai baru (v4) ---
-iptables -N "$CHAIN_NEW" 2>/dev/null || iptables -F "$CHAIN_NEW"
+# --- bersihkan sisa rantai sementara dari run sebelumnya ---
+# Lompatan ke rantai kanonis TIDAK disentuh di sini (menjaga tidak
+# ada jendela tanpa kebijakan); lompatan ke nama sementara hanya
+# ada bila run terdahulu mati di tengah — menghapusnya adalah
+# jalur pemulihan crash.
+for T in "$CHAIN_NEW" "$CHAIN_OLD"; do
+    while iptables -D DOCKER-USER -j "$T" 2>/dev/null; do :; done
+done
+iptables -F "$CHAIN_OLD" 2>/dev/null || true
+iptables -X "$CHAIN_OLD" 2>/dev/null || true
+iptables -F "$CHAIN_NEW" 2>/dev/null || true
+iptables -X "$CHAIN_NEW" 2>/dev/null || true
+
+# --- bangun rantai baru (v4), alihkan, lalu rapikan ---
+iptables -N "$CHAIN_NEW"
 rules_v4 "$CHAIN_NEW" | while read -r line; do
     # shellcheck disable=SC2086
     iptables $line
 done
-
-# --- alihkan lompatan secara atomik ---
-if ! iptables -S "$CHAIN" >/dev/null 2>&1; then
-    iptables -N "$CHAIN"
-fi
-if jump_ok; then
-    POS=$(iptables -S DOCKER-USER | grep -n "^-A DOCKER-USER -j $CHAIN\$" | cut -d: -f1)
-    # -S menghitung baris header; posisi aturan = nomor baris - 1
-    POS=$((POS - 1))
-    iptables -R DOCKER-USER "$POS" -j "$CHAIN_NEW"
-else
-    iptables -I DOCKER-USER 1 -j "$CHAIN_NEW"
-fi
+iptables -S "$CHAIN" >/dev/null 2>&1 || iptables -N "$CHAIN"
+iptables -I DOCKER-USER 1 -j "$CHAIN_NEW"
+while iptables -D DOCKER-USER -j "$CHAIN" 2>/dev/null; do :; done
+while iptables -D DOCKER-USER -j "$CHAIN_OLD" 2>/dev/null; do :; done
 iptables -E "$CHAIN" "$CHAIN_OLD" 2>/dev/null || true
 iptables -E "$CHAIN_NEW" "$CHAIN"
 iptables -F "$CHAIN_OLD" 2>/dev/null || true
 iptables -X "$CHAIN_OLD" 2>/dev/null || true
 
 # --- IPv6: deny-all forwarding di bridge staging ---
-if ip6tables -N "$CHAIN6_NEW" 2>/dev/null || ip6tables -F "$CHAIN6_NEW" 2>/dev/null; then
-    ip6tables -A "$CHAIN6_NEW" -i "$BRIDGE" -j DROP
-    ip6tables -A "$CHAIN6_NEW" -o "$BRIDGE" -j DROP
-    ip6tables -A "$CHAIN6_NEW" -j RETURN
-    ip6tables -S "$CHAIN6" >/dev/null 2>&1 || ip6tables -N "$CHAIN6"
-    if ip6tables -C FORWARD -j "$CHAIN6" 2>/dev/null; then
-        POS6=$(ip6tables -S FORWARD | grep -n "^-A FORWARD -j $CHAIN6\$" | cut -d: -f1)
-        POS6=$((POS6 - 1))
-        ip6tables -R FORWARD "$POS6" -j "$CHAIN6_NEW"
-    else
-        ip6tables -I FORWARD 1 -j "$CHAIN6_NEW"
-    fi
-    ip6tables -E "$CHAIN6" "$CHAIN6_OLD" 2>/dev/null || true
-    ip6tables -E "$CHAIN6_NEW" "$CHAIN6"
-    ip6tables -F "$CHAIN6_OLD" 2>/dev/null || true
-    ip6tables -X "$CHAIN6_OLD" 2>/dev/null || true
-fi
+for T in "$CHAIN6_NEW" "$CHAIN6_OLD"; do
+    while ip6tables -D FORWARD -j "$T" 2>/dev/null; do :; done
+done
+ip6tables -F "$CHAIN6_OLD" 2>/dev/null || true
+ip6tables -X "$CHAIN6_OLD" 2>/dev/null || true
+ip6tables -F "$CHAIN6_NEW" 2>/dev/null || true
+ip6tables -X "$CHAIN6_NEW" 2>/dev/null || true
+ip6tables -N "$CHAIN6_NEW"
+ip6tables -A "$CHAIN6_NEW" -i "$BRIDGE" -j DROP
+ip6tables -A "$CHAIN6_NEW" -o "$BRIDGE" -j DROP
+ip6tables -A "$CHAIN6_NEW" -j RETURN
+ip6tables -S "$CHAIN6" >/dev/null 2>&1 || ip6tables -N "$CHAIN6"
+ip6tables -I FORWARD 1 -j "$CHAIN6_NEW"
+while ip6tables -D FORWARD -j "$CHAIN6" 2>/dev/null; do :; done
+while ip6tables -D FORWARD -j "$CHAIN6_OLD" 2>/dev/null; do :; done
+ip6tables -E "$CHAIN6" "$CHAIN6_OLD" 2>/dev/null || true
+ip6tables -E "$CHAIN6_NEW" "$CHAIN6"
+ip6tables -F "$CHAIN6_OLD" 2>/dev/null || true
+ip6tables -X "$CHAIN6_OLD" 2>/dev/null || true
 
 # --- putus sesi lama jaringan staging (dua arah) ---
 if command -v conntrack >/dev/null 2>&1; then
@@ -118,4 +135,10 @@ if command -v conntrack >/dev/null 2>&1; then
     conntrack -D -d "$SUBNET" >/dev/null 2>&1 || true
 fi
 
-echo "firewall staging v2 terpasang untuk container $IP (bridge $BRIDGE)"
+# --- verifikasi akhir di bawah kunci yang sama ---
+if check_ok; then
+    echo "firewall staging v3 terpasang untuk container $IP (bridge $BRIDGE)"
+    exit 0
+fi
+echo "GAGAL: keadaan sesudah pemasangan tidak sesuai kebijakan"
+exit 2
