@@ -67,10 +67,13 @@ class RecorderFallbackIntegrationTest {
             )
         }
 
+        var beforePost: (() -> Unit)? = null
+
         override suspend fun post(
             request: TransportRequest,
             onSocketOpen: suspend () -> Boolean,
         ): TransportResult {
+            beforePost?.invoke()
             if (!onSocketOpen()) return TransportResult.CheckpointFailed
             posted += PostedRequest(request.url, request.body, request.authSecret)
             return script(request)
@@ -91,6 +94,7 @@ class RecorderFallbackIntegrationTest {
         val snapshots = RawSnapshotStore(clock = { now })
         val consentStore = ConsentStore(collectorDao, clock = { now })
         var gate = true
+        var routeUrl = "https://r1.example.invalid/catat.php"
 
         val processor: DeliveryProcessor
             get() = DeliveryProcessor(
@@ -119,7 +123,7 @@ class RecorderFallbackIntegrationTest {
             )
             val r1 = Route(
                 "r1", "Rute r1", listOf("com.gojek.gopay"),
-                "https://r1.example.invalid/catat.php", listOf("gopay"), true
+                routeUrl, listOf("gopay"), true
             )
             routes.routesList = listOf(r1)
             secretsMap = mapOf("r1" to SecretResult.Present("s1"))
@@ -195,7 +199,7 @@ class RecorderFallbackIntegrationTest {
                 leaseUntilMs = null,
                 createdAtMs = now,
                 updatedAtMs = now,
-                routeStampsJson = stampFor("r1", "https://r1.example.invalid/catat.php"),
+                routeStampsJson = stampFor("r1", routeUrl),
                 rawEphemeral = rawEphemeral,
             )
             deliveryDao.insert(delivery)
@@ -571,5 +575,210 @@ class RecorderFallbackIntegrationTest {
             listOf("UNKNOWN_PENDING_RECONCILIATION", "UNKNOWN_PENDING_RECONCILIATION"),
             h.outcomes(e)
         )
+    }
+
+    /**
+     * JSON null `recorded` (audit 7382124103): null bukan Boolean
+     * — UNVERIFIED, ditahan rekonsiliasi.
+     */
+    @Test
+    fun fallback_recordedNull_heldForReconciliation() = runBlocking {
+        val h = Harness()
+        h.setup()
+        h.transport.script = {
+            TransportResult.Http(
+                200, emptyMap(),
+                """{"ok":true,"recorded":null,"direction":"in","match":{"status":"logged"}}"""
+            )
+        }
+        val event = h.event("b14-t16|1", "in")
+        val delivery = h.delivery(event, rawEphemeral = true)
+
+        h.processor.processDueWork()
+        val e = h.state(delivery.deliveryId)
+        assertEquals(DeliveryState.HELD_AWAITING_RECONCILIATION, e.state)
+        assertNotEquals(DeliveryState.ACKED, e.state)
+        assertEquals(listOf("FALLBACK_RECORDED_UNVERIFIED"), h.outcomes(e))
+    }
+
+    /**
+     * Numeric `recorded` (audit 7382124103): angka bukan Boolean
+     * — UNVERIFIED, ditahan rekonsiliasi.
+     */
+    @Test
+    fun fallback_recordedNumber_heldForReconciliation() = runBlocking {
+        val h = Harness()
+        h.setup()
+        h.transport.script = {
+            TransportResult.Http(
+                200, emptyMap(),
+                """{"ok":true,"recorded":1,"direction":"in","match":{"status":"logged"}}"""
+            )
+        }
+        val event = h.event("b14-t17|1", "in")
+        val delivery = h.delivery(event, rawEphemeral = true)
+
+        h.processor.processDueWork()
+        val e = h.state(delivery.deliveryId)
+        assertEquals(DeliveryState.HELD_AWAITING_RECONCILIATION, e.state)
+        assertNotEquals(DeliveryState.ACKED, e.state)
+        assertEquals(listOf("FALLBACK_RECORDED_UNVERIFIED"), h.outcomes(e))
+    }
+
+    /**
+     * recorded:true dengan kontrak sukses yang kontradiktif
+     * (audit 7382124103): verdict RECORDED menyerahkan keputusan
+     * ke classifier — dan classifier tidak boleh me-ACK kontrak
+     * yang rusak (ok:false). Tidak ada outcome UNVERIFIED: field
+     * recorded-nya sendiri sah.
+     */
+    @Test
+    fun fallback_recordedTrue_contradictoryContract_notAcked() = runBlocking {
+        val h = Harness()
+        h.setup()
+        h.transport.script = {
+            TransportResult.Http(
+                200, emptyMap(),
+                """{"ok":false,"recorded":true,"direction":"in","match":{"status":"logged"}}"""
+            )
+        }
+        val event = h.event("b14-t18|1", "in")
+        val delivery = h.delivery(event, rawEphemeral = true)
+
+        h.processor.processDueWork()
+        val e = h.state(delivery.deliveryId)
+        assertEquals(1, h.transport.posted.size)
+        assertNotEquals(DeliveryState.ACKED, e.state)
+        assertEquals(DeliveryState.HELD_AWAITING_RECONCILIATION, e.state)
+        assertEquals(listOf("FALLBACK_RECORDED_UNVERIFIED"), h.outcomes(e))
+    }
+
+    /**
+     * Hold UNVERIFIED awet (audit 7382124103): sesudah ditahan,
+     * larian prosesor berikutnya (instans baru di atas DAO yang
+     * sama — simulasi restart) dan waktu yang jauh berlalu tidak
+     * mengubah apa pun: tetap ditahan, tidak ada kiriman kedua.
+     */
+    @Test
+    fun fallback_unverifiedHold_durableAcrossRestartAndRetry() = runBlocking {
+        val h = Harness()
+        h.setup()
+        h.transport.script = {
+            TransportResult.Http(
+                200, emptyMap(),
+                """{"ok":true,"direction":"in","match":{"status":"logged"}}"""
+            )
+        }
+        val event = h.event("b14-t19|1", "in")
+        val delivery = h.delivery(event, rawEphemeral = true)
+
+        h.processor.processDueWork()
+        var e = h.state(delivery.deliveryId)
+        assertEquals(DeliveryState.HELD_AWAITING_RECONCILIATION, e.state)
+
+        h.now += 72 * 3600 * 1000L
+        h.processor.processDueWork()
+        e = h.state(delivery.deliveryId)
+        assertEquals(1, h.transport.posted.size)
+        assertEquals(DeliveryState.HELD_AWAITING_RECONCILIATION, e.state)
+        assertEquals(listOf("FALLBACK_RECORDED_UNVERIFIED"), h.outcomes(e))
+    }
+
+    /**
+     * Repost (audit 7382124103): kiriman RAW pertama kehilangan
+     * ACK (UNKNOWN); pada percobaan ulang, gerbang fallback
+     * menolak membangun body repost di atas UNKNOWN yang belum
+     * terekonsiliasi — jadi intersepsi verdict tidak pernah
+     * terjangkau oleh repost: tidak ada kiriman kedua, tidak ada
+     * outcome FALLBACK_*, berakhir RAW_UNAVAILABLE.
+     */
+    @Test
+    fun fallbackRepost_afterRawUnknown_neverRedispatched() = runBlocking {
+        val h = Harness()
+        h.setup()
+        h.snapshots.put(
+            RawSnapshotStore.RawSnapshot(
+                dedupeKey = "b14-t20|1",
+                routeId = "r1",
+                consentEpoch = h.consentStore.epoch("r1"),
+                title = "GoPay",
+                text = "Kode [REDACTED]. Rp100.800 diterima di GoPay kamu",
+                capturedAtMs = h.now,
+            ),
+        )
+        h.transport.script = { TransportResult.NetworkError("read_timeout") }
+        val event = h.event("b14-t20|1", "in")
+        val delivery = h.delivery(event, rawEphemeral = true)
+
+        h.processor.processDueWork()
+        var e = h.state(delivery.deliveryId)
+        assertEquals(1, h.transport.posted.size)
+        assertEquals(DeliveryState.RETRY_WAIT, e.state)
+
+        h.now += 25 * 3600 * 1000L
+        h.processor.processDueWork()
+        e = h.state(delivery.deliveryId)
+        assertEquals(1, h.transport.posted.size)
+        assertEquals(DeliveryState.RAW_UNAVAILABLE, e.state)
+        assertNotEquals(DeliveryState.ACKED, e.state)
+        assertEquals(listOf("UNKNOWN_PENDING_RECONCILIATION"), h.outcomes(e))
+    }
+
+    /**
+     * Lingkup recorder verdict (audit 7382124103): body
+     * fallback sah lahir juga di rute NOTIFY — FallbackGate
+     * kriteria 4 hanya menggerbang rute RECORDER. Semantik
+     * `recorded` hanya milik recorder, jadi jawaban berbentuk
+     * recorder (recorded:false) di rute NOTIFY TIDAK dicegat
+     * verdict: classifier memutuskan lewat kontraknya sendiri
+     * (LOGGED -> ACK), tanpa outcome FALLBACK_*.
+     */
+    @Test
+    fun notifyFallback_recordedFalse_notIntercepted_classifierDecides() = runBlocking {
+        val h = Harness()
+        h.routeUrl = "https://r1.example.invalid/notify.php"
+        h.setup()
+        h.transport.script = {
+            TransportResult.Http(
+                200, emptyMap(),
+                """{"ok":true,"recorded":false,"direction":"in","match":{"status":"logged"}}"""
+            )
+        }
+        val event = h.event("b14-t21|1", "in")
+        val delivery = h.delivery(event, rawEphemeral = true)
+
+        h.processor.processDueWork()
+        val e = h.state(delivery.deliveryId)
+        assertEquals(1, h.transport.posted.size)
+        assertEquals(DeliveryState.ACKED, e.state)
+        assertTrue(h.outcomes(e).none { it.startsWith("FALLBACK") })
+    }
+
+    /**
+     * Pagar consent pada jalur verdict (audit 7382124103):
+     * pencabutan yang mendarat sesudah evaluasi fallback tetapi
+     * sebelum byte pertama (dropRoute menaikkan fence) menggagalkan
+     * checkpoint — jawaban recorded:false tidak pernah diminta,
+     * nol kiriman, BLOCKED.
+     */
+    @Test
+    fun fallback_revocationBeforeFirstByte_recordedAnswerNeverRequested() = runBlocking {
+        val h = Harness()
+        h.setup()
+        h.transport.beforePost = { h.snapshots.dropRoute("r1") }
+        h.transport.script = {
+            TransportResult.Http(
+                200, emptyMap(),
+                """{"ok":true,"recorded":false,"direction":"in","match":{"status":"logged"}}"""
+            )
+        }
+        val event = h.event("b14-t22|1", "in")
+        val delivery = h.delivery(event, rawEphemeral = true)
+
+        h.processor.processDueWork()
+        val e = h.state(delivery.deliveryId)
+        assertEquals(0, h.transport.posted.size)
+        assertEquals(DeliveryState.BLOCKED, e.state)
+        assertNotEquals(DeliveryState.ACKED, e.state)
     }
 }

@@ -547,7 +547,9 @@ class DeliveryProcessor(
                     val fallbackVerdict =
                         if (body.isFallback && !isRepost &&
                             event.category == "payment" &&
-                            result.status in 200..299
+                            result.status in 200..299 &&
+                            endpointKind(route) ==
+                                FallbackGate.EndpointKind.RECORDER
                         ) recordedVerdict(result.body)
                         else RecordedVerdict.RECORDED
                     if (fallbackVerdict ==
@@ -1095,7 +1097,16 @@ class DeliveryProcessor(
         }
         if (!body.has("recorded")) return RecordedVerdict.UNVERIFIED
         return when (body.opt("recorded")) {
-            true -> RecordedVerdict.RECORDED
+            // The recorder's success contract is the PAIR
+            // (ok:true, recorded:true) — catat.php always sends
+            // both together. recorded:true with ok false or
+            // absent is a contradictory contract, not positive
+            // recording evidence (audit 7382124103).
+            true -> if ((body.opt("ok") as? Boolean) == true) {
+                RecordedVerdict.RECORDED
+            } else {
+                RecordedVerdict.UNVERIFIED
+            }
             false -> RecordedVerdict.UNRECORDED
             else -> RecordedVerdict.UNVERIFIED
         }

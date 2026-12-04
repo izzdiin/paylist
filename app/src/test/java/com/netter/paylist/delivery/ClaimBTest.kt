@@ -324,6 +324,34 @@ class ClaimBTest {
         assertNotNull(h.snapshots.take(event.dedupeKey, "r1", h.consentStore.epoch("r1")))
     }
 
+    /**
+     * Fixture control (audit 7382124103): the ff8dadb fixture
+     * alignment added "recorded":true to this class's default
+     * transport body. Non-recorder flows must behave identically
+     * WITHOUT the field — the pre-alignment default — because
+     * the recorded verdict only guards recorder fallback bodies.
+     */
+    @Test
+    fun b2c_nonBRoute_bodyWithoutRecorded_ackedIdentically() = runBlocking {
+        val h = Harness()
+        val r1 = h.setupB()
+        h.transport.script = {
+            TransportResult.Http(
+                200, emptyMap(),
+                """{"ok":true,"match":{"status":"matched","apply":"ok"}}"""
+            )
+        }
+        val event = h.bEvent()
+        val delivery = h.bDelivery(
+            event, listOf("r1"), routeStampsJson = h.stampFor(r1), rawEphemeral = false,
+        )
+
+        h.processor.processDueWork()
+
+        assertEquals(1, h.transport.posted.size)
+        assertEquals(DeliveryState.ACKED, h.deliveryState(delivery.deliveryId)!!.state)
+    }
+
     // --- B3/B20: the revocation fence ---
 
     @Test
