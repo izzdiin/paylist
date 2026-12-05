@@ -20,13 +20,15 @@ $db = $conn;
 $fail = 0;
 function pf($ok, $label) { global $fail; if (!$ok) $fail++; echo ($ok ? 'LOLOS  ' : 'DITOLAK '), $label, "\n"; }
 
-// 1. satu payload per kanal
+// 1. satu payload per kanal; kanal tak dikenal / ambigu DITOLAK (CPA34)
 $channels = [];
 $r = $db->query("SELECT id, payload, merchant_name FROM qris_statis");
 while ($row = $r->fetch_assoc()) {
-    $ch = 'lainnya';
-    if (strpos($row['payload'], 'ID.CO.SHOPEE.WWW') !== false) $ch = 'shopeepay';
-    elseif (strpos($row['payload'], 'COM.GO-JEK.WWW') !== false) $ch = 'gopay';
+    $sp = strpos($row['payload'], 'ID.CO.SHOPEE.WWW') !== false;
+    $gp = strpos($row['payload'], 'COM.GO-JEK.WWW') !== false;
+    if ($sp && $gp) { pf(false, "payload #{$row['id']} kanal AMBIGU (dua penanda)"); continue; }
+    if (!$sp && !$gp) { pf(false, "payload #{$row['id']} kanal TIDAK DIKENAL (tanpa penanda)"); continue; }
+    $ch = $sp ? 'shopeepay' : 'gopay';
     $channels[$ch][] = $row['id'] . ':' . $row['merchant_name'];
 }
 foreach ($channels as $ch => $rows) {
@@ -34,9 +36,12 @@ foreach ($channels as $ch => $rows) {
 }
 pf(count($channels) >= 1, 'minimal satu kanal terkonfigurasi');
 
-// 2. konstanta akun instalasi
+// 2. konstanta akun instalasi + pemetaan akun->kanal (CPA34)
 $acct = qris_evidence_account();
 pf($acct !== '', "konstanta akun instalasi = '$acct'");
+$pos = strrpos($acct, '-');
+$acctChannel = $pos === false ? '' : substr($acct, $pos + 1);
+pf(isset($channels[$acctChannel]), "pemetaan akun: kanal '$acctChannel' dari konstanta terkonfigurasi di qris_statis");
 
 // 3. konsistensi account pada data klaim/watch
 foreach (['qris_receipt_claims', 'qris_evidence_watch'] as $t) {

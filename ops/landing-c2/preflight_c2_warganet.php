@@ -15,9 +15,11 @@ function pf($ok, $label) { global $fail; if (!$ok) $fail++; echo ($ok ? 'LOLOS  
 $channels = [];
 $r = $db->query("SELECT id, payload, nama FROM qris_statis");
 while ($row = $r->fetch_assoc()) {
-    $ch = 'lainnya';
-    if (strpos($row['payload'], 'ID.CO.SHOPEE.WWW') !== false) $ch = 'shopeepay';
-    elseif (strpos($row['payload'], 'COM.GO-JEK.WWW') !== false) $ch = 'gopay';
+    $sp = strpos($row['payload'], 'ID.CO.SHOPEE.WWW') !== false;
+    $gp = strpos($row['payload'], 'COM.GO-JEK.WWW') !== false;
+    if ($sp && $gp) { pf(false, "payload #{$row['id']} kanal AMBIGU (dua penanda)"); continue; }
+    if (!$sp && !$gp) { pf(false, "payload #{$row['id']} kanal TIDAK DIKENAL (tanpa penanda)"); continue; }
+    $ch = $sp ? 'shopeepay' : 'gopay';
     $channels[$ch][] = $row['id'] . ':' . $row['nama'];
 }
 foreach ($channels as $ch => $rows) {
@@ -27,6 +29,7 @@ pf(count($channels) >= 1, 'minimal satu kanal terkonfigurasi');
 
 $acct = paylist_evidence_account();
 pf($acct !== '', "konstanta akun instalasi = '$acct'");
+pf(count($channels) === 1, "pemetaan akun: instalasi satu kanal (" . implode(',', array_keys($channels)) . ") sesuai konstanta '$acct'");
 
 foreach (['paylist_receipt_claims', 'paylist_evidence_watch'] as $t) {
     $r = $db->query("SELECT DISTINCT account FROM $t");

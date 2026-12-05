@@ -6,8 +6,9 @@ owner memberi persetujuan pendaratan terpisah. Tanpa dua
 itu, runbook ini tidak dijalankan.
 
 Jendela: di luar jam sibuk pembayaran. Alert mulai
-NONAKTIF. Verifikasi = harness fungsi saja (keputusan
-owner 1 Des) — tanpa pembayaran uji nyata.
+NONAKTIF. Verifikasi produksi = BACA-SAJA saja (CPA34
+menggantikan pola harness bermutasi) — tanpa pembayaran
+uji nyata; verifikasi perilaku penuh di staging.
 
 ## Fase 0 — Verifikasi selisih final (baca-saja)
 
@@ -17,16 +18,25 @@ owner 1 Des) — tanpa pembayaran uji nyata.
 - [ ] md5 berkas matcher produksi dicatat (keadaan awal).
 - [ ] Preflight di STAGING LOLOS pada hari yang sama.
 
-## Fase 1 — Backup (di luar webroot)
+## Fase 1 — Backup (di luar webroot) + verifikasi restore
 
 - [ ] mkdir /usr/local/app/v2New-backups/<tgl>-c2-landing/
 - [ ] Salin berkas yang akan diganti (bayarQR/*.php yang
       berubah) sebagai .bak ke direktori itu.
-- [ ] mysqldump qris_notif_log + proforma + pelanggan
+- [ ] mysqldump SEMUA tabel yang disentuh jalur
+      C2/apply: qris_notif_log, proforma, pelanggan,
+      pemasukan, report, email_report, paylist_config,
+      qris_statis, tabel saldo/riwayat mitra (topup)
       (struktur + data) ke direktori itu; verifikasi
       ukuran berkas > 0 dan dump selesai.
+- [ ] VERIFIKASI RESTORE: restore dump ke DB coretan,
+      hitungan baris per tabel identik dengan produksi;
+      hanya lanjut bila lolos.
 - [ ] Catat hitungan baris awal: qris_notif_log,
       proforma UNPAID/PAID, pemasukan hari berjalan.
+- [ ] Rekonsiliasi backlog: hitung + daftar log
+      logged/ambiguous yang belum terproses; tidak ada
+      yang diselesaikan diam-diam saat cutover.
 
 ## Fase 2 — Migrasi skema
 
@@ -44,26 +54,44 @@ owner 1 Des) — tanpa pembayaran uji nyata.
       jangan lanjutkan kode; skema aditif boleh dibiarkan
       (tidak dipakai kode lama) dan dilaporkan.
 
+## Fase 3b — Backfill historis + gerbang konflik
+
+- [ ] Jalankan alat backfill watch mode laporan
+      (backfill_watch.php): kandidat + backfill_conflicts.
+- [ ] GERBANG: konflik NOL atau terdisposisi tertulis
+      satu per satu oleh owner. Konflik menggantung =
+      matching TIDAK diaktifkan; berhenti di sini.
+- [ ] Terapkan backfill; laporan ulang harus idempoten
+      (0 perubahan pada jalan kedua).
+
 ## Fase 4 — Kode
 
 - [ ] Pasang berkas C2 dari paket repo (ops/provenans-c2
       @ commit yang dinilai auditor) ke webroot produksi;
-      php -l setiap berkas; chmod 644.
+      php -l setiap berkas; chmod 644. Termasuk hook
+      fence (bayarQR/c2_fence.php + patch notify/rematch/
+      worker) dan guard invarian di bayarQR/decode.php.
 - [ ] Pasang cron alert worker produksi (interval 5 mnt)
       — config masih enabled=0 sehingga worker tidak
       mengirim apa pun.
 - [ ] Smoke baca-saja: halaman pembayaran pelanggan
       tampil normal (HTTP 200/302 seperti biasa).
 
-## Fase 5 — Verifikasi fungsi (harness, kontak fixture kosong)
+## Fase 5 — Verifikasi produksi BACA-SAJA (CPA34)
 
-- [ ] Harness fungsi inti di produksi (transaksi uji
-      internal, di-rollback): match, resolve, force,
-      bind — pola harness staging, WAJIB memakai fixture
-      berkontak kosong (aturan insiden 5 Des).
-- [ ] Cek tidak ada baris fixture tertinggal.
-- [ ] Bandingkan hitungan baris dengan Fase 1: selisih
-      hanya dari transaksi nyata pelanggan.
+Harness bermutasi di produksi DITOLAK auditor (apply
+menulis ledger + efek samping walau kontak kosong).
+Verifikasi perilaku penuh tetap di STAGING (kode identik).
+
+- [ ] Preflight rc 0 (Fase 3) + paritas skema vs staging.
+- [ ] Smoke baca-saja: halaman pembayaran 200/302;
+      notify tanpa secret -> 401 (bukan 5xx); rematch
+      tanpa sesi -> tertolak.
+- [ ] Amati 15 menit: tail log notify, hitungan baris
+      per status vs baseline Fase 1 — selisih hanya dari
+      transaksi nyata pelanggan.
+- [ ] TIDAK ada pembayaran uji, harness bermutasi, atau
+      kiriman keluar dari langkah verifikasi.
 
 ## Fase 6 — Masa pantau
 
@@ -76,13 +104,19 @@ owner 1 Des) — tanpa pembayaran uji nyata.
 
 ## Rollback (bila gerbang mana pun gagal / anomali uang)
 
-Ikuti landing/rollback_c2.php (write-fenced):
-1. Pasang fence (endpoint 503) + hentikan cron worker.
-2. Arsip c2arch_* + ekspor file ke direktori backup
-   Fase 1.
-3. Renama tabel live -> c2arch_live_* (TIDAK di-drop).
-4. Kembalikan berkas kode dari .bak Fase 1.
-5. Verifikasi: halaman pembayaran normal; hitungan baris
+Ikuti landing/rollback_c2_v2.php (write-fenced, arsip
+generasi imutabel, state machine resumable — rehearsal
+b42 18/18 termasuk uji interupsi + restore dari berkas
+ekspor):
+1. Pasang fence (berkas C2_FENCE; endpoint 503, worker
+   melewati putaran) + hentikan cron worker. Transaksi
+   berjalan dibiarkan DRAIN selesai (bukti b43 14/14).
+2. Jalankan c2_rollback(): fence tercatat, snapshot,
+   arsip c2arch_g<N>_*, ekspor SQL terverifikasi
+   (sha256), renama atomik -> c2off_g<N>_*. Tidak ada
+   arsip yang di-drop; jalan ulang melanjutkan fase.
+3. Kembalikan berkas kode dari .bak Fase 1.
+4. Verifikasi: halaman pembayaran normal; hitungan baris
    tabel lama sama dengan Fase 1 + transaksi nyata.
-Restore/replay mengikuti prosedur yang sama dengan
-rehearsal b41 (13/13).
+Restore memakai c2_restore(): preflight arsip sebelum
+mutasi apa pun, swap atomik, snapshot harus identik.
