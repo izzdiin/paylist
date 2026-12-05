@@ -168,8 +168,8 @@ yang membuat fence efektif sejak detik dinaikkan.
 
 ## Rollback (bila gerbang mana pun gagal / anomali uang)
 
-Ikuti ops/maintenance-c2/c2_maintenance.php (core v5,
-CPA37) + wrapper rollback_c2_v5.php — satu fence
+Ikuti ops/maintenance-c2/c2_maintenance.php (core v6,
+CPA38) + wrapper rollback_c2_v6.php — satu fence
 berkas + drain LOCK TABLES (menunggu transaksi
 berjalan apa pun termasuk koneksi Sleep, memblokir
 penulis terlambat), deteksi topologi resume, jurnal

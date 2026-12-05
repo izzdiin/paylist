@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/c2_fence.php';
 // =====================================================================
 // PORT C2 untuk warganet — diadaptasi dari bayarQR/qris_match.php v2New
 // (matcher + penjaga repost + re-match + resolve tertaut + force-match
@@ -171,6 +172,14 @@ function paylist_spent_source(mysqli $db, $log) {
 // mengubahnya lebih dulu). Fungsi ini TIDAK melunasi — pelunasan adalah
 // urusan pemanggil (notify.php / paylist_rematch_log).
 function paylist_match_notification(mysqli $db, $logId) {
+    // RB-17: pemeriksaan fence di titik masuk — fase penjaga
+    // di fungsi ini menulis (autocommit) SEBELUM transaksi;
+    // tanpa penjaga di sini, request yang lolos guard HTTP
+    // sebelum fence naik masih bisa menulis. Mengembalikan
+    // array status yang sama dengan jalur 'tidak cocok'.
+    try { c2_fence_check_commit(); } catch (RuntimeException $e) {
+        return ['status' => 'logged', 'candidates' => 0, 'note' => 'gagal: ' . $e->getMessage()];
+    }
     $logId = (int)$logId;
     $sel = $db->prepare("SELECT id, amount, match_status, applied_at, raw_title, raw_text, received_at, spent_of_log_id FROM paylist_log WHERE id = ?");
     $sel->bind_param('i', $logId);
@@ -623,6 +632,7 @@ function paylist_rematch_log(mysqli $db, $logId, $oleh) {
     $match = null;
     $after = null;
     $db->begin_transaction();
+    c2_fence_check_commit();
     try {
         $sel = $db->prepare("SELECT id, amount, match_status, matched_id_pelanggan, matched_id_payment, applied_at, spent_of_log_id FROM paylist_log WHERE id = ? FOR UPDATE");
         $sel->bind_param('i', $logId);
@@ -690,6 +700,7 @@ function paylist_rematch_log(mysqli $db, $logId, $oleh) {
         $st->bind_param('si', $oleh, $logId);
         $st->execute();
         $st->close();
+        c2_fence_check_commit();
         $db->commit();
     } catch (Throwable $e) {
         try { $db->rollback(); } catch (Throwable $e2) { /* abaikan */ }
@@ -1075,6 +1086,7 @@ function paylist_resolve_spent(mysqli $db, $logId, $oleh, $buktiRef, $paymentId,
 
     $cid = 0;
     $db->begin_transaction();
+    c2_fence_check_commit();
     try {
         $sel = $db->prepare("SELECT id, amount, match_status, matched_id_pelanggan, matched_id_payment, applied_at, spent_of_log_id FROM paylist_log WHERE id = ? FOR UPDATE");
         $sel->bind_param('i', $logId);
@@ -1135,6 +1147,7 @@ function paylist_resolve_spent(mysqli $db, $logId, $oleh, $buktiRef, $paymentId,
             $out['note'] = $bindNote;
             return $out;
         }
+        c2_fence_check_commit();
         $db->commit();
     } catch (Throwable $e) {
         try { $db->rollback(); } catch (Throwable $e2) { /* abaikan */ }
@@ -1246,6 +1259,7 @@ function paylist_force_match(mysqli $db, $logId, $oleh, $buktiRef, $paymentId, $
     $cid = 0;
     $kandidatIds = [];
     $db->begin_transaction();
+    c2_fence_check_commit();
     try {
         $sel = $db->prepare("SELECT id, amount, match_status, matched_id_pelanggan, matched_id_payment, applied_at, spent_of_log_id FROM paylist_log WHERE id = ? FOR UPDATE");
         $sel->bind_param('i', $logId);
@@ -1308,6 +1322,7 @@ function paylist_force_match(mysqli $db, $logId, $oleh, $buktiRef, $paymentId, $
             $out['note'] = $bindNote;
             return $out;
         }
+        c2_fence_check_commit();
         $db->commit();
     } catch (Throwable $e) {
         try { $db->rollback(); } catch (Throwable $e2) { /* abaikan */ }

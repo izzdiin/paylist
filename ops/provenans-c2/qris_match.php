@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/c2_fence.php';
 /**
  * Matcher bersama notifikasi QRIS v2New + re-match operator (perbaikan C2,
  * desain 08-c2-operator-rematch-design-v1.0.md).
@@ -172,6 +173,14 @@ function qris_spent_source(mysqli $db, $log) {
 // mengubahnya lebih dulu). Fungsi ini TIDAK melunasi — pelunasan adalah
 // urusan pemanggil (notify.php / qris_rematch_log).
 function qris_match_notification(mysqli $db, $logId) {
+    // RB-17: pemeriksaan fence di titik masuk — fase penjaga
+    // di fungsi ini menulis (autocommit) SEBELUM transaksi;
+    // tanpa penjaga di sini, request yang lolos guard HTTP
+    // sebelum fence naik masih bisa menulis. Mengembalikan
+    // array status yang sama dengan jalur 'tidak cocok'.
+    try { c2_fence_check_commit(); } catch (RuntimeException $e) {
+        return ['status' => 'logged', 'candidates' => 0, 'note' => 'gagal: ' . $e->getMessage()];
+    }
     $logId = (int)$logId;
     $sel = $db->prepare("SELECT id, amount, match_status, applied_at, raw_title, raw_text, received_at, spent_of_log_id FROM qris_notif_log WHERE id = ?");
     $sel->bind_param('i', $logId);
@@ -629,6 +638,7 @@ function qris_rematch_log(mysqli $db, $logId, $oleh) {
     $match = null;
     $after = null;
     $db->begin_transaction();
+    c2_fence_check_commit();
     try {
         $sel = $db->prepare("SELECT id, amount, match_status, matched_id_pelanggan, matched_id_proforma, applied_at, spent_of_log_id FROM qris_notif_log WHERE id = ? FOR UPDATE");
         $sel->bind_param('i', $logId);
@@ -696,6 +706,7 @@ function qris_rematch_log(mysqli $db, $logId, $oleh) {
         $st->bind_param('si', $oleh, $logId);
         $st->execute();
         $st->close();
+        c2_fence_check_commit();
         $db->commit();
     } catch (Throwable $e) {
         try { $db->rollback(); } catch (Throwable $e2) { /* abaikan */ }
@@ -1081,6 +1092,7 @@ function qris_resolve_spent(mysqli $db, $logId, $oleh, $buktiRef, $proformaId, $
 
     $cid = 0;
     $db->begin_transaction();
+    c2_fence_check_commit();
     try {
         $sel = $db->prepare("SELECT id, amount, match_status, matched_id_pelanggan, matched_id_proforma, applied_at, spent_of_log_id FROM qris_notif_log WHERE id = ? FOR UPDATE");
         $sel->bind_param('i', $logId);
@@ -1141,6 +1153,7 @@ function qris_resolve_spent(mysqli $db, $logId, $oleh, $buktiRef, $proformaId, $
             $out['note'] = $bindNote;
             return $out;
         }
+        c2_fence_check_commit();
         $db->commit();
     } catch (Throwable $e) {
         try { $db->rollback(); } catch (Throwable $e2) { /* abaikan */ }
@@ -1252,6 +1265,7 @@ function qris_force_match(mysqli $db, $logId, $oleh, $buktiRef, $proformaId, $pr
     $cid = 0;
     $kandidatIds = [];
     $db->begin_transaction();
+    c2_fence_check_commit();
     try {
         $sel = $db->prepare("SELECT id, amount, match_status, matched_id_pelanggan, matched_id_proforma, applied_at, spent_of_log_id FROM qris_notif_log WHERE id = ? FOR UPDATE");
         $sel->bind_param('i', $logId);
@@ -1314,6 +1328,7 @@ function qris_force_match(mysqli $db, $logId, $oleh, $buktiRef, $proformaId, $pr
             $out['note'] = $bindNote;
             return $out;
         }
+        c2_fence_check_commit();
         $db->commit();
     } catch (Throwable $e) {
         try { $db->rollback(); } catch (Throwable $e2) { /* abaikan */ }

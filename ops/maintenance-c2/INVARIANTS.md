@@ -17,25 +17,36 @@ Bukti: klaim PK receipt_ref; dedupe uq_dedupe; b45
 (pengiriman ulang non-identik tidak matched ke proforma
 PAID, pemasukan tetap 1).
 
-## I3 — Eksklusi penulis penuh selama pemeliharaan
-Selama snapshot sampai verifikasi pra-renama, tidak ada
-penulis C2 yang bisa menulis. Mekanisme: fence berkas
-(admission HTTP) + LOCK TABLES WRITE atas semua tabel
-C2 + tabel log + tabel state + tabel arsip. Kunci
-menunggu transaksi berjalan apa pun — termasuk koneksi
-Sleep pemegang kunci baris — dan memblokir penulis
-yang datang terlambat. Antara fase, eksklusi ditegakkan
-fence + validasi ulang snapshot (gagal tertutup bila
-berubah). Bukti: b47 T3.
-CATATAN JUJUR: RENAME TABLE tidak bisa jalan di bawah
-LOCK TABLES (MySQL menolaknya), jadi kunci dilepas
-sebelum renama. Jendela mikro antara verifikasi ulang
-dan renama hanya bisa dimasuki penulis langsung ke DB
-(HTTP sudah terpagar); tulisan yang menyelinap di sana
-terdeteksi oleh verifikasi c2off == snapshot sesudah
-renama — rollback MENOLAK menandai done dan bukti
-tetap utuh di c2off untuk disposisi manual. Bukti:
-b47 T1 (c2off terverifikasi).
+## I3 — Eksklusi penulis selama pemeliharaan (DITURUNKAN, CPA38)
+Klaim v5 ("eksklusi penuh") TIDAK dipertahankan: deteksi
+saja bukan bukti eksklusi. Keadaan yang diklaim sekarang:
+eksklusi penuh KECUALI jendela satu statement di titik
+commit, dengan deteksi + restart sebagai jaring.
+Mekanisme: (1) fence berkas di pintu masuk HTTP
+(notify/rematch/worker) — request sesudah fence naik
+ditolak 503 / dilewati; (2) pemeriksaan fence ulang di
+titik tulis aplikasi — sesudah begin_transaction(),
+tepat sebelum commit(), dan di titik masuk
+match_notification (fase penjaganya menulis autocommit
+sebelum transaksi) — request yang lolos guard sebelum
+fence naik tetap ditolak tanpa efek, baris log tetap
+bisa didorong ulang; (3) LOCK TABLES WRITE atas semua
+tabel C2 + tabel log + tabel state + tabel arsip selama
+snapshot sampai verifikasi pra-renama — kunci menunggu
+transaksi berjalan apa pun dan memblokir penulis yang
+datang terlambat; (4) validasi ulang snapshot di tiap
+resume (gagal tertutup bila berubah); (5) verifikasi
+c2off + kolom baru tabel log == snapshot sesudah renama.
+Sisa jendela yang diakui: antara pemeriksaan fence
+terakhir sebelum commit dan COMMIT itu sendiri (satu
+statement), dan antara verifikasi ulang dan RENAME
+(RENAME tidak bisa jalan di bawah LOCK TABLES — MySQL
+menolaknya). Tulisan yang menyelinap di kedua jendela
+itu terdeteksi oleh verifikasi sesudah renama — rollback
+MENOLAK menandai done, bukti tetap utuh di c2off/live
+untuk disposisi manual atau restart generasi baru.
+Bukti: b48 T11 (penolakan di titik tulis + tulisan log
+terlambat terdeteksi + restart), b48 T3 (= b47 T3).
 
 ## I4 — Dapat dipulihkan di tiap batas durable
 Tiap batas (fence, snapshot, arsip, ekspor, renama,

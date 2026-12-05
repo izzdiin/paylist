@@ -18,3 +18,14 @@ function c2_fence_guard_http(): void
         exit;
     }
 }
+/** RB-17: pemeriksaan fence di TITIK TULIS. Dipanggil
+ *  sesudah begin_transaction() dan tepat sebelum
+ *  commit() di matcher/apply — menutup jendela request
+ *  yang sudah lolos guard HTTP sebelum fence naik.
+ *  Melempar; penangkap di tiap fungsi me-rollback dan
+ *  mengembalikan penolakan tanpa efek (baris log tetap
+ *  bisa didorong ulang sesudah fence dicabut). */
+function c2_fence_check_commit(): void
+{
+    if (file_exists(__DIR__ . '/C2_FENCE')) throw new RuntimeException('C2_FENCE aktif — tulis C2 ditolak (cutover/rollback)');
+}
