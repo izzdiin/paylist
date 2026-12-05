@@ -1,15 +1,20 @@
-# Invarian pemeliharaan C2 (CPA37)
+# Invarian pemeliharaan C2 (CPA37, diperbarui CPA39 / core v7)
 
 Satu core bersama (`c2_maintenance.php`) untuk v2New dan
 warganet; adapter per instalasi hanya nama tabel/kolom/
 konstanta. Tiap invarian di bawah punya bukti uji di
-suite b47 (dan regresi b44/b45/b46 yang dipindahkan).
+suite kumulatif b49 (mewarisi b47/b48; regresi
+b44/b45/b46 yang dipindahkan).
 
 ## I1 — Konservasi pembayaran
 Tidak ada pembayaran pelanggan yang hilang atau tercipta
 oleh pemeliharaan. Bukti: snapshot hash kolom-penuh
 sebelum/sesudah setiap fase; restore menuntut live ==
-snapshot; b47 T1/T2.
+snapshot; b47 T1/T2. Snapshot v7 juga memuat tabel
+ledger instalasi (proforma/pemasukan di v2New;
+payment/pemasukan di warganet): perubahan ledger selama
+pemeliharaan membatalkan rollback maupun restore.
+Bukti: b49 T16b/T16c.
 
 ## I2 — Tanpa settlement ganda
 Satu referensi provider hanya pernah diklaim sekali.
@@ -47,6 +52,15 @@ MENOLAK menandai done, bukti tetap utuh di c2off/live
 untuk disposisi manual atau restart generasi baru.
 Bukti: b48 T11 (penolakan di titik tulis + tulisan log
 terlambat terdeteksi + restart), b48 T3 (= b47 T3).
+Penambahan v7: (6) resume pasca-swap kini memeriksa
+fence + mengambil kunci drain sebelum verifikasi apa
+pun; (7) restore memverifikasi hash ledger di bawah
+kunci drain SEBELUM swap apa pun; (8) restore jalur
+campur memverifikasi ulang keadaan segar di bawah
+kunci (bukan hanya pra-cek). Bukti: b49 T14a, T16a,
+T16c. Posisi auditor CPA39 dipertahankan: I3 TIDAK
+dinyatakan tertutup oleh v7 — pemeriksaan fence di
+titik commit tetap TOCTOU dan deteksi bukan eksklusi.
 
 ## I4 — Dapat dipulihkan di tiap batas durable
 Tiap batas (fence, snapshot, arsip, ekspor, renama,
@@ -63,6 +77,21 @@ tulisan itu — tidak ada bukti yang hilang di kedua
 jalan. Bukti: b47 T1 (crash sesudah RENAME), T2 (crash
 sesudah publikasi sebelum metadata), T3 (abort
 fail-closed + restart + generasi baru).
+Restart v7 menuntut topologi persis 'live' untuk
+generasi berapa pun (bukan hanya pada fase done) dan
+mencatat generasi yang ditinggalkan secara durable di
+tabel c2_rb_abandoned SEBELUM state direset. Restore
+jalur 'campur' v7 tidak lagi men-DROP tabel live
+segar: tabel itu di-RENAME atomik ke karantina
+c2quar_g<N>_* dalam statement yang sama dengan swap
+c2off->live, isinya diverifikasi terhadap keadaan
+segar yang diharapkan, dan tabel karantina TIDAK
+pernah dihapus otomatis — baris tak terduga di
+karantina menjadi peringatan dan urusan disposisi
+manual. Bukti: b49 T14b (klaim terlambat utuh di
+karantina), T14c/T14d (resume dari keadaan crash
+hasil konstruksi), T15 (penolakan restart pasca-swap
++ catatan abandoned), T18 (mutasi).
 
 ## I5 — Idempotensi
 Jalan ulang operasi apa pun aman: migrasi SKIP,
@@ -77,6 +106,16 @@ ditimpa; tabrakan jalur atau jurnal yang tidak cocok
 luar webroot, bukan symlink, mode 0700; berkas ekspor
 0600; ukuran + sha256 diverifikasi sebelum dan sesudah
 publikasi. Bukti: b47 T5.
+Jurnal v7: tmp jurnal yang tertinggal crash sebelum
+renama jurnal DIPULIHKAN bila lengkap dan cocok (gen +
+akun terikat + digest ekspor terverifikasi), atau
+DIKARANTINA ke <tmp>.quarantine-<waktu>-<pid> — tidak
+pernah ditimpa diam-diam. Fsync direktori: PHP tidak
+bisa fsync stream direktori di lingkungan ini
+(terbukti di container), jadi core menjalankan `sync`
+best-effort sesudah publikasi; integritas sesudah
+crash bertumpu pada adopsi jurnal + verifikasi hash,
+bukan pada fsync direktori. Bukti: b49 T17.
 
 ## I7 — Gagal tertutup
 Ketidakpastian apa pun = berhenti tanpa mutasi:
@@ -98,6 +137,22 @@ dengan asumsi. Bukti: b46 T1/T2/T4 + b47 T3/T4.
 | restoring | idle | restore selesai | swap atomik + live == snapshot |
 | done | idle | restore idempotent | topologi live + live == snapshot (atau seed migrasi) |
 | * | * | crash kapan pun | resume dari state tercatat + deteksi topologi |
+
+## Catatan metode uji (CPA39)
+- Suite b49 TIDAK memakai penghentian proses sungguhan
+  (keputusan pemilik 6 Des 2026 + batasan lingkungan
+  eksekusi asisten). Keadaan crash dibangun persis dari
+  keadaan durable-nya (stopAfter + topologi/state yang
+  diset manual) dan diasersi identik dengan yang akan
+  ditinggalkan crash sungguhan. Tuntutan auditor atas
+  kill sungguhan dinyatakan TERBUKA secara jujur.
+- Selama ronde ini suite menangkap dua cacat core v7
+  sebelum run hijau: tabel ledger dan tabel
+  c2_rb_abandoned belum masuk daftar LOCK TABLES drain
+  (snapshot/state di bawah kunci ditolak MySQL).
+  Keduanya diperbaiki di core yang dikirim; bukti
+  tambahan bahwa suite menggigit, di samping uji
+  mutasi T18.
 
 ## Yang TIDAK dijamin core ini
 - Penulis langsung ke DB di luar identitas aplikasi

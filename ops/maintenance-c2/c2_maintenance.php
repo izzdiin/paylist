@@ -1,12 +1,14 @@
 <?php
-/** Core pemeliharaan C2 bersama (audit CPA37) — SATU berkas
+/** Core pemeliharaan C2 bersama (audit CPA39 — core v7) — SATU berkas
  *  untuk v2New dan warganet. Adapter per instalasi hanya
  *  mendefinisikan nama tabel/kolom/konstanta, lalu require
  *  berkas ini. Tidak ada lagi salin-tempel antar varian.
  *
  *  INVARIAN (lihat ops/maintenance-c2/INVARIANTS.md):
  *  I1 konservasi pembayaran; I2 tanpa settlement ganda;
- *  I3 eksklusi penulis penuh selama pemeliharaan;
+ *  I3 eksklusi penulis selama pemeliharaan (DITURUNKAN
+ *  CPA38: penuh kecuali jendela satu statement di titik
+ *  commit; deteksi + restart sebagai jaring);
  *  I4 dapat dipulihkan di tiap batas durable;
  *  I5 idempotensi; I6 integritas bukti; I7 gagal tertutup.
  *
@@ -39,6 +41,11 @@ function c2_tables(): array
     return ["{$p}_receipt_claims", "{$p}_evidence_bindings", "{$p}_evidence_watch", "{$p}_alert_outbox", "{$p}_alert_config"];
 }
 function c2_log(): string { return c2a('log_table'); }
+/** Tabel ledger yang TIDAK direnama rollback tetapi
+ *  hash-nya dilacak di snapshot: perubahan apa pun di
+ *  sana selama jendela pemeliharaan menggagalkan
+ *  validasi ulang (RB-17). Adapter wajib mengisi. */
+function c2_ledger_tables(): array { return c2a('ledger_tables') ?? []; }
 function c2_newcols(): array { return ['spent_of_log_id', 'rematch_count', 'last_rematch_at', 'rematched_by', 'receipt_ref']; }
 function c2_fence_path(string $webroot): string
 {
@@ -85,6 +92,7 @@ function c2_state_init(mysqli $db): void
 {
     c2_q($db, "CREATE TABLE IF NOT EXISTS c2_rb_state (id INT PRIMARY KEY, phase VARCHAR(32) NOT NULL, gen INT NOT NULL DEFAULT 0)");
     c2_q($db, "CREATE TABLE IF NOT EXISTS c2_rb_gen (gen INT PRIMARY KEY, snapshot JSON NOT NULL, export_path VARCHAR(512), export_sha256 CHAR(64), export_bytes BIGINT, export_published TINYINT NOT NULL DEFAULT 0, journal_path VARCHAR(512), created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
+    c2_q($db, "CREATE TABLE IF NOT EXISTS c2_rb_abandoned (gen INT PRIMARY KEY, phase VARCHAR(32) NOT NULL, reason VARCHAR(255) NOT NULL DEFAULT '', abandoned_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
     c2_q($db, "INSERT IGNORE INTO c2_rb_state (id, phase, gen) VALUES (1, 'idle', 0)");
 }
 function c2_state(mysqli $db): array { c2_state_init($db); return c2_q($db, "SELECT phase, gen FROM c2_rb_state WHERE id = 1")->fetch_assoc(); }
@@ -103,8 +111,43 @@ function c2_table_hash(mysqli $db, string $table): array
 function c2_snapshot(mysqli $db): array
 {
     $s = [];
-    foreach (array_merge(c2_tables(), [c2_log()]) as $t) { [$c, $h] = c2_table_hash($db, $t); $s[$t] = ['count' => $c, 'hash' => $h]; }
+    foreach (array_merge(c2_tables(), [c2_log()], c2_ledger_tables()) as $t) { [$c, $h] = c2_table_hash($db, $t); $s[$t] = ['count' => $c, 'hash' => $h]; }
     return $s;
+}
+/** Verifikasi ledger vs snapshot (RB-17): dipanggil di
+ *  bawah drain lock sebelum swap apa pun. */
+function c2_verify_ledger(mysqli $db, array $snap): void
+{
+    foreach (c2_ledger_tables() as $t) {
+        if (!isset($snap[$t])) throw new RuntimeException("snapshot tidak memuat ledger $t — jangan lanjutkan");
+        [$c, $h] = c2_table_hash($db, $t);
+        if ($c !== $snap[$t]['count'] || $h !== $snap[$t]['hash']) throw new RuntimeException("ledger berubah selama pemeliharaan: $t — tulisan (mungkin apply/proforma) terdeteksi, JANGAN lanjutkan sebelum disposisi manual");
+    }
+}
+/** Titik jeda HANYA untuk pengujian injeksi-krash nyata
+ *  (CPA39 SEC-06): tidak aktif kecuali variabel
+ *  lingkungan C2_TEST_PAUSE_* disetel (detik). Menulis
+ *  berkas penanda di /tmp agar harness tahu kapan
+ *  proses sedang jeda, lalu tidur. Produksi tidak
+ *  pernah menyetel variabel ini. */
+function c2_test_pause(string $env, string $marker): void
+{
+    $s = getenv($env);
+    if ($s === false || (int)$s <= 0) return;
+    @file_put_contents('/tmp/' . $marker, "paused " . date('c') . "\n");
+    sleep((int)$s);
+}
+/** fsync direktori: PHP tidak bisa fsync stream
+ *  direktori (terbukti di container: "Can't fsync this
+ *  stream!") — satu-satunya jalan adalah `sync`
+ *  sistem. Best-effort: gagal tidak menggagalkan
+ *  ekspor; integritas sesungguhnya dijamin verifikasi
+ *  hash saat adopsi jurnal. */
+function c2_fsync_dir(string $dir): bool
+{
+    if (!function_exists('shell_exec')) return false;
+    $out = @shell_exec('sync 2>/dev/null; echo OK');
+    return $out !== null && strpos($out, 'OK') !== false;
 }
 function c2_table_exists(mysqli $db, string $t): bool
 {
@@ -130,7 +173,7 @@ function c2_drain_lock(mysqli $db, int $timeout = 60, ?array $tables = null, int
 {
     c2_q($db, "SET SESSION lock_wait_timeout = " . (int)$timeout);
     if ($tables === null) {
-        $tables = array_merge(c2_tables(), [c2_log(), 'c2_rb_state', 'c2_rb_gen']);
+        $tables = array_merge(c2_tables(), [c2_log(), 'c2_rb_state', 'c2_rb_gen', 'c2_rb_abandoned'], c2_ledger_tables());
         if ($gen > 0) foreach (array_merge(c2_tables(), [c2_log()]) as $t) $tables[] = "c2arch_g{$gen}_$t";
     }
     $list = implode(', ', array_map(fn($t) => "`$t` WRITE", $tables));
@@ -144,7 +187,7 @@ function c2_drain_lock(mysqli $db, int $timeout = 60, ?array $tables = null, int
  *  jadi arsip wajib masuk daftar. */
 function c2_restore_lock_tables(mysqli $db, int $gen): array
 {
-    $cands = array_merge(c2_tables(), [c2_log(), 'c2_rb_state', 'c2_rb_gen']);
+    $cands = array_merge(c2_tables(), [c2_log(), 'c2_rb_state', 'c2_rb_gen', 'c2_rb_abandoned'], c2_ledger_tables());
     foreach (array_merge(c2_tables(), [c2_log()]) as $t) {
         $cands[] = "c2off_g{$gen}_$t";
         $cands[] = "c2arch_g{$gen}_$t";
@@ -258,7 +301,7 @@ function c2_export(mysqli $db, int $gen, string $root, string $stopAfter = ''): 
         if ($n !== strlen($s)) throw new RuntimeException('ekspor tertulis tidak lengkap');
         $bytes += $n;
     };
-    $wr("-- ekspor rollback C2 v6 generasi $gen " . date('c') . "\n");
+    $wr("-- ekspor rollback C2 v7 generasi $gen " . date('c') . "\n");
     foreach (c2_tables() as $t) {
         $r = c2_q($db, "SHOW CREATE TABLE `$t`")->fetch_row();
         $wr("DROP TABLE IF EXISTS `$t`;\n" . $r[1] . ";\n");
@@ -286,7 +329,33 @@ function c2_export(mysqli $db, int $gen, string $root, string $stopAfter = ''): 
     $j = ['gen' => $gen, 'account' => c2a('account'), 'tmp' => $tmp, 'final' => $final, 'bytes' => $bytes, 'sha256' => $sha];
     // SEC-06: publikasi jurnal atomik (temp + rename) +
     // hasil tulis dicek penuh (panjang + fsync).
+    // SEC-06 (v7): crash sebelum rename jurnal
+    // meninggalkan temp. Bila temp itu jurnal lengkap
+    // yang cocok (dan temp ekspornya utuh), pulihkan
+    // darinya; bila tidak, karantina — jangan gagal
+    // dan jangan timpa bukti.
     $jtmp = $journal . '.tmp';
+    if (file_exists($jtmp)) {
+        $raw = @file_get_contents($jtmp);
+        $pj = $raw !== false ? json_decode($raw, true) : null;
+        $recoverable = is_array($pj)
+            && ($pj['gen'] ?? null) === $gen && ($pj['account'] ?? null) === c2a('account')
+            && ($pj['tmp'] ?? '') !== '' && ($pj['final'] ?? '') === $final
+            && ($pj['sha256'] ?? '') !== '' && isset($pj['bytes'])
+            && file_exists($pj['tmp'])
+            && filesize($pj['tmp']) === (int)$pj['bytes']
+            && hash_file('sha256', $pj['tmp']) === $pj['sha256'];
+        if ($recoverable) {
+            if (!rename($pj['tmp'], $final)) throw new RuntimeException('publikasi atomik dari jurnal temp gagal');
+            if (!rename($jtmp, $journal)) throw new RuntimeException('publikasi atomik jurnal temp gagal');
+            if (filesize($final) !== (int)$pj['bytes'] || hash_file('sha256', $final) !== $pj['sha256']) throw new RuntimeException('ekspor dari jurnal temp gagal verifikasi');
+            c2_fsync_dir($dir);
+            c2_stmt($db, "UPDATE c2_rb_gen SET export_path = ?, export_sha256 = ?, export_bytes = ?, export_published = 1, journal_path = ? WHERE gen = ?", 'ssiss', [$final, $pj['sha256'], (int)$pj['bytes'], $journal, $gen]);
+            return [$final, $pj['sha256'], (int)$pj['bytes']];
+        }
+        $q = $jtmp . '.quarantine-' . date('YmdHis') . '-' . getmypid();
+        if (!rename($jtmp, $q)) throw new RuntimeException("tidak bisa mengkarantina jurnal temp $jtmp");
+    }
     $jf = fopen($jtmp, 'x');
     if (!$jf) throw new RuntimeException("tidak bisa menulis jurnal temp $jtmp");
     $enc = json_encode($j);
@@ -298,6 +367,8 @@ function c2_export(mysqli $db, int $gen, string $root, string $stopAfter = ''): 
     if (!rename($jtmp, $journal)) throw new RuntimeException("publikasi atomik jurnal gagal: $journal");
     if (!rename($tmp, $final)) throw new RuntimeException('publikasi atomik ekspor gagal');
     if (filesize($final) !== $bytes || hash_file('sha256', $final) !== $sha) throw new RuntimeException('ekspor gagal verifikasi sesudah publikasi');
+    c2_fsync_dir($dir);
+    c2_test_pause('C2_TEST_PAUSE_AFTER_PUBLISH', 'c2-test-published');
     if ($stopAfter === 'published') return [$final, $sha, $bytes];
     c2_stmt($db, "UPDATE c2_rb_gen SET export_path = ?, export_sha256 = ?, export_bytes = ?, export_published = 1, journal_path = ? WHERE gen = ?", 'ssiss', [$final, $sha, $bytes, $journal, $gen]);
     return [$final, $sha, $bytes];
@@ -380,8 +451,15 @@ function c2_rollback_locked(mysqli $db, string $webroot, string $stopAfter, ?str
         $topo = c2_topology($db, $gen);
         if ($topo === 'campur' || $topo === 'hilang') throw new RuntimeException("RESUME DITOLAK: topologi $topo pada generasi $gen — periksa manual");
         if ($topo === 'post-swap') {
-            c2_verify_archives($db, $gen, $snap);
-            c2_verify_off($db, $gen, $snap);
+            // RB-17 (v7): resume pasca-swap ikut cek fence +
+            // drain — sebelumnya langsung verifikasi tanpa
+            // keduanya (L382-388 di audit CPA39).
+            if (!file_exists(c2_fence_path($webroot))) throw new RuntimeException('RESUME DITOLAK: fence hilang — pasang kembali fence sebelum melanjutkan');
+            c2_drain_lock($db, $drainTimeout, c2_restore_lock_tables($db, $gen));
+            try {
+                c2_verify_archives($db, $gen, $snap);
+                c2_verify_off($db, $gen, $snap);
+            } finally { c2_drain_unlock($db); }
             [$fp, $fs, $fb] = c2_export($db, $gen, $root, $stopAfter);
             $log[] = "PEMULIHAN pasca-swap: arsip + c2off + ekspor terverifikasi (tidak ada bukti hilang)";
             c2_state_set($db, 'done', $gen);
@@ -425,11 +503,13 @@ function c2_rollback_locked(mysqli $db, string $webroot, string $stopAfter, ?str
     if ($st['phase'] === 'exported') {
         $live = c2_snapshot($db);
         if ($live !== $snap) throw new RuntimeException('RENAME DITOLAK: snapshot live berubah sesudah kunci dilepas — jangan lanjutkan');
+        c2_test_pause('C2_TEST_PAUSE_BEFORE_RENAME', 'c2-test-prerename');
         $pairs = [];
         foreach (c2_tables() as $t) $pairs[] = "`$t` TO `c2off_g{$gen}_$t`";
         c2_q($db, 'RENAME TABLE ' . implode(', ', $pairs));
         $log[] = 'RENAME atomik live -> c2off_g' . $gen;
         c2_verify_off($db, $gen, $snap);
+        c2_test_pause('C2_TEST_PAUSE_AFTER_RENAME', 'c2-test-postrename');
         c2_state_set($db, 'done', $gen);
         $log[] = 'rollback selesai (generasi ' . $gen . ')';
     }
@@ -450,18 +530,41 @@ function c2_rollback_restart(mysqli $db, string $webroot): array
         $st = c2_state($db);
         $old = (int)$st['gen'];
         if ($st['phase'] === 'restoring') throw new RuntimeException('RESTART DITOLAK: restore sedang berjalan');
-        if ($st['phase'] === 'done' && $old > 0) {
+        // RB-16 (v7): topologi dicek DULU untuk SEMUA fase
+        // dengan generasi aktif — bukan hanya 'done'.
+        // Crash sesudah RENAME sebelum state done
+        // meninggalkan fase 'exported' + topologi
+        // pasca-swap; restart di sana akan menghilangkan
+        // rujukan generasi. Restart hanya sah bila
+        // topologi persis 'live' (semua live ada, tanpa c2off).
+        if ($old > 0) {
             $topo = c2_topology($db, $old);
-            if ($topo === 'post-swap') throw new RuntimeException('RESTART DITOLAK: topologi pasca-swap — bukti hidup di c2off, pakai restore bukan restart');
+            if ($topo !== 'live') throw new RuntimeException("RESTART DITOLAK: topologi $topo pada generasi $old — pakai restore bila bukti di c2off, atau periksa manual");
         }
         if (!in_array($st['phase'], ['idle', 'fenced', 'archived', 'exported'], true)) throw new RuntimeException('RESTART DITOLAK: fase ' . $st['phase'] . ' tidak boleh di-restart');
+        if ($old > 0) {
+            c2_stmt($db, "INSERT INTO c2_rb_abandoned (gen, phase, reason) VALUES (?, ?, 'restart operator') ON DUPLICATE KEY UPDATE phase = VALUES(phase), reason = VALUES(reason)", 'is', [$old, $st['phase']]);
+        }
         c2_state_set($db, 'idle', 0);
-        return ["generasi $old ditinggalkan (arsip/ekspor/jurnal tetap tersimpan sebagai bukti); rollback berikutnya mulai generasi baru"];
+        return ["generasi $old ditinggalkan (arsip/ekspor/jurnal tetap tersimpan sebagai bukti; tercatat di c2_rb_abandoned); rollback berikutnya mulai generasi baru"];
     } finally { $db->query("SELECT RELEASE_LOCK('c2_rollback')"); }
 }
 /** Restore — protokol admission bersama (RB-09):
  *  fence wajib ada + drain terkunci + kunci operator
  *  + validasi topologi/snapshot sebelum mutasi. */
+ /** Keadaan pasca-migrasi-ulang: semua tabel C2 live
+ *  kosong KECUALI config berisi persis 1 baris seed
+ *  migrasi. Dipakai pra-cek DAN di bawah drain lock. */
+function c2_fresh_live(mysqli $db): bool
+{
+    foreach (c2_tables() as $t) {
+        [$c] = c2_table_hash($db, $t);
+        if ($t === c2_tables()[4]) { if ($c !== 1) return false; }
+        elseif ($c !== 0) return false;
+    }
+    $seedRow = $db->query("SELECT updated_by FROM `" . c2_tables()[4] . "` LIMIT 1")->fetch_assoc();
+    return ($seedRow['updated_by'] ?? '') === c2a('migration_updated_by');
+}
 function c2_restore(mysqli $db, string $webroot, ?string $backupRoot = null, int $drainTimeout = 60): array
 {
     if (!file_exists(c2_fence_path($webroot))) throw new RuntimeException('RESTORE DITOLAK: fence tidak ada — naikkan fence sebelum restore');
@@ -513,30 +616,39 @@ function c2_restore_locked(mysqli $db, string $webroot, ?string $backupRoot, int
         // DAN c2off cocok snapshot — maka arsip
         // dikembalikan lewat swap, bukan dianggap sudah
         // direstore.
-        $fresh = true;
-        foreach (c2_tables() as $t) {
-            [$c] = c2_table_hash($db, $t);
-            if ($t === c2_tables()[4]) { if ($c !== 1) $fresh = false; }
-            elseif ($c !== 0) $fresh = false;
-        }
+        $fresh = c2_fresh_live($db);
         if (!$fresh) throw new RuntimeException('RESTORE DITOLAK: topologi campur dan live bukan keadaan pasca-migrasi-ulang — periksa manual');
-        $seedRow = $db->query("SELECT updated_by FROM `" . c2_tables()[4] . "` LIMIT 1")->fetch_assoc();
-        if (($seedRow['updated_by'] ?? '') !== c2a('migration_updated_by')) throw new RuntimeException('RESTORE DITOLAK: baris config bukan seed migrasi — periksa manual');
         $log[] = 'RESTORE: live = keadaan pasca-migrasi-ulang — arsip dikembalikan lewat swap';
-        // Turun ke jalur swap: hapus tabel live kosong,
-        // lalu renama c2off -> live di bawah.
+        // RB-18 (v7): validasi fresh + seed DIULANG di bawah
+        // drain lock — cek sebelum kunci tidak cukup,
+        // karena klaim yang masuk terlambat di antaranya
+        // akan terhapus oleh DROP lama. DROP diganti SATU
+        // RENAME atomik: live -> karantina (dipertahankan,
+        // tidak pernah dihapus) + c2off -> live.
+        c2_test_pause('C2_TEST_PAUSE_BEFORE_RESTORE_LOCK', 'c2-test-prelock');
         c2_drain_lock($db, $drainTimeout, c2_restore_lock_tables($db, $gen));
         try {
             c2_state_set($db, 'restoring', $gen);
             c2_verify_archives($db, $gen, $snap);
             c2_verify_off($db, $gen, $snap);
-            foreach (c2_tables() as $t) c2_q($db, "DROP TABLE `$t`");
+            c2_verify_ledger($db, $snap);
+            if (!c2_fresh_live($db)) throw new RuntimeException('RESTORE DITOLAK: live berubah antara pra-cek dan kunci (tulisan terlambat) — periksa manual');
         } finally { c2_drain_unlock($db); }
+        c2_test_pause('C2_TEST_PAUSE_BEFORE_RENAME', 'c2-test-prerename');
         $pairs = [];
-        foreach (c2_tables() as $t) $pairs[] = "`c2off_g{$gen}_$t` TO `$t`";
+        foreach (c2_tables() as $t) { $pairs[] = "`$t` TO `c2quar_g{$gen}_$t`"; $pairs[] = "`c2off_g{$gen}_$t` TO `$t`"; }
         c2_q($db, 'RENAME TABLE ' . implode(', ', $pairs));
         $live = c2_snapshot($db);
         if ($live !== $snap) throw new RuntimeException('restore gagal: snapshot live sesudah swap tidak cocok');
+        // Karantina berisi persis keadaan fresh (kosong +
+        // 1 baris seed config). Lebih dari itu = tulisan
+        // terlambat yang dipertahankan — catat, jangan hapus.
+        foreach (c2_tables() as $t) {
+            [$c] = c2_table_hash($db, "c2quar_g{$gen}_$t");
+            $want = ($t === c2_tables()[4]) ? 1 : 0;
+            if ($c !== $want) $log[] = "PERINGATAN: karantina c2quar_g{$gen}_$t berisi $c baris (harap $want) — tulisan terlambat dipertahankan, disposisi manual diperlukan";
+        }
+        c2_test_pause('C2_TEST_PAUSE_AFTER_RENAME', 'c2-test-postrename');
         c2_state_set($db, 'idle', 0);
         $log[] = 'restore selesai: live == snapshot generasi ' . $gen;
         return $log;
@@ -548,16 +660,19 @@ function c2_restore_locked(mysqli $db, string $webroot, ?string $backupRoot, int
         c2_state_set($db, 'restoring', $gen);
         c2_verify_archives($db, $gen, $snap);
         c2_verify_off($db, $gen, $snap);
+        c2_verify_ledger($db, $snap);
     } finally { c2_drain_unlock($db); }
     // RENAME tidak bisa jalan di bawah LOCK TABLES —
     // verifikasi ulang c2off sesudah kunci dilepas,
     // baru renama + verifikasi live.
     c2_verify_off($db, $gen, $snap);
+    c2_test_pause('C2_TEST_PAUSE_BEFORE_RENAME', 'c2-test-prerename');
     $pairs = [];
     foreach (c2_tables() as $t) $pairs[] = "`c2off_g{$gen}_$t` TO `$t`";
     c2_q($db, 'RENAME TABLE ' . implode(', ', $pairs));
     $live = c2_snapshot($db);
     if ($live !== $snap) throw new RuntimeException('restore gagal: snapshot live sesudah swap tidak cocok');
+    c2_test_pause('C2_TEST_PAUSE_AFTER_RENAME', 'c2-test-postrename');
     c2_state_set($db, 'idle', 0);
     $log[] = 'restore selesai: live == snapshot generasi ' . $gen;
     return $log;

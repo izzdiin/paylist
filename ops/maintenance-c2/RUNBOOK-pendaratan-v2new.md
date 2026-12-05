@@ -168,15 +168,18 @@ yang membuat fence efektif sejak detik dinaikkan.
 
 ## Rollback (bila gerbang mana pun gagal / anomali uang)
 
-Ikuti ops/maintenance-c2/c2_maintenance.php (core v6,
-CPA38) + wrapper rollback_c2_v6.php — satu fence
+Ikuti ops/maintenance-c2/c2_maintenance.php (core v7,
+CPA39) + wrapper rollback_c2_v7.php — satu fence
 berkas + drain LOCK TABLES (menunggu transaksi
 berjalan apa pun termasuk koneksi Sleep, memblokir
 penulis terlambat), deteksi topologi resume, jurnal
 manifest ekspor, root backup tepercaya di luar webroot,
 kunci operator bersama untuk rollback DAN restore,
-arsip generasi imutabel — rehearsal b47 30/30 +
-b47w 25/25, bukti cutover b45 12/12:
+arsip generasi imutabel — rehearsal kumulatif b49
+108/108 (v2New) + b49w 113/113 (warganet), mewarisi
+b47/b48, bukti cutover b45 12/12. Snapshot v7 memuat
+tabel ledger (proforma/pemasukan): perubahan ledger
+selama pemeliharaan membatalkan rollback/restore.
 1. Pasang fence (berkas C2_FENCE — SATU fence yang sama
    dengan hook HTTP; endpoint 503, worker melewati
    putaran) + hentikan cron worker. Transaksi berjalan
@@ -197,12 +200,24 @@ b47w 25/25, bukti cutover b45 12/12:
    yang meninggalkan generasi macet (arsip/ekspor/
    jurnal tetap sebagai bukti) dan memulai generasi
    baru dengan snapshot segar yang mencakup tulisan
-   itu. JANGAN hapus generasi lama.
+   itu. JANGAN hapus generasi lama. Restart v7
+   menuntut topologi persis 'live' (generasi pasca-swap
+   TIDAK bisa di-restart — pakai restore) dan mencatat
+   generasi yang ditinggalkan di tabel c2_rb_abandoned
+   sebelum state direset.
 3. Kembalikan berkas kode dari .bak Fase 2.
 4. Verifikasi: halaman pembayaran normal; hitungan baris
    tabel lama sama dengan Fase 2 + transaksi nyata.
 Restore memakai c2_restore(): fence wajib ada, kunci
 operator yang sama, drain LOCK TABLES sebelum swap,
-preflight arsip + c2off sebelum mutasi apa pun, swap
-atomik, snapshot harus identik; deteksi topologi
-pasca-swap memungkinkan resume restore yang terputus.
+preflight arsip + c2off + verifikasi ledger sebelum
+mutasi apa pun, swap atomik, snapshot harus identik;
+deteksi topologi pasca-swap memungkinkan resume
+restore yang terputus. Jalur live-segar ('campur')
+v7: keadaan segar diverifikasi ULANG di bawah kunci,
+lalu tabel live segar di-RENAME ke karantina
+c2quar_g<N>_* dalam statement yang sama dengan swap
+c2off->live (tidak ada DROP). Sesudah restore jalur
+ini, PERIKSA isi c2quar_g<N>_* : baris tak terduga =
+tulisan terlambat yang dipertahankan — disposisi
+manual, JANGAN dihapus tanpa persetujuan owner.
