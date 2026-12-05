@@ -1,0 +1,12 @@
+[Unit]
+Description=Firewall isolasi container warganet-staging (rantai STAGING-FW)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/staging-firewall.sh
+
+[Install]
+WantedBy=multi-user.target
