@@ -850,11 +850,20 @@ function paylist_evidence_watch_find(mysqli $db, $digits) {
 }
 
 function paylist_evidence_fragmented($buktiRef) {
-    // K3: deretan digit terpotong pemisah tunggal (spasi/titik/
-    // strip), tiap kelompok >= 2 digit; gabungan >= 12 digit =
-    // calon referensi yang ditulis terpencar.
-    if (!preg_match_all('/(?<!\d)\d{2,}(?:[ .-]\d{2,})+(?![\d])/', (string)$buktiRef, $mm)) return null;
+    // K3 diperluas (audit 7427573597): urutan kelompok digit
+    // (panjang berapa pun) yang hanya dipisahkan pemisah
+    // [spasi/tab/titik/strip/miring/koma] beruntun, tanpa huruf
+    // di antaranya; total >= 12 digit dan tidak ada kelompok
+    // >= 12 (kelompok sebesar itu = deretan utuh, bukan
+    // terpencar) = referensi ditulis terpencar.
+    if (!preg_match_all('/\d+(?:[\s.,\/-]+\d+)+/', (string)$buktiRef, $mm)) return null;
     foreach ($mm[0] as $seq) {
+        preg_match_all('/\d+/', $seq, $gm);
+        $skip = false;
+        foreach ($gm[0] as $g) {
+            if (strlen($g) >= 12) { $skip = true; break; }
+        }
+        if ($skip) continue;
         $digits = preg_replace('/\D/', '', $seq);
         if (strlen($digits) >= 12) return $digits;
     }
@@ -911,6 +920,9 @@ function paylist__bind_claim_provider(mysqli $db, $key, $logId) {
 }
 
 function paylist_bind_evidence(mysqli $db, $buktiRef, $logId, $targetId, $action, $oleh, $provider = '') {
+    if (count(paylist_evidence_runs($buktiRef)) === 1 && !paylist_evidence_provider_ok($provider)) {
+        return [false, 'bukti memuat nomor panjang — provider wajib dipilih (shopeepay/gopay/lainnya) — ikatan ditolak'];
+    }
     $runsF1 = paylist_evidence_runs($buktiRef);
     if (count($runsF1) === 1) {
         $dgF1 = $runsF1[0];
@@ -960,7 +972,7 @@ function paylist_bind_evidence(mysqli $db, $buktiRef, $logId, $targetId, $action
         $runsW = paylist_evidence_runs($buktiRef);
         if (count($runsW) === 1 && $provider !== '') {
             [$wOk, $wOwner] = paylist_evidence_watch_add($db, $runsW[0], $provider, $logId, $targetId);
-            if (!$wOk) {
+            if (!$wOk && (int)($wOwner['log_id'] ?? 0) !== (int)$logId) {
                 return [false, 'digit bukti ' . $runsW[0] . ' terkonsumsi log #' . (int)($wOwner['log_id'] ?? 0) . ' dalam transaksi bersamaan — ditolak (serialisasi watch)'];
             }
         }
@@ -975,7 +987,7 @@ function paylist_bind_evidence(mysqli $db, $buktiRef, $logId, $targetId, $action
         $runsW = paylist_evidence_runs($buktiRef);
         if (count($runsW) === 1 && $provider !== '') {
             [$wOk, $wOwner] = paylist_evidence_watch_add($db, $runsW[0], $provider, $logId, $targetId);
-            if (!$wOk) {
+            if (!$wOk && (int)($wOwner['log_id'] ?? 0) !== (int)$logId) {
                 return [false, 'digit bukti ' . $runsW[0] . ' terkonsumsi log #' . (int)($wOwner['log_id'] ?? 0) . ' dalam transaksi bersamaan — ditolak (serialisasi watch)'];
             }
         }
@@ -1032,28 +1044,30 @@ function paylist_resolve_spent(mysqli $db, $logId, $oleh, $buktiRef, $paymentId,
     $logId = (int)$logId;
     $paymentId = (int)$paymentId;
     $oleh = mb_substr((string)$oleh, 0, 64);
-    $buktiRef = trim(mb_substr((string)$buktiRef, 0, 128));
+    $buktiFull = trim((string)$buktiRef);
+    $buktiRef = $buktiFull;
     $provider = paylist_evidence_provider_ok($provider) ? (string)$provider : '';
     $out = ['ok' => false, 'log_id' => $logId, 'mode' => 'resolve', 'before' => null, 'after' => null, 'applied' => false, 'note' => ''];
 
-    if ($buktiRef === '') {
+    if ($buktiFull === '') {
         $out['note'] = 'referensi bukti wajib diisi — resolve ditolak';
         return $out;
     }
-    if (paylist_evidence_fragmented($buktiRef) !== null) {
+    if (paylist_evidence_fragmented($buktiFull) !== null) {
         $out['note'] = 'digit bukti terpencar (terpotong spasi/tanda pisah) — tulis ulang nomor referensi sebagai satu deretan angka utuh — resolve ditolak';
         return $out;
     }
-    if (paylist_evidence_key($buktiRef, $provider) === '') {
-        $out['note'] = paylist_evidence_ambiguous($buktiRef)
+    if (paylist_evidence_key($buktiFull, $provider) === '') {
+        $out['note'] = paylist_evidence_ambiguous($buktiFull)
             ? 'referensi bukti memuat lebih dari satu nomor panjang berbeda — ambigu — resolve ditolak'
             : 'referensi bukti tidak punya bentuk ternormalisasi — resolve ditolak';
         return $out;
     }
-    if (count(paylist_evidence_runs($buktiRef)) === 1 && $provider === '') {
+    if (count(paylist_evidence_runs($buktiFull)) === 1 && $provider === '') {
         $out['note'] = 'bukti memuat nomor panjang — provider wajib dipilih (shopeepay/gopay/lainnya) — resolve ditolak';
         return $out;
     }
+    $buktiRef = trim(mb_substr($buktiFull, 0, 128));
     if ($paymentId <= 0) {
         $out['note'] = 'proforma tujuan wajib dipilih — resolve ditolak';
         return $out;
@@ -1115,7 +1129,7 @@ function paylist_resolve_spent(mysqli $db, $logId, $oleh, $buktiRef, $paymentId,
         $upd->bind_param('sisi', $cid, $paymentId, $oleh, $logId);
         $upd->execute();
         $upd->close();
-                [$bindOk, $bindNote] = paylist_bind_evidence($db, $buktiRef, $logId, $paymentId, 'resolve', $oleh, $provider);
+                [$bindOk, $bindNote] = paylist_bind_evidence($db, $buktiFull, $logId, $paymentId, 'resolve', $oleh, $provider);
         if (!$bindOk) {
             $db->rollback();
             $out['note'] = $bindNote;
@@ -1200,28 +1214,30 @@ function paylist_force_match(mysqli $db, $logId, $oleh, $buktiRef, $paymentId, $
     $logId = (int)$logId;
     $paymentId = (int)$paymentId;
     $oleh = mb_substr((string)$oleh, 0, 64);
-    $buktiRef = trim(mb_substr((string)$buktiRef, 0, 128));
+    $buktiFull = trim((string)$buktiRef);
+    $buktiRef = $buktiFull;
     $provider = paylist_evidence_provider_ok($provider) ? (string)$provider : '';
     $out = ['ok' => false, 'log_id' => $logId, 'mode' => 'forcematch', 'before' => null, 'after' => null, 'applied' => false, 'note' => ''];
 
-    if ($buktiRef === '') {
+    if ($buktiFull === '') {
         $out['note'] = 'referensi bukti wajib diisi — force-match ditolak';
         return $out;
     }
-    if (paylist_evidence_fragmented($buktiRef) !== null) {
+    if (paylist_evidence_fragmented($buktiFull) !== null) {
         $out['note'] = 'digit bukti terpencar (terpotong spasi/tanda pisah) — tulis ulang nomor referensi sebagai satu deretan angka utuh — force-match ditolak';
         return $out;
     }
-    if (paylist_evidence_key($buktiRef, $provider) === '') {
-        $out['note'] = paylist_evidence_ambiguous($buktiRef)
+    if (paylist_evidence_key($buktiFull, $provider) === '') {
+        $out['note'] = paylist_evidence_ambiguous($buktiFull)
             ? 'referensi bukti memuat lebih dari satu nomor panjang berbeda — ambigu — force-match ditolak'
             : 'referensi bukti tidak punya bentuk ternormalisasi — force-match ditolak';
         return $out;
     }
-    if (count(paylist_evidence_runs($buktiRef)) === 1 && $provider === '') {
+    if (count(paylist_evidence_runs($buktiFull)) === 1 && $provider === '') {
         $out['note'] = 'bukti memuat nomor panjang — provider wajib dipilih (shopeepay/gopay/lainnya) — force-match ditolak';
         return $out;
     }
+    $buktiRef = trim(mb_substr($buktiFull, 0, 128));
     if ($paymentId <= 0) {
         $out['note'] = 'proforma tujuan wajib dipilih — force-match ditolak';
         return $out;
@@ -1286,7 +1302,7 @@ function paylist_force_match(mysqli $db, $logId, $oleh, $buktiRef, $paymentId, $
         $upd->bind_param('sissi', $cid, $paymentId, $oleh, $noteAudit, $logId);
         $upd->execute();
         $upd->close();
-                [$bindOk, $bindNote] = paylist_bind_evidence($db, $buktiRef, $logId, $paymentId, 'forcematch', $oleh, $provider);
+                [$bindOk, $bindNote] = paylist_bind_evidence($db, $buktiFull, $logId, $paymentId, 'forcematch', $oleh, $provider);
         if (!$bindOk) {
             $db->rollback();
             $out['note'] = $bindNote;

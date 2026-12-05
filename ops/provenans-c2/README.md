@@ -40,3 +40,18 @@ Kunci unik penegak (kedua staging, SHOW CREATE TABLE):
 Berkas ini bukti staging; bukan source produksi. Produksi
 v2New/warganet tidak berubah. Flag B14 dan CAPTURE_TO_ROOM_READY
 tetap false; PR tetap draft; NO-GO tidak berubah.
+
+## Pembaruan audit 7427573597 prioritas 3 (5 Des 2026)
+
+Kedua file diperbarui ke keadaan terpasang saat ini:
+- Gerbang provider ditegakkan di `bind_evidence` sendiri.
+- resolve/force memvalidasi string bukti PENUH sebelum
+  pemotongan 128 char; bind menerima string penuh.
+- `evidence_fragmented` komprehensif (kelompok berapa pun,
+  pemisah beruntun [spasi/tab/titik/strip/miring/koma],
+  total ≥ 12, tanpa kelompok ≥ 12).
+- Konflik watch dengan baris milik log itu sendiri
+  idempoten di bind (jangkar 'auto' tidak memblokir
+  resolusi lognya sendiri).
+Bukti: b39 12/12, b39w 9/9, b40 10/10, b37w 27/27 +
+regresi b34/b35/b36/b38 (lihat delta audit31 di PR #7).

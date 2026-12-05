@@ -1,5 +1,21 @@
 #!/bin/sh
-# staging-firewall v5 — firewall container warganet-staging.
+# staging-firewall v6 — firewall container warganet-staging.
+#
+# v6 menjawab source-review audit 7427573597 atas v5:
+# A. swap_chain ditulis ulang survivor-first: rantai DIRUJUK
+#    yang tervalidasi selalu dipertahankan; rantai aktif tidak
+#    pernah dihapus sebelum pengganti tervalidasi dirujuk.
+#    Keadaan interupsi di titik mana pun (termasuk sesudah
+#    redirect ke OLD) konvergen pada lari berikutnya.
+# B. check_ok menegakkan JUMLAH lompatan eksak per induk dan
+#    PRESEDENSI EFEKTIF: aturan sebelum lompatan staging yang
+#    dapat mencocoki lalu lintas staging tidak boleh ACCEPT/
+#    RETURN, dan lompatan ke rantai lain diperiksa isinya
+#    (satu tingkat) dengan filter kecocokan yang sama.
+# C. rules_in: ACCEPT 3306 dibatasi destinasi DB eksplisit
+#    172.21.0.1/32 (DB_HOST staging).
+# D. Nama bridge dicatat ke /etc/staging-fw/bridge untuk
+#    guard boot (docker belum tentu hidup saat guard jalan).
 #
 # v5 menjawab P1 audit 7416938417 atas v4:
 # 1. SEMUA operasi mutasi di jalur bangun TERCEK. build_chain
@@ -82,7 +98,7 @@ rules_v6() {
 
 rules_in() {
     echo "-A $1 -s $SUBNET -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT"
-    echo "-A $1 -s $SUBNET -p tcp -m tcp --dport 3306 -m conntrack --ctstate NEW -j ACCEPT"
+    echo "-A $1 -s $SUBNET -d 172.21.0.1/32 -p tcp -m tcp --dport 3306 -m conntrack --ctstate NEW -j ACCEPT"
     echo "-A $1 -s $SUBNET -j DROP"
     echo "-A $1 -j RETURN"
 }
@@ -137,47 +153,55 @@ del_jumps() { # TABEL INDUK RANTAI — hapus semua lompatan ke RANTAI
 }
 
 # swap_chain TABEL INDUK RANTAI NEW OLD FUNGSI_RULES
-# Invariant: lompatan hanya pernah menunjuk rantai yang
-# terverifikasi kanonis pada pemasangan ini.
+# Invariant v6: pada SETIAP saat, induk merujuk minimal satu
+# rantai tervalidasi ATAU rantai yang sedang menegakkan; rantai
+# yang dirujuk tidak pernah dihapus sebelum pengganti
+# tervalidasi dirujuk lebih dulu. Survivor-first:
+#  1. Bila ada rantai dirujuk yang tervalidasi (prioritas
+#     C > OLD > NEW), pertahankan dia: buang rujukan lain,
+#     konvergenkan namanya ke C, buang sisa tak dirujuk.
+#  2. Bila tidak ada, bangun pengganti di nama scratch yang
+#     TIDAK dirujuk (NEW, OLD, atau C-TMP), validasi, rujuk
+#     induk kepadanya, BARU buang rujukan + rantai lama dan
+#     rename ke C. Nama TMP menjamin selalu ada scratch bebas
+#     kecuali TMP sendiri dirujuk secara patologis (menyerah
+#     fail-closed tanpa menyentuh kebijakan).
 swap_chain() {
-    _T=$1; _P=$2; _C=$3; _N=$4; _O=$5; _R=$6
-    if "$_T" -C "$_P" -j "$_N" 2>/dev/null; then
-        if validate_chain "$_T" "$_N" "$_R"; then
-            # adopsi: NEW tervalidasi sedang menegakkan.
-            del_jumps "$_T" "$_P" "$_C"
-            del_jumps "$_T" "$_P" "$_O"
-            drop_chain "$_T" "$_O"
-            "$_T" -E "$_C" "$_O" 2>/dev/null || true
-            "$_T" -E "$_N" "$_C" || die "rename adopsi $_N -> $_C gagal"
-            drop_chain "$_T" "$_O"
-            return 0
+    _T=$1; _P=$2; _C=$3; _N=$4; _O=$5; _R=$6; _M="${_C}-TMP"
+    _S=""
+    for _K in "$_C" "$_O" "$_N"; do
+        if "$_T" -C "$_P" -j "$_K" 2>/dev/null && validate_chain "$_T" "$_K" "$_R"; then _S="$_K"; break; fi
+    done
+    if [ -n "$_S" ]; then
+        for _K in "$_C" "$_O" "$_N"; do
+            [ "$_K" != "$_S" ] && del_jumps "$_T" "$_P" "$_K"
+        done
+        if [ "$_S" != "$_C" ]; then
+            drop_chain "$_T" "$_C"
+            "$_T" -E "$_S" "$_C" || die "rename survivor $_S -> $_C gagal"
         fi
-        # NEW basi/tidak valid: bangun pengganti tervalidasi di
-        # nama OLD, alihkan lompatan ke sana, baru buang NEW.
-        del_jumps "$_T" "$_P" "$_O"
-        drop_chain "$_T" "$_O"
-        build_chain "$_T" "$_O" "$_R" || die "bangun pengganti $_O gagal; kebijakan lama dibiarkan"
-        "$_T" -I "$_P" 1 -j "$_O" || die "lompatan ke pengganti $_O gagal"
-        del_jumps "$_T" "$_P" "$_N"
-        drop_chain "$_T" "$_N"
-        del_jumps "$_T" "$_P" "$_C"
-        drop_chain "$_T" "$_C"
-        "$_T" -E "$_O" "$_C" || die "rename pengganti $_O -> $_C gagal"
+        for _K in "$_O" "$_N" "$_M"; do drop_chain "$_T" "$_K"; done
         return 0
     fi
-    # NEW tidak dirujuk: buang sisa bila ada.
-    drop_chain "$_T" "$_N"
-    del_jumps "$_T" "$_P" "$_O"
-    drop_chain "$_T" "$_O"
-    # bangun + validasi NEW, baru alihkan lompatan.
-    build_chain "$_T" "$_N" "$_R" || die "bangun $_N gagal; kebijakan aktif dibiarkan"
-    "$_T" -S "$_C" >/dev/null 2>&1 || "$_T" -N "$_C" || die "siapkan $_C gagal"
-    "$_T" -I "$_P" 1 -j "$_N" || die "lompatan ke $_N gagal"
-    del_jumps "$_T" "$_P" "$_C"
-    del_jumps "$_T" "$_P" "$_O"
-    "$_T" -E "$_C" "$_O" 2>/dev/null || true
-    "$_T" -E "$_N" "$_C" || die "rename $_N -> $_C gagal"
-    drop_chain "$_T" "$_O"
+    _B=""
+    for _K in "$_N" "$_O" "$_M"; do
+        if ! "$_T" -C "$_P" -j "$_K" 2>/dev/null; then _B="$_K"; break; fi
+    done
+    [ -n "$_B" ] || die "tidak ada nama scratch bebas untuk $_C; kebijakan dibiarkan"
+    drop_chain "$_T" "$_B"
+    build_chain "$_T" "$_B" "$_R" || die "bangun pengganti $_C gagal; rujukan lama dibiarkan"
+    "$_T" -I "$_P" 1 -j "$_B" || die "lompatan ke pengganti $_C gagal"
+    for _K in "$_C" "$_O" "$_N"; do
+        [ "$_K" != "$_B" ] && del_jumps "$_T" "$_P" "$_K"
+    done
+    for _K in "$_C" "$_O" "$_N"; do
+        [ "$_K" != "$_B" ] && drop_chain "$_T" "$_K"
+    done
+    if [ "$_B" != "$_C" ]; then
+        "$_T" -E "$_B" "$_C" || die "rename pengganti $_B -> $_C gagal"
+    fi
+    [ "$_B" != "$_M" ] && drop_chain "$_T" "$_M"
+    return 0
 }
 
 guard_lines() { # nomor baris (-S) semua guard di FORWARD
@@ -212,22 +236,88 @@ ensure_guard() {
     [ "$(guard_count)" = "1" ] && guard_pos_ok || die "guard tidak konvergen"
 }
 
+jump_count() { # TABEL INDUK RANTAI — jumlah lompatan persis
+    "$1" -S "$2" 2>/dev/null | grep '^-A' | grep -c -- "-j $3\$"
+}
+
+# may_match_staging BARIS — dapatkah aturan ini mencocoki lalu
+# lintas staging (bridge/SUBNET)? Konservatif: aturan tanpa
+# pembatas -i/-o bridge lain dan tanpa -s asing dianggap dapat.
+may_match_staging() {
+    case "$1" in
+        *" -i "*)
+            case "$1" in *" -i $BRIDGE "*) : ;; *) return 1 ;; esac ;;
+    esac
+    case "$1" in
+        *" -o "*)
+            case "$1" in *" -o $BRIDGE "*) : ;; *) return 1 ;; esac ;;
+    esac
+    case "$1" in
+        *" -s "*)
+            _ms=$(echo "$1" | sed -n 's/.* -s \([^ ]*\).*/\1/p')
+            case "$_ms" in
+                "$SUBNET"|"0.0.0.0/0"|"::/0") : ;;
+                *) return 1 ;;
+            esac ;;
+    esac
+    return 0
+}
+
+# precedence_ok TABEL INDUK RANTAI — sebelum lompatan staging:
+# tidak ada aturan pencocok-staging ber-target ACCEPT/RETURN,
+# dan lompatan ke rantai lain tidak boleh memuat ACCEPT
+# pencocok-staging sebelum DROP di dalam rantai itu.
+precedence_ok() {
+    _pt=$1; _pp=$2; _pc=$3
+    _pf=$(mktemp /run/fw-prec.XXXXXX) || return 1
+    "$_pt" -S "$_pp" 2>/dev/null | grep '^-A' > "$_pf"
+    _pok=0
+    while IFS= read -r _pline; do
+        case "$_pline" in
+            *" -j $_pc") _pok=1; break ;;
+        esac
+        may_match_staging "$_pline" || continue
+        _ptg=$(echo "$_pline" | sed -n 's/.* -j \([^ ]*\).*/\1/p')
+        case "$_ptg" in
+            ACCEPT|RETURN) _pok=0; break ;;
+            DROP|LOG|NFLOG|MARK|CONNMARK|CT) : ;;
+            *) # lompatan ke rantai lain: periksa isinya
+                _cf=$(mktemp /run/fw-prec-c.XXXXXX) || { _pok=0; break; }
+                "$_pt" -S "$_ptg" 2>/dev/null | grep '^-A' > "$_cf"
+                _cbad=0
+                while IFS= read -r _cline; do
+                    may_match_staging "$_cline" || continue
+                    _ctg=$(echo "$_cline" | sed -n 's/.* -j \([^ ]*\).*/\1/p')
+                    case "$_ctg" in
+                        ACCEPT|RETURN) _cbad=1; break ;;
+                        DROP) break ;;
+                        *) : ;;
+                    esac
+                done < "$_cf"
+                rm -f "$_cf"
+                [ "$_cbad" = "1" ] && { _pok=0; break; }
+                ;;
+        esac
+    done < "$_pf"
+    rm -f "$_pf"
+    [ "$_pok" = "1" ]
+}
+
 check_ok() {
     validate_chain iptables "$CHAIN" rules_v4 || return 1
+    [ "$(jump_count iptables "$PARENT4" "$CHAIN")" = "1" ] || return 1
     [ "$(iptables -S "$PARENT4" 2>/dev/null | grep '^-A' | head -1)" = "-A $PARENT4 -j $CHAIN" ] || return 1
     validate_chain ip6tables "$CHAIN6" rules_v6 || return 1
-    # FW6 mendahului ACCEPT/RETURN pertama di FORWARD v6.
-    _f6=$(ip6tables -S FORWARD 2>/dev/null | grep '^-A' | grep -n -e "-j $CHAIN6\$" -e '-j ACCEPT' -e '-j RETURN' | head -1)
-    case "$_f6" in *"-j $CHAIN6"*) : ;; *) return 1 ;; esac
+    [ "$(jump_count ip6tables "$PARENT6" "$CHAIN6")" = "1" ] || return 1
+    precedence_ok ip6tables "$PARENT6" "$CHAIN6" || return 1
     validate_chain iptables "$CHAININ" rules_in || return 1
-    [ "$(iptables -S "$PARENTIN" 2>/dev/null | grep '^-A' | head -1)" = "-A $PARENTIN -j $CHAININ" ] || return 1
+    [ "$(jump_count iptables "$PARENTIN" "$CHAININ")" = "1" ] || return 1
+    precedence_ok iptables "$PARENTIN" "$CHAININ" || return 1
     validate_chain ip6tables "$CHAININ6" rules_in6 || return 1
-    [ "$(ip6tables -S "$PARENTIN6" 2>/dev/null | grep '^-A' | head -1)" = "-A $PARENTIN6 -j $CHAININ6" ] || return 1
+    [ "$(jump_count ip6tables "$PARENTIN6" "$CHAININ6")" = "1" ] || return 1
+    precedence_ok ip6tables "$PARENTIN6" "$CHAININ6" || return 1
     [ "$(guard_count)" = "1" ] || return 1
     guard_pos_ok || return 1
-    # di FORWARD v4, di atas guard hanya boleh ada tepat satu
-    # aturan -A: lompatan DOCKER-USER (baris -S: 1 = -P, maka
-    # rentang 2..gd-1 harus memuat tepat 1 aturan -A).
     _gd=$(guard_lines | head -1)
     [ -n "$_gd" ] || return 1
     [ "$(iptables -S FORWARD 2>/dev/null | sed -n "2,$((_gd - 1))p" | grep -c '^-A')" = "1" ] || return 1
@@ -254,7 +344,8 @@ if command -v conntrack >/dev/null 2>&1; then
 fi
 
 if check_ok; then
-    echo "firewall staging v5 terpasang untuk container $IP (bridge $BRIDGE)"
+    mkdir -p /etc/staging-fw && printf "%s\n" "$BRIDGE" > /etc/staging-fw/bridge
+    echo "firewall staging v6 terpasang untuk container $IP (bridge $BRIDGE)"
     exit 0
 fi
 echo "GAGAL: keadaan sesudah pemasangan tidak sesuai kebijakan"
