@@ -10,6 +10,15 @@ NONAKTIF. Verifikasi produksi = BACA-SAJA saja (CPA34
 menggantikan pola harness bermutasi) — tanpa pembayaran
 uji nyata; verifikasi perilaku penuh di staging.
 
+PRINSIP CUTOVER (CPA35 CUT-01): fence + drain berlaku
+di SETIAP langkah yang menulis, bukan hanya di bagian
+rollback. Urutan kaku: fence naik -> drain terverifikasi
+-> langkah menulis -> verifikasi -> lanjut / abort.
+Abort aman di tiap fase = fence dicabut + verifikasi
+pembukaan kembali (Fase 5) + laporan. Backlog yang
+belum terproses DIAWETKAN (bukan diselesaikan diam-diam)
+dan direplay sesudah cutover bila relevan.
+
 ## Fase 0 — Verifikasi selisih final (baca-saja)
 
 - [ ] Probe skema produksi: 5 tabel C2 belum ada; 5 kolom
@@ -38,14 +47,22 @@ uji nyata; verifikasi perilaku penuh di staging.
       logged/ambiguous yang belum terproses; tidak ada
       yang diselesaikan diam-diam saat cutover.
 
-## Fase 2 — Migrasi skema
+## Fase 2 — Migrasi skema (di bawah fence)
 
+- [ ] NAIKKAN FENCE dulu (berkas C2_FENCE di bayarQR/):
+      notify/rematch menjawab 503, worker melewati
+      putaran. Verifikasi 503-nya dari luar.
+- [ ] DRAIN: tunggu sampai tidak ada transaksi C2
+      berjalan (cek daftar proses/transaksi; batas 60
+      detik; bila masih ada -> abort, cabut fence).
 - [ ] Jalankan landing/migrasi_c2_v2new.php ke webroot
       produksi. Semua langkah harus BUAT/TAMBAH (bukan
       SKIP tak terduga). Jalankan SEKALI lagi: semua SKIP
       (idempoten).
 - [ ] Verifikasi: 5 tabel ada, 5 kolom + indeks ada,
       qris_alert_config 1 baris enabled=0.
+- [ ] Fence TETAP naik sampai Fase 4 selesai (kode baru
+      belum terpasang -> fence melindungi jendela ini).
 
 ## Fase 3 — Preflight (gerbang keras)
 
@@ -54,8 +71,9 @@ uji nyata; verifikasi perilaku penuh di staging.
       jangan lanjutkan kode; skema aditif boleh dibiarkan
       (tidak dipakai kode lama) dan dilaporkan.
 
-## Fase 3b — Backfill historis + gerbang konflik
+## Fase 3b — Backfill historis + gerbang konflik (fence tetap naik)
 
+- [ ] Fence masih naik dari Fase 2 (verifikasi 503).
 - [ ] Jalankan alat backfill watch mode laporan
       (backfill_watch.php): kandidat + backfill_conflicts.
 - [ ] GERBANG: konflik NOL atau terdisposisi tertulis
@@ -64,7 +82,7 @@ uji nyata; verifikasi perilaku penuh di staging.
 - [ ] Terapkan backfill; laporan ulang harus idempoten
       (0 perubahan pada jalan kedua).
 
-## Fase 4 — Kode
+## Fase 4 — Kode (fence tetap naik)
 
 - [ ] Pasang berkas C2 dari paket repo (ops/provenans-c2
       @ commit yang dinilai auditor) ke webroot produksi;
@@ -76,6 +94,13 @@ uji nyata; verifikasi perilaku penuh di staging.
       mengirim apa pun.
 - [ ] Smoke baca-saja: halaman pembayaran pelanggan
       tampil normal (HTTP 200/302 seperti biasa).
+- [ ] BARU CABUT FENCE sesudah semua verifikasi Fase 5
+      lolos (pembukaan kembali terverifikasi): notify
+      tanpa secret -> 401 (bukan 503/5xx), rematch tanpa
+      sesi -> tertolak, halaman bayarQR 200/302.
+- [ ] Backlog yang diawetkan di Fase 1 direplay/diproses
+      HANYA sesudah fence dicabut dan 15 menit observasi
+      bersih.
 
 ## Fase 5 — Verifikasi produksi BACA-SAJA (CPA34)
 
@@ -104,13 +129,15 @@ Verifikasi perilaku penuh tetap di STAGING (kode identik).
 
 ## Rollback (bila gerbang mana pun gagal / anomali uang)
 
-Ikuti landing/rollback_c2_v2.php (write-fenced, arsip
-generasi imutabel, state machine resumable — rehearsal
-b42 18/18 termasuk uji interupsi + restore dari berkas
-ekspor):
-1. Pasang fence (berkas C2_FENCE; endpoint 503, worker
-   melewati putaran) + hentikan cron worker. Transaksi
-   berjalan dibiarkan DRAIN selesai (bukti b43 14/14).
+Ikuti landing/rollback_c2_v3.php (fence terpadu +
+quiescence terverifikasi, arsip generasi imutabel yang
+bisa dipulihkan, kunci operator tunggal, hash + ekspor
+streaming mode 0600 — rehearsal b44 15/15 + b44w 15/15,
+bukti cutover b45 12/12):
+1. Pasang fence (berkas C2_FENCE — SATU fence yang sama
+   dengan hook HTTP; endpoint 503, worker melewati
+   putaran) + hentikan cron worker. Transaksi berjalan
+   dibiarkan DRAIN selesai (bukti b43 14/14).
 2. Jalankan c2_rollback(): fence tercatat, snapshot,
    arsip c2arch_g<N>_*, ekspor SQL terverifikasi
    (sha256), renama atomik -> c2off_g<N>_*. Tidak ada
