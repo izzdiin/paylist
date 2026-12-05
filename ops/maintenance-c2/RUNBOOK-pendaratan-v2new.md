@@ -1,0 +1,208 @@
+# RUNBOOK — Pendaratan C2 Fase 1 (v2New produksi)
+
+Checklist eksekusi mekanis. Prasyarat mutlak: penilaian
+auditor atas Consolidated Pre-Pilot Audit sudah turun DAN
+owner memberi persetujuan pendaratan terpisah. Tanpa dua
+itu, runbook ini tidak dijalankan.
+
+Jendela: di luar jam sibuk pembayaran. Alert mulai
+NONAKTIF. Verifikasi produksi = BACA-SAJA saja (CPA34
+menggantikan pola harness bermutasi) — tanpa pembayaran
+uji nyata; verifikasi perilaku penuh di staging.
+
+PRINSIP CUTOVER (CPA35 CUT-01, direvisi CPA36 CUT-02):
+fence + drain berlaku di SETIAP langkah yang menulis.
+Urutan kaku — PASANG HOOK FENCE DULU (Fase 0.5), lalu
+fence naik + drain, BARU backup, migrasi, backfill,
+instalasi kode, cek tertutup, buka terkendali, cek
+terbuka, replay. Backup mendahului fence = backup tidak
+konsisten; hook dipasang sesudah migrasi = kode lama
+mengabaikan fence. Selama fence naik, notify/rematch
+menjawab **503**; sesudah fence dicabut, notify tanpa
+secret menjawab **401** (bukan 503, bukan 5xx) — jangan
+tertukar. Abort aman di tiap fase = fence DICABUT hanya
+bila keadaan terverifikasi aman; bila keadaan tidak
+aman, fence TETAP naik dan dilaporkan — pembukaan
+kembali tanpa syarat DILARANG. Backlog yang belum
+terproses DIAWETKAN (bukan diselesaikan diam-diam) dan
+direplay sesudah cutover bila relevan.
+
+## Fase 0 — Verifikasi selisih final (baca-saja)
+
+- [ ] Probe skema produksi: 5 tabel C2 belum ada; 5 kolom
+      + idx_receipt_ref belum ada di qris_notif_log
+      (skrip probe baca-saja; hasil dicatat).
+- [ ] md5 berkas matcher produksi dicatat (keadaan awal).
+- [ ] Preflight di STAGING LOLOS pada hari yang sama.
+
+## Fase 0.5 — Pasang hook fence DULU (sebelum tulisan apa pun)
+
+Hook ini netral perilaku sampai berkas C2_FENCE muncul,
+jadi aman dipasang pada kode lama — dan justru inilah
+yang membuat fence efektif sejak detik dinaikkan.
+
+- [ ] Pasang bayarQR/c2_fence.php + patch hook ke
+      notify.php, qris_rematch.php, alert_worker.php
+      (ops/fence-c2 @ commit yang dinilai auditor);
+      php -l setiap berkas; chmod 644.
+- [ ] Warganet (instalasi kedua): pasang paylist/
+      c2_fence.php + patch hook ke paylist/notify.php,
+      paylist/paylist_rematch.php, paylist/
+      alert_worker.php (ops/fence-c2/patch_fence_wg.py);
+      php -l setiap berkas; chmod 644. Hook warganet
+      TERPASANG + terverifikasi di staging 5 Des
+      (400 -> 503 -> 400).
+- [ ] Pasang guard invarian di bayarQR/decode.php
+      (menolak payload kanal tak dikenal/ganda/duplikat
+      saat penyimpanan).
+- [ ] Verifikasi: tanpa berkas C2_FENCE, notify tanpa
+      secret menjawab 400/401 (bukan 503) — hook tidak
+      mengubah perilaku normal.
+
+## Fase 1 — Fence naik + drain (sebelum backup)
+
+- [ ] NAIKKAN FENCE (berkas bayarQR/C2_FENCE):
+      notify/rematch menjawab **503**, worker melewati
+      putaran. Verifikasi 503-nya dari luar.
+- [ ] DRAIN: tunggu sampai tidak ada penulis C2 aktif
+      (daftar proses identitas DB aplikasi — termasuk
+      yang menunggu kunci; batas 60 detik; bila masih
+      ada -> abort, fence TETAP naik, laporkan).
+- [ ] Hentikan cron alert worker produksi sementara
+      (akan dipasang kembali di Fase 5).
+
+## Fase 2 — Backup (di bawah fence) + verifikasi restore
+
+- [ ] mkdir /usr/local/app/v2New-backups/<tgl>-c2-landing/
+- [ ] Salin berkas yang akan diganti (bayarQR/*.php yang
+      berubah) sebagai .bak ke direktori itu.
+- [ ] mysqldump SEMUA tabel yang disentuh jalur
+      C2/apply: qris_notif_log, proforma, pelanggan,
+      pemasukan, report, email_report, paylist_config,
+      qris_statis, tabel saldo/riwayat mitra (topup)
+      (struktur + data) ke direktori itu; verifikasi
+      ukuran berkas > 0 dan dump selesai.
+- [ ] VERIFIKASI RESTORE: restore dump ke DB coretan,
+      hitungan baris per tabel identik dengan produksi;
+      hanya lanjut bila lolos.
+- [ ] Catat hitungan baris awal: qris_notif_log,
+      proforma UNPAID/PAID, pemasukan hari berjalan.
+- [ ] Rekonsiliasi backlog: hitung + daftar log
+      logged/ambiguous yang belum terproses; tidak ada
+      yang diselesaikan diam-diam saat cutover.
+
+## Fase 3 — Migrasi skema (fence tetap naik)
+
+- [ ] Fence masih naik (verifikasi 503) + drain bersih.
+- [ ] Jalankan landing/migrasi_c2_v2new.php ke webroot
+      produksi. Semua langkah harus BUAT/TAMBAH (bukan
+      SKIP tak terduga). Jalankan SEKALI lagi: semua SKIP
+      (idempoten).
+- [ ] Verifikasi: 5 tabel ada, 5 kolom + indeks ada,
+      qris_alert_config 1 baris enabled=0.
+
+## Fase 4 — Preflight (gerbang keras, fence tetap naik)
+
+- [ ] Jalankan landing/preflight_c2.php ke webroot
+      produksi. Wajib LOLOS rc 0. Bila DITOLAK: berhenti,
+      jangan lanjutkan kode; skema aditif boleh dibiarkan
+      (tidak dipakai kode lama) dan dilaporkan.
+
+## Fase 4b — Backfill historis + gerbang konflik (fence tetap naik)
+
+- [ ] Fence masih naik (verifikasi 503).
+- [ ] Jalankan alat backfill watch mode laporan
+      (backfill_watch.php): kandidat + backfill_conflicts.
+- [ ] GERBANG: konflik NOL atau terdisposisi tertulis
+      satu per satu oleh owner. Konflik menggantung =
+      matching TIDAK diaktifkan; berhenti di sini.
+- [ ] Terapkan backfill; laporan ulang harus idempoten
+      (0 perubahan pada jalan kedua).
+
+## Fase 5 — Kode C2 (fence tetap naik)
+
+- [ ] Pasang berkas C2 dari paket repo (ops/provenans-c2
+      @ commit yang dinilai auditor) ke webroot produksi;
+      php -l setiap berkas; chmod 644.
+- [ ] Pasang cron alert worker produksi (interval 5 mnt)
+      — config masih enabled=0 sehingga worker tidak
+      mengirim apa pun.
+
+## Fase 6 — Cek keadaan TERTUTUP (fence masih naik)
+
+- [ ] notify/rematch masih menjawab **503** (fence
+      efektif pada kode baru).
+- [ ] Halaman pembayaran pelanggan tampil normal
+      (HTTP 200/302 seperti biasa).
+- [ ] Worker melewati putaran (log "putaran dilewati").
+
+## Fase 7 — Buka terkendali + cek keadaan TERBUKA
+
+- [ ] Cabut berkas C2_FENCE.
+- [ ] Verifikasi pembukaan: notify tanpa secret -> **401**
+      (bukan 503, bukan 5xx); rematch tanpa sesi ->
+      tertolak; halaman bayarQR 200/302.
+- [ ] Bila verifikasi pembukaan GAGAL: naikkan kembali
+      fence, keadaan dianggap tidak aman, abort dan
+      laporkan — jangan biarkan terbuka tanpa bukti.
+
+## Fase 8 — Replay backlog + observasi
+
+- [ ] Backlog yang diawetkan di Fase 2 direplay/diproses
+      HANYA sesudah fence dicabut dan 15 menit observasi
+      bersih.
+- [ ] Amati 15 menit: tail log notify, hitungan baris
+      per status vs baseline Fase 2 — selisih hanya dari
+      transaksi nyata pelanggan.
+- [ ] TIDAK ada pembayaran uji, harness bermutasi, atau
+      kiriman keluar dari langkah verifikasi.
+
+## Fase 9 — Masa pantau
+
+- [ ] Rekonsiliasi merchant HARIAN mulai hari pendaratan
+      (keputusan owner 2 Des).
+- [ ] Alert tetap nonaktif; aktivasi = keputusan owner
+      terpisah sesudah masa pantau.
+- [ ] Laporan harian singkat ke owner selama 3 hari
+      pertama: jumlah matched/ambiguous/spent + anomali.
+
+## Rollback (bila gerbang mana pun gagal / anomali uang)
+
+Ikuti ops/maintenance-c2/c2_maintenance.php (core v5,
+CPA37) + wrapper rollback_c2_v5.php — satu fence
+berkas + drain LOCK TABLES (menunggu transaksi
+berjalan apa pun termasuk koneksi Sleep, memblokir
+penulis terlambat), deteksi topologi resume, jurnal
+manifest ekspor, root backup tepercaya di luar webroot,
+kunci operator bersama untuk rollback DAN restore,
+arsip generasi imutabel — rehearsal b47 30/30 +
+b47w 25/25, bukti cutover b45 12/12:
+1. Pasang fence (berkas C2_FENCE — SATU fence yang sama
+   dengan hook HTTP; endpoint 503, worker melewati
+   putaran) + hentikan cron worker. Transaksi berjalan
+   dibiarkan DRAIN selesai.
+2. Jalankan c2_rollback(): fence tercatat, snapshot,
+   arsip c2arch_g<N>_*, ekspor SQL terverifikasi
+   (sha256 + jurnal), renama atomik -> c2off_g<N>_*.
+   Tidak ada arsip yang di-drop; jalan ulang
+   melanjutkan fase dengan deteksi topologi +
+   validasi ulang fence/drain/snapshot.
+   CATATAN JUJUR: RENAME tidak bisa jalan di bawah
+   LOCK TABLES, jadi kunci dilepas sebelum renama;
+   jendela mikro itu ditutup verifikasi ulang snapshot
+   + verifikasi c2off == snapshot. Bila tulisan
+   menyelinap di jendela itu, rollback MENOLAK renama
+   secara fail-closed (fase tetap exported, bukti
+   utuh) — jalan keluarnya `c2_rollback_restart()`
+   yang meninggalkan generasi macet (arsip/ekspor/
+   jurnal tetap sebagai bukti) dan memulai generasi
+   baru dengan snapshot segar yang mencakup tulisan
+   itu. JANGAN hapus generasi lama.
+3. Kembalikan berkas kode dari .bak Fase 2.
+4. Verifikasi: halaman pembayaran normal; hitungan baris
+   tabel lama sama dengan Fase 2 + transaksi nyata.
+Restore memakai c2_restore(): fence wajib ada, kunci
+operator yang sama, drain LOCK TABLES sebelum swap,
+preflight arsip + c2off sebelum mutasi apa pun, swap
+atomik, snapshot harus identik; deteksi topologi
+pasca-swap memungkinkan resume restore yang terputus.
