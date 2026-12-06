@@ -168,8 +168,8 @@ yang membuat fence efektif sejak detik dinaikkan.
 
 ## Rollback (bila gerbang mana pun gagal / anomali uang)
 
-Ikuti ops/maintenance-c2/c2_maintenance.php (core v12,
-CPA44) + wrapper rollback_c2_v12.php — satu fence
+Ikuti ops/maintenance-c2/c2_maintenance.php (core v13,
+CPA45) + wrapper rollback_c2_v13.php — satu fence
 berkas + drain LOCK TABLES (menunggu transaksi
 berjalan apa pun termasuk koneksi Sleep, memblokir
 penulis terlambat), deteksi topologi resume, jurnal
@@ -249,10 +249,30 @@ crontab dulu), catat baseline hitungan tabel penulis
 tidak berubah, pulihkan cron, dan turunkan fence
 TERAKHIR lewat c2_fence_lower.
 
-## Disposisi evidence_loss (CPA44)
+## Jendela pemeliharaan: eksklusi penulis (CPA45, RB-17)
+
+Sebelum RENAME pada jendela pemeliharaan: naikkan fence,
+jeda cron worker, snapshot SHOW GRANTS identitas aplikasi,
+cabut hak tulisnya pada DB ybs dan bunuh sesinya; pekerjaan
+pemeliharaan berjalan dengan identitas pemeliharaan khusus
+(c2_maint_*). Kontrol negatif wajib: INSERT baru, UPDATE
+sama-jumlah, dan commit sesi lama semuanya tertolak/
+rollback; hash ledger diverifikasi identik lewat identitas
+pemeliharaan. Pulihkan grants dari snapshot sesudah
+verifikasi. Rehearsal lulus kedua staging 7 Des 2026
+(EXCLUSION-REHEARSAL-20261207). Residual: MariaDB 10.5.28
+di stbjkt TIDAK menjamin atomicity crash RENAME (baru
+terjamin >= 10.6.1) — topologi parsial pasca-crash
+ditangani deteksi + disposisi fail-closed; jangan klaim
+sebaliknya.
+
+## Disposisi evidence_loss (CPA44, diperluas CPA45)
 
 Disposisi 'evidence_loss' NONAKTIF di wrapper rilis
-v12: daftar 'evidence_loss_authorizers' KOSONG —
+v13: daftar 'evidence_loss_authorizers' KOSONG —
+dan sejak v13 penolakan 'rejected' atas bukti pembayaran
+(klaim/binding) juga NONAKTIF: daftar 'reject_authorizers'
+KOSONG —
 string operator bukan autentikasi, jadi tidak ada
 jalur pencatatan kehilangan bukti sampai ada kanal
 otorisasi owner yang terverifikasi. Item tabel

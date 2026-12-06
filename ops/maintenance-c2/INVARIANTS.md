@@ -370,3 +370,42 @@ jeda cron, kontrol negatif tulis DB langsung
 pencegahan; posisi I3 tidak berubah), jendela
 >5 menit nol tulisan di semua tabel ledger/log.
 Bukti: b54 T37/T38/T39.
+
+## Lampiran v13 (jawaban CPA45)
+
+- Gerbang penolakan bukti pembayaran (RB-20): aksi 'rejected'
+  atas item tabel klaim/binding hanya oleh operator terdaftar
+  di 'reject_authorizers' adapter. Wrapper rilis mengosongkan
+  daftar itu DAN 'evidence_loss_authorizers': di rilis, bukti
+  pembayaran tidak dapat ditolak maupun dinyatakan hilang
+  secara sepihak — generasi tetap disposition sampai ada
+  kanal otorisasi tepercaya + keputusan pemilik atas prosedur
+  manual (keputusan terpisah, belum diberikan).
+- Manifes per tabel (RB-22): c2_rb_disposition kini membawa
+  manifest_count/manifest_hash/manifest_items per (gen, tbl):
+  (a) tabel SEHAT saat inventaris tercatat sebagai agregat
+  resolved bermanifes — penghapusan tabel awalnya kosong pun
+  tertangkap; (b) manifes BEKU pada inventaris MENYIMPANG
+  pertama (menimpa manifes sehat bila tabel berubah
+  sehat -> menyimpang; penanda 'missing' untuk tabel hilang);
+  (c) digest per baris item (row_hash) hanya ditulis saat
+  masih kosong — hash PERTAMA immutable, mutasi +
+  inventaris ulang tertangkap arah manifes->kenyataan;
+  (d) finalisasi memverifikasi manifes setiap tabel:
+  hilang/berubah/muncul-kembali -> DITOLAK; (e) agregat hanya
+  resolved bila jumlah item == manifest_items (inventaris
+  parsial tidak menyelesaikan agregat).
+- Eksklusi penulis (RB-17): rehearsal eksklusi nyata lulus di
+  kedua staging 7 Des 2026 (EXCLUSION-REHEARSAL-20261207):
+  identitas pemeliharaan khusus + pencabutan hak tulis
+  identitas aplikasi + bunuh sesi -> INSERT baru, UPDATE
+  sama-jumlah, dan commit sesi lama semuanya tertolak/
+  rollback; hash ledger identik; pemulihan terverifikasi.
+  I3 tetap DITURUNKAN.
+- Residual mesin DB: MariaDB stbjkt 10.5.28 < 10.6.1 —
+  atomicity crash RENAME TABLE TIDAK diklaim; topologi
+  parsial pasca-crash ditangani deteksi topologi +
+  karantina/disposisi fail-closed. laptopgrt2 11.8.9 aman.
+- Bukti v13: suite b55 — deV2 287/287, warganet 287/287,
+  FAIL=0 (T40 manifes immutable + tabel sehat dihapus;
+  T41 gerbang penolakan incl. wrapper mentah).

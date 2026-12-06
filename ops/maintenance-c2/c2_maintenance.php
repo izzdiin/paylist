@@ -105,6 +105,9 @@ function c2_state_init(mysqli $db): void
     c2__ensure_col($db, 'c2_rb_disposition', 'operator', "VARCHAR(64) NOT NULL DEFAULT ''");
     c2__ensure_col($db, 'c2_rb_disposition', 'action', "VARCHAR(16) NOT NULL DEFAULT ''");
     c2__ensure_col($db, 'c2_rb_disposition', 'proof_ref', "VARCHAR(128) NOT NULL DEFAULT ''");
+    c2__ensure_col($db, 'c2_rb_disposition', 'manifest_count', "INT NULL");
+    c2__ensure_col($db, 'c2_rb_disposition', 'manifest_hash', "VARCHAR(64) NULL");
+    c2__ensure_col($db, 'c2_rb_disposition', 'manifest_items', "INT NULL");
 }
 function c2__ensure_col(mysqli $db, string $table, string $col, string $ddl): void
 {
@@ -382,6 +385,21 @@ function c2_disposition_finalize_locked(mysqli $db, int $gen): string
             if (!c2__item_row($db, $gen, (string)$ikx)) throw new RuntimeException("FINALISASI DITOLAK: baris karantina $ikx belum terinventaris — jalankan pemeriksaan karantina ulang");
         }
     }
+    // RB-22 (v13): manifes per tabel — SETIAP tabel
+    // karantina yang terinventaris (termasuk yang sehat/
+    // kosong saat inventaris) wajib masih ada dengan
+    // (jumlah, hash) persis seperti inventaris awal.
+    $resM = c2_q($db, "SELECT tbl, manifest_count, manifest_hash FROM c2_rb_disposition WHERE gen = $gen AND manifest_hash IS NOT NULL");
+    while ($mm = $resM->fetch_assoc()) {
+        $qq = "c2quar_g{$gen}_" . $mm['tbl'];
+        if ((string)$mm['manifest_hash'] === 'missing') {
+            if (c2_table_exists($db, $qq)) throw new RuntimeException("FINALISASI DITOLAK: tabel karantina {$mm['tbl']} MUNCUL KEMBUDI sesudah tercatat hilang (manifes) — bukti tidak utuh");
+            continue;
+        }
+        if (!c2_table_exists($db, $qq)) throw new RuntimeException("FINALISASI DITOLAK: tabel karantina {$mm['tbl']} HILANG sejak inventaris awal (manifes) — bukti tidak utuh");
+        [$mc, $mh] = c2_table_hash($db, $qq);
+        if ($mc !== (int)$mm['manifest_count'] || $mh !== (string)$mm['manifest_hash']) throw new RuntimeException("FINALISASI DITOLAK: isi karantina {$mm['tbl']} BERUBAH sejak inventaris awal (manifes) — bukti tidak utuh");
+    }
     $res = c2_q($db, "SELECT delta FROM c2_rb_disposition_item WHERE gen = $gen AND status = 'resolved' AND action = 'settled' AND delta IS NOT NULL ORDER BY seq, resolved_at, item_key");
     while ($r = $res->fetch_assoc()) {
         $d = json_decode((string)$r['delta'], true);
@@ -431,7 +449,7 @@ function c2_disposition_item_record(mysqli $db, int $gen, string $itemKey, strin
     // Item yang sudah resolved TIDAK pernah dibangkitkan
     // ulang oleh pemeriksaan karantina berikutnya;
     // row_hash hanya diperbarui selama unresolved.
-    c2_stmt($db, "INSERT INTO c2_rb_disposition_item (gen, item_key, tbl, pay_key, rows_found, status, row_hash) VALUES (?, ?, ?, ?, ?, 'unresolved', ?) ON DUPLICATE KEY UPDATE rows_found = IF(status = 'unresolved', VALUES(rows_found), rows_found), row_hash = IF(status = 'unresolved', VALUES(row_hash), row_hash)", 'isssis', [$gen, $itemKey, $tbl, $payKey, $rowsFound, $rowHash]);
+    c2_stmt($db, "INSERT INTO c2_rb_disposition_item (gen, item_key, tbl, pay_key, rows_found, status, row_hash) VALUES (?, ?, ?, ?, ?, 'unresolved', ?) ON DUPLICATE KEY UPDATE rows_found = IF(status = 'unresolved', VALUES(rows_found), rows_found), row_hash = IF(status = 'unresolved' AND (row_hash = '' OR row_hash IS NULL), VALUES(row_hash), row_hash)", 'isssis', [$gen, $itemKey, $tbl, $payKey, $rowsFound, $rowHash]);
 }
 function c2__item_row(mysqli $db, int $gen, string $itemKey)
 {
@@ -461,6 +479,11 @@ function c2__aggregate_sync(mysqli $db, int $gen, string $tbl): void
     // boleh resolved otomatis — tidak ada inventaris
     // yang menopangnya; biarkan unresolved (fail-closed)
     // sampai pemeriksaan karantina mencatat itemnya.
+    // RB-22 (v13): jumlah item wajib sama dengan manifes
+    // inventaris — inventaris parsial tidak menyelesaikan
+    // agregat.
+    $mani = c2_stmt($db, "SELECT manifest_items FROM c2_rb_disposition WHERE gen = ? AND tbl = ?", 'is', [$gen, $tbl])->get_result()->fetch_assoc();
+    if ($mani && $mani['manifest_items'] !== null && $any !== (int)$mani['manifest_items']) return;
     if ($left === 0 && $any > 0) c2_stmt($db, "UPDATE c2_rb_disposition SET status = 'resolved', note = 'semua item resolved (v10)', resolved_at = NOW() WHERE gen = ? AND tbl = ? AND status = 'unresolved'", 'is', [$gen, $tbl]);
 }
 /** Resolusi per ITEM untuk aksi non-settlement
@@ -499,6 +522,17 @@ function c2_disposition_resolve_item(mysqli $db, int $gen, string $itemKey, stri
         }
         $st = c2_state($db);
         if ($st['phase'] !== 'disposition' || (int)$st['gen'] !== $gen) throw new RuntimeException("RESOLUSI DITOLAK: generasi $gen tidak dalam fase disposition (kini " . $st['phase'] . ' gen ' . $st['gen'] . ")");
+        // RB-20 (v13): penolakan BUKTI PEMBAYARAN (klaim
+        // + binding) hanya oleh operator terdaftar di
+        // 'reject_authorizers' — bukti bebas + operator
+        // bebas tidak lagi cukup menandai bukti
+        // pembayaran resolved. Wrapper rilis mengosongkan
+        // daftar ini: penolakan bukti pembayaran nonaktif
+        // sampai ada kanal otorisasi tepercaya.
+        if ($action === 'rejected' && in_array((string)$row['tbl'], [c2_tables()[0], c2_tables()[1]], true)) {
+            $rauth = (array)(c2a('reject_authorizers') ?? []);
+            if (!in_array($operator, $rauth, true)) throw new RuntimeException("RESOLUSI DITOLAK: operator '$operator' tidak terdaftar sebagai pemberi otorisasi penolakan bukti pembayaran pada instalasi ini");
+        }
         $missing = (int)$row['rows_found'] === -1;
         if ($missing && $action !== 'evidence_loss') throw new RuntimeException("RESOLUSI DITOLAK: item $itemKey adalah bukti HILANG — hanya aksi 'evidence_loss' yang sah");
         if (!$missing && $action === 'evidence_loss') throw new RuntimeException("RESOLUSI DITOLAK: item $itemKey punya baris nyata — 'evidence_loss' tidak sah");
@@ -619,13 +653,29 @@ function c2_quarantine_check(mysqli $db, int $gen): int
                 $bad++;
                 c2_disposition_record($db, $gen, $t, -1, 'tabel karantina HILANG pada restore campuran — topologi tidak lengkap');
                 c2_disposition_item_record($db, $gen, 'missing:' . $t, $t, 'missing:' . $t, -1);
+                // RB-22 (v13r3): manifes inventaris
+                // MENYIMPANG pertama (termasuk hilang):
+                // penanda 'missing' + 1 item, menimpa
+                // manifes sehat; finalisasi menuntut
+                // tabel TETAP tidak ada.
+                $priorM = c2_stmt($db, "SELECT status, manifest_items, manifest_hash FROM c2_rb_disposition WHERE gen = ? AND tbl = ?", 'is', [$gen, $t])->get_result()->fetch_assoc();
+                $firstDevM = !$priorM || $priorM['manifest_hash'] === null || (int)($priorM['manifest_items'] ?? 0) === 0;
+                if ($firstDevM) c2_stmt($db, "UPDATE c2_rb_disposition SET manifest_count = -1, manifest_hash = 'missing', manifest_items = 1 WHERE gen = ? AND tbl = ?", 'is', [$gen, $t]);
             }
             continue;
         }
-        [$c] = c2_table_hash($db, $q);
+        [$c, $ch] = c2_table_hash($db, $q);
         $want = ($t === c2_tables()[4]) ? 1 : 0;
         $okc = ($c === $want);
         if ($okc && $want === 1) $okc = c2_seed_content_ok($db, $q);
+        if ($okc) {
+            // RB-22 (v13): tabel SEHAT pun masuk manifes
+            // (agregat resolved + digest awal) agar
+            // penghapusan/perubahan sesudah inventaris
+            // terdeteksi finalisasi. Manifes hanya
+            // ditulis saat masih kosong (immutable).
+            c2_stmt($db, "INSERT INTO c2_rb_disposition (gen, tbl, rows_found, detail, status, manifest_count, manifest_hash, manifest_items) VALUES (?, ?, ?, 'manifes tabel sehat (v13)', 'resolved', ?, ?, 0) ON DUPLICATE KEY UPDATE manifest_count = IF(manifest_hash IS NULL, VALUES(manifest_count), manifest_count), manifest_hash = IF(manifest_hash IS NULL, VALUES(manifest_hash), manifest_hash), manifest_items = IF(manifest_items IS NULL, VALUES(manifest_items), manifest_items)", 'isiis', [$gen, $t, (int)$c, (int)$c, $ch]);
+        }
         if (!$okc) {
             $bad++;
             c2_disposition_record($db, $gen, $t, (int)$c, "karantina berisi $c baris (harap $want" . ($want === 1 ? ', isi seed harus cocok template' : '') . ')');
@@ -649,6 +699,17 @@ function c2_quarantine_check(mysqli $db, int $gen): int
                 // bukan menggantung selamanya.
                 c2_disposition_item_record($db, $gen, $t . ':__tanpa_baris__', $t, $t, (int)$c, c2__row_hash(['__kosong__' => $t]));
             }
+            // RB-22 (v13r3): manifes tabel BEKU pada
+            // inventaris MENYIMPANG pertama (digest
+            // pertama bukti): menimpa manifes sehat
+            // (agregat resolved, 0 item) saat tabel
+            // berubah sehat -> menyimpang; inventaris
+            // ulang sesudahnya TIDAK mengganti baseline
+            // (mutasi + inventaris ulang tertangkap).
+            $nMan = $nItem === 0 ? 1 : $nItem;
+            $priorD = c2_stmt($db, "SELECT status, manifest_items, manifest_hash FROM c2_rb_disposition WHERE gen = ? AND tbl = ?", 'is', [$gen, $t])->get_result()->fetch_assoc();
+            $firstDevD = !$priorD || $priorD['manifest_hash'] === null || (int)($priorD['manifest_items'] ?? 0) === 0;
+            if ($firstDevD) c2_stmt($db, "UPDATE c2_rb_disposition SET manifest_count = ?, manifest_hash = ?, manifest_items = ? WHERE gen = ? AND tbl = ?", 'isiis', [(int)$c, $ch, $nMan, $gen, $t]);
         }
     }
     return $bad;
