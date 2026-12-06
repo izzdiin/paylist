@@ -1,5 +1,5 @@
 <?php
-/** Core pemeliharaan C2 bersama (audit CPA41 — core v9) — SATU berkas
+/** Core pemeliharaan C2 bersama (audit CPA42 — core v10) — SATU berkas
  *  untuk v2New dan warganet. Adapter per instalasi hanya
  *  mendefinisikan nama tabel/kolom/konstanta, lalu require
  *  berkas ini. Tidak ada lagi salin-tempel antar varian.
@@ -94,6 +94,7 @@ function c2_state_init(mysqli $db): void
     c2_q($db, "CREATE TABLE IF NOT EXISTS c2_rb_gen (gen INT PRIMARY KEY, snapshot JSON NOT NULL, export_path VARCHAR(512), export_sha256 CHAR(64), export_bytes BIGINT, export_published TINYINT NOT NULL DEFAULT 0, journal_path VARCHAR(512), created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
     c2_q($db, "CREATE TABLE IF NOT EXISTS c2_rb_abandoned (gen INT PRIMARY KEY, phase VARCHAR(32) NOT NULL, reason VARCHAR(255) NOT NULL DEFAULT '', abandoned_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
     c2_q($db, "CREATE TABLE IF NOT EXISTS c2_rb_disposition (gen INT NOT NULL, tbl VARCHAR(64) NOT NULL, rows_found INT NOT NULL, detail VARCHAR(255) NOT NULL DEFAULT '', status VARCHAR(16) NOT NULL DEFAULT 'unresolved', note VARCHAR(255) NOT NULL DEFAULT '', operator VARCHAR(64) NOT NULL DEFAULT '', action VARCHAR(16) NOT NULL DEFAULT '', proof_ref VARCHAR(128) NOT NULL DEFAULT '', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, resolved_at TIMESTAMP NULL, PRIMARY KEY (gen, tbl))");
+    c2_q($db, "CREATE TABLE IF NOT EXISTS c2_rb_disposition_item (gen INT NOT NULL, item_key VARCHAR(191) NOT NULL, tbl VARCHAR(64) NOT NULL, pay_key VARCHAR(191) NOT NULL DEFAULT '', rows_found INT NOT NULL DEFAULT 1, status VARCHAR(16) NOT NULL DEFAULT 'unresolved', operator VARCHAR(64) NOT NULL DEFAULT '', action VARCHAR(16) NOT NULL DEFAULT '', proof_ref VARCHAR(128) NOT NULL DEFAULT '', note VARCHAR(255) NOT NULL DEFAULT '', delta JSON NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, resolved_at TIMESTAMP NULL, PRIMARY KEY (gen, item_key))");
     c2_q($db, "INSERT IGNORE INTO c2_rb_state (id, phase, gen) VALUES (1, 'idle', 0)");
     // Kolom tambahan v9 untuk DB yang dibuat core lama.
     c2__ensure_col($db, 'c2_rb_state', 'restore_kind', "VARCHAR(16) NULL");
@@ -165,6 +166,10 @@ function c2_test_pause(string $env, string $marker): void
  *  hash saat adopsi jurnal. */
 function c2_fsync_dir(string $dir): bool
 {
+    // Kait uji SEC-06 (env, inert di produksi): paksa
+    // kegagalan sync agar pemanggil yang fail-closed
+    // bisa dibuktikan.
+    if (getenv('C2_TEST_SYNC_FAIL')) return false;
     if (!function_exists('shell_exec')) return false;
     $out = @shell_exec('sync 2>/dev/null; echo C2SYNC:$?');
     return $out !== null && strpos($out, 'C2SYNC:0') !== false;
@@ -193,7 +198,7 @@ function c2_drain_lock(mysqli $db, int $timeout = 60, ?array $tables = null, int
 {
     c2_q($db, "SET SESSION lock_wait_timeout = " . (int)$timeout);
     if ($tables === null) {
-        $tables = array_merge(c2_tables(), [c2_log(), 'c2_rb_state', 'c2_rb_gen', 'c2_rb_abandoned', 'c2_rb_disposition'], c2_ledger_tables());
+        $tables = array_merge(c2_tables(), [c2_log(), 'c2_rb_state', 'c2_rb_gen', 'c2_rb_abandoned', 'c2_rb_disposition', 'c2_rb_disposition_item'], c2_ledger_tables());
         if ($gen > 0) foreach (array_merge(c2_tables(), [c2_log()]) as $t) $tables[] = "c2arch_g{$gen}_$t";
     }
     $list = implode(', ', array_map(fn($t) => "`$t` WRITE", $tables));
@@ -207,7 +212,7 @@ function c2_drain_lock(mysqli $db, int $timeout = 60, ?array $tables = null, int
  *  jadi arsip wajib masuk daftar. */
 function c2_restore_lock_tables(mysqli $db, int $gen): array
 {
-    $cands = array_merge(c2_tables(), [c2_log(), 'c2_rb_state', 'c2_rb_gen', 'c2_rb_abandoned', 'c2_rb_disposition'], c2_ledger_tables());
+    $cands = array_merge(c2_tables(), [c2_log(), 'c2_rb_state', 'c2_rb_gen', 'c2_rb_abandoned', 'c2_rb_disposition', 'c2_rb_disposition_item'], c2_ledger_tables());
     foreach (array_merge(c2_tables(), [c2_log()]) as $t) {
         $cands[] = "c2off_g{$gen}_$t";
         $cands[] = "c2arch_g{$gen}_$t";
@@ -229,12 +234,17 @@ function c2_fence_lower(mysqli $db, string $webroot): void
     // sesudah RENAME sebelum disposisi tercatat.
     c2__lock($db);
     try {
-        if (c2_disposition_pending($db)) throw new RuntimeException('FENCE DITOLAK dicabut: masih ada disposisi unresolved di c2_rb_disposition — selesaikan dulu per baris lewat c2_disposition_resolve_row()');
+        if (c2_disposition_pending($db)) throw new RuntimeException('FENCE DITOLAK dicabut: masih ada disposisi unresolved di c2_rb_disposition — selesaikan dulu per item lewat c2_disposition_resolve_item()/c2_disposition_settle_item()');
         $st = c2_state($db);
         $phase = (string)$st['phase'];
         if ($phase === 'done') {
             if (c2_topology($db, (int)$st['gen']) !== 'post-swap') throw new RuntimeException('FENCE DITOLAK dicabut: fase done tetapi topologi bukan pasca-swap');
-        } elseif ($phase !== 'idle') {
+        } elseif ($phase === 'idle') {
+            // RB-20 (v10): idle saja TIDAK cukup — untuk
+            // generasi tercatat, topologi harus persis
+            // 'live' (tidak ada swap menggantung).
+            if ((int)$st['gen'] > 0 && c2_topology($db, (int)$st['gen']) !== 'live') throw new RuntimeException('FENCE DITOLAK dicabut: fase idle tetapi topologi generasi ' . $st['gen'] . ' bukan live');
+        } else {
             throw new RuntimeException("FENCE DITOLAK dicabut: fase '$phase' bukan keadaan aman (idle/done)");
         }
         $p = c2_fence_path($webroot);
@@ -257,28 +267,36 @@ function c2_disposition_finalize_locked(mysqli $db, int $gen): string
 {
     // Transisi disposition -> idle HANYA bila: fase
     // memang 'disposition' generasi ini, tidak ada
-    // baris unresolved tersisa, dan LEDGER HASIL
-    // terverifikasi — snapshot live saat ini harus
-    // identik dengan snapshot generasi (rekonsiliasi
-    // karantina tidak boleh mengubah live diam-diam).
+    // agregat/item unresolved, dan PERSAMAAN
+    // REKONSILIASI (RB-21) terpenuhi: keadaan live ==
+    // snapshot generasi + delta yang tercatat dari
+    // semua item 'settled' (urutan resolusi). Perubahan
+    // live apa pun di luar delta terverifikasi itu
+    // MENOLAK finalisasi.
     $st = c2_state($db);
     if ($st['phase'] !== 'disposition' || (int)$st['gen'] !== $gen) return 'finalisasi tidak berlaku (fase kini ' . $st['phase'] . ')';
     $left = (int)c2_q($db, "SELECT COUNT(*) c FROM c2_rb_disposition WHERE gen = $gen AND status = 'unresolved'")->fetch_assoc()['c'];
-    if ($left > 0) return "finalisasi tertahan: $left disposisi generasi $gen belum resolved";
+    $leftI = (int)c2_q($db, "SELECT COUNT(*) c FROM c2_rb_disposition_item WHERE gen = $gen AND status = 'unresolved'")->fetch_assoc()['c'];
+    if ($left > 0 || $leftI > 0) return "finalisasi tertahan: $left agregat + $leftI item generasi $gen belum resolved";
     $row = c2_q($db, "SELECT snapshot FROM c2_rb_gen WHERE gen = $gen")->fetch_assoc();
     if (!$row) throw new RuntimeException("finalisasi gagal: snapshot generasi $gen tidak ditemukan");
-    $snap = json_decode((string)$row['snapshot'], true);
+    $expect = json_decode((string)$row['snapshot'], true);
+    $res = c2_q($db, "SELECT delta FROM c2_rb_disposition_item WHERE gen = $gen AND status = 'resolved' AND action = 'settled' AND delta IS NOT NULL ORDER BY resolved_at, item_key");
+    while ($r = $res->fetch_assoc()) {
+        $d = json_decode((string)$r['delta'], true);
+        if (is_array($d)) foreach ($d as $t => $v) $expect[$t] = ['count' => (int)$v['count'], 'hash' => (string)$v['hash']];
+    }
     $live = c2_snapshot($db);
     foreach ($live as $t => $v) {
-        if (!isset($snap[$t]) || (int)$snap[$t]['count'] !== (int)$v['count'] || (string)$snap[$t]['hash'] !== (string)$v['hash'])
-            throw new RuntimeException("FINALISASI DITOLAK: ledger hasil tidak cocok snapshot generasi $gen pada tabel $t — periksa perubahan live selama disposisi");
+        if (!isset($expect[$t]) || (int)$expect[$t]['count'] !== (int)$v['count'] || (string)$expect[$t]['hash'] !== (string)$v['hash'])
+            throw new RuntimeException("FINALISASI DITOLAK: ledger hasil tidak cocok persamaan rekonsiliasi generasi $gen pada tabel $t — ada perubahan live di luar delta settlement terverifikasi");
     }
     c2_state_set($db, 'idle', 0);
     c2_state_set_restore_kind($db, null);
-    return "disposisi generasi $gen tuntas terverifikasi — state kembali idle";
+    return "disposisi generasi $gen tuntas terverifikasi (persamaan rekonsiliasi) — state kembali idle";
 }
 /** Finalisasi terpisah: memulihkan crash di antara
- *  resolusi baris terakhir dan transisi state, atau
+ *  resolusi item terakhir dan transisi state, atau
  *  mencoba ulang sesudah ledger diperbaiki. */
 function c2_disposition_finalize(mysqli $db, int $gen): string
 {
@@ -286,61 +304,193 @@ function c2_disposition_finalize(mysqli $db, int $gen): string
     try { return c2_disposition_finalize_locked($db, $gen); }
     finally { c2__unlock($db); }
 }
-/** Resolusi PER BARIS (RB-19 v9): satu baris karantina
- *  = satu pembayaran/tulisan terlambat = satu
- *  keputusan operator yang tercatat (operator, aksi
- *  settled/rejected, referensi bukti settlement atau
- *  dasar penolakan, catatan) — resolusi massal dengan
- *  catatan bebas TIDAK ada lagi. Idempoten untuk data
- *  yang sama; konflik bila baris yang sama diresolusi
- *  ulang dengan aksi/bukti berbeda. */
-function c2_disposition_resolve_row(mysqli $db, int $gen, string $tbl, string $operator, string $action, string $proofRef, string $note): string
+function c2_disposition_items_pending(mysqli $db, ?int $gen = null): array
+{
+    c2_state_init($db);
+    $w = $gen === null ? '' : " AND gen = $gen";
+    $out = [];
+    $res = c2_q($db, "SELECT gen, item_key, tbl, pay_key, rows_found FROM c2_rb_disposition_item WHERE status = 'unresolved'$w ORDER BY gen, item_key");
+    while ($r = $res->fetch_assoc()) $out[] = $r;
+    return $out;
+}
+function c2_disposition_item_record(mysqli $db, int $gen, string $itemKey, string $tbl, string $payKey, int $rowsFound): void
+{
+    // Item yang sudah resolved TIDAK pernah dibangkitkan
+    // ulang oleh pemeriksaan karantina berikutnya.
+    c2_stmt($db, "INSERT INTO c2_rb_disposition_item (gen, item_key, tbl, pay_key, rows_found, status) VALUES (?, ?, ?, ?, ?, 'unresolved') ON DUPLICATE KEY UPDATE rows_found = IF(status = 'unresolved', VALUES(rows_found), rows_found)", 'isssi', [$gen, $itemKey, $tbl, $payKey, $rowsFound]);
+}
+function c2__item_row(mysqli $db, int $gen, string $itemKey)
+{
+    return c2_stmt($db, "SELECT tbl, pay_key, rows_found, status, action, proof_ref FROM c2_rb_disposition_item WHERE gen = ? AND item_key = ?", 'is', [$gen, $itemKey])->get_result()->fetch_assoc();
+}
+function c2__aggregate_sync(mysqli $db, int $gen, string $tbl): void
+{
+    // Agregat per tabel resolved HANYA bila semua item
+    // tabel itu resolved.
+    $left = (int)c2_q($db, "SELECT COUNT(*) c FROM c2_rb_disposition_item WHERE gen = $gen AND tbl = '" . $db->real_escape_string($tbl) . "' AND status = 'unresolved'")->fetch_assoc()['c'];
+    if ($left === 0) c2_stmt($db, "UPDATE c2_rb_disposition SET status = 'resolved', note = 'semua item resolved (v10)', resolved_at = NOW() WHERE gen = ? AND tbl = ? AND status = 'unresolved'", 'is', [$gen, $tbl]);
+}
+/** Resolusi per ITEM untuk aksi non-settlement
+ *  (RB-19 v10): 'rejected' (penolakan beralasan atas
+ *  baris yang ADA) atau 'evidence_loss' (KHUSUS baris
+ *  tabel yang HILANG, rows_found = -1 — bukti hilang
+ *  tidak boleh diselesaikan sebagai settled/rejected).
+ *  'settled' TIDAK diterima di sini: settlement wajib
+ *  lewat c2_disposition_settle_item agar buktinya
+ *  dihasilkan sistem dan diverifikasi ke ledger. */
+function c2_disposition_resolve_item(mysqli $db, int $gen, string $itemKey, string $operator, string $action, string $proofRef, string $note): string
 {
     if (trim($operator) === '') throw new RuntimeException('RESOLUSI DITOLAK: identitas operator wajib diisi');
-    if (!in_array($action, ['settled', 'rejected'], true)) throw new RuntimeException("RESOLUSI DITOLAK: aksi harus 'settled' atau 'rejected'");
-    if (trim($proofRef) === '') throw new RuntimeException('RESOLUSI DITOLAK: referensi bukti (id settlement / dasar penolakan) wajib diisi');
+    if (!in_array($action, ['rejected', 'evidence_loss'], true)) throw new RuntimeException("RESOLUSI DITOLAK: aksi harus 'rejected' atau 'evidence_loss' (settlement lewat c2_disposition_settle_item)");
+    if (trim($proofRef) === '') throw new RuntimeException('RESOLUSI DITOLAK: referensi bukti/dasar wajib diisi');
     if (trim($note) === '') throw new RuntimeException('RESOLUSI DITOLAK: catatan rekonsiliasi wajib diisi');
     c2__lock($db);
     try {
-        $row = c2_stmt($db, "SELECT status, action, proof_ref FROM c2_rb_disposition WHERE gen = ? AND tbl = ?", 'is', [$gen, $tbl])->get_result()->fetch_assoc();
-        if (!$row) throw new RuntimeException("RESOLUSI DITOLAK: tidak ada disposisi generasi $gen untuk tabel $tbl");
+        $row = c2__item_row($db, $gen, $itemKey);
+        if (!$row) throw new RuntimeException("RESOLUSI DITOLAK: tidak ada item $itemKey pada generasi $gen");
+        $missing = (int)$row['rows_found'] === -1;
+        if ($missing && $action !== 'evidence_loss') throw new RuntimeException("RESOLUSI DITOLAK: item $itemKey adalah bukti HILANG — hanya aksi 'evidence_loss' yang sah");
+        if (!$missing && $action === 'evidence_loss') throw new RuntimeException("RESOLUSI DITOLAK: item $itemKey punya baris nyata — 'evidence_loss' tidak sah");
         if ($row['status'] === 'resolved') {
-            if ($row['action'] === $action && $row['proof_ref'] === $proofRef) return "disposisi $tbl generasi $gen sudah resolved (idempoten)";
-            throw new RuntimeException("RESOLUSI DITOLAK: disposisi $tbl generasi $gen sudah resolved dengan aksi/bukti berbeda — konflik bukti, periksa manual");
+            if ($row['action'] === $action && $row['proof_ref'] === $proofRef) return "item $itemKey generasi $gen sudah resolved (idempoten)";
+            throw new RuntimeException("RESOLUSI DITOLAK: item $itemKey generasi $gen sudah resolved dengan aksi/bukti berbeda — konflik bukti");
         }
-        c2_stmt($db, "UPDATE c2_rb_disposition SET status = 'resolved', operator = ?, action = ?, proof_ref = ?, note = ?, resolved_at = NOW() WHERE gen = ? AND tbl = ? AND status = 'unresolved'", 'ssssis', [$operator, $action, $proofRef, $note, $gen, $tbl]);
+        c2_stmt($db, "UPDATE c2_rb_disposition_item SET status = 'resolved', operator = ?, action = ?, proof_ref = ?, note = ?, resolved_at = NOW() WHERE gen = ? AND item_key = ? AND status = 'unresolved'", 'ssssis', [$operator, $action, $proofRef, $note, $gen, $itemKey]);
+        c2__aggregate_sync($db, $gen, (string)$row['tbl']);
         $fin = c2_disposition_finalize_locked($db, $gen);
-        return "disposisi $tbl generasi $gen resolved ($action, bukti $proofRef, oleh $operator); $fin";
+        return "item $itemKey generasi $gen resolved ($action, bukti $proofRef, oleh $operator); $fin";
+    } finally { c2__unlock($db); }
+}
+/** Settlement per ITEM (RB-19/RB-21 v10): menjalankan
+ *  callback settlement instalasi (idempoten, jalur
+ *  apply yang ada) atas baris klaim + log dari
+ *  KARANTINA, lalu MEMVERIFIKASI bukti yang
+ *  dikembalikan callback: (a) baris bukti harus ADA
+ *  di tabel ledger settlement adapter; (b) bukti yang
+ *  sama tidak boleh terikat ke item resolved lain
+ *  (idempotensi unik lintas generasi); (c) delta
+ *  ledger akibat settlement dicatat dari diff
+ *  snapshot sebelum/sesudah untuk persamaan
+ *  finalisasi. Percobaan ulang sesudah crash di
+ *  antara callback dan pencatatan: klaim live yang
+ *  sudah ada dideteksi, callback idempoten
+ *  mengembalikan bukti yang sama, delta dihitung
+ *  dari keadaan live atas tabel settlement adapter. */
+function c2_disposition_settle_item(mysqli $db, int $gen, string $itemKey, string $operator): string
+{
+    if (trim($operator) === '') throw new RuntimeException('SETTLE DITOLAK: identitas operator wajib diisi');
+    $cb = c2a('settle_callback');
+    if (!is_callable($cb)) throw new RuntimeException('SETTLE DITOLAK: instalasi ini belum memasang settle_callback — generasi tetap ter-fence untuk pemulihan manual terverifikasi');
+    $claims = c2_tables()[0];
+    c2__lock($db);
+    try {
+        $row = c2__item_row($db, $gen, $itemKey);
+        if (!$row) throw new RuntimeException("SETTLE DITOLAK: tidak ada item $itemKey pada generasi $gen");
+        if ((string)$row['tbl'] !== $claims) throw new RuntimeException("SETTLE DITOLAK: item $itemKey bukan item klaim ($claims)");
+        if ($row['status'] === 'resolved') {
+            if ($row['action'] === 'settled') return "item $itemKey generasi $gen sudah settled (idempoten, bukti " . $row['proof_ref'] . ")";
+            throw new RuntimeException("SETTLE DITOLAK: item $itemKey sudah resolved sebagai " . $row['action']);
+        }
+        $ref = (string)$row['pay_key'];
+        $q = "c2quar_g{$gen}_$claims";
+        $claim = c2_q($db, "SELECT * FROM `$q` WHERE receipt_ref = '" . $db->real_escape_string($ref) . "'")->fetch_assoc();
+        if (!$claim) throw new RuntimeException("SETTLE DITOLAK: baris klaim karantina untuk $ref tidak ditemukan");
+        $logRow = null;
+        $lq = "c2quar_g{$gen}_" . c2_log();
+        if (c2_table_exists($db, $lq)) $logRow = c2_q($db, "SELECT * FROM `$lq` WHERE id = " . (int)$claim['log_id'])->fetch_assoc();
+        if (!$logRow) {
+            // Log karantina tidak disimpan terpisah (log
+            // bukan tabel swap) — pakai baris log live
+            // dengan id yang sama bila ada.
+            $logRow = c2_q($db, "SELECT * FROM `" . c2_log() . "` WHERE id = " . (int)$claim['log_id'])->fetch_assoc();
+            if (!$logRow) throw new RuntimeException("SETTLE DITOLAK: baris log untuk klaim $ref tidak ditemukan");
+        }
+        $proofTable = (string)c2a('settle_proof_table');
+        $proofPk = (string)c2a('settle_proof_pk');
+        $liveClaim = c2_q($db, "SELECT * FROM `$claims` WHERE receipt_ref = '" . $db->real_escape_string($ref) . "'")->fetch_assoc();
+        $before = c2_snapshot($db);
+        $proof = (string)$cb($db, $claim, $logRow);
+        if ($proof === '') throw new RuntimeException('SETTLE DITOLAK: callback tidak mengembalikan referensi bukti');
+        $prow = c2_q($db, "SELECT `$proofPk` pk FROM `$proofTable` WHERE `$proofPk` = '" . $db->real_escape_string($proof) . "'")->fetch_assoc();
+        if (!$prow) throw new RuntimeException("SETTLE DITOLAK: bukti settlement $proof TIDAK ADA di ledger $proofTable — bukti palsu ditolak");
+        $dupe = c2_q($db, "SELECT gen, item_key FROM c2_rb_disposition_item WHERE status = 'resolved' AND action = 'settled' AND proof_ref = '" . $db->real_escape_string($proof) . "' AND NOT (gen = $gen AND item_key = '" . $db->real_escape_string($itemKey) . "')")->fetch_assoc();
+        if ($dupe) throw new RuntimeException("SETTLE DITOLAK: bukti $proof sudah terikat ke item " . $dupe['item_key'] . " generasi " . $dupe['gen'] . " — bukti dipakai ulang ditolak");
+        $after = c2_snapshot($db);
+        $delta = [];
+        if ($liveClaim) {
+            // Pemulihan crash: settlement sudah terlanjur
+            // live sebelum pencatatan — delta = keadaan
+            // live kini atas tabel yang disentuh
+            // settlement (adapter: settle_tables).
+            foreach ((array)c2a('settle_tables') as $t) if (isset($after[$t])) $delta[$t] = $after[$t];
+        } else {
+            foreach ($after as $t => $v) if ($v !== $before[$t]) $delta[$t] = $v;
+        }
+        c2_stmt($db, "UPDATE c2_rb_disposition_item SET status = 'resolved', operator = ?, action = 'settled', proof_ref = ?, note = 'settlement lewat jalur apply instalasi (callback idempoten)', delta = ?, resolved_at = NOW() WHERE gen = ? AND item_key = ? AND status = 'unresolved'", 'sssis', [$operator, $proof, json_encode($delta), $gen, $itemKey]);
+        c2__aggregate_sync($db, $gen, $claims);
+        $fin = c2_disposition_finalize_locked($db, $gen);
+        return "item $itemKey generasi $gen SETTLED (bukti $proof di $proofTable, oleh $operator); $fin";
     } finally { c2__unlock($db); }
 }
 function c2_quarantine_check(mysqli $db, int $gen): int
 {
-    // Mengembalikan jumlah tabel karantina berisi baris
-    // TAK TERDUGA (di luar keadaan segar) dan mencatat
-    // disposisi unresolved untuk tiap tabel itu. Isi
-    // baris seed config diverifikasi terhadap template
-    // adapter, bukan hanya dihitung (RB-19).
+    // Mengembalikan jumlah TABEL karantina berisi baris
+    // TAK TERDUGA dan mencatat disposisi agregat + ITEM
+    // per baris (RB-19 v10: identitas pembayaran yang
+    // stabil, bukan agregat tabel). Isi baris seed
+    // config diverifikasi terhadap template adapter.
     $bad = 0;
-    // RB-20 (v9): untuk restore CAMPURAN (niat durable
+    // RB-20: untuk restore CAMPURAN (niat durable
     // restore_kind = 'mixed'), topologi karantina wajib
     // LENGKAP — tabel karantina yang hilang adalah
-    // penyimpangan yang tercatat, bukan dilewati
-    // diam-diam. Restore biasa tidak menuntut karantina.
+    // penyimpangan tercatat, bukan dilewati diam-diam.
     $stq = c2_state($db);
     $mixed = ((int)$stq['gen'] === $gen && ($stq['restore_kind'] ?? null) === 'mixed');
     foreach (c2_tables() as $t) {
         $q = "c2quar_g{$gen}_$t";
         if (!c2_table_exists($db, $q)) {
-            if ($mixed) { $bad++; c2_disposition_record($db, $gen, $t, -1, 'tabel karantina HILANG pada restore campuran — topologi tidak lengkap'); }
+            if ($mixed) {
+                $bad++;
+                c2_disposition_record($db, $gen, $t, -1, 'tabel karantina HILANG pada restore campuran — topologi tidak lengkap');
+                c2_disposition_item_record($db, $gen, 'missing:' . $t, $t, 'missing:' . $t, -1);
+            }
             continue;
         }
         [$c] = c2_table_hash($db, $q);
         $want = ($t === c2_tables()[4]) ? 1 : 0;
         $okc = ($c === $want);
         if ($okc && $want === 1) $okc = c2_seed_content_ok($db, $q);
-        if (!$okc) { $bad++; c2_disposition_record($db, $gen, $t, (int)$c, "karantina berisi $c baris (harap $want" . ($want === 1 ? ', isi seed harus cocok template' : '') . ')'); }
+        if (!$okc) {
+            $bad++;
+            c2_disposition_record($db, $gen, $t, (int)$c, "karantina berisi $c baris (harap $want" . ($want === 1 ? ', isi seed harus cocok template' : '') . ')');
+            // Satu item per baris nyata di karantina.
+            // Baris dibaca SEMUA dulu (buffered) — insert
+            // item tidak boleh berjalan di tengah result
+            // yang masih streaming (commands out of sync).
+            $res = $db->query("SELECT * FROM `$q`");
+            $rows = $res->fetch_all(MYSQLI_ASSOC);
+            $res->free();
+            foreach ($rows as $r) {
+                [$ik, $pk] = c2__item_identity($t, $r);
+                c2_disposition_item_record($db, $gen, $ik, $t, $pk, 1);
+            }
+        }
     }
     return $bad;
+}
+/** Identitas stabil per baris karantina: klaim ->
+ *  receipt_ref, binding -> evidence_key, watch ->
+ *  digits+account, config -> seed, outbox -> id,
+ *  selain itu kolom PK pertama. */
+function c2__item_identity(string $t, array $r): array
+{
+    if (strpos($t, '_receipt_claims') !== false && isset($r['receipt_ref'])) return ['claim:' . $r['receipt_ref'], (string)$r['receipt_ref']];
+    if (strpos($t, '_evidence_bindings') !== false && isset($r['evidence_key'])) return ['binding:' . $r['evidence_key'], (string)$r['evidence_key']];
+    if (strpos($t, '_evidence_watch') !== false && isset($r['digits'])) return ['watch:' . $r['digits'] . ':' . ($r['account'] ?? ''), (string)$r['digits']];
+    if (strpos($t, '_alert_config') !== false) return ['config:seed', 'config'];
+    if (strpos($t, '_alert_outbox') !== false && isset($r['id'])) return ['outbox:' . $r['id'], 'outbox:' . $r['id']];
+    $k = array_key_first($r);
+    return [$t . ':' . $r[$k], (string)$r[$k]];
 }
 function c2_fence_raise(string $webroot): void
 {
@@ -489,7 +639,7 @@ function c2_export(mysqli $db, int $gen, string $root, string $stopAfter = ''): 
             if (!rename($pj['tmp'], $final)) throw new RuntimeException('publikasi atomik dari jurnal temp gagal');
             if (!rename($jtmp, $journal)) throw new RuntimeException('publikasi atomik jurnal temp gagal');
             if (filesize($final) !== (int)$pj['bytes'] || hash_file('sha256', $final) !== $pj['sha256']) throw new RuntimeException('ekspor dari jurnal temp gagal verifikasi');
-            c2_fsync_dir($dir);
+            if (!c2_fsync_dir($dir)) throw new RuntimeException('SYNC GAGAL sesudah publikasi dari jurnal — publikasi dianggap TIDAK durable; metadata tidak dicatat, jurnal dipertahankan');
             c2_stmt($db, "UPDATE c2_rb_gen SET export_path = ?, export_sha256 = ?, export_bytes = ?, export_published = 1, journal_path = ? WHERE gen = ?", 'ssiss', [$final, $pj['sha256'], (int)$pj['bytes'], $journal, $gen]);
             return [$final, $pj['sha256'], (int)$pj['bytes']];
         }
@@ -507,7 +657,7 @@ function c2_export(mysqli $db, int $gen, string $root, string $stopAfter = ''): 
     if (!rename($jtmp, $journal)) throw new RuntimeException("publikasi atomik jurnal gagal: $journal");
     if (!rename($tmp, $final)) throw new RuntimeException('publikasi atomik ekspor gagal');
     if (filesize($final) !== $bytes || hash_file('sha256', $final) !== $sha) throw new RuntimeException('ekspor gagal verifikasi sesudah publikasi');
-    c2_fsync_dir($dir);
+    if (!c2_fsync_dir($dir)) throw new RuntimeException('SYNC GAGAL sesudah publikasi ekspor — publikasi dianggap TIDAK durable; metadata tidak dicatat, jurnal dipertahankan');
     c2_test_pause('C2_TEST_PAUSE_AFTER_PUBLISH', 'c2-test-published');
     if ($stopAfter === 'published') return [$final, $sha, $bytes];
     c2_stmt($db, "UPDATE c2_rb_gen SET export_path = ?, export_sha256 = ?, export_bytes = ?, export_published = 1, journal_path = ? WHERE gen = ?", 'ssiss', [$final, $sha, $bytes, $journal, $gen]);
@@ -572,10 +722,10 @@ function c2_rollback_locked(mysqli $db, string $webroot, string $stopAfter, ?str
         $st = c2_state($db); $gen = 0; $snap = null;
         $log[] = 'generasi baru dimulai sesudah migrasi ulang';
     }
-    if ($st['phase'] === 'disposition') throw new RuntimeException('ROLLBACK DITOLAK: disposisi unresolved generasi ' . $gen . ' — selesaikan dulu lewat c2_disposition_resolve_row()');
+    if ($st['phase'] === 'disposition') throw new RuntimeException('ROLLBACK DITOLAK: disposisi unresolved generasi ' . $gen . ' — selesaikan dulu per item lewat c2_disposition_resolve_item()/c2_disposition_settle_item()');
     if ($st['phase'] === 'idle') {
         $pend = c2_disposition_pending($db);
-        if ($pend) throw new RuntimeException('ROLLBACK DITOLAK: disposisi unresolved generasi ' . $pend[0]['gen'] . ' — selesaikan dulu lewat c2_disposition_resolve_row()');
+        if ($pend) throw new RuntimeException('ROLLBACK DITOLAK: disposisi unresolved generasi ' . $pend[0]['gen'] . ' — selesaikan dulu per item lewat c2_disposition_resolve_item()/c2_disposition_settle_item()');
         $liveAda = false; foreach (c2_tables() as $t) if (c2_table_exists($db, $t)) { $liveAda = true; break; }
         if (!$liveAda) return ['tidak ada tabel C2 live — tidak ada yang di-rollback'];
         c2_fence_raise($webroot);
@@ -602,9 +752,14 @@ function c2_rollback_locked(mysqli $db, string $webroot, string $stopAfter, ?str
             try {
                 c2_verify_archives($db, $gen, $snap);
                 c2_verify_off($db, $gen, $snap);
+                // RB-17 (v10): penyelesaian pasca-swap WAJIB
+                // ikut memverifikasi ledger vs snapshot —
+                // tulisan ledger-saja sesudah swap tidak
+                // boleh lolos hanya karena arsip utuh.
+                c2_verify_ledger($db, $snap);
             } finally { c2_drain_unlock($db); }
             [$fp, $fs, $fb] = c2_export($db, $gen, $root, $stopAfter);
-            $log[] = "PEMULIHAN pasca-swap: arsip + c2off + ekspor terverifikasi (tidak ada bukti hilang)";
+            $log[] = "PEMULIHAN pasca-swap: arsip + c2off + ekspor + ledger terverifikasi (tidak ada bukti hilang)";
             c2_state_set($db, 'done', $gen);
             return array_merge($log, ['rollback selesai (dipulihkan dari topologi pasca-swap)']);
         }
@@ -670,6 +825,7 @@ function c2_rollback_restart(mysqli $db, string $webroot): array
     $lk = $db->query("SELECT GET_LOCK('c2_rollback', 10) g")->fetch_assoc();
     if ((int)$lk['g'] !== 1) throw new RuntimeException('restart sedang berjalan di proses lain — coba lagi sesudahnya');
     try {
+        if (!file_exists(c2_fence_path($webroot))) throw new RuntimeException('RESTART DITOLAK: fence hilang sebelum operasi berjalan di bawah kunci');
         $st = c2_state($db);
         $old = (int)$st['gen'];
         if ($st['phase'] === 'restoring') throw new RuntimeException('RESTART DITOLAK: restore sedang berjalan');
@@ -734,6 +890,13 @@ function c2_restore(mysqli $db, string $webroot, ?string $backupRoot = null, int
 }
 function c2_restore_locked(mysqli $db, string $webroot, ?string $backupRoot, int $drainTimeout): array
 {
+    // RB-20 (v10): fence dicek ULANG sesudah kunci
+    // operator diperoleh — pemeriksaan di c2_restore()
+    // sebelum kunci tidak cukup (fence_lower yang
+    // bersamaan bisa mencabutnya di antaranya; kini
+    // keduanya terserialkan oleh kunci yang sama dan
+    // restore membatalkan diri bila fence sudah hilang).
+    if (!file_exists(c2_fence_path($webroot))) throw new RuntimeException('RESTORE DITOLAK: fence hilang sebelum operasi berjalan di bawah kunci — pasang kembali fence sebelum restore');
     $log = [];
     $root = c2_backup_root($webroot, $backupRoot);
     $st = c2_state($db); $gen = (int)$st['gen'];
@@ -817,7 +980,7 @@ function c2_restore_locked(mysqli $db, string $webroot, ?string $backupRoot, int
         c2_test_pause('C2_TEST_PAUSE_AFTER_RENAME', 'c2-test-postrename');
         if ($bad > 0) {
             c2_state_set($db, 'disposition', $gen);
-            $log[] = "restore selesai DENGAN DISPOSISI: $bad tabel karantina berisi tulisan terlambat — tercatat di c2_rb_disposition (generasi $gen); fence TETAP naik sampai c2_disposition_resolve_row() dipanggil";
+            $log[] = "restore selesai DENGAN DISPOSISI: $bad tabel karantina berisi tulisan terlambat — tercatat di c2_rb_disposition (generasi $gen); fence TETAP naik sampai semua item disposisi resolved";
             return $log;
         }
         c2_state_set($db, 'idle', 0);

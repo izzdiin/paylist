@@ -1,4 +1,4 @@
-# Invarian pemeliharaan C2 (CPA37, diperbarui CPA41 / core v9)
+# Invarian pemeliharaan C2 (CPA37, diperbarui CPA42 / core v10)
 
 Satu core bersama (`c2_maintenance.php`) untuk v2New dan
 warganet; adapter per instalasi hanya nama tabel/kolom/
@@ -88,7 +88,13 @@ pun; (7) restore memverifikasi hash ledger di bawah
 kunci drain SEBELUM swap apa pun; (8) restore jalur
 campur memverifikasi ulang keadaan segar di bawah
 kunci (bukan hanya pra-cek). Bukti: b49 T14a, T16a,
-T16c. Posisi auditor CPA39 dipertahankan: I3 TIDAK
+T16c. Penambahan v10 (RB-17): (9) penyelesaian
+rollback dari topologi pasca-swap kini ikut
+memverifikasi LEDGER vs snapshot di bawah kunci
+drain — sebelumnya hanya arsip/c2off/ekspor, jadi
+tulisan ledger-saja sesudah swap bisa lolos;
+dibuktikan b52 T29 (resume pasca-swap + ledger
+berubah ditolak; bersih -> done). Posisi auditor CPA39 dipertahankan: I3 TIDAK
 dinyatakan tertutup oleh v7 — pemeriksaan fence di
 titik commit tetap TOCTOU dan deteksi bukan eksklusi.
 
@@ -121,30 +127,47 @@ di karantina BUKAN lagi sekadar peringatan — restore
 berakhir di fase 'disposition' dengan catatan durable
 di c2_rb_disposition (per generasi per tabel), state
 TIDAK menjadi idle, dan fence TIDAK bisa dicabut
-sampai disposisi selesai. V9 (CPA41) memperketat dua
-hal. (1) Resolusi PER BARIS: satu baris karantina =
-satu keputusan operator tercatat — identitas
-operator, aksi 'settled' (settlement idempoten) atau
-'rejected' (penolakan beralasan), referensi bukti,
-dan catatan semuanya WAJIB
-(c2_disposition_resolve_row); resolusi massal dengan
-catatan bebas dihapus. Resolusi ulang data yang sama
-idempoten; aksi/bukti berbeda ditolak sebagai
-konflik bukti. Transisi ke idle adalah finalisasi
-TERVALIDASI: snapshot live harus identik dengan
-snapshot generasi, dan finalisasi tersedia terpisah
-(c2_disposition_finalize) untuk memulihkan crash di
-antara resolusi terakhir dan transisi. (2) RB-20:
-c2_fence_lower mengambil kunci operator bersama dan
-hanya mengizinkan fase 'idle' atau 'done' dengan
-topologi pasca-swap — fase berjalan apa pun menolak,
-termasuk jendela sesudah RENAME sebelum disposisi
-tercatat. Niat restore durable (restore_kind =
-'mixed' | 'ordinary', ditulis SEBELUM RENAME)
-membedakan restore campuran dari biasa; untuk
-campuran, topologi karantina wajib LENGKAP — tabel
-karantina yang hilang adalah disposisi tercatat
-(rows_found = -1), bukan dilewati diam-diam. Resume crash pada topologi
+sampai disposisi selesai. V10 (CPA42) mengganti
+modelnya menjadi PER PEMBAYARAN. (1) Setiap baris
+nyata di karantina menjadi satu ITEM disposisi
+dengan identitas stabil (c2_rb_disposition_item:
+klaim -> receipt_ref, binding -> evidence_key,
+watch -> digits+account, config -> seed, outbox ->
+id); dua klaim dalam satu tabel adalah dua
+keputusan terpisah — tidak ada lagi resolusi
+agregat yang menyembunyikan pembayaran. (2)
+Settlement BUKAN teks bebas:
+c2_disposition_settle_item menjalankan callback
+settlement instalasi (jalur apply yang ada,
+idempoten) atas baris karantina, lalu memverifikasi
+bukti yang dikembalikan sistem — baris bukti harus
+ADA di tabel ledger settlement adapter dan tidak
+boleh terikat ke item lain (idempotensi unik lintas
+generasi); bukti palsu dan bukti pakai-ulang
+ditolak. Delta ledger akibat settlement dicatat
+dari diff snapshot. Wrapper rilis TIDAK memasang
+callback: tanpa callback settle menolak dan
+generasi tetap ter-fence untuk pemulihan manual
+terverifikasi. (3) Resolusi non-settlement per item
+(c2_disposition_resolve_item): 'rejected' untuk
+baris nyata, 'evidence_loss' KHUSUS untuk tabel
+yang hilang (rows_found = -1) — bukti hilang tidak
+bisa diselesaikan sebagai settled/rejected, dan
+baris nyata tidak bisa diakui hilang. (4)
+Finalisasi adalah PERSAMAAN REKONSILIASI (RB-21):
+live harus sama dengan snapshot generasi + delta
+semua item settled (urutan resolusi); perubahan
+live lain apa pun menolak finalisasi. Finalisasi
+terpisah (c2_disposition_finalize) tetap ada untuk
+pemulihan crash. (5) RB-20 diperketat: fence dicek
+ULANG di dalam kunci operator pada restore dan
+restart; c2_fence_lower pada fase 'idle' menuntut
+topologi 'live' untuk generasi tercatat (idle saja
+tidak cukup); fence_lower tetap berkunci bersama
+dan hanya mengizinkan idle/done-pasca-swap. Niat
+restore durable (restore_kind) dan kewajiban
+topologi karantina lengkap untuk campuran tetap
+dari v9. Resume crash pada topologi
 'live' menjalankan pemeriksaan karantina yang sama
 sebelum menandai idle. Isi baris seed config
 diverifikasi per KONTEN (c2_seed_content_ok: seluruh
@@ -163,7 +186,15 @@ idempoten, konflik, finalisasi tervalidasi), T25
 (fence_lower ditolak pada exported/restoring/saat
 kunci dipegang; crash sebelum quarantine check),
 T26 (tabel karantina hilang -> disposisi -1), T27
-(sapu ledger saldo_history).
+(sapu ledger saldo_history). Bukti v10: b52 T24
+(resolusi per item + finalisasi persamaan), T26a0/a1
+(aksi salah untuk bukti hilang ditolak), T28
+(SEC-06 sync gagal fail-closed), T29 (tulisan
+ledger-saja pada resume pasca-swap ditolak), T30
+(fence_lower idle + topologi pasca-swap ditolak),
+T31 (dua klaim satu tabel: settle per pembayaran,
+bukti palsu/pakai-ulang ditolak, settle ulang
+idempoten tanpa settlement ganda).
 
 ## I5 — Idempotensi
 Jalan ulang operasi apa pun aman: migrasi SKIP,
@@ -185,9 +216,14 @@ DIKARANTINA ke <tmp>.quarantine-<waktu>-<pid> — tidak
 pernah ditimpa diam-diam. Fsync direktori: PHP tidak
 bisa fsync stream direktori di lingkungan ini
 (terbukti di container), jadi core menjalankan `sync`
-sesudah publikasi dan kini MEMERIKSA kode keluarnya
-(v9; kegagalan sync menaikkan pengecualian, bukan
-dianggap OK). Durabilitasnya tetap best-effort dari
+sesudah publikasi dan MEMERIKSA kode keluarnya di
+fungsi itu; V10 (CPA42, SEC-06) menutup celah yang
+ditemukan auditor: kedua PEMANGGIL publikasi kini
+juga memeriksa nilai kembali c2_fsync_dir dan GAGAL
+TERTUTUP (pengecualian; metadata tidak dicatat,
+jurnal dipertahankan) bila sync gagal — dibuktikan
+b52 T28 dengan kait uji C2_TEST_SYNC_FAIL (env,
+inert di produksi). Durabilitasnya tetap best-effort dari
 PHP — bukan bukti fsync per-direktori; integritas
 sesudah crash bertumpu pada adopsi jurnal + verifikasi
 hash. Bukti: b49 T17; b51.

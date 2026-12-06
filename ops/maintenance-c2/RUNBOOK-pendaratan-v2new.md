@@ -168,8 +168,8 @@ yang membuat fence efektif sejak detik dinaikkan.
 
 ## Rollback (bila gerbang mana pun gagal / anomali uang)
 
-Ikuti ops/maintenance-c2/c2_maintenance.php (core v9,
-CPA41) + wrapper rollback_c2_v9.php — satu fence
+Ikuti ops/maintenance-c2/c2_maintenance.php (core v10,
+CPA42) + wrapper rollback_c2_v10.php — satu fence
 berkas + drain LOCK TABLES (menunggu transaksi
 berjalan apa pun termasuk koneksi Sleep, memblokir
 penulis terlambat), deteksi topologi resume, jurnal
@@ -233,5 +233,7 @@ unresolved) dan rollback baru tertolak. Langkah
 operator: rekonsiliasi baris c2quar_g<N>_* (tulisan
 terlambat yang dipertahankan — JANGAN dihapus tanpa
 persetujuan owner), lalu panggil
-c2_disposition_resolve_row($db, <gen>, '<tabel>', '<operator>', 'settled|rejected', '<referensi bukti>', '<catatan>');  // per baris; idle tervalidasi otomatis atau c2_disposition_finalize($db, <gen>)
+c2_disposition_settle_item($db, <gen>, '<item_key>', '<operator>');  // settlement per pembayaran lewat callback instalasi (bukti dihasilkan sistem + diverifikasi ke ledger)
+c2_disposition_resolve_item($db, <gen>, '<item_key>', '<operator>', 'rejected|evidence_loss', '<referensi bukti>', '<catatan>');  // per item; evidence_loss KHUSUS item tabel hilang
+// idle tercapai otomatis lewat persamaan rekonsiliasi (live == snapshot + delta settled) atau c2_disposition_finalize($db, <gen>)
 state menjadi idle dan fence baru boleh dicabut.
