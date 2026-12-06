@@ -341,3 +341,32 @@ nonaktif, generasi terdampak tetap ter-fence untuk
 pemulihan manual terverifikasi (prosedur RUNBOOK +
 rehearsal kuiesens QUIESCENCE-REHEARSAL-20261206).
 Bukti: b53 T34/T36.
+
+Penambahan v12 (CPA44): (1) RB-22 inventaris menjadi
+DUA ARAH melawan manifes item generasi: setiap item
+ber-row_hash wajib masih ada di karantina dengan
+hash yang sama — tabel hilang, baris hilang
+(termasuk penghapusan yang mengembalikan jumlah ke
+nilai harapan), dan isi berubah semuanya menolak
+finalisasi; item sintetis tanpa-baris membawa hash
+sentinel dan dikecualikan dari arah ini. row_hash
+kini MELEMPAR pada kegagalan encode JSON (byte
+rusak), tidak lagi meng-hash string kosong.
+(2) RB-20: agregat tanpa item sama sekali tidak
+pernah resolved otomatis (fail-closed); sapuan
+fence_lower menolak topologi bukan-'live' apa pun
+(post-swap/campur/hilang) pada generasi yang belum
+tertutup; evidence_loss NONAKTIF di wrapper rilis
+(daftar pengotorisasi kosong) — string operator
+bukan autentikasi, dan tanpa kanal otorisasi owner
+yang terverifikasi, kehilangan bukti tetap ter-fence
+untuk pemulihan manual. (3) RB-19/21: suite
+membuktikan wrapper RILIS menolak settle_item;
+rehearsal kuiesens v2 di KEDUA instalasi staging
+(QUIESCENCE-REHEARSAL-V2-20261206): inventaris
+penulis + processlist, 503 di notify DAN rematch,
+jeda cron, kontrol negatif tulis DB langsung
+(terdeteksi oleh hitungan — deteksi, bukan
+pencegahan; posisi I3 tidak berubah), jendela
+>5 menit nol tulisan di semua tabel ledger/log.
+Bukti: b54 T37/T38/T39.

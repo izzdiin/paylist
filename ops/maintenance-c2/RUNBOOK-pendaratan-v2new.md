@@ -168,8 +168,8 @@ yang membuat fence efektif sejak detik dinaikkan.
 
 ## Rollback (bila gerbang mana pun gagal / anomali uang)
 
-Ikuti ops/maintenance-c2/c2_maintenance.php (core v11,
-CPA43) + wrapper rollback_c2_v11.php — satu fence
+Ikuti ops/maintenance-c2/c2_maintenance.php (core v12,
+CPA44) + wrapper rollback_c2_v12.php — satu fence
 berkas + drain LOCK TABLES (menunggu transaksi
 berjalan apa pun termasuk koneksi Sleep, memblokir
 penulis terlambat), deteksi topologi resume, jurnal
@@ -249,11 +249,13 @@ crontab dulu), catat baseline hitungan tabel penulis
 tidak berubah, pulihkan cron, dan turunkan fence
 TERAKHIR lewat c2_fence_lower.
 
-## Disposisi evidence_loss (CPA43)
+## Disposisi evidence_loss (CPA44)
 
-Disposisi 'evidence_loss' (bukti karantina hilang)
-hanya dapat dicatat oleh operator yang terdaftar di
-kunci adapter 'evidence_loss_authorizers' (wrapper
-rilis: 'owner'). Operator lain ditolak oleh core.
-Catat dasar kehilangan + verifikasi arsip pada kolom
-bukti/catatan seperti biasa.
+Disposisi 'evidence_loss' NONAKTIF di wrapper rilis
+v12: daftar 'evidence_loss_authorizers' KOSONG —
+string operator bukan autentikasi, jadi tidak ada
+jalur pencatatan kehilangan bukti sampai ada kanal
+otorisasi owner yang terverifikasi. Item tabel
+hilang tetap ter-fence; tangani lewat pemulihan
+manual terverifikasi bersama pemilik (arsip/backup),
+bukan disposisi sepihak.

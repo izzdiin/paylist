@@ -281,17 +281,18 @@ function c2_fence_lower(mysqli $db, string $webroot): void
             $maxg = (int)c2_q($db, "SELECT COALESCE(MAX(gen), 0) g FROM c2_rb_gen")->fetch_assoc()['g'];
             $closedG = (int)($st['last_closed_gen'] ?? 0);
             if ($maxg > $closedG) {
+                // RB-20 (v12): keadaan lepas yang aman untuk
+                // generasi belum tertutup HANYA topologi
+                // 'live'. post-swap (live masih arsip),
+                // campur, dan hilang (tabel live tidak
+                // lengkap) semuanya menolak — termasuk
+                // kasus artefak swap sudah dibersihkan:
+                // tabel live yang hilang itu sendiri adalah
+                // buktinya. Generasi TERTUTUP tidak disapu
+                // (last_closed_gen), jadi topologi historis
+                // tidak ikut campur.
                 $tp = c2_topology($db, $maxg);
-                if ($tp === 'campur' || $tp === 'hilang') {
-                    // Hanya artefak swap NYATA yang menolak:
-                    // generasi tanpa tabel c2off/c2quar sama
-                    // sekali tidak punya swap menggantung.
-                    $adaSwap = false;
-                    foreach (c2_tables() as $t) {
-                        if (c2_table_exists($db, "c2off_g{$maxg}_$t") || c2_table_exists($db, "c2quar_g{$maxg}_$t")) { $adaSwap = true; break; }
-                    }
-                    if ($adaSwap) throw new RuntimeException("FENCE DITOLAK dicabut: topologi generasi terakhir ($maxg) adalah $tp — swap belum tuntas");
-                }
+                if ($tp !== 'live') throw new RuntimeException("FENCE DITOLAK dicabut: topologi generasi terakhir ($maxg) adalah $tp — swap belum tuntas");
             }
         } else {
             throw new RuntimeException("FENCE DITOLAK dicabut: fase '$phase' bukan keadaan aman (idle/done)");
@@ -331,10 +332,43 @@ function c2_disposition_finalize_locked(mysqli $db, int $gen): string
     $row = c2_q($db, "SELECT snapshot FROM c2_rb_gen WHERE gen = $gen")->fetch_assoc();
     if (!$row) throw new RuntimeException("finalisasi gagal: snapshot generasi $gen tidak ditemukan");
     $expect = json_decode((string)$row['snapshot'], true);
-    // RB-22 (v11): kelengkapan inventaris — baris
-    // menyimpang di karantina SAAT INI harus sudah
-    // terinventaris, dan baris milik item resolved
-    // tidak boleh berubah sejak inventaris.
+    // RB-22 (v12): inventaris DUA ARAH melawan manifes
+    // item generasi. (a) Manifes -> kenyataan: SETIAP
+    // item ber-row_hash (baris nyata terinventaris)
+    // wajib masih ada di karantina dengan hash yang
+    // sama — tabel hilang, baris hilang (termasuk
+    // penghapusan yang mengembalikan jumlah ke nilai
+    // harapan), atau isi berubah MENOLAK finalisasi.
+    // (b) Kenyataan -> manifes: SETIAP baris di SETIAP
+    // tabel karantina generasi wajib punya item.
+    $scanCache = [];
+    $scan = function (string $t) use ($db, $gen, &$scanCache) {
+        if (isset($scanCache[$t])) return $scanCache[$t];
+        $qq = "c2quar_g{$gen}_$t";
+        if (!c2_table_exists($db, $qq)) return $scanCache[$t] = null;
+        $resq = $db->query("SELECT * FROM `$qq`");
+        $rows = $resq->fetch_all(MYSQLI_ASSOC);
+        $resq->free();
+        $map = [];
+        foreach ($rows as $qr) { [$ikx, ] = c2__item_identity($t, $qr); $map[$ikx] = $qr; }
+        return $scanCache[$t] = $map;
+    };
+    $resI = c2_q($db, "SELECT item_key, tbl, row_hash FROM c2_rb_disposition_item WHERE gen = $gen AND row_hash <> ''");
+    while ($im = $resI->fetch_assoc()) {
+        // Item sintetis tanpa-baris membawa hash
+        // SENTINEL (penanda ketiadaan), bukan hash
+        // baris nyata — tidak ikut arah (a).
+        if (str_ends_with((string)$im['item_key'], ':__tanpa_baris__')) continue;
+        $map = $scan((string)$im['tbl']);
+        if ($map === null) throw new RuntimeException("FINALISASI DITOLAK: tabel karantina generasi $gen untuk item {$im['item_key']} HILANG — bukti tidak utuh");
+        if (!isset($map[(string)$im['item_key']])) throw new RuntimeException("FINALISASI DITOLAK: baris karantina {$im['item_key']} HILANG sejak inventaris — bukti tidak utuh");
+        if (c2__row_hash($map[(string)$im['item_key']]) !== (string)$im['row_hash']) throw new RuntimeException("FINALISASI DITOLAK: baris karantina {$im['item_key']} BERUBAH sejak inventaris — bukti tidak utuh");
+    }
+    // Arah (b) hanya untuk tabel yang MENYIMPANG: baris
+    // seed config yang sehat memang tidak punya item
+    // (bukan bukti disposisi); baris baru apa pun
+    // membuat tabelnya menyimpang, jadi cakupan tidak
+    // menyempit. Arah (a) di atas menutup penghapusan.
     foreach (c2_tables() as $t) {
         $qq = "c2quar_g{$gen}_$t";
         if (!c2_table_exists($db, $qq)) continue;
@@ -343,14 +377,9 @@ function c2_disposition_finalize_locked(mysqli $db, int $gen): string
         $okc = ($cc === $want);
         if ($okc && $want === 1) $okc = c2_seed_content_ok($db, $qq);
         if ($okc) continue;
-        $resq = $db->query("SELECT * FROM `$qq`");
-        $qrows = $resq->fetch_all(MYSQLI_ASSOC);
-        $resq->free();
-        foreach ($qrows as $qr) {
-            [$ikx, ] = c2__item_identity($t, $qr);
-            $itx = c2__item_row($db, $gen, $ikx);
-            if (!$itx) throw new RuntimeException("FINALISASI DITOLAK: baris karantina $ikx belum terinventaris — jalankan pemeriksaan karantina ulang");
-            if ((string)($itx['row_hash'] ?? '') !== '' && (string)$itx['row_hash'] !== c2__row_hash($qr)) throw new RuntimeException("FINALISASI DITOLAK: baris karantina $ikx BERUBAH sejak inventaris — bukti tidak utuh");
+        $map = $scan($t);
+        foreach ($map as $ikx => $qr) {
+            if (!c2__item_row($db, $gen, (string)$ikx)) throw new RuntimeException("FINALISASI DITOLAK: baris karantina $ikx belum terinventaris — jalankan pemeriksaan karantina ulang");
         }
     }
     $res = c2_q($db, "SELECT delta FROM c2_rb_disposition_item WHERE gen = $gen AND status = 'resolved' AND action = 'settled' AND delta IS NOT NULL ORDER BY seq, resolved_at, item_key");
@@ -393,7 +422,9 @@ function c2__row_hash(array $r): string
     ksort($r);
     $norm = [];
     foreach ($r as $k => $v) $norm[$k] = $v === null ? null : (string)$v;
-    return hash('sha256', (string)json_encode($norm));
+    $j = json_encode($norm);
+    if ($j === false) throw new RuntimeException('row_hash gagal: baris tidak dapat di-encode JSON (byte rusak / UTF-8 tidak valid) — bukti ditolak, bukan di-hash sebagai string kosong');
+    return hash('sha256', $j);
 }
 function c2_disposition_item_record(mysqli $db, int $gen, string $itemKey, string $tbl, string $payKey, int $rowsFound, string $rowHash = ''): void
 {
@@ -423,8 +454,14 @@ function c2__aggregate_sync(mysqli $db, int $gen, string $tbl): void
 {
     // Agregat per tabel resolved HANYA bila semua item
     // tabel itu resolved.
-    $left = (int)c2_q($db, "SELECT COUNT(*) c FROM c2_rb_disposition_item WHERE gen = $gen AND tbl = '" . $db->real_escape_string($tbl) . "' AND status = 'unresolved'")->fetch_assoc()['c'];
-    if ($left === 0) c2_stmt($db, "UPDATE c2_rb_disposition SET status = 'resolved', note = 'semua item resolved (v10)', resolved_at = NOW() WHERE gen = ? AND tbl = ? AND status = 'unresolved'", 'is', [$gen, $tbl]);
+    $etbl = $db->real_escape_string($tbl);
+    $left = (int)c2_q($db, "SELECT COUNT(*) c FROM c2_rb_disposition_item WHERE gen = $gen AND tbl = '$etbl' AND status = 'unresolved'")->fetch_assoc()['c'];
+    $any = (int)c2_q($db, "SELECT COUNT(*) c FROM c2_rb_disposition_item WHERE gen = $gen AND tbl = '$etbl'")->fetch_assoc()['c'];
+    // RB-20 (v12): agregat TANPA item sama sekali TIDAK
+    // boleh resolved otomatis — tidak ada inventaris
+    // yang menopangnya; biarkan unresolved (fail-closed)
+    // sampai pemeriksaan karantina mencatat itemnya.
+    if ($left === 0 && $any > 0) c2_stmt($db, "UPDATE c2_rb_disposition SET status = 'resolved', note = 'semua item resolved (v10)', resolved_at = NOW() WHERE gen = ? AND tbl = ? AND status = 'unresolved'", 'is', [$gen, $tbl]);
 }
 /** Resolusi per ITEM untuk aksi non-settlement
  *  (RB-19 v10): 'rejected' (penolakan beralasan atas
