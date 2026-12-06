@@ -1,9 +1,9 @@
-# Invarian pemeliharaan C2 (CPA37, diperbarui CPA40 / core v8)
+# Invarian pemeliharaan C2 (CPA37, diperbarui CPA41 / core v9)
 
 Satu core bersama (`c2_maintenance.php`) untuk v2New dan
 warganet; adapter per instalasi hanya nama tabel/kolom/
 konstanta. Tiap invarian di bawah punya bukti uji di
-suite kumulatif b50 (mewarisi b47–b49; regresi
+suite kumulatif b51 (mewarisi b47–b50; regresi
 b44/b45/b46 yang dipindahkan).
 
 ## I1 — Konservasi pembayaran
@@ -24,6 +24,20 @@ cakupan: keduanya log notifikasi append-only yang
 ditulis sesudah commit (bukan state uang/validitas);
 kelalaiannya tidak mengubah konservasi pembayaran dan
 dinyatakan eksplisit di sini agar bisa dinilai.
+Verifikasi CPA41 terhadap tulisan transaksional
+aktual (bukan asumsi): di v2New, satu-satunya INSERT
+report pada jalur apply ada di qris_apply.php baris
+522 — ekor notifikasi SESUDAH commit terakhir (baris
+354); INSERT report pada qris_match.php berada di
+qris_alert_finalize(), finalisasi PENGIRIMAN alert
+(autocommit, di luar transaksi settlement);
+email_report hanya ditulis helper
+finance/send_email.php yang dipanggil dari ekor
+pasca-commit. Di warganet, INSERT report pada
+paylist_apply.php (baris 208/228/239) berada di LUAR
+kedua transaksinya (commit baris 177 dan 351), dan
+paylist_match.php memakai pola finalize yang sama;
+warganet tidak punya jalur email.
 
 ## I2 — Tanpa settlement ganda
 Satu referensi provider hanya pernah diklaim sekali.
@@ -107,9 +121,30 @@ di karantina BUKAN lagi sekadar peringatan — restore
 berakhir di fase 'disposition' dengan catatan durable
 di c2_rb_disposition (per generasi per tabel), state
 TIDAK menjadi idle, dan fence TIDAK bisa dicabut
-(c2_fence_lower menolak) sampai operator
-merekonsiliasi baris karantina dan memanggil
-c2_disposition_resolve(). Resume crash pada topologi
+sampai disposisi selesai. V9 (CPA41) memperketat dua
+hal. (1) Resolusi PER BARIS: satu baris karantina =
+satu keputusan operator tercatat — identitas
+operator, aksi 'settled' (settlement idempoten) atau
+'rejected' (penolakan beralasan), referensi bukti,
+dan catatan semuanya WAJIB
+(c2_disposition_resolve_row); resolusi massal dengan
+catatan bebas dihapus. Resolusi ulang data yang sama
+idempoten; aksi/bukti berbeda ditolak sebagai
+konflik bukti. Transisi ke idle adalah finalisasi
+TERVALIDASI: snapshot live harus identik dengan
+snapshot generasi, dan finalisasi tersedia terpisah
+(c2_disposition_finalize) untuk memulihkan crash di
+antara resolusi terakhir dan transisi. (2) RB-20:
+c2_fence_lower mengambil kunci operator bersama dan
+hanya mengizinkan fase 'idle' atau 'done' dengan
+topologi pasca-swap — fase berjalan apa pun menolak,
+termasuk jendela sesudah RENAME sebelum disposisi
+tercatat. Niat restore durable (restore_kind =
+'mixed' | 'ordinary', ditulis SEBELUM RENAME)
+membedakan restore campuran dari biasa; untuk
+campuran, topologi karantina wajib LENGKAP — tabel
+karantina yang hilang adalah disposisi tercatat
+(rows_found = -1), bukan dilewati diam-diam. Resume crash pada topologi
 'live' menjalankan pemeriksaan karantina yang sama
 sebelum menandai idle. Isi baris seed config
 diverifikasi per KONTEN (c2_seed_content_ok: seluruh
@@ -122,7 +157,13 @@ disposisi penuh: fence terkunci + rollback tertolak +
 resolve -> idle), T20 (crash sesudah RENAME dengan
 klaim terlambat -> disposition), T21 (seed diubah
 isinya -> restore ditolak), T22 (crash di antara
-INSERT catatan abandoned dan reset state).
+INSERT catatan abandoned dan reset state); b51
+T24 (resolusi per baris: field wajib, parsial,
+idempoten, konflik, finalisasi tervalidasi), T25
+(fence_lower ditolak pada exported/restoring/saat
+kunci dipegang; crash sebelum quarantine check),
+T26 (tabel karantina hilang -> disposisi -1), T27
+(sapu ledger saldo_history).
 
 ## I5 — Idempotensi
 Jalan ulang operasi apa pun aman: migrasi SKIP,
@@ -145,11 +186,20 @@ pernah ditimpa diam-diam. Fsync direktori: PHP tidak
 bisa fsync stream direktori di lingkungan ini
 (terbukti di container), jadi core menjalankan `sync`
 sesudah publikasi dan kini MEMERIKSA kode keluarnya
-(v8; kegagalan sync menaikkan pengecualian, bukan
+(v9; kegagalan sync menaikkan pengecualian, bukan
 dianggap OK). Durabilitasnya tetap best-effort dari
 PHP — bukan bukti fsync per-direktori; integritas
 sesudah crash bertumpu pada adopsi jurnal + verifikasi
-hash. Bukti: b49 T17.
+hash. Bukti: b49 T17; b51.
+  RISIKO RESIDUAL (eksplisit, CPA41): daya tahan
+  publikasi terhadap crash OS/mesin bertumpu pada
+  semantik sync sistem operasi dan TIDAK dibuktikan
+  dengan uji kill nyata (keputusan owner menunda uji
+  itu); bukti pemulihan yang ada adalah adopsi jurnal
+  + verifikasi sha256 yang dilatih berulang di suite
+  — crash yang merusak berkas di luar jangkauan hash
+  tetap mungkin secara teori dan diterima sebagai
+  risiko residual.
 
 ## I7 — Gagal tertutup
 Ketidakpastian apa pun = berhenti tanpa mutasi:
@@ -174,13 +224,13 @@ dengan asumsi. Bukti: b46 T1/T2/T4 + b47 T3/T4.
 | done | idle | restore idempotent | topologi live + live == snapshot + karantina bersih |
 | * | * | crash kapan pun | resume dari state tercatat + deteksi topologi |
 
-## Catatan metode uji (CPA40)
+## Catatan metode uji (CPA41)
 - Suite b50 mewarisi seluruh b49 dan menambah T19–T23
   untuk RB-19/RB-16/isi-seed/ledger-diperluas. Metode
   tanpa penghentian proses sungguhan dipertahankan
   (keputusan pemilik 6 Des 2026); keadaan crash
   dibangun persis dari keadaan durable-nya.
-- Jangkar uji mutasi T18 diperbarui ke segmen v8;
+- Jangkar uji mutasi T18 diperbarui ke segmen v9;
   ronde awal b50 juga menangkap asersi warisan b49
   yang belum mengikuti semantik disposisi (T14b) —
   keduanya cacat harness, diperbaiki di suite yang

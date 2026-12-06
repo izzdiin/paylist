@@ -168,8 +168,8 @@ yang membuat fence efektif sejak detik dinaikkan.
 
 ## Rollback (bila gerbang mana pun gagal / anomali uang)
 
-Ikuti ops/maintenance-c2/c2_maintenance.php (core v8,
-CPA40) + wrapper rollback_c2_v8.php — satu fence
+Ikuti ops/maintenance-c2/c2_maintenance.php (core v9,
+CPA41) + wrapper rollback_c2_v9.php — satu fence
 berkas + drain LOCK TABLES (menunggu transaksi
 berjalan apa pun termasuk koneksi Sleep, memblokir
 penulis terlambat), deteksi topologi resume, jurnal
@@ -178,7 +178,7 @@ kunci operator bersama untuk rollback DAN restore,
 arsip generasi imutabel — rehearsal kumulatif b50
 146/146 (v2New) + b50w 141/141 (warganet), mewarisi
 b47–b49, bukti
-cutover b45 12/12. Snapshot v8 memuat tabel ledger
+cutover b45 12/12. Snapshot v9 memuat tabel ledger
 yang diperluas (v2New: proforma, pemasukan, pelanggan,
 mitra, saldo_mitra, saldo_history, hotspot; warganet:
 payment, pemasukan, pemasukan_hotspot, pelanggan,
@@ -219,7 +219,7 @@ preflight arsip + c2off + verifikasi ledger sebelum
 mutasi apa pun, swap atomik, snapshot harus identik;
 deteksi topologi pasca-swap memungkinkan resume
 restore yang terputus. Jalur live-segar ('campur')
-v8: keadaan segar diverifikasi ULANG di bawah kunci —
+v9: keadaan segar diverifikasi ULANG di bawah kunci —
 termasuk ISI baris seed config (seluruh kolom template
 migrasi harus cocok, bukan hanya jumlah baris) — lalu
 tabel live segar di-RENAME ke karantina
@@ -233,5 +233,5 @@ unresolved) dan rollback baru tertolak. Langkah
 operator: rekonsiliasi baris c2quar_g<N>_* (tulisan
 terlambat yang dipertahankan — JANGAN dihapus tanpa
 persetujuan owner), lalu panggil
-c2_disposition_resolve($db, <gen>, '<catatan>');
+c2_disposition_resolve_row($db, <gen>, '<tabel>', '<operator>', 'settled|rejected', '<referensi bukti>', '<catatan>');  // per baris; idle tervalidasi otomatis atau c2_disposition_finalize($db, <gen>)
 state menjadi idle dan fence baru boleh dicabut.
