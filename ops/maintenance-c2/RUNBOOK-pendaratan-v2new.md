@@ -168,8 +168,8 @@ yang membuat fence efektif sejak detik dinaikkan.
 
 ## Rollback (bila gerbang mana pun gagal / anomali uang)
 
-Ikuti ops/maintenance-c2/c2_maintenance.php (core v10,
-CPA42) + wrapper rollback_c2_v10.php — satu fence
+Ikuti ops/maintenance-c2/c2_maintenance.php (core v11,
+CPA43) + wrapper rollback_c2_v11.php — satu fence
 berkas + drain LOCK TABLES (menunggu transaksi
 berjalan apa pun termasuk koneksi Sleep, memblokir
 penulis terlambat), deteksi topologi resume, jurnal
@@ -237,3 +237,23 @@ c2_disposition_settle_item($db, <gen>, '<item_key>', '<operator>');  // settleme
 c2_disposition_resolve_item($db, <gen>, '<item_key>', '<operator>', 'rejected|evidence_loss', '<referensi bukti>', '<catatan>');  // per item; evidence_loss KHUSUS item tabel hilang
 // idle tercapai otomatis lewat persamaan rekonsiliasi (live == snapshot + delta settled) atau c2_disposition_finalize($db, <gen>)
 state menjadi idle dan fence baru boleh dicabut.
+
+## Jendela pemeliharaan: kuiesens penulis (CPA43)
+
+Sebelum operasi pemeliharaan apa pun, jalankan
+protokol kuiesens (bukti rehearsal staging:
+QUIESCENCE-REHEARSAL-20261206.md): naikkan fence
+(notify wajib 503), jeda cron pekerja alert (backup
+crontab dulu), catat baseline hitungan tabel penulis
+(log + outbox), jalankan operasi, verifikasi hitungan
+tidak berubah, pulihkan cron, dan turunkan fence
+TERAKHIR lewat c2_fence_lower.
+
+## Disposisi evidence_loss (CPA43)
+
+Disposisi 'evidence_loss' (bukti karantina hilang)
+hanya dapat dicatat oleh operator yang terdaftar di
+kunci adapter 'evidence_loss_authorizers' (wrapper
+rilis: 'owner'). Operator lain ditolak oleh core.
+Catat dasar kehilangan + verifikasi arsip pada kolom
+bukti/catatan seperti biasa.

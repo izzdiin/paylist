@@ -1,4 +1,4 @@
-# Invarian pemeliharaan C2 (CPA37, diperbarui CPA42 / core v10)
+# Invarian pemeliharaan C2 (CPA37, diperbarui CPA43 / core v11)
 
 Satu core bersama (`c2_maintenance.php`) untuk v2New dan
 warganet; adapter per instalasi hanya nama tabel/kolom/
@@ -88,7 +88,12 @@ pun; (7) restore memverifikasi hash ledger di bawah
 kunci drain SEBELUM swap apa pun; (8) restore jalur
 campur memverifikasi ulang keadaan segar di bawah
 kunci (bukan hanya pra-cek). Bukti: b49 T14a, T16a,
-T16c. Penambahan v10 (RB-17): (9) penyelesaian
+T16c. Penambahan v11 (RB-17): (10) jalur NORMAL
+rollback kini ikut memverifikasi ledger sebagai
+pemeriksaan TERAKHIR sebelum 'done' (sesudah jeda
+pasca-RENAME) — tulisan ledger-saja di jendela itu
+menolak penyelesaian, sama seperti jalur resume;
+bukti b53 T32. Penambahan v10 (RB-17): (9) penyelesaian
 rollback dari topologi pasca-swap kini ikut
 memverifikasi LEDGER vs snapshot di bawah kunci
 drain — sebelumnya hanya arsip/c2off/ekspor, jadi
@@ -127,7 +132,24 @@ di karantina BUKAN lagi sekadar peringatan — restore
 berakhir di fase 'disposition' dengan catatan durable
 di c2_rb_disposition (per generasi per tabel), state
 TIDAK menjadi idle, dan fence TIDAK bisa dicabut
-sampai disposisi selesai. V10 (CPA42) mengganti
+sampai disposisi selesai. V11 (CPA43) memperketat:
+resolusi item menjaga fase 'disposition' + generasi;
+retry idempoten merekonsiliasi agregat (crash di
+antara update item dan sinkronisasi tidak lagi
+menggantungkan agregat); fence_lower memeriksa
+ITEM (bukan hanya agregat) dan menolak generasi
+terakhir yang menggantung (topologi campur/hilang
+dengan artefak swap nyata pada generasi yang belum
+pernah ditutup — dilacak lewat last_closed_gen);
+'evidence_loss' hanya oleh operator terdaftar di
+adapter (evidence_loss_authorizers). Agregat
+direkonsiliasi dari keadaan item secara idempoten
+di finalize dan fence_lower (c2__aggregate_sync_all):
+agregat yang bangkit kembali oleh quarantine_check
+sesudah itemnya tuntas tidak lagi menggantungkan
+fence selamanya (temuan suite b53 ronde 13,
+diperbaiki di core yang sama). Bukti b53
+T34–T35. V10 (CPA42) mengganti
 modelnya menjadi PER PEMBAYARAN. (1) Setiap baris
 nyata di karantina menjadi satu ITEM disposisi
 dengan identitas stabil (c2_rb_disposition_item:
@@ -217,7 +239,12 @@ pernah ditimpa diam-diam. Fsync direktori: PHP tidak
 bisa fsync stream direktori di lingkungan ini
 (terbukti di container), jadi core menjalankan `sync`
 sesudah publikasi dan MEMERIKSA kode keluarnya di
-fungsi itu; V10 (CPA42, SEC-06) menutup celah yang
+fungsi itu; V11 (CPA43, SEC-06) mensentralkan
+sync terperiksa (c2__sync_or_fail) ke KEEMPAT penulis
+metadata publikasi — adopsi jurnal, publikasi dari
+jurnal, pemulihan jurnal temp, dan publikasi utama —
+dan membuktikan kegagalan persisten pada resume
+tetap fail-closed (b53 T33). V10 (CPA42, SEC-06) menutup celah yang
 ditemukan auditor: kedua PEMANGGIL publikasi kini
 juga memeriksa nilai kembali c2_fsync_dir dan GAGAL
 TERTUTUP (pengecualian; metadata tidak dicatat,
@@ -297,3 +324,20 @@ dengan asumsi. Bukti: b46 T1/T2/T4 + b47 T3/T4.
   selama fase berjalan (jendela pemeliharaan memang
   downtime fungsional jalur itu; fence sudah
   mengembalikan 503).
+
+Penambahan v11 (RB-19/RB-21/RB-22): item disposisi
+menyimpan row_hash baris karantina; finalisasi
+memverifikasi kelengkapan inventaris (setiap baris
+menyimpang terinventaris; baris item resolved tidak
+berubah sejak inventaris); tabel menyimpang tanpa
+baris mendapat item sintetis yang dapat diresolusi.
+Settlement mencatat NIAT durable + seq monoton
+SEBELUM callback dan mengurutkan delta finalisasi
+by seq; bukti settlement diverifikasi ikatannya ke
+pembayaran lewat kait adapter settle_verify (bukti
+yang ada tapi tak terkait ditolak). Wrapper rilis
+tetap TANPA callback/verify: jalur settlement
+nonaktif, generasi terdampak tetap ter-fence untuk
+pemulihan manual terverifikasi (prosedur RUNBOOK +
+rehearsal kuiesens QUIESCENCE-REHEARSAL-20261206).
+Bukti: b53 T34/T36.
