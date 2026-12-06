@@ -1,5 +1,5 @@
 <?php
-/** Core pemeliharaan C2 bersama (audit CPA39 — core v7) — SATU berkas
+/** Core pemeliharaan C2 bersama (audit CPA40 — core v8) — SATU berkas
  *  untuk v2New dan warganet. Adapter per instalasi hanya
  *  mendefinisikan nama tabel/kolom/konstanta, lalu require
  *  berkas ini. Tidak ada lagi salin-tempel antar varian.
@@ -93,6 +93,7 @@ function c2_state_init(mysqli $db): void
     c2_q($db, "CREATE TABLE IF NOT EXISTS c2_rb_state (id INT PRIMARY KEY, phase VARCHAR(32) NOT NULL, gen INT NOT NULL DEFAULT 0)");
     c2_q($db, "CREATE TABLE IF NOT EXISTS c2_rb_gen (gen INT PRIMARY KEY, snapshot JSON NOT NULL, export_path VARCHAR(512), export_sha256 CHAR(64), export_bytes BIGINT, export_published TINYINT NOT NULL DEFAULT 0, journal_path VARCHAR(512), created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
     c2_q($db, "CREATE TABLE IF NOT EXISTS c2_rb_abandoned (gen INT PRIMARY KEY, phase VARCHAR(32) NOT NULL, reason VARCHAR(255) NOT NULL DEFAULT '', abandoned_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
+    c2_q($db, "CREATE TABLE IF NOT EXISTS c2_rb_disposition (gen INT NOT NULL, tbl VARCHAR(64) NOT NULL, rows_found INT NOT NULL, detail VARCHAR(255) NOT NULL DEFAULT '', status VARCHAR(16) NOT NULL DEFAULT 'unresolved', note VARCHAR(255) NOT NULL DEFAULT '', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, resolved_at TIMESTAMP NULL, PRIMARY KEY (gen, tbl))");
     c2_q($db, "INSERT IGNORE INTO c2_rb_state (id, phase, gen) VALUES (1, 'idle', 0)");
 }
 function c2_state(mysqli $db): array { c2_state_init($db); return c2_q($db, "SELECT phase, gen FROM c2_rb_state WHERE id = 1")->fetch_assoc(); }
@@ -146,8 +147,8 @@ function c2_test_pause(string $env, string $marker): void
 function c2_fsync_dir(string $dir): bool
 {
     if (!function_exists('shell_exec')) return false;
-    $out = @shell_exec('sync 2>/dev/null; echo OK');
-    return $out !== null && strpos($out, 'OK') !== false;
+    $out = @shell_exec('sync 2>/dev/null; echo C2SYNC:$?');
+    return $out !== null && strpos($out, 'C2SYNC:0') !== false;
 }
 function c2_table_exists(mysqli $db, string $t): bool
 {
@@ -173,7 +174,7 @@ function c2_drain_lock(mysqli $db, int $timeout = 60, ?array $tables = null, int
 {
     c2_q($db, "SET SESSION lock_wait_timeout = " . (int)$timeout);
     if ($tables === null) {
-        $tables = array_merge(c2_tables(), [c2_log(), 'c2_rb_state', 'c2_rb_gen', 'c2_rb_abandoned'], c2_ledger_tables());
+        $tables = array_merge(c2_tables(), [c2_log(), 'c2_rb_state', 'c2_rb_gen', 'c2_rb_abandoned', 'c2_rb_disposition'], c2_ledger_tables());
         if ($gen > 0) foreach (array_merge(c2_tables(), [c2_log()]) as $t) $tables[] = "c2arch_g{$gen}_$t";
     }
     $list = implode(', ', array_map(fn($t) => "`$t` WRITE", $tables));
@@ -187,7 +188,7 @@ function c2_drain_lock(mysqli $db, int $timeout = 60, ?array $tables = null, int
  *  jadi arsip wajib masuk daftar. */
 function c2_restore_lock_tables(mysqli $db, int $gen): array
 {
-    $cands = array_merge(c2_tables(), [c2_log(), 'c2_rb_state', 'c2_rb_gen', 'c2_rb_abandoned'], c2_ledger_tables());
+    $cands = array_merge(c2_tables(), [c2_log(), 'c2_rb_state', 'c2_rb_gen', 'c2_rb_abandoned', 'c2_rb_disposition'], c2_ledger_tables());
     foreach (array_merge(c2_tables(), [c2_log()]) as $t) {
         $cands[] = "c2off_g{$gen}_$t";
         $cands[] = "c2arch_g{$gen}_$t";
@@ -197,10 +198,55 @@ function c2_restore_lock_tables(mysqli $db, int $gen): array
     return $out;
 }
 function c2_drain_unlock(mysqli $db): void { c2_q($db, "UNLOCK TABLES"); }
-function c2_fence_lower(string $webroot): void
+function c2_fence_lower(mysqli $db, string $webroot): void
 {
+    // RB-19 (v8): fence TIDAK boleh dicabut selama masih
+    // ada disposisi unresolved — klaim terlambat di
+    // karantina harus direkonsiliasi operator dulu.
+    if (c2_disposition_pending($db)) throw new RuntimeException('FENCE DITOLAK dicabut: masih ada disposisi unresolved di c2_rb_disposition — selesaikan dulu lewat c2_disposition_resolve()');
     $p = c2_fence_path($webroot);
     if (file_exists($p) && !unlink($p)) throw new RuntimeException("tidak bisa mencabut fence $p");
+}
+function c2_disposition_record(mysqli $db, int $gen, string $tbl, int $rows, string $detail): void
+{
+    c2_stmt($db, "INSERT INTO c2_rb_disposition (gen, tbl, rows_found, detail, status) VALUES (?, ?, ?, ?, 'unresolved') ON DUPLICATE KEY UPDATE rows_found = VALUES(rows_found), detail = VALUES(detail), status = 'unresolved', resolved_at = NULL", 'isis', [$gen, $tbl, $rows, $detail]);
+}
+function c2_disposition_pending(mysqli $db): array
+{
+    c2_state_init($db);
+    $out = [];
+    $res = c2_q($db, "SELECT gen, tbl, rows_found, detail FROM c2_rb_disposition WHERE status = 'unresolved' ORDER BY gen, tbl");
+    while ($r = $res->fetch_assoc()) $out[] = $r;
+    return $out;
+}
+function c2_disposition_resolve(mysqli $db, int $gen, string $note): string
+{
+    c2_stmt($db, "UPDATE c2_rb_disposition SET status = 'resolved', note = ?, resolved_at = NOW() WHERE gen = ? AND status = 'unresolved'", 'si', [$note, $gen]);
+    $st = c2_state($db);
+    if ($st['phase'] === 'disposition' && (int)$st['gen'] === $gen && !c2_disposition_pending($db)) {
+        c2_state_set($db, 'idle', 0);
+        return "disposisi generasi $gen diselesaikan — state kembali idle";
+    }
+    return "disposisi generasi $gen diselesaikan";
+}
+function c2_quarantine_check(mysqli $db, int $gen): int
+{
+    // Mengembalikan jumlah tabel karantina berisi baris
+    // TAK TERDUGA (di luar keadaan segar) dan mencatat
+    // disposisi unresolved untuk tiap tabel itu. Isi
+    // baris seed config diverifikasi terhadap template
+    // adapter, bukan hanya dihitung (RB-19).
+    $bad = 0;
+    foreach (c2_tables() as $t) {
+        $q = "c2quar_g{$gen}_$t";
+        if (!c2_table_exists($db, $q)) continue;
+        [$c] = c2_table_hash($db, $q);
+        $want = ($t === c2_tables()[4]) ? 1 : 0;
+        $okc = ($c === $want);
+        if ($okc && $want === 1) $okc = c2_seed_content_ok($db, $q);
+        if (!$okc) { $bad++; c2_disposition_record($db, $gen, $t, (int)$c, "karantina berisi $c baris (harap $want" . ($want === 1 ? ', isi seed harus cocok template' : '') . ')'); }
+    }
+    return $bad;
 }
 function c2_fence_raise(string $webroot): void
 {
@@ -432,7 +478,10 @@ function c2_rollback_locked(mysqli $db, string $webroot, string $stopAfter, ?str
         $st = c2_state($db); $gen = 0; $snap = null;
         $log[] = 'generasi baru dimulai sesudah migrasi ulang';
     }
+    if ($st['phase'] === 'disposition') throw new RuntimeException('ROLLBACK DITOLAK: disposisi unresolved generasi ' . $gen . ' — selesaikan dulu lewat c2_disposition_resolve()');
     if ($st['phase'] === 'idle') {
+        $pend = c2_disposition_pending($db);
+        if ($pend) throw new RuntimeException('ROLLBACK DITOLAK: disposisi unresolved generasi ' . $pend[0]['gen'] . ' — selesaikan dulu lewat c2_disposition_resolve()');
         $liveAda = false; foreach (c2_tables() as $t) if (c2_table_exists($db, $t)) { $liveAda = true; break; }
         if (!$liveAda) return ['tidak ada tabel C2 live — tidak ada yang di-rollback'];
         c2_fence_raise($webroot);
@@ -555,6 +604,23 @@ function c2_rollback_restart(mysqli $db, string $webroot): array
  /** Keadaan pasca-migrasi-ulang: semua tabel C2 live
  *  kosong KECUALI config berisi persis 1 baris seed
  *  migrasi. Dipakai pra-cek DAN di bawah drain lock. */
+function c2_seed_content_ok(mysqli $db, ?string $table = null): bool
+{
+    // RB-19 (v8): baris seed config harus cocok ISI
+    // dengan template adapter (seed_config: wa_number,
+    // enabled, updated_by) — satu baris dengan isi salah
+    // BUKAN keadaan segar.
+    $tpl = c2a('seed_config');
+    if (!is_array($tpl) || !$tpl) return false;
+    $t = $table ?? c2_tables()[4];
+    $row = $db->query("SELECT * FROM `$t` LIMIT 1")->fetch_assoc();
+    if (!$row) return false;
+    foreach ($tpl as $col => $val) {
+        if (!array_key_exists($col, $row)) return false;
+        if ((string)$row[$col] !== (string)$val) return false;
+    }
+    return true;
+}
 function c2_fresh_live(mysqli $db): bool
 {
     foreach (c2_tables() as $t) {
@@ -562,8 +628,7 @@ function c2_fresh_live(mysqli $db): bool
         if ($t === c2_tables()[4]) { if ($c !== 1) return false; }
         elseif ($c !== 0) return false;
     }
-    $seedRow = $db->query("SELECT updated_by FROM `" . c2_tables()[4] . "` LIMIT 1")->fetch_assoc();
-    return ($seedRow['updated_by'] ?? '') === c2a('migration_updated_by');
+    return c2_seed_content_ok($db);
 }
 function c2_restore(mysqli $db, string $webroot, ?string $backupRoot = null, int $drainTimeout = 60): array
 {
@@ -603,6 +668,14 @@ function c2_restore_locked(mysqli $db, string $webroot, ?string $backupRoot, int
     } elseif ($topo === 'live') {
         $live = c2_snapshot($db);
         if ($live === $snap) {
+            // RB-19 (v8): resume crash TIDAK boleh menandai
+            // idle tanpa memeriksa karantina generasi ini.
+            $bad = c2_quarantine_check($db, $gen);
+            if ($bad > 0) {
+                c2_state_set($db, 'disposition', $gen);
+                $log[] = "RESTORE: live cocok snapshot TETAPI karantina generasi $gen berisi tulisan terlambat — disposisi dicatat, state TIDAK idle";
+                return array_merge($log, ['restore selesai DENGAN DISPOSISI (generasi ' . $gen . ')']);
+            }
             $log[] = 'RESTORE: topologi live — restore sudah diterapkan sebelumnya (idempotent)';
             c2_state_set($db, 'idle', 0);
             return array_merge($log, ['restore selesai (sudah diterapkan)']);
@@ -640,15 +713,18 @@ function c2_restore_locked(mysqli $db, string $webroot, ?string $backupRoot, int
         c2_q($db, 'RENAME TABLE ' . implode(', ', $pairs));
         $live = c2_snapshot($db);
         if ($live !== $snap) throw new RuntimeException('restore gagal: snapshot live sesudah swap tidak cocok');
-        // Karantina berisi persis keadaan fresh (kosong +
-        // 1 baris seed config). Lebih dari itu = tulisan
-        // terlambat yang dipertahankan — catat, jangan hapus.
-        foreach (c2_tables() as $t) {
-            [$c] = c2_table_hash($db, "c2quar_g{$gen}_$t");
-            $want = ($t === c2_tables()[4]) ? 1 : 0;
-            if ($c !== $want) $log[] = "PERINGATAN: karantina c2quar_g{$gen}_$t berisi $c baris (harap $want) — tulisan terlambat dipertahankan, disposisi manual diperlukan";
-        }
+        // RB-19 (v8): baris tak terduga di karantina =
+        // disposisi unresolved yang DURABLE (bukan lagi
+        // sekadar peringatan): state TIDAK menjadi idle
+        // dan fence tidak bisa dicabut sampai operator
+        // menyelesaikan disposisi generasi ini.
+        $bad = c2_quarantine_check($db, $gen);
         c2_test_pause('C2_TEST_PAUSE_AFTER_RENAME', 'c2-test-postrename');
+        if ($bad > 0) {
+            c2_state_set($db, 'disposition', $gen);
+            $log[] = "restore selesai DENGAN DISPOSISI: $bad tabel karantina berisi tulisan terlambat — tercatat di c2_rb_disposition (generasi $gen); fence TETAP naik sampai c2_disposition_resolve() dipanggil";
+            return $log;
+        }
         c2_state_set($db, 'idle', 0);
         $log[] = 'restore selesai: live == snapshot generasi ' . $gen;
         return $log;

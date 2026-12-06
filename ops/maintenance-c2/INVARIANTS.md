@@ -1,20 +1,29 @@
-# Invarian pemeliharaan C2 (CPA37, diperbarui CPA39 / core v7)
+# Invarian pemeliharaan C2 (CPA37, diperbarui CPA40 / core v8)
 
 Satu core bersama (`c2_maintenance.php`) untuk v2New dan
 warganet; adapter per instalasi hanya nama tabel/kolom/
 konstanta. Tiap invarian di bawah punya bukti uji di
-suite kumulatif b49 (mewarisi b47/b48; regresi
+suite kumulatif b50 (mewarisi b47–b49; regresi
 b44/b45/b46 yang dipindahkan).
 
 ## I1 — Konservasi pembayaran
 Tidak ada pembayaran pelanggan yang hilang atau tercipta
 oleh pemeliharaan. Bukti: snapshot hash kolom-penuh
 sebelum/sesudah setiap fase; restore menuntut live ==
-snapshot; b47 T1/T2. Snapshot v7 juga memuat tabel
-ledger instalasi (proforma/pemasukan di v2New;
-payment/pemasukan di warganet): perubahan ledger selama
+snapshot; b47 T1/T2. Snapshot juga memuat tabel
+ledger instalasi. Himpunan v8 (diperluas CPA40 mengikuti
+inventaris penulis nyata di kode staging): v2New =
+proforma, pemasukan, pelanggan, mitra, saldo_mitra,
+saldo_history, hotspot; warganet = payment, pemasukan,
+pemasukan_hotspot, pelanggan, mitra, saldo_mitra,
+saldo_history, hotspot. Perubahan ledger selama
 pemeliharaan membatalkan rollback maupun restore.
-Bukti: b49 T16b/T16c.
+Bukti: b49 T16b/T16c; b50 T23 (validitas pelanggan ikut
+snapshot). Tabel report/email_report SENGAJA di luar
+cakupan: keduanya log notifikasi append-only yang
+ditulis sesudah commit (bukan state uang/validitas);
+kelalaiannya tidak mengubah konservasi pembayaran dan
+dinyatakan eksplisit di sini agar bisa dinilai.
 
 ## I2 — Tanpa settlement ganda
 Satu referensi provider hanya pernah diklaim sekali.
@@ -52,6 +61,13 @@ MENOLAK menandai done, bukti tetap utuh di c2off/live
 untuk disposisi manual atau restart generasi baru.
 Bukti: b48 T11 (penolakan di titik tulis + tulisan log
 terlambat terdeteksi + restart), b48 T3 (= b47 T3).
+Posisi jendela pemeliharaan (CPA40): core bertumpu pada
+kuiessensi layanan yang terverifikasi + isolasi penulis
+DB — fence naik di pintu HTTP dan titik tulis, worker
+alert berhenti, jendela di luar jam sibuk per runbook,
+dan LOCK TABLES WRITE selama fase kritis. Lapis
+admission-lock bersama yang menjangkau seluruh masa
+hidup penulis TIDAK dibangun; I3 tetap diturunkan.
 Penambahan v7: (6) resume pasca-swap kini memeriksa
 fence + mengambil kunci drain sebelum verifikasi apa
 pun; (7) restore memverifikasi hash ledger di bawah
@@ -86,12 +102,27 @@ segar: tabel itu di-RENAME atomik ke karantina
 c2quar_g<N>_* dalam statement yang sama dengan swap
 c2off->live, isinya diverifikasi terhadap keadaan
 segar yang diharapkan, dan tabel karantina TIDAK
-pernah dihapus otomatis — baris tak terduga di
-karantina menjadi peringatan dan urusan disposisi
-manual. Bukti: b49 T14b (klaim terlambat utuh di
+pernah dihapus otomatis. V8 (RB-19): baris tak terduga
+di karantina BUKAN lagi sekadar peringatan — restore
+berakhir di fase 'disposition' dengan catatan durable
+di c2_rb_disposition (per generasi per tabel), state
+TIDAK menjadi idle, dan fence TIDAK bisa dicabut
+(c2_fence_lower menolak) sampai operator
+merekonsiliasi baris karantina dan memanggil
+c2_disposition_resolve(). Resume crash pada topologi
+'live' menjalankan pemeriksaan karantina yang sama
+sebelum menandai idle. Isi baris seed config
+diverifikasi per KONTEN (c2_seed_content_ok: seluruh
+kolom template migrasi harus cocok), bukan hanya
+jumlah baris. Bukti: b49 T14b (klaim terlambat utuh di
 karantina), T14c/T14d (resume dari keadaan crash
 hasil konstruksi), T15 (penolakan restart pasca-swap
-+ catatan abandoned), T18 (mutasi).
++ catatan abandoned), T18 (mutasi); b50 T19 (alur
+disposisi penuh: fence terkunci + rollback tertolak +
+resolve -> idle), T20 (crash sesudah RENAME dengan
+klaim terlambat -> disposition), T21 (seed diubah
+isinya -> restore ditolak), T22 (crash di antara
+INSERT catatan abandoned dan reset state).
 
 ## I5 — Idempotensi
 Jalan ulang operasi apa pun aman: migrasi SKIP,
@@ -113,9 +144,12 @@ DIKARANTINA ke <tmp>.quarantine-<waktu>-<pid> — tidak
 pernah ditimpa diam-diam. Fsync direktori: PHP tidak
 bisa fsync stream direktori di lingkungan ini
 (terbukti di container), jadi core menjalankan `sync`
-best-effort sesudah publikasi; integritas sesudah
-crash bertumpu pada adopsi jurnal + verifikasi hash,
-bukan pada fsync direktori. Bukti: b49 T17.
+sesudah publikasi dan kini MEMERIKSA kode keluarnya
+(v8; kegagalan sync menaikkan pengecualian, bukan
+dianggap OK). Durabilitasnya tetap best-effort dari
+PHP — bukan bukti fsync per-direktori; integritas
+sesudah crash bertumpu pada adopsi jurnal + verifikasi
+hash. Bukti: b49 T17.
 
 ## I7 — Gagal tertutup
 Ketidakpastian apa pun = berhenti tanpa mutasi:
@@ -134,9 +168,23 @@ dengan asumsi. Bukti: b46 T1/T2/T4 + b47 T3/T4.
 | exported | done | lanjut | arsip + ekspor terverifikasi + RENAME atomik |
 | exported | done | resume pasca-swap | topologi post-swap + arsip + ekspor terverifikasi |
 | done | restoring | restore mulai | fence ada + kunci operator + drain terkunci + topologi terverifikasi |
-| restoring | idle | restore selesai | swap atomik + live == snapshot |
-| done | idle | restore idempotent | topologi live + live == snapshot (atau seed migrasi) |
+| restoring | idle | restore selesai | swap atomik + live == snapshot + karantina bersih |
+| restoring | disposition | restore selesai dengan karantina menyimpang | swap atomik + live == snapshot, karantina != keadaan segar |
+| disposition | idle | c2_disposition_resolve() | seluruh disposisi generasi resolved |
+| done | idle | restore idempotent | topologi live + live == snapshot + karantina bersih |
 | * | * | crash kapan pun | resume dari state tercatat + deteksi topologi |
+
+## Catatan metode uji (CPA40)
+- Suite b50 mewarisi seluruh b49 dan menambah T19–T23
+  untuk RB-19/RB-16/isi-seed/ledger-diperluas. Metode
+  tanpa penghentian proses sungguhan dipertahankan
+  (keputusan pemilik 6 Des 2026); keadaan crash
+  dibangun persis dari keadaan durable-nya.
+- Jangkar uji mutasi T18 diperbarui ke segmen v8;
+  ronde awal b50 juga menangkap asersi warisan b49
+  yang belum mengikuti semantik disposisi (T14b) —
+  keduanya cacat harness, diperbaiki di suite yang
+  sama, bukan di core.
 
 ## Catatan metode uji (CPA39)
 - Suite b49 TIDAK memakai penghentian proses sungguhan
