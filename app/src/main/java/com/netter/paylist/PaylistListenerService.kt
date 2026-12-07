@@ -19,7 +19,9 @@ import java.util.regex.Pattern
  * Privasi: isi notifikasi hanya dibaca untuk paket yang terdaftar di rute
  * aktif DAN lolos kata kunci rute itu. Paket lain hanya dicatat NAMANYA di
  * log lokal (untuk menemukan nama paket aplikasi baru), isinya tidak pernah
- * dibaca untuk dikirim.
+ * dibaca untuk dikirim. MVP-03: notifikasi yang mengandung penanda OTP
+ * eksplisit tidak pernah diantrekan, meskipun mengandung kata kunci
+ * pembayaran dan nominal — keyword mismatch saja bukan perlindungan.
  *
  * Parser nominal umum: pola "Rp" + angka (pemisah ribuan titik/koma/spasi),
  * atau pola "IDR" + angka ala bank (format Inggris "36,000.00" maupun format
@@ -158,6 +160,13 @@ class PaylistListenerService : NotificationListenerService() {
         val bigText = extras.getCharSequence("android.bigText")?.toString().orEmpty()
         val combined = "$title $text $bigText"
         val lower = combined.lowercase()
+        // MVP-03: guard OTP eksplisit — notifikasi yang mengandung penanda
+        // OTP tidak pernah diantrekan, meskipun mengandung kata kunci
+        // pembayaran dan nominal. Berlaku juga untuk pindai ulang.
+        if (looksLikeOtp(lower)) {
+            store.logEvent(pkg, "otp-dilewati: $pkg - ${title.take(40)}")
+            return false
+        }
         // Kata kunci dinilai per rute: rantai hanya berisi rute yang
         // kata kuncinya cocok dengan isi notifikasi ini.
         val matched = routes.filter { r -> r.keywords.any { it in lower } }
@@ -188,6 +197,22 @@ class PaylistListenerService : NotificationListenerService() {
         )
         Sender(this).enqueueChain(payload, matched.map { it.id })
         return true
+    }
+
+    /**
+     * Penanda OTP eksplisit (MVP-03): "otp", "kode verifikasi",
+     * "verification code", "one-time", "kode otentikasi" — pencocokan
+     * substring pada teks yang sudah di-lowercase. OTP biasanya berisi
+     * digit, tetapi digit saja bukan penanda (notifikasi pembayaran juga
+     * berisi nominal); yang dicek adalah KATA penandanya. "otp" saja sudah
+     * mencakup "kode otp".
+     */
+    private fun looksLikeOtp(lower: String): Boolean {
+        val markers = listOf(
+            "otp", "kode verifikasi", "verification code",
+            "one-time", "kode otentikasi"
+        )
+        return markers.any { it in lower }
     }
 
     /**
