@@ -19,7 +19,10 @@ data class Route(
     val url: String,
     val secret: String,
     val keywords: List<String>,
-    val enabled: Boolean
+    val enabled: Boolean,
+    // Audit 04 (MVP-03): sidik secret (SHA-256 hex) — hanya diisi dari
+    // snapshot rantai. Rute yang disimpan di preferensi tidak memakainya.
+    val secretSha256: String = ""
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
@@ -31,9 +34,26 @@ data class Route(
         put("enabled", enabled)
     }
 
+    /** Snapshot tujuan rantai TANPA secret (audit 04, MVP-03): yang
+     * dibekukan hanya sidik secret (SHA-256 hex), bukan secret-nya.
+     * POST selalu memakai secret rute LIVE yang sidiknya cocok. */
+    fun toSnapshotJson(): JSONObject = JSONObject().apply {
+        put("id", id)
+        put("name", name)
+        put("url", url)
+        put("secret_sha256", sha256Hex(secret))
+        put("enabled", enabled)
+    }
+
     companion object {
         val DEFAULT_KEYWORDS =
             listOf("qris", "pembayaran", "berhasil", "diterima", "masuk", "transfer")
+
+        fun sha256Hex(v: String): String {
+            val md = java.security.MessageDigest.getInstance("SHA-256")
+            val bytes = md.digest(v.toByteArray(Charsets.UTF_8))
+            return bytes.joinToString("") { "%02x".format(it) }
+        }
 
         fun fromJson(o: JSONObject): Route = Route(
             id = o.optString("id").ifEmpty { UUID.randomUUID().toString() },
@@ -43,6 +63,25 @@ data class Route(
             secret = o.optString("secret"),
             keywords = jsonStrings(o.optJSONArray("keywords")).ifEmpty { DEFAULT_KEYWORDS },
             enabled = o.optBoolean("enabled", true)
+        )
+
+        /** Route dari snapshot: secret SELALU kosong — snapshot tidak pernah
+         * memasok secret untuk POST; yang dipakai adalah rute live.
+         * Migrasi: snapshot format audit 03 menyimpan secret mentah (tanpa
+         * sidik) — sidik dihitung sekali dari secret itu, lalu secret-nya
+         * tidak dipakai lagi. */
+        fun fromSnapshotJson(o: JSONObject): Route = Route(
+            id = o.optString("id").ifEmpty { UUID.randomUUID().toString() },
+            name = o.optString("name"),
+            packages = emptyList(),
+            url = o.optString("url"),
+            secret = "",
+            keywords = emptyList(),
+            enabled = o.optBoolean("enabled", true),
+            secretSha256 = o.optString("secret_sha256").ifEmpty {
+                val s = o.optString("secret")
+                if (s.isNotEmpty()) sha256Hex(s) else ""
+            }
         )
 
         fun jsonStrings(a: JSONArray?): List<String> {
@@ -64,6 +103,13 @@ class Store(ctx: Context) {
         // supaya pemanggil tidak mempercayai isi memori begitu saja
         // (duplikat harus mencoba tulis ulang, bukan langsung return true).
         @Volatile var lastQueueSaveFailed = false
+            private set
+
+        // Audit 04 (MVP-01): snapshot antrean terakhir yang BERHASIL
+        // tersimpan (durable). Bila commit gagal, memori dan disk berbeda;
+        // snapshot ini adalah otoritas untuk pemulihan — flush wajib
+        // memulihkan konsistensi SEBELUM efek jaringan apa pun.
+        @Volatile var lastGoodQueueJson: String? = null
             private set
     }
 
@@ -273,24 +319,40 @@ class Store(ctx: Context) {
         items.forEach { arr.put(it) }
         val ok = sp.edit().putString("queue", arr.toString()).commit()
         lastQueueSaveFailed = !ok
+        if (ok) lastGoodQueueJson = arr.toString()
         return ok
     }
 
     /**
-     * Catat hasil terminal rantai (semua rute logged) secara DURABLE.
+     * Catat hasil terminal rantai secara DURABLE (commit).
      * Audit 03 (MVP-02): identitas terminal harus tersimpan sebagai data,
      * bukan sekadar baris log (log dibatasi 150 entri, apply async).
-     * Disimpan commit() dan hasilnya dilaporkan; pemanggil menahan item
-     * bila pencatatan gagal. Dibatasi 200 entri terakhir.
+     * Audit 04 (MVP-02): UPSERT idempotent berdasarkan dedupe_key — hasil
+     * yang sama tidak menumpuk entri ganda. Dibatasi 1000 entri terakhir
+     * supaya retensi menutup jendela replay (pindai ulang 24 jam).
+     * Pemanggil menahan item bila pencatatan gagal.
      */
     fun recordTerminalOutcome(entry: JSONObject): Boolean {
         val arr = JSONArray(sp.getString("terminal_outcomes", "[]").orEmpty())
         val out = mutableListOf<JSONObject>()
         for (i in 0 until arr.length()) out.add(arr.getJSONObject(i))
-        out.add(entry)
+        val key = entry.optString("dedupe_key")
+        val idx = out.indexOfFirst { it.optString("dedupe_key") == key && key.isNotEmpty() }
+        if (idx >= 0) out[idx] = entry else out.add(entry)
         val next = JSONArray()
-        out.takeLast(200).forEach { next.put(it) }
+        out.takeLast(1000).forEach { next.put(it) }
         return sp.edit().putString("terminal_outcomes", next.toString()).commit()
+    }
+
+    /** Hasil terminal (matched/all-logged) untuk satu dedupe_key, bila ada. */
+    fun terminalOutcomeFor(dedupeKey: String): JSONObject? {
+        if (dedupeKey.isEmpty()) return null
+        val arr = JSONArray(sp.getString("terminal_outcomes", "[]").orEmpty())
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            if (o.optString("dedupe_key") == dedupeKey) return o
+        }
+        return null
     }
 
     fun terminalOutcomes(): List<JSONObject> {
