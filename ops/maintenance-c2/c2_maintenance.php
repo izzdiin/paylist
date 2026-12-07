@@ -144,12 +144,44 @@ function c2_state_set(mysqli $db, string $phase, int $gen): void
 }
 function c2_table_hash(mysqli $db, string $table): array
 {
-    $pk = c2_q($db, "SHOW INDEX FROM `$table` WHERE Key_name = 'PRIMARY'")->fetch_assoc()['Column_name'] ?? null;
-    $order = $pk ? "ORDER BY `$pk`" : '';
+    // RB-22 (v13.2): urutan deterministik atas SEMUA
+    // kolom PK komposit (dulu hanya kolom pertama —
+    // baris berbeda bisa jatuh dalam urutan tak tentu
+    // sehingga digest tidak stabil) + encoding JSON
+    // yang dicek (byte rusak/UTF-8 tidak valid = gagal
+    // tertutup, bukan kolaps jadi string kosong).
+    // Kompatibilitas digest: tabel PK-tunggal dengan
+    // UTF-8 valid menghasilkan hash yang SAMA seperti
+    // v13/v13.1 (ORDER BY + flag JSON sama); tabel
+    // PK-komposit mendapat digest baru yang benar —
+    // manifes lama untuk tabel itu gagal tertutup di
+    // finalisasi, tidak pernah di-rebaseline diam-diam.
+    $pkCols = [];
+    // SHOW INDEX tidak menerima ORDER BY (sintaks
+    // MariaDB) — urutkan di PHP menurut Seq_in_index.
+    $ir = $db->query("SHOW INDEX FROM `$table` WHERE Key_name = 'PRIMARY'");
+    if (!$ir) throw new RuntimeException('hash gagal: ' . $db->error);
+    $pkRows = [];
+    while ($ix = $ir->fetch_assoc()) $pkRows[] = $ix;
+    $ir->free();
+    usort($pkRows, fn($a, $b) => (int)$a['Seq_in_index'] <=> (int)$b['Seq_in_index']);
+    foreach ($pkRows as $ix) $pkCols[] = (string)$ix['Column_name'];
+    if (!$pkCols) {
+        $cr = $db->query("SHOW COLUMNS FROM `$table`");
+        if (!$cr) throw new RuntimeException('hash gagal: ' . $db->error);
+        while ($col = $cr->fetch_assoc()) $pkCols[] = (string)$col['Field'];
+        $cr->free();
+    }
+    $order = $pkCols ? 'ORDER BY ' . implode(', ', array_map(fn($c) => "`$c`", $pkCols)) : '';
     $res = $db->query("SELECT * FROM `$table` $order", MYSQLI_USE_RESULT);
     if ($res === false) throw new RuntimeException('hash gagal: ' . $db->error);
     $ctx = hash_init('md5'); $n = 0;
-    while ($row = $res->fetch_assoc()) { $n++; hash_update($ctx, json_encode($row, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n"); }
+    while ($row = $res->fetch_assoc()) {
+        $n++;
+        try { $j = json_encode($row, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR); }
+        catch (JsonException $e) { $res->free(); throw new RuntimeException("hash gagal: baris tabel $table tidak dapat di-encode JSON (byte rusak / UTF-8 tidak valid) — bukti ditolak, bukan di-hash sebagai string kosong"); }
+        hash_update($ctx, $j . "\n");
+    }
     $res->free();
     return [$n, hash_final($ctx)];
 }
@@ -218,8 +250,13 @@ function c2_table_exists(mysqli $db, string $t): bool
     // lambat; r3 deV2 timeout di T35 karenanya).
     // Tanpa cache: tabel lahir/hilang selama satu
     // proses restore, cache akan basi.
-    $r = $db->query("SHOW TABLES");
-    if (!$r) return false;
+    // RB-23 minor (v13.2, CPA47): kegagalan SHOW
+    // TABLES wajib THROW, bukan return false — hasil
+    // 'tidak ada' yang palsu akan mengklasifikasi
+    // topologi secara salah (fail-closed).
+    try { $r = $db->query("SHOW TABLES"); }
+    catch (Throwable $e) { throw new RuntimeException('SHOW TABLES gagal: ' . $e->getMessage()); }
+    if (!$r) throw new RuntimeException('SHOW TABLES gagal: ' . $db->error);
     while ($row = $r->fetch_row()) if ($row[0] === $t) return true;
     return false;
 }
@@ -352,6 +389,30 @@ function c2_disposition_finalize_locked(mysqli $db, int $gen): string
     // MENOLAK finalisasi.
     $st = c2_state($db);
     if ($st['phase'] !== 'disposition' || (int)$st['gen'] !== $gen) return 'finalisasi tidak berlaku (fase kini ' . $st['phase'] . ')';
+    // RB-22 (v13.1+v13.2): kelengkapan manifes —
+    // DIPINDAH ke sini (sebelum soft-return 'tertahan'):
+    // pelanggaran integritas bukti adalah penolakan
+    // KERAS dan wajib dievaluasi walau masih ada item
+    // pending; kalau tidak, finalisasi pulang dengan
+    // string 'tertahan' dan penolakan keras tidak
+    // pernah tercapai (r2 b57: T44b/T44c lolos diam).
+    // RB-22 (v13.1): kelengkapan manifes — penanda
+    // inventaris lengkap wajib untuk generasi ini dan
+    // SETIAP tabel yang diharapkan wajib bermanifes
+    // non-null; baris manifes yang dihapus/null dari
+    // luar jalur inventaris menahan finalisasi.
+    $stM = c2_state($db);
+    if ((int)($stM['manifest_gen'] ?? 0) !== $gen) throw new RuntimeException("FINALISASI DITOLAK: inventaris generasi $gen belum lengkap (penanda manifest_gen tidak cocok) — jalankan pemeriksaan karantina utuh dulu");
+    foreach (c2_tables() as $tx) {
+        $mx = c2_stmt($db, "SELECT manifest_hash, manifest_items FROM c2_rb_disposition WHERE gen = ? AND tbl = ?", 'is', [$gen, $tx])->get_result()->fetch_assoc();
+        if (!$mx || $mx['manifest_hash'] === null) throw new RuntimeException("FINALISASI DITOLAK: manifes tabel $tx tidak lengkap (hilang/null) — bukti inventaris tidak utuh");
+        // RB-22 (v13.2): manifest_items null = tidak
+        // lengkap; kardinalitas item diverifikasi
+        // independen — agregat yang sudah resolved pun
+        // tidak lolos tanpa hitungan item yang cocok.
+        if ($mx['manifest_items'] === null) throw new RuntimeException("FINALISASI DITOLAK: manifest_items tabel $tx null — bukti inventaris tidak utuh");
+        $actual = (int)c2_q($db, "SELECT COUNT(*) c FROM c2_rb_disposition_item WHERE gen = $gen AND tbl = '" . $db->real_escape_string($tx) . "'")->fetch_assoc()['c'];
+        if ($actual !== (int)$mx['manifest_items']) throw new RuntimeException("FINALISASI DITOLAK: jumlah item tabel $tx ($actual) tidak cocok manifes ({$mx['manifest_items']}) — bukti inventaris tidak utuh");
     c2__aggregate_sync_all($db, $gen);
     $left = (int)c2_q($db, "SELECT COUNT(*) c FROM c2_rb_disposition WHERE gen = $gen AND status = 'unresolved'")->fetch_assoc()['c'];
     $leftI = (int)c2_q($db, "SELECT COUNT(*) c FROM c2_rb_disposition_item WHERE gen = $gen AND status = 'unresolved'")->fetch_assoc()['c'];
@@ -409,16 +470,6 @@ function c2_disposition_finalize_locked(mysqli $db, int $gen): string
             if (!c2__item_row($db, $gen, (string)$ikx)) throw new RuntimeException("FINALISASI DITOLAK: baris karantina $ikx belum terinventaris — jalankan pemeriksaan karantina ulang");
         }
     }
-    // RB-22 (v13.1): kelengkapan manifes — penanda
-    // inventaris lengkap wajib untuk generasi ini dan
-    // SETIAP tabel yang diharapkan wajib bermanifes
-    // non-null; baris manifes yang dihapus/null dari
-    // luar jalur inventaris menahan finalisasi.
-    $stM = c2_state($db);
-    if ((int)($stM['manifest_gen'] ?? 0) !== $gen) throw new RuntimeException("FINALISASI DITOLAK: inventaris generasi $gen belum lengkap (penanda manifest_gen tidak cocok) — jalankan pemeriksaan karantina utuh dulu");
-    foreach (c2_tables() as $tx) {
-        $mx = c2_stmt($db, "SELECT manifest_hash FROM c2_rb_disposition WHERE gen = ? AND tbl = ?", 'is', [$gen, $tx])->get_result()->fetch_assoc();
-        if (!$mx || $mx['manifest_hash'] === null) throw new RuntimeException("FINALISASI DITOLAK: manifes tabel $tx tidak lengkap (hilang/null) — bukti inventaris tidak utuh");
     }
     // RB-22 (v13): manifes per tabel — SETIAP tabel
     // karantina yang terinventaris (termasuk yang sehat/
@@ -518,7 +569,11 @@ function c2__aggregate_sync(mysqli $db, int $gen, string $tbl): void
     // inventaris — inventaris parsial tidak menyelesaikan
     // agregat.
     $mani = c2_stmt($db, "SELECT manifest_items FROM c2_rb_disposition WHERE gen = ? AND tbl = ?", 'is', [$gen, $tbl])->get_result()->fetch_assoc();
-    if ($mani && $mani['manifest_items'] !== null && $any !== (int)$mani['manifest_items']) return;
+    // RB-22 (v13.2): manifes item NULL = belum ada
+    // inventaris yang menopang — JANGAN pernah
+    // auto-resolve tanpa manifes.
+    if ($mani && $mani['manifest_items'] === null) return;
+    if ($mani && $any !== (int)$mani['manifest_items']) return;
     if ($left === 0 && $any > 0) c2_stmt($db, "UPDATE c2_rb_disposition SET status = 'resolved', note = 'semua item resolved (v10)', resolved_at = NOW() WHERE gen = ? AND tbl = ? AND status = 'unresolved'", 'is', [$gen, $tbl]);
 }
 /** Resolusi per ITEM untuk aksi non-settlement
@@ -678,6 +733,16 @@ function c2_quarantine_check(mysqli $db, int $gen): int
     // stabil, bukan agregat tabel). Isi baris seed
     // config diverifikasi terhadap template adapter.
     $bad = 0;
+    // RB-22 (v13.2): INVALIDASI penanda inventaris
+    // lengkap di AWAL scan — inventaris ulang yang
+    // terputus (crash/kill di tengah) tidak boleh
+    // mempertahankan penanda lengkap dari scan lama;
+    // penanda hanya ditulis lagi di akhir scan utuh.
+    c2_state_init($db);
+    c2_q($db, "UPDATE c2_rb_state SET manifest_gen = 0 WHERE id = 1");
+    // Kait jeda uji (env-gated, inert di produksi):
+    // harness mengamati penanda saat scan berjalan.
+    c2_test_pause('C2_TEST_PAUSE_QUARANTINE', 'c2-test-pause-quarantine');
     // RB-20: untuk restore CAMPURAN (niat durable
     // restore_kind = 'mixed'), topologi karantina wajib
     // LENGKAP — tabel karantina yang hilang adalah

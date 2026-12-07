@@ -76,3 +76,54 @@ di masing-masing box.
   sampai bersih. Aturan baru: berkas RAW pemulihan
   (0600, tidak pernah dicetak) terpisah dari salinan
   tersanitasi untuk log.
+
+# Rehearsal v3 — 7 Des 2026 (CPA47, skrip exclusion3.sh;
+# log /root/excl3-dev2.log di stbjkt, /root/excl3-wg.log
+# di laptopgrt2)
+
+Menjawab sisa RB-17 CPA47: bukti ketidakaktifan
+admin@'%' bersama selama jendela tanpa mengubah izin
+produksi, + probe visibilitas identitas pemeliharaan.
+Perubahan atas v2:
+- Poller aktivitas admin: loop latar tiap 5 dtk selama
+  jendela (Part B dan Part C), mencatat sesi
+  information_schema.processlist user='admin' yang
+  menyentuh DB staging; dihentikan sebelum pemulihan
+  grants / sebelum penutupan operator.
+- Probe visibilitas di dalam maint-cycle.php:
+  c2_table_exists identitas pemeliharaan = ya untuk
+  tabel nyata, tidak untuk 'tabel_tidak_ada_xyz'
+  (membuktikan identitas maint melihat topologi yang
+  benar, bukan semua/nol).
+- Verifikasi akhir: stat mode berkas RAW pemulihan
+  (0600), kredensial temp + maint-cycle dibersihkan
+  (di dalam container DAN di host).
+
+Hasil kedua staging (deV2 13 tabel, warganet 14 tabel):
+- Hash SEMUA tabel adapter IDENTIK sebelum vs sesudah
+  siklus rollback/restore aktual oleh identitas
+  pemeliharaan (rollback done -> restore idle,
+  topologi live).
+- Poller: 0 baris sesi admin menyentuh DB staging di
+  kedua jendela (Part B dan Part C), kedua instalasi.
+- Part C abort benar (fence tetap 503, penutupan
+  operator terpisah, endpoint kembali 401, tulis
+  aplikasi terverifikasi pulih).
+- Berkas RAW pemulihan mode 600 di kedua box;
+  kredensial temp bersih.
+
+Residual yang diakui: 0 baris poller adalah bukti
+ketidakaktifan SELAMA JENDELA yang disampel (interval
+5 dtk), bukan bukti ketidakmampuan menulis di luar
+jendela; admin@'%' bersama tetap berprivilege dan
+pencabutan izinnya tetap butuh persetujuan pemilik
+terpisah. Bila auditor menilai bukti ini tidak cukup,
+eskalasi = HOLD.
+
+Temuan kecil v3: salinan HOST /tmp/maint-cycle.php +
+/tmp/.maintcred.php tertinggal sesudah run (skrip v3
+awal hanya membersihkan salinan di dalam container);
+keduanya dibersihkan manual di kedua box (tidak ada
+kredensial tertanam — berkas membaca kata sandi dari
+/root/c2-maint-*.txt saat jalan), dan skrip diperbaiki
+agar membersihkan salinan host juga di akhir run.

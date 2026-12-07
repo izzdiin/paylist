@@ -488,3 +488,81 @@ Bukti: b54 T37/T38/T39.
   (information_schema lambat) -> SHOW TABLES
   persis, r4 deV2 T41 (jendela tunggu pekerja
   20 dtk di deV2 lambat) -> toleransi harness 60 dtk.
+
+- v13.2 (CPA47, 7 Des 2026): empat perbaikan sempit atas
+  temuan auditor 7471582624. (1) Invalidasi penanda di
+  AWAL scan: c2_quarantine_check menulis manifest_gen = 0
+  segera sesudah c2_state_init, sebelum pemeriksaan tabel
+  apa pun; penanda lengkap hanya ditulis lagi di akhir
+  scan utuh. Scan ulang yang terputus tidak pernah
+  mempertahankan penanda lengkap sebelumnya. Hook uji
+  C2_TEST_PAUSE_QUARANTINE (env-gated) sesudah
+  invalidasi agar harness dapat mengamati penanda 0 di
+  tengah scan. (2) Finalisasi menolak manifest_items
+  null DAN memverifikasi kardinalitas item secara
+  independen per tabel yang diharapkan; c2__aggregate_sync
+  tidak pernah auto-resolve bila manifest_items null.
+  (3) Hash tabel deterministik atas SELURUH kolom PK
+  komposit (ORDER BY semua kolom PK, diurutkan di PHP
+  menurut Seq_in_index; SHOW INDEX tidak menerima ORDER
+  BY) + json_encode dengan JSON_THROW_ON_ERROR —
+  byte rusak/UTF-8 tidak valid membuat hash GAGAL
+  tertutup, bukan kolaps menjadi digest yang sama.
+  Kompatibilitas digest dipertahankan: tabel PK-tunggal
+  dengan UTF-8 valid menghasilkan digest SAMA seperti
+  v13/v13.1; tabel PK-komposit mendapat digest baru yang
+  benar, dan manifes lama untuk tabel semacam itu gagal
+  tertutup di finalisasi, tidak pernah di-rebaseline
+  diam-diam. (4) c2_table_exists melempar
+  RuntimeException bila SHOW TABLES gagal (koneksi
+  tertutup/rusak), bukan false. Revisi r1: blok
+  kelengkapan manifes (penanda + null + kardinalitas)
+  dipindah ke PALING ATAS c2_disposition_finalize_locked,
+  sebelum c2__aggregate_sync_all dan sebelum soft-return
+  "finalisasi tertahan" — pelanggaran integritas adalah
+  penolakan keras, dan soft-return tidak boleh
+  menyembunyikannya. Re-jangkar harness b57 T43c
+  mengikuti perubahan ini: penolakan 'belum lengkap'
+  kini diharapkan di resolve PERTAMA (dulu di resolve
+  kedua, karena soft-return menahannya).
+- Bukti v13.2: suite b57 — deV2 327/327, warganet
+  327/327, FAIL=0 (T44 manifes, T45 hash komposit,
+  T46 SHOW TABLES). Ronde yang diakui: r1 grant DB
+  coretan baru, r2 SHOW INDEX ORDER BY tidak valid
+  (diurutkan di PHP) + T44b/T44c menemukan bug urutan
+  finalisasi v13.2 (diperbaiki r1) + premis T45a salah
+  (diganti referensi ORDER BY eksplisit), r3 T43c
+  menemukan soft-return menutupi penolakan manifes
+  (di-jangkar ulang), r4 bersih ganda. Insiden r2:
+  run deV2 ditimpa di tengah jalan saat file core +
+  driver diganti (245 PASS, T37); run dihentikan,
+  worker yatim dimatikan, marker /tmp dibersihkan,
+  diluncurkan ulang bersih. Aturan baru (pemilik,
+  7 Des 12:34): sebelum mengubah/menimpa berkas apa
+  pun, cek dulu pekerjaan lain apa yang sedang
+  memakainya dan apa dampaknya.
+- Rehearsal eksklusi v3 (7 Des 2026, skrip
+  exclusion3.sh; log /root/excl3-dev2.log di stbjkt,
+  /root/excl3-wg.log di laptopgrt2): v2 + poller
+  aktivitas admin@'%' (sampel processlist tiap 5 dtk
+  selama jendela) + probe visibilitas identitas
+  pemeliharaan (c2_table_exists: tabel ada = ya,
+  tabel tidak ada = tidak) + verifikasi akhir
+  (berkas RAW pemulihan mode 600, kredensial temp
+  dibersihkan). Hasil kedua staging: hash SEMUA tabel
+  adapter identik sesudah siklus rollback/restore
+  aktual (deV2 13, warganet 14); poller mencatat 0
+  baris sesi admin menyentuh DB staging di kedua
+  jendela (Part B dan Part C); kasus abort benar
+  (fence tetap 503). Residual RB-17 yang diakui:
+  admin@'%' bersama tetap berprivilege dan 0 baris
+  poller adalah bukti ketidakaktifan SELAMA JENDELA
+  yang disampel, bukan bukti ketidakmampuan menulis
+  di luar jendela — pencabutan izinnya tetap butuh
+  persetujuan pemilik terpisah; bila auditor menilai
+  bukti ini tidak cukup, eskalasi = HOLD. Temuan
+  kecil v3: salinan HOST /tmp/maint-cycle.php +
+  /tmp/.maintcred.php tertinggal sesudah run (skrip
+  hanya membersihkan salinan di dalam container);
+  dibersihkan manual di kedua box, dan skrip
+  diperbaiki agar membersihkan salinan host juga.
