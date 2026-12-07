@@ -249,9 +249,16 @@ class Store(ctx: Context) {
         return out
     }
 
-    fun saveQueue(items: List<JSONObject>) {
+    /**
+     * Simpan antrean secara SINKRON (commit) dan laporkan hasilnya.
+     * MVP-01 (acceptance audit 01): enqueue pembayaran harus durable
+     * SEBELUM acknowledgement — apply() async bisa hilang bila proses
+     * mati sebelum tulis ke disk. Pemanggil saveQueue hanyalah Sender;
+     * commit() di sini hanya menulis JSON kecil (listener + flush latar).
+     */
+    fun saveQueue(items: List<JSONObject>): Boolean {
         val arr = JSONArray()
         items.forEach { arr.put(it) }
-        sp.edit().putString("queue", arr.toString()).apply()
+        return sp.edit().putString("queue", arr.toString()).commit()
     }
 }
