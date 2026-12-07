@@ -197,7 +197,9 @@ class PaylistListenerService : NotificationListenerService() {
         // Audit 02 (MVP-01): catat pembayaran HANYA sesudah enqueue durable
         // berhasil. Bila tulis gagal, kembalikan false supaya notifikasi
         // tidak dianggap selesai — pindai ulang akan mencoba lagi.
-        val enqueued = Sender(this).enqueueChain(payload, matched.map { it.id })
+        // Audit 03 (MVP-02): rute tujuan dibekukan sebagai snapshot saat
+        // enqueue — teruskan objek rutenya, bukan sekadar id.
+        val enqueued = Sender(this).enqueueChain(payload, matched)
         if (!enqueued) return false
         store.logEvent(
             pkg,
