@@ -107,14 +107,34 @@ class Store(ctx: Context) {
 
         // Audit 04 (MVP-01): snapshot antrean terakhir yang BERHASIL
         // tersimpan (durable). Bila commit gagal, memori dan disk berbeda;
-        // snapshot ini adalah otoritas untuk pemulihan — flush wajib
-        // memulihkan konsistensi SEBELUM efek jaringan apa pun.
+        // snapshot ini adalah otoritas — flush/enqueue memakai antrean
+        // ini, bukan peta memori SharedPreferences.
         @Volatile var lastGoodQueueJson: String? = null
+            private set
+
+        // Audit 05 (MVP-02): snapshot hasil terminal terakhir yang BERHASIL
+        // tersimpan (durable). Commit terminal yang gagal tetap mengubah
+        // memori — catatan itu TIDAK BOLEH dipercaya sebagai durable.
+        @Volatile var lastGoodTerminalJson: String? = null
             private set
     }
 
     private val sp: SharedPreferences =
         ctx.getSharedPreferences("paylist", Context.MODE_PRIVATE)
+
+    init {
+        // Audit 05 (MVP-01): last-good TIDAK BOLEH mulai null. Saat Store
+        // pertama kali dipakai dalam satu proses, SharedPreferences baru
+        // dimuat dari disk — bacaan ini adalah keadaan durable terakhir
+        // sebelum proses ini menulis apa pun. Penjaga null memastikan
+        // inisialisasi sekali per proses.
+        if (lastGoodQueueJson == null) {
+            lastGoodQueueJson = sp.getString("queue", "[]")
+        }
+        if (lastGoodTerminalJson == null) {
+            lastGoodTerminalJson = sp.getString("terminal_outcomes", "[]")
+        }
+    }
 
     fun deviceLabel(): String = sp.getString("device", "g57").orEmpty()
     fun setDeviceLabel(v: String) {
@@ -305,6 +325,19 @@ class Store(ctx: Context) {
         return out
     }
 
+    /** Antrean OTORITATIF (audit 05, MVP-01): keadaan terakhir yang
+     * BERHASIL tersimpan (durable). Bila tulis gagal, peta memori
+     * SharedPreferences bisa berbeda dari disk — flush/enqueue memakai
+     * antrean ini, bukan peta memori. Fallback ke queue() hanya bila
+     * last-good belum terinisialisasi (tidak terjadi sesudah init). */
+    fun authoritativeQueue(): MutableList<JSONObject> {
+        val json = lastGoodQueueJson ?: return queue()
+        val out = mutableListOf<JSONObject>()
+        val arr = JSONArray(json)
+        for (i in 0 until arr.length()) out.add(arr.getJSONObject(i))
+        return out
+    }
+
     /**
      * Simpan antrean secara SINKRON (commit) dan laporkan hasilnya.
      * MVP-01 (acceptance audit 01): enqueue pembayaran harus durable
@@ -333,30 +366,34 @@ class Store(ctx: Context) {
      * Pemanggil menahan item bila pencatatan gagal.
      */
     fun recordTerminalOutcome(entry: JSONObject): Boolean {
-        val arr = JSONArray(sp.getString("terminal_outcomes", "[]").orEmpty())
-        val out = mutableListOf<JSONObject>()
-        for (i in 0 until arr.length()) out.add(arr.getJSONObject(i))
+        // Audit 05 (MVP-02): bangun dari daftar OTORITATIF (last-good),
+        // bukan peta memori — commit yang gagal sebelumnya tidak boleh
+        // ikut terbawa sebagai seolah durable.
+        val out = terminalOutcomes().toMutableList()
         val key = entry.optString("dedupe_key")
         val idx = out.indexOfFirst { it.optString("dedupe_key") == key && key.isNotEmpty() }
         if (idx >= 0) out[idx] = entry else out.add(entry)
         val next = JSONArray()
         out.takeLast(1000).forEach { next.put(it) }
-        return sp.edit().putString("terminal_outcomes", next.toString()).commit()
+        val ok = sp.edit().putString("terminal_outcomes", next.toString()).commit()
+        if (ok) lastGoodTerminalJson = next.toString()
+        return ok
     }
 
-    /** Hasil terminal (matched/all-logged) untuk satu dedupe_key, bila ada. */
+    /** Hasil terminal (matched/ambiguous/all-logged) untuk satu dedupe_key,
+     * dibaca dari daftar OTORITATIF (durable) — bukan peta memori. */
     fun terminalOutcomeFor(dedupeKey: String): JSONObject? {
         if (dedupeKey.isEmpty()) return null
-        val arr = JSONArray(sp.getString("terminal_outcomes", "[]").orEmpty())
-        for (i in 0 until arr.length()) {
-            val o = arr.getJSONObject(i)
-            if (o.optString("dedupe_key") == dedupeKey) return o
-        }
-        return null
+        return terminalOutcomes().firstOrNull { it.optString("dedupe_key") == dedupeKey }
     }
 
+    /** Daftar hasil terminal OTORITATIF (durable). Fallback ke peta memori
+     * hanya bila last-good belum terinisialisasi (tidak terjadi sesudah
+     * init) — supaya tidak ada catatan yang hilang diam-diam. */
     fun terminalOutcomes(): List<JSONObject> {
-        val arr = JSONArray(sp.getString("terminal_outcomes", "[]").orEmpty())
+        val json = lastGoodTerminalJson
+            ?: sp.getString("terminal_outcomes", "[]").orEmpty()
+        val arr = JSONArray(json)
         return (0 until arr.length()).map { arr.getJSONObject(it) }
     }
 }
