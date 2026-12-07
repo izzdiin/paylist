@@ -17,6 +17,11 @@ import java.net.URL
  *   adalah pemilik pembayaran: rantai berhenti. Rute yang menjawab 'logged'
  *   (tidak cocok): lanjut ke rute berikutnya. Gagal jaringan/5xx di tengah
  *   rantai: posisi disimpan di item, dicoba lagi nanti DARI rute yang sama.
+ *   MVP-02 (acceptance audit 01): HANYA 'logged' eksplisit yang memajukan
+ *   rantai. 4xx (401/403/429) dan respons 2xx yang malformed/kosong/tak
+ *   dikenal adalah outcome TAK DIKETAHUI — parkir di rute yang sama dengan
+ *   alasan yang terlihat, jangan maju, jangan buang. MVP-03: rute wajib
+ *   HTTPS dan redirect dimatikan supaya secret tidak ikut ke host lain.
  *
  * Pelajaran insiden 5-6 Nov 2026 (antrean macet total karena satu rute mati):
  * flush TIDAK BOLEH berhenti di item pertama yang gagal. Satu item yang
@@ -56,14 +61,27 @@ class Sender(private val ctx: Context) {
     }
 
     private fun enqueueItem(item: JSONObject, qkey: String) {
+        // MVP-01: enqueue harus durable SEBELUM acknowledgement. commit()
+        // mengembalikan false bila tulis gagal — dalam hal itu jangan akui
+        // dan jangan flush; notifikasi masih aktif di shade dan akan
+        // dibaca ulang oleh pindai ulang. Item yang sudah ada di antrean
+        // berarti sudah durable dari enqueue sebelumnya.
+        var stored = false
         synchronized(LOCK) {
             val store = Store(ctx)
             val q = store.queue()
             if (q.none { it.optString("qkey") == qkey }) {
                 item.put("qkey", qkey)
                 q.add(item)
-                store.saveQueue(q)
+                stored = store.saveQueue(q)
+            } else {
+                stored = true
             }
+        }
+        if (!stored) {
+            Store(ctx).setLastFailure("gagal menyimpan antrean (tulis durable gagal)")
+            Store(ctx).logLocal("gagal menyimpan antrean: pembayaran tidak diantrekan, tunggu pindai ulang")
+            return
         }
         // Jaringan tidak boleh di thread utama: flush selalu di thread latar.
         Thread { flush() }.start()
@@ -128,16 +146,22 @@ class Sender(private val ctx: Context) {
                     markFail(store, item, describe(payload), route.name, res.error ?: "gagal jaringan")
                     return false
                 }
-                if (res.error != null) {
-                    store.logLocal("rute ${route.name}: ${res.error} (untuk ${describe(payload)})")
-                }
                 if (res.matched) {
                     if (item.optInt("attempts", 0) > 0) {
                         store.logLocal("${describe(payload)} akhirnya terkirim ke rute ${route.name}")
                     }
                     return true // diklaim rute ini: rantai selesai
                 }
-                next++ // tidak cocok di rute ini: lanjut prioritas berikutnya
+                // MVP-02: hanya 'logged' eksplisit dan tervalidasi yang
+                // memajukan rantai. Hasil lain yang sampai ke sini sebagai
+                // non-retryable adalah cacat — parkir di rute yang sama
+                // (fail-closed), jangan maju ke billing berikut.
+                if (!res.logged) {
+                    item.put("next", next)
+                    markFail(store, item, describe(payload), route.name, "respons tidak dikenal dari rute ${route.name}")
+                    return false
+                }
+                next++ // 'logged' eksplisit: bukan milik rute ini, lanjut prioritas berikutnya
             }
             return true // semua rute menjawab tidak cocok: selesai
         }
@@ -170,17 +194,47 @@ class Sender(private val ctx: Context) {
         return true
     }
 
-    private class Outcome(val matched: Boolean, val retryable: Boolean, val error: String?)
+    /**
+     * Hasil POST satu rute (MVP-02): tiga keadaan yang dibedakan secara
+     * eksplisit. `matched` = diklaim rute ini (matched/ambiguous).
+     * `logged` = rute ini menjawab 'logged' secara eksplisit — SATU-SATUNYA
+     * hasil yang memajukan rantai. `retryable` = outcome TAK DIKETAHUI
+     * (4xx, 2xx malformed/kosong, 5xx, gagal jaringan, URL bukan HTTPS) —
+     * parkir di rute yang sama, jangan maju, jangan buang.
+     */
+    private class Outcome(
+        val matched: Boolean,
+        val retryable: Boolean,
+        val error: String?,
+        val logged: Boolean = false
+    )
 
     /**
      * POST satu payload ke satu rute.
-     * - 2xx: Outcome(matched dari blok "match"; 'matched'/'ambiguous' = diklaim).
-     * - 4xx: tidak dicoba lagi (retryable=false) dengan alasan HTTP-nya.
-     * - 5xx / gagal jaringan: retryable=true dengan alasan (kode / exception).
+     * - 2xx + match.status 'matched'/'ambiguous': diklaim (matched=true).
+     * - 2xx + match.status 'logged': bukan milik rute ini (logged=true).
+     * - 2xx tanpa blok match / status tak dikenal / body malformed:
+     *   outcome TAK DIKETAHUI (retryable=true) — jangan maju (MVP-02).
+     * - 4xx: outcome TAK DIKETAHUI (retryable=true) — 401/403/429 tidak
+     *   lagi memajukan rantai atau membuang pembayaran (MVP-02).
+     * - 5xx / gagal jaringan: retryable=true dengan alasan.
+     * - URL bukan HTTPS atau redirect: tidak dikirim (MVP-03).
      */
     private fun post(route: Route, payload: JSONObject): Outcome {
+        // MVP-03: rute wajib HTTPS; redirect dimatikan supaya secret tidak
+        // ikut terkirim ke host lain. URL bukan HTTPS = parkir (retryable),
+        // bukan kirim. Rute staging lewat tunnel juga HTTPS.
+        val url = try {
+            URL(route.url)
+        } catch (e: Exception) {
+            null
+        }
+        if (url == null || url.protocol != "https") {
+            return Outcome(false, true, "URL rute bukan HTTPS: ${route.url.take(60)}")
+        }
         return try {
-            val conn = URL(route.url).openConnection() as HttpURLConnection
+            val conn = url.openConnection() as HttpURLConnection
+            conn.instanceFollowRedirects = false
             conn.requestMethod = "POST"
             conn.setRequestProperty("Content-Type", "application/json")
             conn.setRequestProperty("X-QRIS-Secret", route.secret)
@@ -206,16 +260,22 @@ class Sender(private val ctx: Context) {
                     // pembayaran diklaim rute ini; 'ambiguous' juga menghentikan
                     // rantai (pembayaran parkir di log rute ini untuk ditinjau
                     // manual — meneruskannya bisa melunasi dua sistem sekaligus).
-                    // 'logged' / tanpa blok match = bukan milik rute ini.
+                    // 'logged' = bukan milik rute ini (satu-satunya hasil yang
+                    // memajukan rantai). Tanpa blok match / status tak dikenal /
+                    // body malformed = outcome TAK DIKETAHUI: parkir, jangan maju.
                     val m = try {
                         JSONObject(body).optJSONObject("match")
                     } catch (e: Exception) {
                         null
                     }
                     val st = m?.optString("status").orEmpty()
-                    Outcome(st == "matched" || st == "ambiguous", false, null)
+                    when (st) {
+                        "matched", "ambiguous" -> Outcome(true, false, null)
+                        "logged" -> Outcome(false, false, null, true)
+                        else -> Outcome(false, true, "respons tidak dikenal dari server (HTTP $code)")
+                    }
                 }
-                code in 400..499 -> Outcome(false, false, "ditolak server (HTTP $code)")
+                code in 400..499 -> Outcome(false, true, "ditolak server (HTTP $code)")
                 else -> Outcome(false, true, "server menjawab HTTP $code")
             }
         } catch (e: Exception) {
