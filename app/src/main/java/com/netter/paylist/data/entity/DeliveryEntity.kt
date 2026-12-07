@@ -56,6 +56,26 @@ data class HopOutcome(
             return arr.toString()
         }
 
+        /**
+         * Strict variant of [fromJsonArray] for checkpoint validation:
+         * returns null when the input is blank, unparseable, or any
+         * element lacks a route id or an outcome — the cases the
+         * lenient parser would silently flatten to an empty or
+         * partial list. Callers that rewrite durable history from
+         * the parse (the retryManual rewind) must use this and
+         * refuse to guess on null.
+         */
+        fun fromJsonArrayStrict(json: String?): List<HopOutcome>? {
+            if (json.isNullOrBlank()) return null
+            return try {
+                val arr = JSONArray(json)
+                val out = (0 until arr.length()).map { fromJson(arr.getJSONObject(it)) }
+                if (out.any { it.routeId.isBlank() || it.outcome.isBlank() }) null else out
+            } catch (e: Exception) {
+                null
+            }
+        }
+
         /** Parses a hop list; blank/invalid input becomes an empty list. */
         fun fromJsonArray(json: String?): List<HopOutcome> {
             if (json.isNullOrBlank()) return emptyList()
@@ -66,6 +86,28 @@ data class HopOutcome(
                 emptyList()
             }
         }
+
+        /**
+         * Every outcome token the pipeline writes (§5.5 and the
+         * DeliveryProcessor hop writers, including the stamp/secret
+         * blocks and the classifier). A stored token outside this
+         * set is a history the checkpoint-rewriting paths must not
+         * interpret: it did not come from the current writers, so
+         * its send semantics are unknowable. The unknown-result
+         * token is [UNKNOWN_PENDING_RECONCILIATION] in full — a
+         * bare "UNKNOWN" is NOT a writer token.
+         */
+        val KNOWN_OUTCOME_TOKENS: Set<String> = setOf(
+            "NO_POST", "LOGGED", "ACK", "REJECTED-4xx",
+            "MATCHED_SETTLED", "MATCHED_NOT_APPLIED",
+            "MATCHED_UNCONFIRMED", "AMBIGUOUS",
+            "UNKNOWN_PENDING_RECONCILIATION",
+            "BLOCKED_SECRET", "BLOCKED_CONSENT", "BLOCKED_CONFIG",
+        )
+
+        /** True when [outcome] is a token the pipeline itself writes. */
+        fun isKnownOutcome(outcome: String): Boolean =
+            outcome in KNOWN_OUTCOME_TOKENS
 
         /** Outcomes that prove a hop terminal with no unknown flag (§5.5 rows 1/3/6). */
         fun isTerminalHopOutcome(outcome: String): Boolean =

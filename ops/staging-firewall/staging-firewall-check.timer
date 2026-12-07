@@ -1,0 +1,10 @@
+[Unit]
+Description=Periksa firewall staging tiap 15 detik
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=15s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

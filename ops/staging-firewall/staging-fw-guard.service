@@ -1,0 +1,13 @@
+[Unit]
+Description=SEC-FW boot guard — DROP forwarding subnet staging sebelum Docker
+Before=docker.service
+After=local-fs.target
+DefaultDependencies=no
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/staging-fw-guard.sh
+
+[Install]
+WantedBy=multi-user.target
