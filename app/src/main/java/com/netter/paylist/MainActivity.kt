@@ -338,7 +338,9 @@ class HeartbeatReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent?) {
         if (intent?.action == Intent.ACTION_BOOT_COMPLETED) {
             // Setelah reboot: cukup jadwalkan ulang heartbeat + flush antrean.
-            Thread { Sender(ctx).flush() }.start()
+            // Audit 04: flush lewat single worker di Sender — tidak perlu
+            // thread sendiri di sini.
+            Sender(ctx).flush()
             schedule(ctx)
             return
         }
