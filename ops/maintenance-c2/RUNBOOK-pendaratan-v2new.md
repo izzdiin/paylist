@@ -249,6 +249,22 @@ crontab dulu), catat baseline hitungan tabel penulis
 tidak berubah, pulihkan cron, dan turunkan fence
 TERAKHIR lewat c2_fence_lower.
 
+## Jendela pemeliharaan: eksklusi penulis (CPA45, RB-17; diperluas CPA46)
+
+Topologi eksak (v13.1): keberadaan tabel dicek
+`SHOW TABLES` + samakan persis; keadaan parsial =
+'campur' (manual), bukan 'live'/'post-swap'.
+Kelengkapan manifes (v13.1): finalisasi menuntut
+penanda manifest_gen cocok + manifes non-null
+untuk semua tabel yang diharapkan; baseline sehat
+immutable (base_count/base_hash) dengan kolom
+anomaly. Kasus abort (v13.1): grants dipulihkan,
+fence + cron TETAP naik sampai penutupan operator
+terpisah. Berkas pemulihan grants RAW (hash utuh,
+0600, tidak pernah dicetak) terpisah dari salinan
+tersanitasi untuk log — jangan pernah memulihkan
+dari salinan tersanitasi.
+
 ## Jendela pemeliharaan: eksklusi penulis (CPA45, RB-17)
 
 Sebelum RENAME pada jendela pemeliharaan: naikkan fence,

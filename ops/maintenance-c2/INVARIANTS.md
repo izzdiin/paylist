@@ -409,3 +409,82 @@ Bukti: b54 T37/T38/T39.
 - Bukti v13: suite b55 — deV2 287/287, warganet 287/287,
   FAIL=0 (T40 manifes immutable + tabel sehat dihapus;
   T41 gerbang penolakan incl. wrapper mentah).
+
+## Lampiran v13.1 (jawaban CPA46)
+
+- Topologi eksak (RB-23): keberadaan tabel kini
+  `SHOW TABLES` + perbandingan string persis — tanpa
+  wildcard LIKE (nama mirip tidak menyamar) dan tanpa
+  pindai information_schema lintas-DB (MariaDB 10.5
+  lambat; ronde b56 r3 deV2 timeout di T35 karenanya).
+  Topologi dihitung per tabel: 'live' hanya bila
+  SEMUA tabel live ada dan TIDAK ADA off; 'post-swap'
+  hanya bila TIDAK ADA live dan SEMUA off ada; keadaan
+  parsial apa pun (rename terputus di tengah) =
+  'campur' (tidak aman, manual), bukan 'live'/
+  'post-swap' utuh. Tanpa cache (tabel lahir/hilang
+  selama satu proses restore).
+- Kelengkapan manifes (RB-22): (a) penanda
+  `manifest_gen` di c2_rb_state — ditulis hanya di
+  AKHIR pemeriksaan karantina utuh; finalisasi menolak
+  bila penanda tidak cocok dengan generasi (inventaris
+  terputus tidak pernah menandainya); (b) finalisasi
+  menuntut SETIAP tabel yang diharapkan bermanifes
+  non-null — baris manifes yang dihapus/dinull-kan
+  dari luar jalur inventaris menahan finalisasi;
+  (c) baseline sehat immutable: kolom base_count/
+  base_hash hanya ditulis saat pertama (sehat ATAU
+  menyimpang); perubahan dari baseline sehat dicatat
+  di kolom anomaly sebagai bukti durable, dan
+  finalisasi tetap diatur manifes menyimpang + item
+  disposisinya; (d) gerbang kelengkapan hidup di
+  finalisasi, BUKAN di resolusi per item — resolusi
+  item saat item lain masih pending tidak menyentuh
+  gerbang; penolakan muncul saat item terakhir
+  diselesaikan dan finalisasi dicoba.
+- Gerbang penolakan (RB-20 residual): mencakup
+  klaim + binding + watch (watch adalah bukti
+  pembayaran yang ditahan: membuangnya bisa
+  membuka jalan pembayaran yang ditahan). Item
+  hilang tetap didahulukan aturan aksinya: item
+  'missing' hanya menerima evidence_loss, apa pun
+  operatornya. Config/outbox: BUKAN bukti
+  pembayaran (config = konfigurasi instalasi,
+  outbox = salinan notifikasi) — disposisinya hanya
+  menyelesaikan penyimpangan pembukuan, dan
+  penyimpangan yang tersisa tetap ter-fence; item
+  ambigu default-deny (tidak ada jalur baru yang
+  menyelesaikan item tanpa bukti).
+- Rehearsal eksklusi v2 (RB-17): lulus kedua
+  staging 7 Des 2026 — hash SEMUA tabel adapter
+  (13 deV2, 14 warganet) identik sesudah siklus
+  rollback/restore AKTUAL oleh identitas
+  pemeliharaan di dalam jendela; inventaris
+  penulis (identitas DB + layanan) tercatat;
+  kasus abort: fence TETAP 503 saat abort, grants
+  dipulihkan, penutupan fence oleh operator
+  terpisah. Residual yang diakui: identitas
+  'admin'@'%' bersama (dipakai aplikasi produksi)
+  terinventaris tapi TIDAK dicabut dalam prosedur
+  ini — pencabutannya butuh persetujuan pemilik
+  terpisah karena akan menghentikan aplikasi
+  produksi; eksklusi prosedural ini mencakup
+  identitas aplikasi + jeda layanan + fence.
+  Insiden skrip v2 ronde pertama: pemulihan grants
+  memakai salinan tersanitasi (hash kata sandi
+  diganti [REDACTED]) sehingga kedua staging
+  sempat tertahan fence-naik + hak tulis dicabut;
+  diperbaiki dari snapshot grants v1 + GRANT
+  eksplisit, tulis terverifikasi, lalu v2 diulang
+  penuh sampai bersih. Pelajaran: berkas pemulihan
+  RAW (hash utuh, 0600, tidak pernah dicetak)
+  terpisah dari salinan tersanitasi untuk log.
+- Bukti v13.1: suite b56 — deV2 308/308,
+  warganet 303/303, FAIL=0 (T42 topologi, T43
+  manifes; selisih 5 = cabang race T3 yang sah,
+  bukan tes terlewat). Ronde-ronde yang diakui:
+  r1 T26a0 (urutan gerbang vs aturan item hilang),
+  r2 T43c (gerbang di finalisasi), r3 deV2 T35
+  (information_schema lambat) -> SHOW TABLES
+  persis, r4 deV2 T41 (jendela tunggu pekerja
+  20 dtk di deV2 lambat) -> toleransi harness 60 dtk.

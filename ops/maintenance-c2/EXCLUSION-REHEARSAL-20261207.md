@@ -45,3 +45,34 @@ di instalasi v2New; mitigasinya adalah deteksi topologi +
 karantina/disposisi fail-closed yang sudah ada, BUKAN klaim
 atomicity. laptopgrt2 = MariaDB 11.8.9 (>= 10.6.1, atomicity
 terjamin untuk engine yang didukung).
+
+## Rehearsal v2 — 7 Des 2026 (jawaban gerbang bukti CPA46)
+
+Skrip exclusion2.sh (Part A inventaris, Part B jendela +
+siklus, Part C abort). Log mentah /root/excl2-{dev2,wg}.log
+di masing-masing box.
+
+- Hash SEMUA tabel adapter: deV2 13 tabel
+  (5 C2/log + outbox + 7 ledger), warganet 14 tabel
+  (6 paylist + 8 ledger) — count+md5 per tabel, identik
+  sebelum vs sesudah siklus rollback/restore AKTUAL
+  (rollback done -> restore idle, topologi live) yang
+  dijalankan identitas pemeliharaan di dalam jendela.
+- Inventaris penulis: seluruh identitas DB (deV2: 17
+  identitas incl. admin@'%' bersama, c2_maint_stg,
+  dev2_stg; warganet: 5 identitas) + layanan penulis
+  (cron alert-worker, container staging/produksi,
+  gateway WA) tercatat di log. Residual: 'admin'@'%'
+  terinventaris tapi tidak dicabut (dipakai produksi).
+- Part C abort: grants dipulihkan, fence + cron TIDAK
+  disentuh — endpoint tetap 503, berkas fence tetap
+  ada; penutupan fence + cron oleh langkah operator
+  terpisah, endpoint kembali 401, tulis aplikasi
+  terverifikasi pulih.
+- Insiden ronde pertama v2: pemulihan grants memakai
+  salinan tersanitasi -> kedua staging tertahan
+  fence-naik + SELECT-only sampai diperbaiki manual
+  (snapshot v1 + GRANT eksplisit); v2 diulang penuh
+  sampai bersih. Aturan baru: berkas RAW pemulihan
+  (0600, tidak pernah dicetak) terpisah dari salinan
+  tersanitasi untuk log.

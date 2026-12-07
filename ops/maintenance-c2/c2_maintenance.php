@@ -101,6 +101,7 @@ function c2_state_init(mysqli $db): void
     c2_q($db, "INSERT IGNORE INTO c2_rb_state (id, phase, gen) VALUES (1, 'idle', 0)");
     // Kolom tambahan v9 untuk DB yang dibuat core lama.
     c2__ensure_col($db, 'c2_rb_state', 'restore_kind', "VARCHAR(16) NULL");
+    c2__ensure_col($db, 'c2_rb_state', 'manifest_gen', "INT NOT NULL DEFAULT 0");
     c2__ensure_col($db, 'c2_rb_state', 'last_closed_gen', "INT NOT NULL DEFAULT 0");
     c2__ensure_col($db, 'c2_rb_disposition', 'operator', "VARCHAR(64) NOT NULL DEFAULT ''");
     c2__ensure_col($db, 'c2_rb_disposition', 'action', "VARCHAR(16) NOT NULL DEFAULT ''");
@@ -108,13 +109,16 @@ function c2_state_init(mysqli $db): void
     c2__ensure_col($db, 'c2_rb_disposition', 'manifest_count', "INT NULL");
     c2__ensure_col($db, 'c2_rb_disposition', 'manifest_hash', "VARCHAR(64) NULL");
     c2__ensure_col($db, 'c2_rb_disposition', 'manifest_items', "INT NULL");
+    c2__ensure_col($db, 'c2_rb_disposition', 'base_count', "INT NULL");
+    c2__ensure_col($db, 'c2_rb_disposition', 'base_hash', "VARCHAR(64) NULL");
+    c2__ensure_col($db, 'c2_rb_disposition', 'anomaly', "VARCHAR(255) NULL");
 }
 function c2__ensure_col(mysqli $db, string $table, string $col, string $ddl): void
 {
     $n = (int)c2_q($db, "SELECT COUNT(*) c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '$table' AND COLUMN_NAME = '$col'")->fetch_assoc()['c'];
     if ($n === 0) c2_q($db, "ALTER TABLE `$table` ADD COLUMN `$col` $ddl");
 }
-function c2_state(mysqli $db): array { c2_state_init($db); return c2_q($db, "SELECT phase, gen, restore_kind, last_closed_gen FROM c2_rb_state WHERE id = 1")->fetch_assoc(); }
+function c2_state(mysqli $db): array { c2_state_init($db); return c2_q($db, "SELECT phase, gen, restore_kind, last_closed_gen, manifest_gen FROM c2_rb_state WHERE id = 1")->fetch_assoc(); }
 function c2_state_set_restore_kind(mysqli $db, ?string $kind): void { c2_stmt($db, "UPDATE c2_rb_state SET restore_kind = ? WHERE id = 1", 's', [$kind]); }
 /** Kunci operator bersama untuk operasi pemeliharaan
  *  (nama yang sama dengan rollback/restore/restart). */
@@ -204,18 +208,38 @@ function c2_fsync_dir(string $dir): bool
 }
 function c2_table_exists(mysqli $db, string $t): bool
 {
-    $r = $db->query("SHOW TABLES LIKE '" . $db->real_escape_string($t) . "'");
-    return $r && $r->num_rows > 0;
+    // RB-23 (v13.1): EKSAK — SHOW TABLES LIKE
+    // memperlakukan '_' sebagai wildcard sehingga nama
+    // mirip (qrisXnotifXlog) menyamar sebagai tabel
+    // yang diharapkan dan topologi parsial salah kelas.
+    // Daftar penuh + perbandingan string persis di
+    // sini: tanpa wildcard DAN tanpa pindai
+    // information_schema lintas-DB (MariaDB 10.5:
+    // lambat; r3 deV2 timeout di T35 karenanya).
+    // Tanpa cache: tabel lahir/hilang selama satu
+    // proses restore, cache akan basi.
+    $r = $db->query("SHOW TABLES");
+    if (!$r) return false;
+    while ($row = $r->fetch_row()) if ($row[0] === $t) return true;
+    return false;
 }
 /** RB-10: deteksi topologi SEBELUM validasi apa pun. */
 function c2_topology(mysqli $db, int $gen): string
 {
-    $live = true; foreach (c2_tables() as $t) if (!c2_table_exists($db, $t)) { $live = false; break; }
-    $off = true; foreach (c2_tables() as $t) if (!c2_table_exists($db, "c2off_g{$gen}_$t")) { $off = false; break; }
-    if ($live && !$off) return 'live';
-    if (!$live && $off) return 'post-swap';
-    if ($live && $off) return 'campur';
-    return 'hilang';
+    // RB-23 (v13.1): hitung EKSAK tiap tabel yang
+    // diharapkan — keadaan parsial (rename terputus di
+    // tengah, mis. crash MariaDB 10.5) TIDAK lagi
+    // terbaca sebagai 'live'/'post-swap' utuh:
+    // parsial apa pun = 'campur' (tidak aman, manual).
+    $n = count(c2_tables()); $live = 0; $off = 0;
+    foreach (c2_tables() as $t) {
+        if (c2_table_exists($db, $t)) $live++;
+        if (c2_table_exists($db, "c2off_g{$gen}_$t")) $off++;
+    }
+    if ($live === $n && $off === 0) return 'live';
+    if ($live === 0 && $off === $n) return 'post-swap';
+    if ($live === 0 && $off === 0) return 'hilang';
+    return 'campur';
 }
 /** RB-11: drain = kunci tulis atas semua tabel yang
  *  disentuh sesi ini. Menunggu transaksi berjalan apa
@@ -385,6 +409,17 @@ function c2_disposition_finalize_locked(mysqli $db, int $gen): string
             if (!c2__item_row($db, $gen, (string)$ikx)) throw new RuntimeException("FINALISASI DITOLAK: baris karantina $ikx belum terinventaris — jalankan pemeriksaan karantina ulang");
         }
     }
+    // RB-22 (v13.1): kelengkapan manifes — penanda
+    // inventaris lengkap wajib untuk generasi ini dan
+    // SETIAP tabel yang diharapkan wajib bermanifes
+    // non-null; baris manifes yang dihapus/null dari
+    // luar jalur inventaris menahan finalisasi.
+    $stM = c2_state($db);
+    if ((int)($stM['manifest_gen'] ?? 0) !== $gen) throw new RuntimeException("FINALISASI DITOLAK: inventaris generasi $gen belum lengkap (penanda manifest_gen tidak cocok) — jalankan pemeriksaan karantina utuh dulu");
+    foreach (c2_tables() as $tx) {
+        $mx = c2_stmt($db, "SELECT manifest_hash FROM c2_rb_disposition WHERE gen = ? AND tbl = ?", 'is', [$gen, $tx])->get_result()->fetch_assoc();
+        if (!$mx || $mx['manifest_hash'] === null) throw new RuntimeException("FINALISASI DITOLAK: manifes tabel $tx tidak lengkap (hilang/null) — bukti inventaris tidak utuh");
+    }
     // RB-22 (v13): manifes per tabel — SETIAP tabel
     // karantina yang terinventaris (termasuk yang sehat/
     // kosong saat inventaris) wajib masih ada dengan
@@ -522,20 +557,23 @@ function c2_disposition_resolve_item(mysqli $db, int $gen, string $itemKey, stri
         }
         $st = c2_state($db);
         if ($st['phase'] !== 'disposition' || (int)$st['gen'] !== $gen) throw new RuntimeException("RESOLUSI DITOLAK: generasi $gen tidak dalam fase disposition (kini " . $st['phase'] . ' gen ' . $st['gen'] . ")");
-        // RB-20 (v13): penolakan BUKTI PEMBAYARAN (klaim
-        // + binding) hanya oleh operator terdaftar di
-        // 'reject_authorizers' — bukti bebas + operator
-        // bebas tidak lagi cukup menandai bukti
-        // pembayaran resolved. Wrapper rilis mengosongkan
-        // daftar ini: penolakan bukti pembayaran nonaktif
-        // sampai ada kanal otorisasi tepercaya.
-        if ($action === 'rejected' && in_array((string)$row['tbl'], [c2_tables()[0], c2_tables()[1]], true)) {
-            $rauth = (array)(c2a('reject_authorizers') ?? []);
-            if (!in_array($operator, $rauth, true)) throw new RuntimeException("RESOLUSI DITOLAK: operator '$operator' tidak terdaftar sebagai pemberi otorisasi penolakan bukti pembayaran pada instalasi ini");
-        }
         $missing = (int)$row['rows_found'] === -1;
         if ($missing && $action !== 'evidence_loss') throw new RuntimeException("RESOLUSI DITOLAK: item $itemKey adalah bukti HILANG — hanya aksi 'evidence_loss' yang sah");
         if (!$missing && $action === 'evidence_loss') throw new RuntimeException("RESOLUSI DITOLAK: item $itemKey punya baris nyata — 'evidence_loss' tidak sah");
+        // RB-20 (v13, diperluas v13.1): penolakan BUKTI
+        // PEMBAYARAN (klaim + binding + watch) hanya oleh
+        // operator terdaftar di 'reject_authorizers' —
+        // bukti bebas + operator bebas tidak lagi cukup
+        // menandai bukti pembayaran resolved. Wrapper
+        // rilis mengosongkan daftar ini: penolakan bukti
+        // pembayaran nonaktif sampai ada kanal otorisasi
+        // tepercaya. Pemeriksaan item hilang di atas
+        // didahulukan: aturan aksi per jenis item lebih
+        // spesifik daripada otorisasi.
+        if ($action === 'rejected' && in_array((string)$row['tbl'], [c2_tables()[0], c2_tables()[1], c2_tables()[2]], true)) {
+            $rauth = (array)(c2a('reject_authorizers') ?? []);
+            if (!in_array($operator, $rauth, true)) throw new RuntimeException("RESOLUSI DITOLAK: operator '$operator' tidak terdaftar sebagai pemberi otorisasi penolakan bukti pembayaran pada instalasi ini");
+        }
         c2_stmt($db, "UPDATE c2_rb_disposition_item SET status = 'resolved', operator = ?, action = ?, proof_ref = ?, note = ?, resolved_at = NOW() WHERE gen = ? AND item_key = ? AND status = 'unresolved'", 'ssssis', [$operator, $action, $proofRef, $note, $gen, $itemKey]);
         c2__aggregate_sync($db, $gen, (string)$row['tbl']);
         $fin = c2_disposition_finalize_locked($db, $gen);
@@ -658,9 +696,13 @@ function c2_quarantine_check(mysqli $db, int $gen): int
                 // penanda 'missing' + 1 item, menimpa
                 // manifes sehat; finalisasi menuntut
                 // tabel TETAP tidak ada.
-                $priorM = c2_stmt($db, "SELECT status, manifest_items, manifest_hash FROM c2_rb_disposition WHERE gen = ? AND tbl = ?", 'is', [$gen, $t])->get_result()->fetch_assoc();
+                $priorM = c2_stmt($db, "SELECT status, manifest_items, manifest_hash, manifest_count, base_hash, base_count FROM c2_rb_disposition WHERE gen = ? AND tbl = ?", 'is', [$gen, $t])->get_result()->fetch_assoc();
                 $firstDevM = !$priorM || $priorM['manifest_hash'] === null || (int)($priorM['manifest_items'] ?? 0) === 0;
-                if ($firstDevM) c2_stmt($db, "UPDATE c2_rb_disposition SET manifest_count = -1, manifest_hash = 'missing', manifest_items = 1 WHERE gen = ? AND tbl = ?", 'is', [$gen, $t]);
+                if ($firstDevM) {
+                    $anomM = null;
+                    if ($priorM && $priorM['base_hash'] !== null && (int)($priorM['manifest_items'] ?? 0) === 0) $anomM = 'baseline sehat berubah saat inventaris ulang: count ' . (int)$priorM['base_count'] . ' hash ' . (string)$priorM['base_hash'] . ' -> tabel HILANG';
+                    c2_stmt($db, "UPDATE c2_rb_disposition SET manifest_count = -1, manifest_hash = 'missing', manifest_items = 1, base_count = IF(base_hash IS NULL, -1, base_count), base_hash = IF(base_hash IS NULL, 'missing', base_hash), anomaly = COALESCE(?, anomaly) WHERE gen = ? AND tbl = ?", 'sis', [$anomM, $gen, $t]);
+                }
             }
             continue;
         }
@@ -674,7 +716,7 @@ function c2_quarantine_check(mysqli $db, int $gen): int
             // penghapusan/perubahan sesudah inventaris
             // terdeteksi finalisasi. Manifes hanya
             // ditulis saat masih kosong (immutable).
-            c2_stmt($db, "INSERT INTO c2_rb_disposition (gen, tbl, rows_found, detail, status, manifest_count, manifest_hash, manifest_items) VALUES (?, ?, ?, 'manifes tabel sehat (v13)', 'resolved', ?, ?, 0) ON DUPLICATE KEY UPDATE manifest_count = IF(manifest_hash IS NULL, VALUES(manifest_count), manifest_count), manifest_hash = IF(manifest_hash IS NULL, VALUES(manifest_hash), manifest_hash), manifest_items = IF(manifest_items IS NULL, VALUES(manifest_items), manifest_items)", 'isiis', [$gen, $t, (int)$c, (int)$c, $ch]);
+            c2_stmt($db, "INSERT INTO c2_rb_disposition (gen, tbl, rows_found, detail, status, manifest_count, manifest_hash, manifest_items, base_count, base_hash) VALUES (?, ?, ?, 'manifes tabel sehat (v13)', 'resolved', ?, ?, 0, ?, ?) ON DUPLICATE KEY UPDATE manifest_count = IF(manifest_hash IS NULL, VALUES(manifest_count), manifest_count), manifest_hash = IF(manifest_hash IS NULL, VALUES(manifest_hash), manifest_hash), manifest_items = IF(manifest_items IS NULL, VALUES(manifest_items), manifest_items), base_count = IF(base_hash IS NULL, VALUES(base_count), base_count), base_hash = IF(base_hash IS NULL, VALUES(base_hash), base_hash)", 'isiisis', [$gen, $t, (int)$c, (int)$c, $ch, (int)$c, $ch]);
         }
         if (!$okc) {
             $bad++;
@@ -707,11 +749,22 @@ function c2_quarantine_check(mysqli $db, int $gen): int
             // ulang sesudahnya TIDAK mengganti baseline
             // (mutasi + inventaris ulang tertangkap).
             $nMan = $nItem === 0 ? 1 : $nItem;
-            $priorD = c2_stmt($db, "SELECT status, manifest_items, manifest_hash FROM c2_rb_disposition WHERE gen = ? AND tbl = ?", 'is', [$gen, $t])->get_result()->fetch_assoc();
+            $priorD = c2_stmt($db, "SELECT status, manifest_items, manifest_hash, manifest_count, base_hash, base_count FROM c2_rb_disposition WHERE gen = ? AND tbl = ?", 'is', [$gen, $t])->get_result()->fetch_assoc();
             $firstDevD = !$priorD || $priorD['manifest_hash'] === null || (int)($priorD['manifest_items'] ?? 0) === 0;
-            if ($firstDevD) c2_stmt($db, "UPDATE c2_rb_disposition SET manifest_count = ?, manifest_hash = ?, manifest_items = ? WHERE gen = ? AND tbl = ?", 'isiis', [(int)$c, $ch, $nMan, $gen, $t]);
+            if ($firstDevD) {
+                // RB-22 (v13.1): baseline PERTAMA tidak
+                // pernah ditimpa; perubahan dari baseline
+                // sehat dicatat sebagai anomali durable.
+                $anomD = null;
+                if ($priorD && $priorD['base_hash'] !== null && (int)($priorD['manifest_items'] ?? 0) === 0 && (string)$priorD['base_hash'] !== $ch) $anomD = 'baseline sehat berubah saat inventaris ulang: count ' . (int)$priorD['base_count'] . ' hash ' . (string)$priorD['base_hash'] . ' -> count ' . (int)$c . ' hash ' . $ch;
+                c2_stmt($db, "UPDATE c2_rb_disposition SET manifest_count = ?, manifest_hash = ?, manifest_items = ?, base_count = IF(base_hash IS NULL, ?, base_count), base_hash = IF(base_hash IS NULL, ?, base_hash), anomaly = COALESCE(?, anomaly) WHERE gen = ? AND tbl = ?", 'isiissis', [(int)$c, $ch, $nMan, (int)$c, $ch, $anomD, $gen, $t]);
+            }
         }
     }
+    // RB-22 (v13.1): penanda inventaris LENGKAP hanya
+    // ditulis sesudah scan utuh selesai — inventaris
+    // terputus tidak pernah menandainya.
+    c2_stmt($db, "UPDATE c2_rb_state SET manifest_gen = ? WHERE id = 1", 'i', [$gen]);
     return $bad;
 }
 /** Identitas stabil per baris karantina: klaim ->
