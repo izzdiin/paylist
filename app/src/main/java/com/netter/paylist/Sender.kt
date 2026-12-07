@@ -39,6 +39,14 @@ import java.net.URL
  *   (bukan satu thread per enqueue); catatan terminal juga untuk matched
  *   dan dicek saat enqueue (upsert idempotent, retensi 1000); snapshot
  *   menyimpan sidik secret (SHA-256), bukan secret-nya.
+ *   Audit 05: antrean + terminal OTORITATIF (last-good, di-init dari disk)
+ *   dipakai flush/enqueue — bukan peta memori; pemulihan TANPA buang
+ *   diam-diam (capture belum di-ACK tidak pernah dihapus dari memori);
+ *   cek durable SEBELUM tiap item; worker flush menggabungkan permintaan
+ *   (coalescing, bounded); flush terminal-aware (crash sesudah commit
+ *   terminal sebelum removal tidak kirim ulang); migrasi legacy parkir
+ *   bila snapshot tak lengkap (persist sebelum POST); ambiguous dibedakan
+ *   dari matched untuk rekonsiliasi.
  *
  * Pelajaran insiden 5-6 Nov 2026 (antrean macet total karena satu rute mati):
  * flush TIDAK BOLEH berhenti di item pertama yang gagal. Satu item yang
@@ -61,9 +69,14 @@ class Sender(private val ctx: Context) {
         // flush bisa tumpang tindih dan memperebutkan antrean. Sekarang
         // flush selalu antre berurutan di satu thread; tidak ada lagi
         // Thread { flush() } di pemanggil.
+        // flushRequested (audit 05, MVP-01 P2): coalescing — permintaan
+        // flush yang datang saat worker sudah antre/jalan TIDAK membuat
+        // tugas baru; worker mengulang pass-nya bila ada permintaan baru.
+        // Burst notifikasi tidak lagi menumpuk tugas flush tanpa batas.
         private val STORE_LOCK = Any()
         private val FLUSH_EXECUTOR =
             java.util.concurrent.Executors.newSingleThreadExecutor()
+        private val flushRequested = java.util.concurrent.atomic.AtomicBoolean(false)
     }
 
     fun enqueueToRoute(payload: JSONObject, routeId: String): Boolean {
@@ -108,7 +121,10 @@ class Sender(private val ctx: Context) {
         var stored = false
         synchronized(STORE_LOCK) {
             val store = Store(ctx)
-            val q = store.queue()
+            // Audit 05 (MVP-01): enqueue memakai antrean OTORITATIF
+            // (last-good), bukan peta memori — item yang tulisnya gagal
+            // tidak boleh masuk ke pandangan flush.
+            val q = store.authoritativeQueue()
             // Duplikat = qkey sama ATAU (khusus chain) dedupe_key+kind sama.
             // Audit 03 (MVP-02): fallback dedupe_key+kind HANYA untuk chain —
             // single (heartbeat/tes) untuk rute berbeda boleh berbagi
@@ -156,35 +172,51 @@ class Sender(private val ctx: Context) {
         return true
     }
 
-    /** Antrekan flush ke single worker (audit 04, MVP-01). Semua pemanggil
-     * (enqueue, rescan, boot) memakai jalur ini — tidak ada lagi thread
-     * flush yang dibuat di tempat lain. */
+    /** Antrekan flush ke single worker (audit 04, MVP-01), dengan
+     * coalescing (audit 05, MVP-01 P2): bila worker sudah antre/jalan,
+     * permintaan hanya dicatat — worker mengulang pass-nya. Semua
+     * pemanggil (enqueue, rescan, boot) memakai jalur ini. */
     fun flush() {
-        FLUSH_EXECUTOR.execute { flushSerial() }
+        if (flushRequested.compareAndSet(false, true)) {
+            FLUSH_EXECUTOR.execute { runFlushLoop() }
+        }
+    }
+
+    /** Loop worker: satu pass, lalu ulangi hanya bila ada permintaan baru
+     * yang masuk selama pass. Tidak ada permintaan yang hilang, dan burst
+     * tidak menumpuk tugas. */
+    private fun runFlushLoop() {
+        while (true) {
+            flushRequested.set(false)
+            flushSerial()
+            if (!flushRequested.compareAndSet(true, false)) return
+        }
     }
 
     /**
      * Pulihkan konsistensi antrean SEBELUM efek jaringan apa pun
-     * (audit 04, MVP-01). Bila tulis terakhir gagal, memori dan disk
-     * berbeda: enqueue yang gagal ada di memori tapi belum durable, dan
-     * item yang gagal dihapus hilang dari memori padahal masih di disk.
-     * Langkah: (1) coba tulis ulang antrean memori saat ini — bila
-     * berhasil, memori=disk dan jalan lanjut; (2) bila gagal, tulis ulang
-     * snapshot terakhir yang berhasil (last-good) supaya memori kembali
-     * ke keadaan yang diketahui durable (item yang belum diakui gugur
-     * dari memori — aman, karena sumbernya akan mengirim ulang);
-     * (3) bila itu pun gagal, berhenti TANPA jaringan — flush berikut
-     * mencoba lagi. @return true bila antrean konsisten dan boleh lanjut.
+     * (audit 04 + 05, MVP-01). Bila tulis terakhir gagal, memori dan disk
+     * berbeda: coba tulis ulang antrean memori saat ini — bila berhasil,
+     * memori=disk dan jalan lanjut. Bila gagal, BERHENTI tanpa jaringan
+     * dan TANPA MEMBUANG apa pun: capture yang belum di-ACK tetap di
+     * memori (sumbernya akan mengirim ulang; sesudah notifikasi
+     * di-dismiss pun tidak ada yang dihapus diam-diam). Kegagalan
+     * dicatat eksplisit beserta keadaan durable terakhir (rekonsiliasi).
+     * @return true bila antrean konsisten (durable) dan boleh lanjut.
      */
     private fun recoverQueue(): Boolean {
         synchronized(STORE_LOCK) {
             val store = Store(ctx)
             if (!Store.lastQueueSaveFailed) return true
             if (store.saveQueue(store.queue())) return true
-            val lastGood = Store.lastGoodQueueJson ?: return false
-            val arr = org.json.JSONArray(lastGood)
-            val items = (0 until arr.length()).map { arr.getJSONObject(it) }
-            return store.saveQueue(items)
+            val lastGoodCount = try {
+                org.json.JSONArray(Store.lastGoodQueueJson ?: "[]").length()
+            } catch (e: Exception) {
+                -1
+            }
+            store.setLastFailure("tulis antrean gagal; keadaan durable terakhir: $lastGoodCount item (tidak ada yang dibuang)")
+            store.logLocal("tulis antrean gagal — antrean durable terakhir: $lastGoodCount item; capture yang belum di-ACK tetap menunggu, tidak dibuang")
+            return false
         }
     }
 
@@ -202,25 +234,35 @@ class Sender(private val ctx: Context) {
             Store(ctx).logLocal("flush ditunda: antrean belum durable, dicoba lagi pada flush berikut")
             return
         }
-        // Satu pass atas antrean saat flush dimulai; tiap item diproses
-        // MAKSIMAL sekali per pass (item yang parkir tetap di antrean dan
-        // dicoba lagi pada flush berikut, bukan diulang tanpa henti).
-        // Item yang masuk di tengah flush ditangani flush berikutnya
-        // (enqueue memicu flush). Setiap persist membaca ulang antrean di
-        // bawah STORE_LOCK, jadi enqueue yang masuk di tengah flush tidak
-        // akan tertimpa snapshot basi.
+        // Satu pass atas antrean OTORITATIF saat flush dimulai; tiap item
+        // diproses MAKSIMAL sekali per pass (item yang parkir tetap di
+        // antrean dan dicoba lagi pada flush berikut, bukan diulang tanpa
+        // henti). Item yang masuk di tengah flush ditangani flush
+        // berikutnya (enqueue memicu flush). Setiap persist membaca ulang
+        // antrean otoritatif di bawah STORE_LOCK, jadi enqueue yang masuk
+        // di tengah flush tidak akan tertimpa snapshot basi.
         val keys = synchronized(STORE_LOCK) {
-            Store(ctx).queue().map { it.optString("qkey") }
+            Store(ctx).authoritativeQueue().map { it.optString("qkey") }
         }
         for (qkey in keys) {
+            // Audit 05 (MVP-01): periksa keadaan durable SEBELUM tiap
+            // item/efek samping — bukan hanya di awal pass. Enqueue gagal
+            // yang masuk di tengah pass (atau tulis gagal lain) tidak boleh
+            // dilewati diam-diam: bila pemulihan gagal, pass berhenti
+            // sebelum jaringan untuk item ini.
+            if (!recoverQueue()) {
+                Store(ctx).setLastFailure("flush ditunda sebelum item: antrean belum durable (tulis gagal)")
+                Store(ctx).logLocal("flush ditunda sebelum item: antrean belum durable, dicoba lagi pada flush berikut")
+                return
+            }
             val item = synchronized(STORE_LOCK) {
-                Store(ctx).queue().firstOrNull { it.optString("qkey") == qkey }
+                Store(ctx).authoritativeQueue().firstOrNull { it.optString("qkey") == qkey }
             } ?: continue
             val done = processItem(item)
             var missing = false
             synchronized(STORE_LOCK) {
                 val store = Store(ctx)
-                val q = store.queue()
+                val q = store.authoritativeQueue()
                 val idx = q.indexOfFirst { it.optString("qkey") == qkey }
                 if (idx < 0) {
                     missing = true
@@ -241,12 +283,12 @@ class Sender(private val ctx: Context) {
         }
     }
 
-    /** Simpan SATU item (by qkey) ke antrean tersimpan, sesudah baca ulang
+    /** Simpan SATU item (by qkey) ke antrean OTORITATIF, sesudah baca ulang
      * antrean di bawah STORE_LOCK. @return hasil commit(). */
     private fun persistItem(item: JSONObject): Boolean {
         synchronized(STORE_LOCK) {
             val store = Store(ctx)
-            val q = store.queue()
+            val q = store.authoritativeQueue()
             val idx = q.indexOfFirst { it.optString("qkey") == item.optString("qkey") }
             if (idx < 0) return false // item sudah tidak ada — fail-closed, parkir
             q[idx] = item
@@ -283,7 +325,19 @@ class Sender(private val ctx: Context) {
         val store = Store(ctx)
         val payload = item.getJSONObject("payload")
         if (item.optString("kind") == "chain") {
-            val snapshot = chainSnapshot(store, item)
+            // Audit 05 (MVP-02): terminal-aware flush — pembayaran yang
+            // sudah punya catatan terminal DURABLE (mis. crash sesudah
+            // commit terminal sebelum removal) TIDAK dikirim ulang.
+            // Kembalikan true supaya flush menghapusnya dari antrean.
+            val dedupe0 = payload.optString("dedupe_key")
+            if (dedupe0.isNotEmpty() && store.terminalOutcomeFor(dedupe0) != null) {
+                return true
+            }
+            val snapshot = chainSnapshot(store, item) ?: run {
+                markFail(store, item, describe(payload), "rantai", "snapshot legacy tak lengkap (rute hilang)")
+                persistItem(item)
+                return false
+            }
             if (snapshot.isEmpty()) {
                 markFail(store, item, describe(payload), "rantai", "tidak ada rute tujuan (semua rute dihapus)")
                 persistItem(item)
@@ -327,11 +381,14 @@ class Sender(private val ctx: Context) {
                     // Audit 04 (MVP-02): kepemilikan terminal dicatat
                     // durable SEBELUM item dihapus — matched tanpa catatan
                     // berarti replay sesudah selesai tidak bisa dikenali.
+                    // Audit 05: ambiguous dibedakan dari matched untuk
+                    // rekonsiliasi (status mentah dari server).
+                    val outcome = if (res.status == "ambiguous") "ambiguous" else "matched"
                     if (!store.recordTerminalOutcome(
-                            terminalRecord(payload, "matched", snap.id, snapshot)
+                            terminalRecord(payload, outcome, snap.id, snapshot)
                         )
                     ) {
-                        markFail(store, item, describe(payload), snap.name, "gagal mencatat hasil matched")
+                        markFail(store, item, describe(payload), snap.name, "gagal mencatat hasil $outcome")
                         persistItem(item)
                         return false
                     }
@@ -432,15 +489,25 @@ class Sender(private val ctx: Context) {
 
     /** Snapshot rute tujuan rantai: dibekukan saat enqueue. Bila item lama
      * belum punya snapshot (format sebelum audit 03), bangun sekali dari
-     * konfigurasi live saat ini lalu simpan ke item. Snapshot TIDAK memuat
-     * secret (audit 04, MVP-03) — hanya sidik SHA-256-nya. */
-    private fun chainSnapshot(store: Store, item: JSONObject): List<Route> {
+     * konfigurasi live saat ini, SIMPAN dulu ke antrean (persist) SEBELUM
+     * POST apa pun, lalu kembalikan.
+     * @return snapshot, atau null bila snapshot tak lengkap — pemanggil
+     * memarkir item. Urutan + indeks asli dipertahankan (tidak ada rute
+     * yang dibuang diam-diam). */
+    private fun chainSnapshot(store: Store, item: JSONObject): List<Route>? {
         var arr = item.optJSONArray("route_snapshot")
         if (arr == null || arr.length() == 0) {
             val ids = Route.jsonStrings(item.optJSONArray("route_ids"))
             val snap = ids.mapNotNull { store.routeById(it) }
+            // Audit 05 (MVP-02): migrasi legacy TIDAK BOLEH diam-diam
+            // membuang rute yang hilang (menggeser kursor). Bila ada rute
+            // yang hilang, snapshot tak lengkap → parkir.
+            if (snap.size != ids.size) return null
             arr = org.json.JSONArray(snap.map { it.toSnapshotJson() })
             item.put("route_snapshot", arr)
+            // Persist migrasi SEBELUM POST apa pun; bila gagal, parkir
+            // (migrasi akan dicoba lagi pada flush berikut).
+            if (!persistItem(item)) return null
         }
         return (0 until arr.length()).map { Route.fromSnapshotJson(arr.getJSONObject(it)) }
     }
@@ -464,7 +531,10 @@ class Sender(private val ctx: Context) {
         // True bila 2xx membawa blok match yang valid (matched/logged/
         // ambiguous). Audit 03 (MVP-02): 2xx TANPA blok match bukan bukti
         // auth/endpoint untuk single.
-        val contractOk: Boolean = false
+        val contractOk: Boolean = false,
+        // Status match mentah ("matched"/"ambiguous"/"logged") — audit 05:
+        // ambiguous dibedakan dari matched untuk rekonsiliasi.
+        val status: String = ""
     )
 
     /**
@@ -528,8 +598,8 @@ class Sender(private val ctx: Context) {
                     }
                     val st = m?.optString("status").orEmpty()
                     when (st) {
-                        "matched", "ambiguous" -> Outcome(true, false, null, code = code, contractOk = true)
-                        "logged" -> Outcome(false, false, null, true, code = code, contractOk = true)
+                        "matched", "ambiguous" -> Outcome(true, false, null, code = code, contractOk = true, status = st)
+                        "logged" -> Outcome(false, false, null, true, code = code, contractOk = true, status = st)
                         else -> Outcome(false, true, "respons tidak dikenal dari server (HTTP $code)", code = code)
                     }
                 }
