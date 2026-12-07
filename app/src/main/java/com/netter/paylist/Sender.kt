@@ -27,6 +27,13 @@ import java.net.URL
  *   memarkir item, bukan dilewati; identitas pembayaran stabil lepas dari
  *   urutan rute; single (heartbeat/tes) punya kontrak respons sendiri
  *   (2xx/4xx terminal, hanya 5xx/jaringan yang retryable).
+ *   Audit 03: dua kunci DIPISAH — kunci penyimpanan pendek (tidak pernah
+ *   merentang jaringan) vs kunci serial flush; tujuan rantai DIBEKUKAN
+ *   sebagai snapshot saat enqueue (edit rute sesudahnya memarkir item);
+ *   posisi rantai disimpan SEBELUM jaringan rute berikut; hasil terminal
+ *   all-logged dicatat sebagai data durable, bukan sekadar baris log;
+ *   dedupe_key+kind hanya untuk chain; 2xx tanpa blok match BUKAN bukti
+ *   auth untuk single (tes dinyatakan gagal secara terlihat).
  *
  * Pelajaran insiden 5-6 Nov 2026 (antrean macet total karena satu rute mati):
  * flush TIDAK BOLEH berhenti di item pertama yang gagal. Satu item yang
@@ -41,9 +48,16 @@ import java.net.URL
  */
 class Sender(private val ctx: Context) {
     companion object {
-        // Antrean dibaca-tulis dari beberapa thread (listener, heartbeat, UI):
-        // kunci statis supaya tidak ada event yang hilang karena balapan.
-        private val LOCK = Any()
+        // Dua kunci yang DIPISAH (audit 03, MVP-01):
+        // - STORE_LOCK: hanya untuk baca/tulis antrean (pendek, milidetik).
+        //   Tidak pernah dipegang saat jaringan.
+        // - FLUSH_LOCK: menyerikan flush (satu flush dalam satu waktu).
+        //   Dipegang selama flush, TETAPI listener/enqueue tidak pernah
+        //   menunggu kunci ini — enqueue hanya memakai STORE_LOCK.
+        // Sebelumnya satu LOCK merentang jaringan + callback listener, jadi
+        // endpoint lambat (timeout 15 dtk) memblokir capture baru.
+        private val STORE_LOCK = Any()
+        private val FLUSH_LOCK = Any()
     }
 
     fun enqueueToRoute(payload: JSONObject, routeId: String): Boolean {
@@ -55,18 +69,21 @@ class Sender(private val ctx: Context) {
         return enqueueItem(item, payload.optString("dedupe_key") + "|single|" + routeId)
     }
 
-    fun enqueueChain(payload: JSONObject, routeIds: List<String>): Boolean {
+    fun enqueueChain(payload: JSONObject, routes: List<Route>): Boolean {
         val item = JSONObject().apply {
             put("kind", "chain")
-            put("route_ids", org.json.JSONArray(routeIds))
+            put("route_ids", org.json.JSONArray(routes.map { it.id }))
+            // Audit 03 (MVP-02): tujuan DIBEKUKAN sebagai snapshot lengkap
+            // saat enqueue — bukan sekadar daftar id. Edit rute sesudah
+            // enqueue (URL/secret berubah, dimatikan, dihapus) TIDAK mengubah
+            // tujuan pembayaran tertunda; flush memarkirnya bila live beda.
+            put("route_snapshot", org.json.JSONArray(routes.map { it.toJson() }))
             put("next", 0)
             put("payload", payload)
         }
         // Audit 02 (MVP-02): identitas antrean pembayaran stabil, lepas
         // dari urutan rute — qkey TIDAK lagi memuat daftar rute, supaya
         // pindai ulang sesudah reorder tidak membuat rantai paralel.
-        // Tujuan item ini adalah snapshot route_ids di atas; edit rute
-        // sesudah enqueue tidak mengubah tujuan pembayaran yang tertunda.
         return enqueueItem(item, payload.optString("dedupe_key") + "|chain")
     }
 
@@ -83,20 +100,29 @@ class Sender(private val ctx: Context) {
         val kind = item.optString("kind")
         val dedupe = item.optJSONObject("payload")?.optString("dedupe_key").orEmpty()
         var stored = false
-        synchronized(LOCK) {
+        synchronized(STORE_LOCK) {
             val store = Store(ctx)
             val q = store.queue()
-            // Duplikat = qkey sama ATAU (dedupe_key + kind) sama — yang
-            // kedua menutup item lama berformat qkey lama (memuat daftar
-            // rute) supaya tidak ada rantai paralel untuk satu pembayaran.
+            // Duplikat = qkey sama ATAU (khusus chain) dedupe_key+kind sama.
+            // Audit 03 (MVP-02): fallback dedupe_key+kind HANYA untuk chain —
+            // single (heartbeat/tes) untuk rute berbeda boleh berbagi
+            // dedupe_key dan tidak boleh saling menekan.
             val duplicate = q.any {
                 it.optString("qkey") == qkey ||
-                    (it.optString("kind") == kind && dedupe.isNotEmpty() &&
+                    (kind == "chain" && it.optString("kind") == "chain" && dedupe.isNotEmpty() &&
                         it.optJSONObject("payload")?.optString("dedupe_key") == dedupe)
             }
             if (!duplicate) {
                 item.put("qkey", qkey)
                 q.add(item)
+                stored = store.saveQueue(q)
+            } else if (Store.lastQueueSaveFailed) {
+                // Audit 03 (MVP-01): tulis durable sebelumnya GAGAL — entri
+                // di memori menipu (ada di memori, belum tentu di disk).
+                // Jangan return true begitu saja: coba tulis ulang antrean
+                // (yang sudah memuat item ini) dan kembalikan HASILNYA.
+                // Bila gagal lagi, pemanggil tidak mengakui → pindai ulang
+                // akan mencoba lagi nanti.
                 stored = store.saveQueue(q)
             } else {
                 stored = true
@@ -113,37 +139,69 @@ class Sender(private val ctx: Context) {
     }
 
     fun flush() {
-        synchronized(LOCK) { flushLocked() }
+        // Satu flush dalam satu waktu; kunci ini TIDAK PERNAH menahan
+        // enqueue (listener hanya memakai STORE_LOCK yang pendek).
+        synchronized(FLUSH_LOCK) { flushSerial() }
     }
 
-    private fun flushLocked() {
-        val store = Store(ctx)
-        // Proses SEMUA item; yang belum selesai tetap di antrean dengan
-        // urutan asal. Kegagalan satu item tidak menghentikan item lain.
-        // Audit 02 (MVP-01): transisi (posisi rantai / hapus item) disimpan
-        // SEBELUM efek jaringan berikutnya — antrean ditulis ulang sesudah
-        // SETIAP item, dan hasilnya diperiksa. Bila tulis gagal, flush
-        // berhenti dan item tersisa tetap di antrean yang tersimpan; item
-        // yang sudah terkirim sebelum kegagalan tulis akan diproses ulang
-        // pada flush berikut dan didedupe server (E2E-15) — jendela ini
-        // dipersempit ke satu save per item, bukan satu save per flush.
-        val queue = store.queue()
-        var idx = 0
-        while (idx < queue.size) {
-            val item = queue[idx]
-            if (processItem(store, item)) {
-                queue.removeAt(idx)
-            } else {
-                idx++
+    /**
+     * Ambil SATU item, proses (jaringan tanpa kunci apa pun), lalu simpan
+     * transisinya. Ulangi sampai antrean kosong. Setiap persist membaca
+     * ulang antrean di bawah STORE_LOCK, jadi enqueue yang masuk di tengah
+     * flush tidak akan tertimpa snapshot basi.
+     */
+    private fun flushSerial() {
+        // Satu pass atas antrean saat flush dimulai; tiap item diproses
+        // MAKSIMAL sekali per pass (item yang parkir tetap di antrean dan
+        // dicoba lagi pada flush berikut, bukan diulang tanpa henti).
+        // Item yang masuk di tengah flush ditangani flush berikutnya
+        // (enqueue memicu flush). Setiap persist membaca ulang antrean di
+        // bawah STORE_LOCK, jadi enqueue yang masuk di tengah flush tidak
+        // akan tertimpa snapshot basi.
+        val keys = synchronized(STORE_LOCK) {
+            Store(ctx).queue().map { it.optString("qkey") }
+        }
+        for (qkey in keys) {
+            val item = synchronized(STORE_LOCK) {
+                Store(ctx).queue().firstOrNull { it.optString("qkey") == qkey }
+            } ?: continue
+            val done = processItem(item)
+            var missing = false
+            synchronized(STORE_LOCK) {
+                val store = Store(ctx)
+                val q = store.queue()
+                val idx = q.indexOfFirst { it.optString("qkey") == qkey }
+                if (idx < 0) {
+                    missing = true
+                } else {
+                    if (done) {
+                        q.removeAt(idx)
+                    } else {
+                        q[idx] = item // simpan next/attempts terbaru
+                    }
+                    if (!store.saveQueue(q)) {
+                        store.setLastFailure("gagal menyimpan antrean saat flush (tulis durable gagal)")
+                        store.logLocal("flush berhenti: tulis antrean gagal, item tetap di antrean")
+                        return
+                    }
+                }
             }
-            if (!store.saveQueue(queue)) {
-                store.setLastFailure("gagal menyimpan antrean saat flush (tulis durable gagal)")
-                store.logLocal("flush berhenti: tulis antrean gagal, ${queue.size} item tetap di antrean")
-                return
-            }
+            if (missing) continue
         }
     }
 
+    /** Simpan SATU item (by qkey) ke antrean tersimpan, sesudah baca ulang
+     * antrean di bawah STORE_LOCK. @return hasil commit(). */
+    private fun persistItem(item: JSONObject): Boolean {
+        synchronized(STORE_LOCK) {
+            val store = Store(ctx)
+            val q = store.queue()
+            val idx = q.indexOfFirst { it.optString("qkey") == item.optString("qkey") }
+            if (idx < 0) return false // item sudah tidak ada — fail-closed, parkir
+            q[idx] = item
+            return store.saveQueue(q)
+        }
+    }
     /** Label singkat payload untuk log: "heartbeat" / "tes" / "pembayaran RpX". */
     private fun describe(payload: JSONObject): String {
         return when (payload.optString("type")) {
@@ -167,40 +225,48 @@ class Sender(private val ctx: Context) {
         }
     }
 
-    /** @return true bila item selesai dan boleh dihapus dari antrean. */
-    private fun processItem(store: Store, item: JSONObject): Boolean {
+    /** @return true bila item selesai dan boleh dihapus dari antrean.
+     * Dipanggil TANPA kunci apa pun — jaringan terjadi di sini, dan
+     * persist dilakukan via persistItem() (kunci pendek) per transisi. */
+    private fun processItem(item: JSONObject): Boolean {
+        val store = Store(ctx)
         val payload = item.getJSONObject("payload")
         if (item.optString("kind") == "chain") {
-            val ids = Route.jsonStrings(item.optJSONArray("route_ids"))
+            val snapshot = chainSnapshot(store, item)
+            if (snapshot.isEmpty()) {
+                markFail(store, item, describe(payload), "rantai", "tidak ada rute tujuan (semua rute dihapus)")
+                persistItem(item)
+                return false
+            }
             var next = item.optInt("next", 0)
-            while (next < ids.size) {
-                val route = store.routeById(ids[next])
-                // Audit 02 (MVP-02): rute hilang/dimatikan/konfigurasi tidak
-                // lengkap = PARKIR di rute ini, jangan dilewati diam-diam.
-                // Melewati lalu return true saat semua logged berarti
-                // pembayaran selesai tanpa bukti ke mana ia pergi.
-                if (route == null || !route.enabled ||
-                    route.url.isEmpty() || route.secret.isEmpty()
-                ) {
+            while (next < snapshot.size) {
+                val snap = snapshot[next]
+                val live = store.routeById(snap.id)
+                // Audit 03 (MVP-02): tujuan DIBEKUKAN di snapshot saat
+                // enqueue. Bila konfigurasi live berubah (dihapus, dimatikan,
+                // URL/secret diubah), PARKIR — jangan kirim ke tujuan yang
+                // berubah.
+                if (live == null || !live.enabled || live.url != snap.url || live.secret != snap.secret) {
                     item.put("next", next)
                     val why = when {
-                        route == null -> "rute tidak ditemukan"
-                        !route.enabled -> "rute dimatikan"
-                        else -> "rute belum lengkap (URL/secret kosong)"
+                        live == null -> "rute tujuan dihapus"
+                        !live.enabled -> "rute tujuan dimatikan"
+                        else -> "rute tujuan diubah sesudah enqueue"
                     }
-                    markFail(store, item, describe(payload), "rute ${ids[next]}", why)
+                    markFail(store, item, describe(payload), snap.name, why)
+                    persistItem(item)
                     return false
                 }
-                val res = post(route, payload)
+                val res = post(snap, payload)
                 if (res.retryable) {
-                    // Simpan posisi; item tertahan, item LAIN tetap diproses.
                     item.put("next", next)
-                    markFail(store, item, describe(payload), route.name, res.error ?: "gagal jaringan")
+                    markFail(store, item, describe(payload), snap.name, res.error ?: "gagal jaringan")
+                    persistItem(item)
                     return false
                 }
                 if (res.matched) {
                     if (item.optInt("attempts", 0) > 0) {
-                        store.logLocal("${describe(payload)} akhirnya terkirim ke rute ${route.name}")
+                        store.logLocal("${describe(payload)} akhirnya terkirim ke rute ${snap.name}")
                     }
                     return true // diklaim rute ini: rantai selesai
                 }
@@ -210,14 +276,39 @@ class Sender(private val ctx: Context) {
                 // (fail-closed), jangan maju ke billing berikut.
                 if (!res.logged) {
                     item.put("next", next)
-                    markFail(store, item, describe(payload), route.name, "respons tidak dikenal dari rute ${route.name}")
+                    markFail(store, item, describe(payload), snap.name, "respons tidak dikenal dari rute ${snap.name}")
+                    persistItem(item)
                     return false
                 }
-                next++ // 'logged' eksplisit: bukan milik rute ini, lanjut prioritas berikutnya
+                // 'logged' eksplisit: lanjut ke rute berikut — TAPI simpan
+                // dulu posisi ini SEBELUM jaringan berikutnya (audit 03,
+                // MVP-01): kill antar rute harus lanjut dari posisi
+                // tersimpan, bukan mengulang dari rute pertama.
+                next++
+                item.put("next", next)
+                if (!persistItem(item)) {
+                    markFail(store, item, describe(payload), snap.name, "gagal menyimpan posisi rantai")
+                    return false
+                }
             }
             // Semua rute menjawab 'logged' eksplisit: tidak ada yang cocok.
-            // Simpan bukti penyelesaian supaya jejak "unresolved all-logged"
-            // terlihat di log, bukan sekadar item hilang dari antrean.
+            // Rekam identitas terminal yang DURABLE (audit 03, MVP-02) —
+            // bukan sekadar baris log — supaya rekonsiliasi bisa menemukan
+            // pembayaran ini. Bila pencatatan gagal, item TETAP di antrean
+            // (akan diproses ulang; server mendupe).
+            val terminal = JSONObject().apply {
+                put("dedupe_key", payload.optString("dedupe_key"))
+                put("pkg", payload.optString("pkg"))
+                put("amount", payload.optLong("amount"))
+                put("notif_time", payload.optString("notif_time"))
+                put("outcome", "all-logged")
+                put("routes", org.json.JSONArray(snapshot.map { it.id }))
+                put("t", System.currentTimeMillis())
+            }
+            if (!store.recordTerminalOutcome(terminal)) {
+                markFail(store, item, describe(payload), "rantai", "gagal mencatat hasil all-logged")
+                return false
+            }
             store.logLocal("${describe(payload)}: semua rute menjawab logged (tidak ada yang cocok)")
             return true // semua rute menjawab tidak cocok: selesai
         }
@@ -237,15 +328,18 @@ class Sender(private val ctx: Context) {
             }
         }
         val res = post(route, payload)
-        // Audit 02 (MVP-02): kontrak respons single TERPISAH dari pembayaran.
-        // 2xx apa pun = bukti endpoint+auth tercapai, selesai (tidak retry
-        // selamanya). 4xx = auth/endpoint salah — selesai juga, tapi
-        // kegagalannya dicatat terlihat (bukan diam-diam). Hanya 5xx /
-        // gagal jaringan yang retryable (transien).
+        // Audit 02 (MVP-02) + audit 03: kontrak respons single TERPISAH.
+        // 2xx DENGAN blok match = terbukti (endpoint+auth), selesai.
+        // 2xx TANPA blok match BUKAN bukti — tes/heartbeat DINYATAKAN
+        // GAGAL secara terlihat (bukan dianggap berhasil), dan tidak
+        // diantre ulang selamanya. 4xx = auth/endpoint salah, terminal +
+        // terlihat. Hanya 5xx/jaringan yang retryable (transien).
         if (res.code in 200..299) {
-            if (res.error != null) {
-                store.logLocal("tes ke rute ${route.name}: server 2xx tanpa blok match — dianggap terkirim, periksa konfigurasi endpoint")
-            } else if (payload.optString("type") == "test") {
+            if (!res.contractOk) {
+                markFail(store, item, describe(payload), route.name, "endpoint tidak mengembalikan blok match (kontrak tidak terverifikasi)")
+                return true
+            }
+            if (payload.optString("type") == "test") {
                 store.logLocal("tes ke rute ${route.name} terkirim OK")
                 store.clearLastFailure()
             }
@@ -257,6 +351,20 @@ class Sender(private val ctx: Context) {
         }
         markFail(store, item, describe(payload), route.name, res.error ?: "gagal jaringan")
         return false
+    }
+
+    /** Snapshot rute tujuan rantai: dibekukan saat enqueue. Bila item lama
+     * belum punya snapshot (format sebelum audit 03), bangun sekali dari
+     * konfigurasi live saat ini lalu simpan ke item. */
+    private fun chainSnapshot(store: Store, item: JSONObject): List<Route> {
+        val arr = item.optJSONArray("route_snapshot")
+        if (arr != null && arr.length() > 0) {
+            return (0 until arr.length()).map { Route.fromJson(arr.getJSONObject(it)) }
+        }
+        val ids = Route.jsonStrings(item.optJSONArray("route_ids"))
+        val snap = ids.mapNotNull { store.routeById(it) }
+        item.put("route_snapshot", org.json.JSONArray(snap.map { it.toJson() }))
+        return snap
     }
 
     /**
@@ -274,7 +382,11 @@ class Sender(private val ctx: Context) {
         val logged: Boolean = false,
         // Kode HTTP mentah (0 = tidak ada respons): dipakai kontrak single
         // audit 02 untuk membedakan 2xx/4xx/5xx tanpa menebak dari error.
-        val code: Int = 0
+        val code: Int = 0,
+        // True bila 2xx membawa blok match yang valid (matched/logged/
+        // ambiguous). Audit 03 (MVP-02): 2xx TANPA blok match bukan bukti
+        // auth/endpoint untuk single.
+        val contractOk: Boolean = false
     )
 
     /**
@@ -338,8 +450,8 @@ class Sender(private val ctx: Context) {
                     }
                     val st = m?.optString("status").orEmpty()
                     when (st) {
-                        "matched", "ambiguous" -> Outcome(true, false, null, code = code)
-                        "logged" -> Outcome(false, false, null, true, code = code)
+                        "matched", "ambiguous" -> Outcome(true, false, null, code = code, contractOk = true)
+                        "logged" -> Outcome(false, false, null, true, code = code, contractOk = true)
                         else -> Outcome(false, true, "respons tidak dikenal dari server (HTTP $code)", code = code)
                     }
                 }
