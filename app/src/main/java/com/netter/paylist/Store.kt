@@ -57,6 +57,16 @@ data class LogEntry(val t: Long, val pkg: String, val text: String, val n: Int =
 
 /** Penyimpanan konfigurasi + antrean + log lokal, tanpa library eksternal. */
 class Store(ctx: Context) {
+    companion object {
+        // Audit 03 (MVP-01): commit() yang gagal tetap menerapkan perubahan
+        // di MEMORI (perilaku SharedPreferences) — antrean di memori bisa
+        // berbeda dari disk. Flag ini menandai tulis antrean terakhir gagal,
+        // supaya pemanggil tidak mempercayai isi memori begitu saja
+        // (duplikat harus mencoba tulis ulang, bukan langsung return true).
+        @Volatile var lastQueueSaveFailed = false
+            private set
+    }
+
     private val sp: SharedPreferences =
         ctx.getSharedPreferences("paylist", Context.MODE_PRIVATE)
 
@@ -255,10 +265,36 @@ class Store(ctx: Context) {
      * SEBELUM acknowledgement — apply() async bisa hilang bila proses
      * mati sebelum tulis ke disk. Pemanggil saveQueue hanyalah Sender;
      * commit() di sini hanya menulis JSON kecil (listener + flush latar).
+     * Audit 03: hasil commit dicatat di lastQueueSaveFailed — commit yang
+     * gagal tetap mengubah memori, jadi kegagalan harus terlihat.
      */
     fun saveQueue(items: List<JSONObject>): Boolean {
         val arr = JSONArray()
         items.forEach { arr.put(it) }
-        return sp.edit().putString("queue", arr.toString()).commit()
+        val ok = sp.edit().putString("queue", arr.toString()).commit()
+        lastQueueSaveFailed = !ok
+        return ok
+    }
+
+    /**
+     * Catat hasil terminal rantai (semua rute logged) secara DURABLE.
+     * Audit 03 (MVP-02): identitas terminal harus tersimpan sebagai data,
+     * bukan sekadar baris log (log dibatasi 150 entri, apply async).
+     * Disimpan commit() dan hasilnya dilaporkan; pemanggil menahan item
+     * bila pencatatan gagal. Dibatasi 200 entri terakhir.
+     */
+    fun recordTerminalOutcome(entry: JSONObject): Boolean {
+        val arr = JSONArray(sp.getString("terminal_outcomes", "[]").orEmpty())
+        val out = mutableListOf<JSONObject>()
+        for (i in 0 until arr.length()) out.add(arr.getJSONObject(i))
+        out.add(entry)
+        val next = JSONArray()
+        out.takeLast(200).forEach { next.put(it) }
+        return sp.edit().putString("terminal_outcomes", next.toString()).commit()
+    }
+
+    fun terminalOutcomes(): List<JSONObject> {
+        val arr = JSONArray(sp.getString("terminal_outcomes", "[]").orEmpty())
+        return (0 until arr.length()).map { arr.getJSONObject(it) }
     }
 }
