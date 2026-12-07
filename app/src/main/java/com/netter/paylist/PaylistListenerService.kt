@@ -22,6 +22,10 @@ import java.util.regex.Pattern
  * dibaca untuk dikirim. MVP-03: notifikasi yang mengandung penanda OTP
  * eksplisit tidak pernah diantrekan, meskipun mengandung kata kunci
  * pembayaran dan nominal — keyword mismatch saja bukan perlindungan.
+ * Audit 02: judul notifikasi tidak pernah masuk log lokal (OTP/nonpayment/
+ * tanpa-nominal dicatat hanya paket + alasan); payload title/text tetap
+ * dikirim sesuai kontrak legacy backend (bukti manual) — perubahan ke
+ * mode structured-only butuh keputusan eksplisit owner + backend.
  *
  * Parser nominal umum: pola "Rp" + angka (pemisah ribuan titik/koma/spasi),
  * atau pola "IDR" + angka ala bank (format Inggris "36,000.00" maupun format
@@ -164,19 +168,19 @@ class PaylistListenerService : NotificationListenerService() {
         // OTP tidak pernah diantrekan, meskipun mengandung kata kunci
         // pembayaran dan nominal. Berlaku juga untuk pindai ulang.
         if (looksLikeOtp(lower)) {
-            store.logEvent(pkg, "otp-dilewati: $pkg - ${title.take(40)}")
+            store.logEvent(pkg, "otp-dilewati: $pkg")
             return false
         }
         // Kata kunci dinilai per rute: rantai hanya berisi rute yang
         // kata kuncinya cocok dengan isi notifikasi ini.
         val matched = routes.filter { r -> r.keywords.any { it in lower } }
         if (matched.isEmpty()) {
-            store.logEvent(pkg, "target-lain: $pkg - ${title.take(40)}")
+            store.logEvent(pkg, "target-lain: $pkg")
             return false
         }
         val amount = parseAmount(combined)
         if (amount == null) {
-            store.logEvent(pkg, "target-tanpa-nominal: $pkg - ${title.take(40)}")
+            store.logEvent(pkg, "target-tanpa-nominal: $pkg")
             return false
         }
 
@@ -190,12 +194,16 @@ class PaylistListenerService : NotificationListenerService() {
             put("notif_time", java.time.Instant.ofEpochMilli(sbn.postTime).toString())
             put("dedupe_key", "$pkg|${sbn.postTime}|$amount|${combined.take(40).hashCode()}")
         }
+        // Audit 02 (MVP-01): catat pembayaran HANYA sesudah enqueue durable
+        // berhasil. Bila tulis gagal, kembalikan false supaya notifikasi
+        // tidak dianggap selesai — pindai ulang akan mencoba lagi.
+        val enqueued = Sender(this).enqueueChain(payload, matched.map { it.id })
+        if (!enqueued) return false
         store.logEvent(
             pkg,
             "payment: Rp$amount dari $pkg -> " +
                 matched.joinToString(" > ") { it.name }
         )
-        Sender(this).enqueueChain(payload, matched.map { it.id })
         return true
     }
 
