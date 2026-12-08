@@ -3,6 +3,10 @@ package com.netter.paylist
 import android.app.Activity
 import android.app.AlarmManager
 import android.app.PendingIntent
+import android.app.job.JobInfo
+import android.app.job.JobParameters
+import android.app.job.JobScheduler
+import android.app.job.JobService
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -11,6 +15,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.os.PersistableBundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -192,11 +197,13 @@ class MainActivity : Activity() {
         statusCard.addView(TextView(this).apply {
             text = when {
                 store.listenerConnected() && !listenerNeedsRebind ->
-                    "Listener notifikasi: tersambung"
+                    "Listener notifikasi: tercatat tersambung (heuristik kesehatan)"
+                store.listenerRebindRequestedAt() > 0L ->
+                    "Listener notifikasi: rebind sudah diminta, belum terbukti tersambung"
                 store.listenerConnected() ->
-                    "Listener notifikasi: kesehatan basi — rebind diminta berkala"
+                    "Listener notifikasi: kesehatan basi — rebind akan diminta"
                 store.listenerDisconnectedAt() > 0L ->
-                    "Listener notifikasi: terputus — rebind diminta berkala"
+                    "Listener notifikasi: terputus — rebind akan diminta"
                 else ->
                     "Listener notifikasi: belum pernah tersambung"
             }
@@ -342,51 +349,109 @@ class MainActivity : Activity() {
         root.addView(logCardView("LOG PAKET TERDAFTAR", regEntries))
         root.addView(logCardView("LOG PAKET BELUM TERDAFTAR", unregEntries))
 
-        setContentView(ScrollView(this).apply {
+        val shell = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(BG)
+        }
+        shell.addView(ScrollView(this).apply {
             setBackgroundColor(BG)
             addView(root)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+            )
         })
+        shell.addView(bottomBar(this, selected = "beranda"))
+        setContentView(shell)
     }
 }
 
-/** Heartbeat tiap 15 menit ke SEMUA rute aktif, lalu jadwalkan berikutnya. */
+/** Bar bawah bersama sesuai mockup Opsi A: Beranda, Riwayat, Karantina, Setelan. */
+fun bottomBar(activity: Activity, selected: String): LinearLayout {
+    val density = activity.resources.displayMetrics.density
+    fun dp(v: Int) = (v * density).toInt()
+    val unresolved = Store(activity).terminalOutcomes().count {
+        it.optString("outcome") != "matched"
+    } + Store(activity).authoritativeQueue().count {
+        val type = it.optJSONObject("payload")?.optString("type")
+        type != "heartbeat" && type != "test"
+    }
+    val bar = LinearLayout(activity).apply {
+        orientation = LinearLayout.HORIZONTAL
+        setBackgroundColor(Color.WHITE)
+        setPadding(dp(8), dp(6), dp(8), dp(8))
+    }
+    fun item(icon: String, label: String, key: String, action: () -> Unit): Button =
+        Button(activity).apply {
+            val badge = if (key == "riwayat" && unresolved > 0) " $unresolved" else ""
+            text = "$icon\n$label$badge"
+            textSize = 11f
+            val isSelected = selected == key
+            setTextColor(if (isSelected) Color.rgb(0, 131, 116) else Color.rgb(91, 107, 104))
+            setTypeface(typeface, if (isSelected) Typeface.BOLD else Typeface.NORMAL)
+            background = GradientDrawable().apply {
+                setColor(if (isSelected) Color.rgb(232, 242, 240) else Color.WHITE)
+                cornerRadius = dp(10).toFloat()
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+            )
+            setOnClickListener { action() }
+        }
+    bar.addView(item("⌂", "Beranda", "beranda") {
+        if (selected != "beranda") {
+            activity.startActivity(Intent(activity, MainActivity::class.java))
+            activity.finish()
+        }
+    })
+    bar.addView(item("↺", "Riwayat", "riwayat") {
+        if (selected != "riwayat") {
+            activity.startActivity(Intent(activity, HistoryActivity::class.java))
+        }
+    })
+    bar.addView(item("▣", "Karantina", "karantina") {
+        if (selected != "karantina") {
+            activity.startActivity(
+                Intent(activity, HistoryActivity::class.java)
+                    .putExtra("filter", "karantina")
+            )
+        }
+    })
+    bar.addView(item("⚙", "Setelan", "setelan") {
+        if (selected != "beranda") {
+            activity.startActivity(Intent(activity, MainActivity::class.java))
+            activity.finish()
+        }
+    })
+    return bar
+}
+
+/**
+ * Heartbeat tiap 15 menit ke SEMUA rute aktif, lalu jadwalkan berikutnya.
+ * Audit 12: receiver tidak lagi memulai flush async/thread mentah lalu
+ * kembali. Receiver hanya menjadwalkan alarm berikutnya dan job
+ * JobScheduler persisted dengan constraint jaringan + backoff; job yang
+ * sama (ID tetap) mencegah worker duplikat dan bertahan melewati
+ * kematian proses/reboot.
+ */
 class HeartbeatReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent?) {
         val store = Store(ctx)
-        // Audit 11: retry liveness tidak bergantung pada event pembayaran
-        // baru. Setiap heartbeat/boot mem-flush antrean lama dan meminta
-        // rebind bila kesehatan listener putus/basi; penyambungan ulang
-        // memicu pindai notifikasi aktif yang masih <24 jam.
-        Sender(ctx).flush()
-        if (store.listenerNeedsRebind()) {
-            NotificationListenerService.requestRebind(
-                ComponentName(ctx, PaylistListenerService::class.java)
+        try {
+            if (store.listenerNeedsRebind()) {
+                store.markListenerRebindRequested()
+                NotificationListenerService.requestRebind(
+                    ComponentName(ctx, PaylistListenerService::class.java)
+                )
+                store.logLocal("rebind listener diminta oleh heartbeat/boot; belum terbukti tersambung")
+            }
+            RetryJobService.schedule(
+                ctx,
+                heartbeat = intent?.action != Intent.ACTION_BOOT_COMPLETED
             )
-            store.logLocal("rebind listener diminta oleh heartbeat/boot")
-        }
-        if (intent?.action == Intent.ACTION_BOOT_COMPLETED) {
+        } finally {
+            // Alarm berikutnya tetap dijadwalkan walau rebind/job gagal.
             schedule(ctx)
-            return
         }
-        Thread {
-            val sender = Sender(ctx)
-            store.routes().filter { it.enabled && it.url.isNotEmpty() && it.secret.isNotEmpty() }
-                .forEach { r ->
-                    val payload = JSONObject().apply {
-                        put("type", "heartbeat")
-                        put("device", store.deviceLabel())
-                        put("pkg", "")
-                        put(
-                            "dedupe_key",
-                            "hb-${r.id}-${System.currentTimeMillis() / 900000}"
-                        )
-                        put("title", "")
-                        put("text", "")
-                    }
-                    sender.enqueueToRoute(payload, r.id)
-                }
-        }.start()
-        schedule(ctx)
     }
 
     companion object {
@@ -404,6 +469,85 @@ class HeartbeatReceiver : BroadcastReceiver() {
                 // Android 12+: izin alarm eksak bisa belum diberikan; pakai inexact.
                 am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
             }
+        }
+    }
+}
+
+/** Job retry/heartbeat yang durable dan lifecycle-safe (audit 12). */
+class RetryJobService : JobService() {
+    @Volatile private var worker: Thread? = null
+
+    override fun onStartJob(params: JobParameters?): Boolean {
+        val heartbeat = params?.extras?.getBoolean(EXTRA_HEARTBEAT, false) == true
+        worker = Thread {
+            var success = true
+            try {
+                val store = Store(this)
+                val sender = Sender(this)
+                if (heartbeat) {
+                    store.routes()
+                        .filter { it.enabled && it.url.isNotEmpty() && it.secret.isNotEmpty() }
+                        .forEach { r ->
+                            val payload = JSONObject().apply {
+                                put("type", "heartbeat")
+                                put("device", store.deviceLabel())
+                                put("pkg", "")
+                                put(
+                                    "dedupe_key",
+                                    "hb-${r.id}-${System.currentTimeMillis() / 900000}"
+                                )
+                                put("title", "")
+                                put("text", "")
+                            }
+                            sender.enqueueToRoute(payload, r.id)
+                        }
+                }
+                // Drain sinkron di dalam job; bila worker flush lain sedang
+                // jalan, tunggu idle berbatas supaya job tidak selesai
+                // sebelum pass itu berakhir.
+                sender.flushSync()
+                val deadline = System.currentTimeMillis() + 10L * 60L * 1000L
+                while (!Sender.isFlushIdle() && System.currentTimeMillis() < deadline) {
+                    Thread.sleep(250L)
+                }
+                success = Sender.isFlushIdle()
+            } catch (e: Exception) {
+                success = false
+            } finally {
+                jobFinished(params, !success)
+            }
+        }.apply { start() }
+        return true
+    }
+
+    override fun onStopJob(params: JobParameters?): Boolean {
+        // Minta reschedule dengan backoff JobScheduler.
+        return true
+    }
+
+    companion object {
+        private const val JOB_ID = 4101
+        private const val EXTRA_HEARTBEAT = "heartbeat"
+
+        fun schedule(ctx: Context, heartbeat: Boolean) {
+            val scheduler =
+                ctx.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
+            val pendingHeartbeat =
+                scheduler.getPendingJob(JOB_ID)?.extras
+                    ?.getBoolean(EXTRA_HEARTBEAT, false) == true
+            val extras = PersistableBundle().apply {
+                putBoolean(EXTRA_HEARTBEAT, heartbeat || pendingHeartbeat)
+            }
+            val job = JobInfo.Builder(
+                JOB_ID,
+                ComponentName(ctx, RetryJobService::class.java)
+            )
+                .setPersisted(true)
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .setBackoffCriteria(30_000L, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
+                .setExtras(extras)
+                .build()
+            scheduler.schedule(job)
         }
     }
 }
