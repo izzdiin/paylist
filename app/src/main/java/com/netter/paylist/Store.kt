@@ -2,6 +2,7 @@ package com.netter.paylist
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.SystemClock
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -251,41 +252,83 @@ class Store(private val sp: SharedPreferences) {
     // notifikasi. Heartbeat memakai keadaan ini untuk meminta rebind
     // tanpa menunggu event pembayaran baru.
 
-    fun markListenerConnected(now: Long = System.currentTimeMillis()) {
+    fun markListenerConnected(
+        now: Long = System.currentTimeMillis(),
+        elapsed: Long = SystemClock.elapsedRealtime()
+    ) {
         sp.edit()
             .putBoolean("listener_connected", true)
             .putLong("listener_connected_at", now)
+            .putLong("listener_connected_elapsed", elapsed)
+            .remove("listener_rebind_requested_at")
+            .remove("listener_rebind_requested_elapsed")
             .apply()
     }
 
-    fun markListenerDisconnected(now: Long = System.currentTimeMillis()) {
+    fun markListenerDisconnected(
+        now: Long = System.currentTimeMillis(),
+        elapsed: Long = SystemClock.elapsedRealtime()
+    ) {
         sp.edit()
             .putBoolean("listener_connected", false)
             .putLong("listener_disconnected_at", now)
+            .putLong("listener_disconnected_elapsed", elapsed)
             .apply()
     }
 
     fun markListenerEvent(now: Long = System.currentTimeMillis()) {
+        // Event dicatat untuk diagnostik saja. Audit 12: event arbitrer
+        // BUKAN bukti binding listener masih hidup.
         sp.edit().putLong("listener_last_event_at", now).apply()
+    }
+
+    fun markListenerRebindRequested(
+        now: Long = System.currentTimeMillis(),
+        elapsed: Long = SystemClock.elapsedRealtime()
+    ) {
+        sp.edit()
+            .putLong("listener_rebind_requested_at", now)
+            .putLong("listener_rebind_requested_elapsed", elapsed)
+            .apply()
     }
 
     fun listenerConnected(): Boolean = sp.getBoolean("listener_connected", false)
 
     fun listenerConnectedAt(): Long = sp.getLong("listener_connected_at", 0L)
 
+    fun listenerConnectedElapsed(): Long =
+        sp.getLong("listener_connected_elapsed", 0L)
+
     fun listenerDisconnectedAt(): Long = sp.getLong("listener_disconnected_at", 0L)
 
     fun listenerLastEventAt(): Long = sp.getLong("listener_last_event_at", 0L)
 
+    fun listenerRebindRequestedAt(): Long =
+        sp.getLong("listener_rebind_requested_at", 0L)
+
     /**
-     * Rebind diminta bila listener tercatat putus, belum pernah tersambung,
-     * atau bukti kesehatan terakhir (connected/event) sudah basi >45 menit.
-     * Keadaan connected bisa basi bila proses mati tanpa callback disconnect.
+     * Heuristik kesehatan, bukan bukti binding yang terverifikasi.
+     * Bukti hanya refresh connected dari service yang masih ter-bind;
+     * event notifikasi tidak memperbarui bukti. Umur dihitung dari
+     * elapsedRealtime bila tersedia supaya rollback jam dinding tidak
+     * menyembunyikan keadaan basi. Sesudah reboot elapsed mulai lagi,
+     * jadi pasangan elapsed lama yang lebih besar dari elapsed kini
+     * diperlakukan basi dan memicu rebind.
      */
-    fun listenerNeedsRebind(now: Long = System.currentTimeMillis()): Boolean {
+    fun listenerNeedsRebind(
+        now: Long = System.currentTimeMillis(),
+        elapsed: Long = SystemClock.elapsedRealtime()
+    ): Boolean {
         if (!listenerConnected()) return true
-        val lastProof = maxOf(listenerConnectedAt(), listenerLastEventAt())
-        return lastProof <= 0L || now - lastProof > 45L * 60L * 1000L
+        val connectedAt = listenerConnectedAt()
+        val connectedElapsed = listenerConnectedElapsed()
+        if (connectedAt <= 0L) return true
+        if (connectedElapsed > 0L && elapsed > 0L) {
+            if (elapsed < connectedElapsed) return true
+            return elapsed - connectedElapsed > 45L * 60L * 1000L
+        }
+        if (now < connectedAt) return true
+        return now - connectedAt > 45L * 60L * 1000L
     }
 
     fun clearLastFailure() {
@@ -539,9 +582,10 @@ class Store(private val sp: SharedPreferences) {
         var keptMatched = 0
         for (e in out.asReversed()) {
             val matched = e.optString("outcome") == "matched"
-            if (!matched || e.optLong("t") >= recentCutoff || keptMatched < 1000) {
+            val recentMatched = matched && e.optLong("t") >= recentCutoff
+            if (!matched || recentMatched || keptMatched < 1000) {
                 kept.add(e)
-                if (matched) keptMatched++
+                if (matched && !recentMatched) keptMatched++
             }
         }
         val next = JSONArray()
