@@ -246,6 +246,48 @@ class Store(private val sp: SharedPreferences) {
 
     fun lastRescan(): String = sp.getString("last_rescan", "").orEmpty()
 
+    // --- Kesehatan listener (audit 11, MVP-02) ---
+    // Hanya timestamp + status sambungan yang disimpan, tanpa isi
+    // notifikasi. Heartbeat memakai keadaan ini untuk meminta rebind
+    // tanpa menunggu event pembayaran baru.
+
+    fun markListenerConnected(now: Long = System.currentTimeMillis()) {
+        sp.edit()
+            .putBoolean("listener_connected", true)
+            .putLong("listener_connected_at", now)
+            .apply()
+    }
+
+    fun markListenerDisconnected(now: Long = System.currentTimeMillis()) {
+        sp.edit()
+            .putBoolean("listener_connected", false)
+            .putLong("listener_disconnected_at", now)
+            .apply()
+    }
+
+    fun markListenerEvent(now: Long = System.currentTimeMillis()) {
+        sp.edit().putLong("listener_last_event_at", now).apply()
+    }
+
+    fun listenerConnected(): Boolean = sp.getBoolean("listener_connected", false)
+
+    fun listenerConnectedAt(): Long = sp.getLong("listener_connected_at", 0L)
+
+    fun listenerDisconnectedAt(): Long = sp.getLong("listener_disconnected_at", 0L)
+
+    fun listenerLastEventAt(): Long = sp.getLong("listener_last_event_at", 0L)
+
+    /**
+     * Rebind diminta bila listener tercatat putus, belum pernah tersambung,
+     * atau bukti kesehatan terakhir (connected/event) sudah basi >45 menit.
+     * Keadaan connected bisa basi bila proses mati tanpa callback disconnect.
+     */
+    fun listenerNeedsRebind(now: Long = System.currentTimeMillis()): Boolean {
+        if (!listenerConnected()) return true
+        val lastProof = maxOf(listenerConnectedAt(), listenerLastEventAt())
+        return lastProof <= 0L || now - lastProof > 45L * 60L * 1000L
+    }
+
     fun clearLastFailure() {
         sp.edit().remove("last_failure").apply()
     }
@@ -475,9 +517,16 @@ class Store(private val sp: SharedPreferences) {
      * rekonsiliasi durable. Bila melebihi 1000, buang yang matched
      * tertua dulu; unresolved selalu dipertahankan (daftar bisa melebihi
      * 1000 bila unresolved-nya sendiri banyak — itu disengaja).
+     * Audit 11 (MVP-02): matched yang masih dalam 48 jam juga tidak
+     * boleh terbuang hanya karena cap jumlah; jendela itu menutup
+     * pindai ulang 24 jam plus margin, sehingga replay recent tetap
+     * dikenali walau volume melewati 1000.
      * Pemanggil menahan item bila pencatatan gagal.
      */
-    fun recordTerminalOutcome(entry: JSONObject): Boolean {
+    fun recordTerminalOutcome(
+        entry: JSONObject,
+        now: Long = System.currentTimeMillis()
+    ): Boolean {
         // Audit 05 (MVP-02): bangun dari daftar OTORITATIF (last-good),
         // bukan peta memori — commit yang gagal sebelumnya tidak boleh
         // ikut terbawa sebagai seolah durable.
@@ -485,10 +534,14 @@ class Store(private val sp: SharedPreferences) {
         val key = entry.optString("dedupe_key")
         val idx = out.indexOfFirst { it.optString("dedupe_key") == key && key.isNotEmpty() }
         if (idx >= 0) out[idx] = entry else out.add(entry)
+        val recentCutoff = now - 48L * 3600L * 1000L
         val kept = mutableListOf<JSONObject>()
+        var keptMatched = 0
         for (e in out.asReversed()) {
-            if (e.optString("outcome") != "matched" || kept.size < 1000) {
+            val matched = e.optString("outcome") == "matched"
+            if (!matched || e.optLong("t") >= recentCutoff || keptMatched < 1000) {
                 kept.add(e)
+                if (matched) keptMatched++
             }
         }
         val next = JSONArray()
