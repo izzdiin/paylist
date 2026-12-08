@@ -151,8 +151,11 @@ class Sender(
          * supaya runFlushLoop asli terbukti berhenti. HANYA untuk tes.
          */
         @JvmStatic
-        fun isFlushIdleForTests(): Boolean =
+        fun isFlushIdle(): Boolean =
             !flushRunning.get() && !flushDirty.get()
+
+        @JvmStatic
+        fun isFlushIdleForTests(): Boolean = isFlushIdle()
     }
 
     fun enqueueToRoute(payload: JSONObject, routeId: String): Boolean {
