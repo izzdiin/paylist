@@ -7,6 +7,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 
@@ -15,8 +16,9 @@ import org.junit.Test
  *
  * Tanpa Robolectric: Store menerima SharedPreferences langsung, dan Sender
  * menerima pabrik Store — jadi tes memakai FakeSharedPreferences yang
- * commit()-nya bisa dibuat gagal per kunci. Sender dibuat dengan
- * autoFlush=false dan flush dikendalikan via flushSync() (sinkron).
+ * commit()-nya bisa dibuat gagal per kunci. Sebagian besar tes memakai
+ * autoFlush=false + flushSync() (sinkron); tes audit 10 memakai
+ * autoFlush=true dan executor/runFlushLoop produksi dengan batas waktu.
  *
  * Rute tes memakai URL bukan-HTTPS supaya post() gagal cepat tanpa jaringan
  * (item parkir di antrean, tidak hilang). Tidak ada jaringan sungguhan.
@@ -421,6 +423,177 @@ class StoreSenderTest {
         assertTrue(
             "Y dicatat volatile (hanya di memori, bukan hilang diam-diam)",
             store.volatileAdmissions().contains("test-dedupe-Y2")
+        )
+    }
+
+    /** Tunggu worker produksi idle dengan batas waktu (audit 10). */
+    private fun awaitFlushIdle(timeoutMs: Long = 5_000L) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (Sender.isFlushIdleForTests()) return
+            Thread.sleep(10L)
+        }
+        fail("worker flush produksi tidak idle dalam ${timeoutMs}ms")
+    }
+
+    /**
+     * Audit 10 (MVP-01): scheduler PRODUKSI (autoFlush=true, executor +
+     * runFlushLoop asli), bukan flushSync. Kegagalan tulis antrean
+     * persisten harus berhenti dalam batas waktu dan mempertahankan
+     * admission di buffer. Item kedua ditambahkan sesudah kegagalan itu
+     * supaya, saat storage pulih, recovery hanya memulihkan item pertama
+     * dan drain internal benar-benar meng-enqueue item kedua. Drain
+     * sukses tidak boleh menjadwalkan pass tambahan: kedua item parkir
+     * karena URL bukan HTTPS, jadi attempts masing-masing harus tepat 1.
+     * Sebelum perbaikan audit 10, triggerFlush jalur sukses tanpa syarat
+     * menyetel dirty dari dalam pass dan attempts menjadi 2.
+     */
+    @Test
+    fun productionSchedulerPersistentFailureTerminatesAndDrainDoesNotReschedule() {
+        fun bufferedChain(dedupeKey: String, amount: Long): JSONObject {
+            return JSONObject().apply {
+                put("kind", "chain")
+                put("route_ids", JSONArray(listOf("test-route-1")))
+                put("route_snapshot", JSONArray(listOf(testRoute.toSnapshotJson())))
+                put("next", 0)
+                put("payload", paymentPayload(dedupeKey, amount))
+                put("qkey", "$dedupeKey|chain")
+            }
+        }
+
+        assertTrue(
+            "admission pertama masuk buffer",
+            store.addPendingAdmission(bufferedChain("test-dedupe-PROD-A", 101613L))
+        )
+
+        val productionSender = Sender(storeFactory = { Store(prefs) }, autoFlush = true)
+        prefs.failKeys = setOf("queue")
+        productionSender.flush()
+        awaitFlushIdle()
+        assertEquals("item tetap di buffer saat tulis antrean gagal", 1, store.pendingAdmissions().size)
+        assertEquals("antrean otoritatif tetap kosong", 0, store.authoritativeQueue().size)
+
+        assertTrue(
+            "admission kedua masuk buffer",
+            store.addPendingAdmission(bufferedChain("test-dedupe-PROD-B", 101616L))
+        )
+        prefs.failKeys = emptySet()
+        productionSender.flush()
+        awaitFlushIdle()
+        assertEquals("buffer kosong sesudah drain produksi", 0, store.pendingAdmissions().size)
+        assertEquals("kedua item kembali ke antrean tepat sekali", 2, store.authoritativeQueue().size)
+        assertEquals(
+            "drain sukses tidak menjadwalkan pass tambahan",
+            listOf(1, 1),
+            store.authoritativeQueue().map { it.optInt("attempts", 0) }
+        )
+    }
+
+    /**
+     * Audit 10 (MVP-01/MVP-02): lookup terminal saat drain hanya untuk
+     * chain. Dedupe yang sama boleh dipakai item single untuk rute
+     * berbeda dan tidak boleh ditekan oleh terminal pembayaran; item
+     * chain dengan dedupe terminal yang sama tetap dibuang dari buffer.
+     */
+    @Test
+    fun drainTerminalLookupIsChainOnlyAcrossSingleRoutes() {
+        val secondRoute = testRoute.copy(
+            id = "test-route-2",
+            name = "Test 2",
+            url = "http://invalid.test/notify-2"
+        )
+        store.upsertRoute(secondRoute)
+        assertTrue(
+            "terminal pembayaran dicatat",
+            store.recordTerminalOutcome(terminalEntry("test-dedupe-SHARED", "matched", 6000L))
+        )
+
+        fun bufferedItem(kind: String, routeId: String?, qkey: String): JSONObject {
+            return JSONObject().apply {
+                put("kind", kind)
+                if (kind == "chain") {
+                    put("route_ids", JSONArray(listOf("test-route-1")))
+                    put("route_snapshot", JSONArray(listOf(testRoute.toSnapshotJson())))
+                    put("next", 0)
+                } else {
+                    put("route_id", routeId)
+                }
+                put("payload", paymentPayload("test-dedupe-SHARED", 101614L))
+                put("qkey", qkey)
+            }
+        }
+
+        assertTrue(
+            "chain terminal masuk buffer",
+            store.addPendingAdmission(
+                bufferedItem("chain", null, "test-dedupe-SHARED|chain")
+            )
+        )
+        assertTrue(
+            "single rute 1 masuk buffer",
+            store.addPendingAdmission(
+                bufferedItem("single", "test-route-1", "test-dedupe-SHARED|single|test-route-1")
+            )
+        )
+        assertTrue(
+            "single rute 2 masuk buffer",
+            store.addPendingAdmission(
+                bufferedItem("single", "test-route-2", "test-dedupe-SHARED|single|test-route-2")
+            )
+        )
+
+        sender.flushSync()
+
+        assertEquals("buffer kosong sesudah drain", 0, store.pendingAdmissions().size)
+        val queuedKeys = store.authoritativeQueue().map { it.optString("qkey") }.toSet()
+        assertEquals(
+            "hanya dua single yang masuk antrean",
+            setOf(
+                "test-dedupe-SHARED|single|test-route-1",
+                "test-dedupe-SHARED|single|test-route-2"
+            ),
+            queuedKeys
+        )
+        assertFalse(
+            "chain terminal tidak dienqueue ulang",
+            queuedKeys.contains("test-dedupe-SHARED|chain")
+        )
+    }
+
+    /**
+     * Audit 10 (MVP-01): kegagalan storage total. Semua commit gagal,
+     * termasuk marker volatile; tulis disk apply() untuk log/status juga
+     * gagal dalam model ini. Identitas hanya terlihat di memori proses
+     * sebelum restart untuk rekonsiliasi operator. Sesudah restart,
+     * item, marker, dan log lokal hilang — residual ini diungkap,
+     * bukan jaminan zero-loss.
+     */
+    @Test
+    fun totalCommitFailureVolatileMarkerNotDurableAfterRestart() {
+        prefs.commitShouldFail = true
+        val payload = paymentPayload("test-dedupe-TOTAL", 101615L)
+        assertFalse("enqueue gagal saat semua commit gagal", sender.enqueueChain(payload, listOf(testRoute)))
+        assertEquals("tidak ada admission buffer durable", 0, store.pendingAdmissions().size)
+        assertEquals("antrean otoritatif kosong", 0, store.authoritativeQueue().size)
+        assertTrue(
+            "marker volatile terlihat di memori proses yang sama",
+            store.volatileAdmissions().contains("test-dedupe-TOTAL")
+        )
+        assertTrue(
+            "identitas tersedia untuk rekonsiliasi sebelum restart",
+            store.logText().contains("test-dedupe-TOTAL")
+        )
+
+        prefs.commitShouldFail = false
+        simulateRestart()
+        sender.flushSync()
+
+        assertEquals("marker volatile tidak durable sesudah restart", 0, store.volatileCount())
+        assertEquals("item tidak muncul di antrean sesudah restart", 0, store.authoritativeQueue().size)
+        assertEquals("item tidak muncul di buffer sesudah restart", 0, store.pendingAdmissions().size)
+        assertFalse(
+            "log lokal tidak durable saat storage gagal total",
+            store.logText().contains("test-dedupe-TOTAL")
         )
     }
 }
