@@ -117,6 +117,12 @@ class Store(ctx: Context) {
         // memori — catatan itu TIDAK BOLEH dipercaya sebagai durable.
         @Volatile var lastGoodTerminalJson: String? = null
             private set
+
+        // Audit 07 (MVP-01): snapshot buffer pending terakhir yang BERHASIL
+        // tersimpan (durable). Buffer pending adalah kunci terpisah dari
+        // antrean — tulis antrean yang gagal tidak pernah menimpanya.
+        @Volatile var lastGoodPendingJson: String? = null
+            private set
     }
 
     private val sp: SharedPreferences =
@@ -133,6 +139,9 @@ class Store(ctx: Context) {
         }
         if (lastGoodTerminalJson == null) {
             lastGoodTerminalJson = sp.getString("terminal_outcomes", "[]")
+        }
+        if (lastGoodPendingJson == null) {
+            lastGoodPendingJson = sp.getString("pending_admissions", "[]")
         }
     }
 
@@ -354,6 +363,49 @@ class Store(ctx: Context) {
         lastQueueSaveFailed = !ok
         if (ok) lastGoodQueueJson = arr.toString()
         return ok
+    }
+
+    /**
+     * Buffer pending (audit 07, MVP-01): admission yang gagal masuk
+     * antrean (recovery gagal, atau tulis insert gagal) disimpan di sini
+     * — kunci SharedPreferences TERPISAH dari "queue", supaya tulis
+     * antrean apa pun tidak pernah menimpanya. Drain mengembalikan tiap
+     * item ke antrean begitu storage pulih. Isi item sama persis dengan
+     * item antrean (payload yang sama, tanpa data tambahan). Tidak ada
+     * batas jumlah (sama seperti antrean) — membatasi berarti membuang
+     * pembayaran.
+     */
+    fun pendingAdmissions(): List<JSONObject> {
+        val json = lastGoodPendingJson ?: sp.getString("pending_admissions", "[]").orEmpty()
+        val arr = JSONArray(json)
+        return (0 until arr.length()).map { arr.getJSONObject(it) }
+    }
+
+    fun savePending(items: List<JSONObject>): Boolean {
+        val arr = JSONArray()
+        items.forEach { arr.put(it) }
+        val ok = sp.edit().putString("pending_admissions", arr.toString()).commit()
+        if (ok) lastGoodPendingJson = arr.toString()
+        return ok
+    }
+
+    /** Tambah admission ke buffer (dedupe by qkey). @return hasil commit. */
+    fun addPendingAdmission(item: JSONObject): Boolean {
+        val out = pendingAdmissions().toMutableList()
+        val key = item.optString("qkey")
+        if (key.isNotEmpty() && out.any { it.optString("qkey") == key }) return true
+        out.add(item)
+        return savePending(out)
+    }
+
+    /** Hapus admission dari buffer by qkey. @return true bila sudah tidak
+     * ada (atau berhasil dihapus). */
+    fun removePendingAdmission(qkey: String): Boolean {
+        val out = pendingAdmissions().toMutableList()
+        val idx = out.indexOfFirst { it.optString("qkey") == qkey }
+        if (idx < 0) return true
+        out.removeAt(idx)
+        return savePending(out)
     }
 
     /**
