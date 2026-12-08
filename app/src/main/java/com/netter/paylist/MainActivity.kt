@@ -188,6 +188,22 @@ class MainActivity : Activity() {
             setTextColor(if (qSize == 0) DARK else RED)
             setPadding(0, dp(10), 0, 0)
         })
+        val listenerNeedsRebind = store.listenerNeedsRebind()
+        statusCard.addView(TextView(this).apply {
+            text = when {
+                store.listenerConnected() && !listenerNeedsRebind ->
+                    "Listener notifikasi: tersambung"
+                store.listenerConnected() ->
+                    "Listener notifikasi: kesehatan basi — rebind diminta berkala"
+                store.listenerDisconnectedAt() > 0L ->
+                    "Listener notifikasi: terputus — rebind diminta berkala"
+                else ->
+                    "Listener notifikasi: belum pernah tersambung"
+            }
+            textSize = 14f
+            setTextColor(if (listenerNeedsRebind) RED else DARK)
+            setPadding(0, dp(4), 0, 0)
+        })
         val failure = store.lastFailure()
         if (failure.isNotEmpty()) {
             statusCard.addView(TextView(this).apply {
@@ -336,15 +352,22 @@ class MainActivity : Activity() {
 /** Heartbeat tiap 15 menit ke SEMUA rute aktif, lalu jadwalkan berikutnya. */
 class HeartbeatReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent?) {
+        val store = Store(ctx)
+        // Audit 11: retry liveness tidak bergantung pada event pembayaran
+        // baru. Setiap heartbeat/boot mem-flush antrean lama dan meminta
+        // rebind bila kesehatan listener putus/basi; penyambungan ulang
+        // memicu pindai notifikasi aktif yang masih <24 jam.
+        Sender(ctx).flush()
+        if (store.listenerNeedsRebind()) {
+            NotificationListenerService.requestRebind(
+                ComponentName(ctx, PaylistListenerService::class.java)
+            )
+            store.logLocal("rebind listener diminta oleh heartbeat/boot")
+        }
         if (intent?.action == Intent.ACTION_BOOT_COMPLETED) {
-            // Setelah reboot: cukup jadwalkan ulang heartbeat + flush antrean.
-            // Audit 04: flush lewat single worker di Sender — tidak perlu
-            // thread sendiri di sini.
-            Sender(ctx).flush()
             schedule(ctx)
             return
         }
-        val store = Store(ctx)
         Thread {
             val sender = Sender(ctx)
             store.routes().filter { it.enabled && it.url.isNotEmpty() && it.secret.isNotEmpty() }
