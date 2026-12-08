@@ -596,4 +596,69 @@ class StoreSenderTest {
             store.logText().contains("test-dedupe-TOTAL")
         )
     }
+
+    /**
+     * Audit 11 (MVP-02): kesehatan listener harus teramati dan keputusan
+     * rebind tidak bergantung pada event pembayaran baru. Disconnect
+     * langsung meminta rebind; keadaan connected yang basi juga meminta
+     * rebind pada heartbeat berikutnya.
+     */
+    @Test
+    fun listenerHealthTransitionsAndRebindDecision() {
+        val t0 = 1_700_000_000_000L
+        assertTrue("belum pernah connected meminta rebind", store.listenerNeedsRebind(t0))
+
+        store.markListenerConnected(t0)
+        assertTrue(store.listenerConnected())
+        assertEquals(t0, store.listenerConnectedAt())
+        assertFalse("baru connected tidak meminta rebind", store.listenerNeedsRebind(t0 + 60_000L))
+
+        store.markListenerEvent(t0 + 30 * 60_000L)
+        assertEquals(t0 + 30 * 60_000L, store.listenerLastEventAt())
+        assertFalse(
+            "event terakhir memperbarui kesehatan",
+            store.listenerNeedsRebind(t0 + 60 * 60_000L)
+        )
+        assertTrue(
+            "connected tanpa event/refresh >45 menit dianggap basi",
+            store.listenerNeedsRebind(t0 + 76 * 60_000L)
+        )
+
+        store.markListenerDisconnected(t0 + 80 * 60_000L)
+        assertFalse(store.listenerConnected())
+        assertEquals(t0 + 80 * 60_000L, store.listenerDisconnectedAt())
+        assertTrue(
+            "disconnect langsung meminta rebind tanpa event baru",
+            store.listenerNeedsRebind(t0 + 80 * 60_000L)
+        )
+    }
+
+    /**
+     * Audit 11 (MVP-02): matched yang masih berada dalam jendela replay
+     * tidak boleh terbuang hanya karena jumlahnya melewati 1000. Replay
+     * identitas tertua yang masih recent harus tetap ditekan.
+     */
+    @Test
+    fun matchedTerminalRetentionKeepsRecentBeyond1000AndSuppressesReplay() {
+        val now = System.currentTimeMillis()
+        for (i in 1..1001) {
+            assertTrue(
+                store.recordTerminalOutcome(
+                    terminalEntry("recent-matched-$i", "matched", now - (1001 - i) * 1000L)
+                )
+            )
+        }
+        val matched = store.terminalOutcomes().filter { it.optString("outcome") == "matched" }
+        assertEquals("matched recent dipertahankan melewati cap lama", 1001, matched.size)
+        assertNotNull(store.terminalOutcomeFor("recent-matched-1"))
+
+        assertTrue(
+            "replay recent yang melewati cap lama tetap sudah terminal",
+            sender.enqueueChain(
+                paymentPayload("recent-matched-1", 101616L),
+                listOf(testRoute)
+            )
+        )
+        assertEquals("replay tidak membuat antrean baru", 0, store.authoritativeQueue().size)
+    }
 }
