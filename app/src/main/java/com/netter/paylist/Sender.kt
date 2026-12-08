@@ -53,6 +53,11 @@ import java.net.URL
  *   outcome unresolved (ambiguous/all-logged) tidak pernah diusir saat
  *   trim 1000; flag worker dipisah running vs dirty (coalescing audit 05
  *   ternyata membuat tugas baru saat pass jalan).
+ *   Audit 07: buffer pending TERPISAH (durable + memori) untuk tiap
+ *   admission yang gagal — bila recovery sendiri gagal, enqueue B/C
+ *   tidak lagi hilang walau notifikasinya di-dismiss; drain
+ *   mengembalikannya ke antrean begitu storage pulih; invarian
+ *   buffer ∩ antrean = ∅ dijaga lewat prune sesudah recovery berhasil.
  *
  * Pelajaran insiden 5-6 Nov 2026 (antrean macet total karena satu rute mati):
  * flush TIDAK BOLEH berhenti di item pertama yang gagal. Satu item yang
@@ -88,6 +93,14 @@ class Sender(private val ctx: Context) {
             java.util.concurrent.Executors.newSingleThreadExecutor()
         private val flushRunning = java.util.concurrent.atomic.AtomicBoolean(false)
         private val flushDirty = java.util.concurrent.atomic.AtomicBoolean(false)
+
+        // pendingMemory (audit 07, MVP-01): admission yang gagal masuk
+        // antrean DAN gagal masuk buffer durable — disimpan di memori
+        // proses saja. Drain mencoba memasukkannya ke buffer durable
+        // begitu storage pulih. Bila proses mati sebelum ada capture
+        // durable, item ini hilang — residual yang diungkap, bukan
+        // dijamin. Dilindungi STORE_LOCK (sama seperti antrean).
+        private val pendingMemory = mutableListOf<JSONObject>()
     }
 
     fun enqueueToRoute(payload: JSONObject, routeId: String): Boolean {
@@ -168,17 +181,31 @@ class Sender(private val ctx: Context) {
                     item.put("qkey", qkey)
                     q.add(item)
                     stored = store.saveQueue(q)
+                    if (!stored) {
+                        // Audit 07 (MVP-01): tulis insert gagal — item
+                        // ada di memori antrean tapi belum durable. Simpan
+                        // juga ke buffer pending (durable + memori) supaya
+                        // proses mati tidak menghilangkannya.
+                        bufferAdmissionLocked(store, item)
+                    }
                 } else {
                     // Duplikat: gerbang pemulihan di atas sudah menjamin
                     // entri di antrean otoritatif itu durable — return true
                     // aman (cabang retry audit 03 tidak lagi diperlukan).
                     stored = true
                 }
+            } else {
+                // Audit 07 (MVP-01): recovery gagal — admission TIDAK
+                // BOLEH hilang. Simpan ke buffer pending (durable +
+                // memori) dengan identitas aman-privasi; enqueue tetap
+                // false (tidak ack, pindai ulang tetap bisa mencoba).
+                item.put("qkey", qkey)
+                bufferAdmissionLocked(store, item)
             }
         }
         if (!stored) {
-            Store(ctx).setLastFailure("gagal menyimpan antrean (tulis durable gagal)")
-            Store(ctx).logLocal("gagal menyimpan antrean: pembayaran tidak diantrekan, tunggu pindai ulang")
+            Store(ctx).setLastFailure("gagal menyimpan antrean (tulis durable gagal) — admission disimpan di buffer pending")
+            Store(ctx).logLocal("gagal menyimpan antrean: admission disimpan di buffer pending, dicoba lagi oleh drain")
             return false
         }
         // Jaringan tidak boleh di thread utama: flush selalu lewat single
@@ -227,7 +254,110 @@ class Sender(private val ctx: Context) {
      */
     private fun recoverPendingLocked(store: Store): Boolean {
         if (!Store.lastQueueSaveFailed) return true
-        return store.saveQueue(store.queue())
+        val ok = store.saveQueue(store.queue())
+        // Audit 07 (MVP-01): recovery berhasil — item yang tadinya hanya
+        // di memori kini durable di antrean; buang salinannya dari buffer
+        // pending (invarian buffer ∩ antrean = ∅).
+        if (ok) prunePendingFromQueueLocked(store)
+        return ok
+    }
+
+    /**
+     * Simpan admission yang gagal ke buffer pending (audit 07, MVP-01).
+     * Dipanggil di bawah STORE_LOCK. Identitas yang dicatat hanya
+     * dedupe_key/qkey (aman-privasi) — TIDAK PERNAH title/text.
+     * Urutan: (1) bila sudah durable di buffer, keluarkan dari memori
+     * dan kembali tanpa log (sudah terjaga); (2) masukkan ke
+     * pendingMemory (dedupe by qkey); (3) coba tulis durable ke buffer
+     * (kunci terpisah dari antrean); bila berhasil, keluarkan dari
+     * memori. Bila tulis durable gagal, item tetap di memori dan drain
+     * mencoba lagi.
+     */
+    private fun bufferAdmissionLocked(store: Store, item: JSONObject) {
+        val qkey = item.optString("qkey")
+        val dedupe = item.optJSONObject("payload")?.optString("dedupe_key").orEmpty()
+        val id = if (dedupe.isNotEmpty()) dedupe else qkey
+        val alreadyDurable = store.pendingAdmissions().any { it.optString("qkey") == qkey }
+        if (alreadyDurable) {
+            pendingMemory.removeAll { it.optString("qkey") == qkey }
+            return
+        }
+        if (qkey.isNotEmpty() && pendingMemory.none { it.optString("qkey") == qkey }) {
+            pendingMemory.add(item)
+        }
+        val durable = store.addPendingAdmission(item)
+        if (durable) {
+            pendingMemory.removeAll { it.optString("qkey") == qkey }
+            store.logLocal("admission gagal — disimpan di buffer pending (durable): $id")
+        } else {
+            store.setLastFailure("admission gagal + buffer durable gagal — item di memori proses saja: $id")
+            store.logLocal("admission gagal + buffer durable gagal — item di memori proses saja (drain mencoba lagi): $id")
+        }
+    }
+
+    /**
+     * Buang dari buffer pending semua item yang SUDAH ada di antrean
+     * durable (audit 07, MVP-01) — invarian: buffer ∩ antrean = ∅.
+     * Dipanggil sesudah recovery antrean berhasil (item yang tadinya
+     * hanya di memori kini durable di antrean). Kegagalan tulis buffer
+     * diabaikan — drain memeriksa antrean lagi sebelum enqueue, jadi
+     * tidak ada duplikat.
+     */
+    private fun prunePendingFromQueueLocked(store: Store) {
+        val queued = store.authoritativeQueue().map { it.optString("qkey") }.toSet()
+        val buffered = store.pendingAdmissions()
+        if (buffered.none { it.optString("qkey") in queued }) return
+        val kept = buffered.filter { it.optString("qkey") !in queued }
+        store.savePending(kept)
+    }
+
+    /**
+     * Kembalikan admission yang tertahan di buffer pending ke antrean
+     * (audit 07, MVP-01). Dipanggil di awal flush, sesudah antrean
+     * dinyatakan durable — jadi item yang didrain ikut diproses pada
+     * pass yang sama. Langkah: (1) item di memori proses dicoba masuk
+     * buffer durable; (2) tiap item buffer: bila sudah di antrean atau
+     * sudah terminal, buang dari buffer saja; bila belum, enqueue lewat
+     * jalur normal (dedupe/terminal ikut berlaku) — bila enqueue gagal,
+     * berhenti (sisanya tetap di buffer, tidak dibuang).
+     */
+    private fun drainPending() {
+        val store = Store(ctx)
+        // (1) Memori proses → buffer durable.
+        synchronized(STORE_LOCK) {
+            val bufferedKeys = store.pendingAdmissions().map { it.optString("qkey") }.toSet()
+            val it = pendingMemory.iterator()
+            while (it.hasNext()) {
+                val item = it.next()
+                val key = item.optString("qkey")
+                if (key in bufferedKeys) {
+                    it.remove()
+                } else if (store.addPendingAdmission(item)) {
+                    it.remove()
+                } else {
+                    break // storage masih gagal — berhenti, coba lagi nanti
+                }
+            }
+        }
+        // (2) Buffer durable → antrean (lewat jalur normal).
+        val buffered = synchronized(STORE_LOCK) { store.pendingAdmissions() }
+        for (item in buffered) {
+            val key = item.optString("qkey")
+            val dedupe = item.optJSONObject("payload")?.optString("dedupe_key").orEmpty()
+            val alreadyQueued = synchronized(STORE_LOCK) {
+                store.authoritativeQueue().any { it.optString("qkey") == key }
+            }
+            if (alreadyQueued) {
+                synchronized(STORE_LOCK) { store.removePendingAdmission(key) }
+                continue
+            }
+            if (dedupe.isNotEmpty() && store.terminalOutcomeFor(dedupe) != null) {
+                synchronized(STORE_LOCK) { store.removePendingAdmission(key) }
+                continue
+            }
+            if (!enqueueItem(item, key)) break
+            synchronized(STORE_LOCK) { store.removePendingAdmission(key) }
+        }
     }
 
     /**
@@ -270,6 +400,10 @@ class Sender(private val ctx: Context) {
             Store(ctx).logLocal("flush ditunda: antrean belum durable, dicoba lagi pada flush berikut")
             return
         }
+        // Audit 07 (MVP-01): antrean sudah durable — kembalikan admission
+        // yang tertahan di buffer pending ke antrean, supaya ikut diproses
+        // pada pass ini.
+        drainPending()
         // Satu pass atas antrean OTORITATIF saat flush dimulai; tiap item
         // diproses MAKSIMAL sekali per pass (item yang parkir tetap di
         // antrean dan dicoba lagi pada flush berikut, bukan diulang tanpa
