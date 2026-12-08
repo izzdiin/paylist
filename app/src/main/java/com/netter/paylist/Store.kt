@@ -425,6 +425,45 @@ class Store(private val sp: SharedPreferences) {
     }
 
     /**
+     * Admission VOLATILE yang menempel (audit 09, MVP-01): admission yang
+     * gagal masuk antrean DAN gagal masuk buffer durable — item HANYA di
+     * memori proses. Indikator ini INDEPENDEN dari `last_failure` (yang
+     * ditimpa pesan generik oleh kegagalan berikutnya, mis. markFail /
+     * flush ditunda). Daftar identitas (dedupe_key atau qkey, aman-privasi)
+     * bertahan sampai item pulih (drain berhasil → durable) atau
+     * direkonsiliasi owner. Kunci SharedPreferences terpisah
+     * ("volatile_admissions", array JSON string). Best-effort: bila commit
+     * gagal, catatan tidak durable — log lokal tetap mencatatnya.
+     */
+    fun volatileAdmissions(): List<String> {
+        val arr = JSONArray(sp.getString("volatile_admissions", "[]").orEmpty())
+        return (0 until arr.length()).map { arr.optString(it) }.filter { it.isNotEmpty() }
+    }
+
+    fun volatileCount(): Int = volatileAdmissions().size
+
+    /** Catat admission volatile (dedupe by identitas). @return hasil commit. */
+    fun noteVolatileAdmission(id: String): Boolean {
+        if (id.isEmpty()) return true
+        val out = volatileAdmissions().toMutableList()
+        if (id in out) return true
+        out.add(id)
+        val arr = JSONArray()
+        out.forEach { arr.put(it) }
+        return sp.edit().putString("volatile_admissions", arr.toString()).commit()
+    }
+
+    /** Hapus admission volatile (item sudah durable / direkonsiliasi). @return hasil commit. */
+    fun clearVolatileAdmission(id: String): Boolean {
+        if (id.isEmpty()) return true
+        val out = volatileAdmissions().toMutableList()
+        if (!out.remove(id)) return true
+        val arr = JSONArray()
+        out.forEach { arr.put(it) }
+        return sp.edit().putString("volatile_admissions", arr.toString()).commit()
+    }
+
+    /**
      * Catat hasil terminal rantai secara DURABLE (commit).
      * Audit 03 (MVP-02): identitas terminal harus tersimpan sebagai data,
      * bukan sekadar baris log (log dibatasi 150 entri, apply async).
