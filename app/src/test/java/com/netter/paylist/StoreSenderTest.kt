@@ -606,30 +606,74 @@ class StoreSenderTest {
     @Test
     fun listenerHealthTransitionsAndRebindDecision() {
         val t0 = 1_700_000_000_000L
-        assertTrue("belum pernah connected meminta rebind", store.listenerNeedsRebind(t0))
+        val e0 = 1_000_000L
+        assertTrue("belum pernah connected meminta rebind", store.listenerNeedsRebind(t0, e0))
 
-        store.markListenerConnected(t0)
+        store.markListenerConnected(t0, e0)
         assertTrue(store.listenerConnected())
         assertEquals(t0, store.listenerConnectedAt())
-        assertFalse("baru connected tidak meminta rebind", store.listenerNeedsRebind(t0 + 60_000L))
+        assertFalse(
+            "baru connected tidak meminta rebind",
+            store.listenerNeedsRebind(t0 + 60_000L, e0 + 60_000L)
+        )
 
         store.markListenerEvent(t0 + 30 * 60_000L)
         assertEquals(t0 + 30 * 60_000L, store.listenerLastEventAt())
-        assertFalse(
-            "event terakhir memperbarui kesehatan",
-            store.listenerNeedsRebind(t0 + 60 * 60_000L)
-        )
         assertTrue(
-            "connected tanpa event/refresh >45 menit dianggap basi",
-            store.listenerNeedsRebind(t0 + 76 * 60_000L)
+            "event arbitrer bukan bukti binding; connected lama tetap basi",
+            store.listenerNeedsRebind(t0 + 46 * 60_000L, e0 + 46 * 60_000L)
         )
 
-        store.markListenerDisconnected(t0 + 80 * 60_000L)
+        // Refresh dari service yang masih ter-bind memperbarui bukti.
+        store.markListenerConnected(t0 + 46 * 60_000L, e0 + 46 * 60_000L)
+        assertFalse(
+            "refresh connected membuat listener sepi tetap sehat",
+            store.listenerNeedsRebind(t0 + 60 * 60_000L, e0 + 60 * 60_000L)
+        )
+        assertFalse(
+            "rollback jam dinding tidak menyembunyikan umur elapsed",
+            store.listenerNeedsRebind(t0, e0 + 60 * 60_000L)
+        )
+        assertTrue(
+            "elapsed sesudah reboot lebih kecil dari bukti lama = basi",
+            store.listenerNeedsRebind(t0 + 60 * 60_000L, 10_000L)
+        )
+
+        store.markListenerRebindRequested(t0 + 61 * 60_000L, e0 + 61 * 60_000L)
+        assertEquals(t0 + 61 * 60_000L, store.listenerRebindRequestedAt())
+        store.markListenerConnected(t0 + 62 * 60_000L, e0 + 62 * 60_000L)
+        assertEquals("connected sukses membersihkan status requested", 0L, store.listenerRebindRequestedAt())
+
+        store.markListenerDisconnected(t0 + 80 * 60_000L, e0 + 80 * 60_000L)
         assertFalse(store.listenerConnected())
         assertEquals(t0 + 80 * 60_000L, store.listenerDisconnectedAt())
         assertTrue(
             "disconnect langsung meminta rebind tanpa event baru",
-            store.listenerNeedsRebind(t0 + 80 * 60_000L)
+            store.listenerNeedsRebind(t0 + 80 * 60_000L, e0 + 80 * 60_000L)
+        )
+    }
+
+    @Test
+    fun matchedTerminalRetentionBoundaryAndClockFuture() {
+        val now = 1_700_000_000_000L
+        val cutoff = now - 48L * 3600L * 1000L
+        for (i in 1..1000) {
+            assertTrue(store.recordTerminalOutcome(
+                terminalEntry("old-matched-$i", "matched", cutoff - 1000L - i), now
+            ))
+        }
+        assertTrue(store.recordTerminalOutcome(
+            terminalEntry("boundary-matched", "matched", cutoff), now
+        ))
+        assertTrue(store.recordTerminalOutcome(
+            terminalEntry("future-matched", "matched", now + 3600_000L), now
+        ))
+        assertNotNull("tepat 48 jam dipertahankan", store.terminalOutcomeFor("boundary-matched"))
+        assertNotNull("timestamp masa depan tidak diprune tidak aman", store.terminalOutcomeFor("future-matched"))
+        assertEquals(
+            "matched lama tetap dicap 1000 di luar yang recent/future",
+            1002,
+            store.terminalOutcomes().count { it.optString("outcome") == "matched" }
         )
     }
 
