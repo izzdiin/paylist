@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import org.json.JSONObject
@@ -57,21 +59,36 @@ class PaylistListenerService : NotificationListenerService() {
         )
 
     private var rescanReceiver: BroadcastReceiver? = null
+    private val healthHandler = Handler(Looper.getMainLooper())
+    private val healthRefresh = object : Runnable {
+        override fun run() {
+            // Refresh hanya berjalan selama service ini masih hidup dan
+            // ter-bind; listener sehat yang sepi tidak menjadi basi hanya
+            // karena tidak ada notifikasi.
+            Store(this@PaylistListenerService).markListenerConnected()
+            healthHandler.postDelayed(this, 15L * 60L * 1000L)
+        }
+    }
 
     override fun onListenerConnected() {
         super.onListenerConnected()
         Store(this).markListenerConnected()
+        healthHandler.removeCallbacks(healthRefresh)
+        healthHandler.postDelayed(healthRefresh, 15L * 60L * 1000L)
         registerRescanReceiver()
         Thread { rescanActive("otomatis") }.start()
     }
 
     override fun onListenerDisconnected() {
+        healthHandler.removeCallbacks(healthRefresh)
         Store(this).markListenerDisconnected()
         unregisterRescanReceiver()
         super.onListenerDisconnected()
     }
 
     override fun onDestroy() {
+        healthHandler.removeCallbacks(healthRefresh)
+        Store(this).markListenerDisconnected()
         unregisterRescanReceiver()
         super.onDestroy()
     }
