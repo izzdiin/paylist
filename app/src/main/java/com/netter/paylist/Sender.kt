@@ -134,8 +134,7 @@ class Sender(
          * Reset state statis antar tes (audit 08). pendingMemory +
          * flag worker adalah state per proses — tanpa reset, satu tes
          * memengaruhi tes berikutnya. HANYA untuk tes; produksi tidak
-         * pernah memanggilnya. Aman dipanggil bila worker idle (tes
-         * memakai autoFlush=false sehingga worker tidak pernah jalan).
+         * pernah memanggilnya. Aman dipanggil bila worker idle.
          */
         @JvmStatic
         fun resetForTests() {
@@ -145,6 +144,15 @@ class Sender(
             flushRunning.set(false)
             flushDirty.set(false)
         }
+
+        /**
+         * Keadaan idle worker untuk tes scheduler produksi (audit 10).
+         * Tes menunggu keadaan ini dengan batas waktu, bukan tidur tetap,
+         * supaya runFlushLoop asli terbukti berhenti. HANYA untuk tes.
+         */
+        @JvmStatic
+        fun isFlushIdleForTests(): Boolean =
+            !flushRunning.get() && !flushDirty.get()
     }
 
     fun enqueueToRoute(payload: JSONObject, routeId: String): Boolean {
@@ -183,12 +191,12 @@ class Sender(
      * memori walau commit() gagal (perilaku platform); mitigasinya adalah
      * Boolean ini + jalur pindai ulang, bukan Room (di luar scope minimal).
      * @param scheduleRecovery bila true (default, enqueue EKSTERNAL dari
-     * listener): kegagalan menjadwalkan SATU flush sebagai pemicu pemulihan
-     * terbatas. Audit 09 (MVP-01): drain (INTERNAL, di dalam pass flush)
-     * WAJIB memanggil dengan false — menjadwalkan flush dari dalam pass
-     * membuat loop self-trigger tanpa henti (drain → enqueue gagal →
-     * triggerFlush → dirty → flush jalan lagi → drain lagi) bila tulis
-     * antrean gagal terus-menerus.
+     * listener): keberhasilan menjadwalkan flush worker dan kegagalan
+     * menjadwalkan SATU flush sebagai pemicu pemulihan terbatas.
+     * Audit 09/10 (MVP-01): drain (INTERNAL, di dalam pass flush) WAJIB
+     * memanggil dengan false pada kedua jalur — menjadwalkan flush dari
+     * dalam pass menyetel dirty tanpa perlu dan, pada kegagalan tulis
+     * antrean persisten, membuat loop self-trigger tanpa henti.
      */
     private fun enqueueItem(item: JSONObject, qkey: String, scheduleRecovery: Boolean = true): Boolean {
         val kind = item.optString("kind")
@@ -266,9 +274,17 @@ class Sender(
             // sudah disetel bufferAdmissionLocked (durable vs memori-only).
             // Pesan di sini hanya mencatat pemicu pemulihan; keadaan
             // admission tetap terlihat di lastFailure dari buffer.
+            val recoveryText = if (scheduleRecovery) {
+                "flush dijadwalkan untuk drain"
+            } else {
+                "drain internal berhenti; flush berikut mencoba lagi"
+            }
             storeFactory().logLocal(
-                if (admissionDurable) "gagal menyimpan antrean — admission di buffer pending (durable), flush dijadwalkan untuk drain"
-                else "gagal menyimpan antrean — admission HANYA di memori proses (volatile), flush dijadwalkan untuk drain"
+                if (admissionDurable) {
+                    "gagal menyimpan antrean — admission di buffer pending (durable), $recoveryText"
+                } else {
+                    "gagal menyimpan antrean — admission HANYA di memori proses (volatile), $recoveryText"
+                }
             )
             // Audit 08 (MVP-01) + Audit 09: trigger pemulihan TERBATAS —
             // jadwalkan satu flush supaya drain mencoba lagi. Flush aman
@@ -282,13 +298,15 @@ class Sender(
         }
         // Jaringan tidak boleh di thread utama: flush selalu lewat single
         // worker (audit 04) — pemanggil tidak membuat thread sendiri.
-        triggerFlush()
+        // Audit 10: drain internal sudah berada di dalam pass flush, jadi
+        // keberhasilan enqueue dari drain tidak boleh menyetel dirty lagi.
+        if (scheduleRecovery) triggerFlush()
         return true
     }
 
     /** Jadwalkan flush bila autoFlush aktif (audit 08, tes). Produksi =
-     * true (perilaku tidak berubah). Tes memakai autoFlush=false dan
-     * memanggil flushSync() sendiri supaya deterministik. */
+     * true. Sebagian tes memakai autoFlush=false + flushSync(); tes
+     * scheduler audit 10 memakai jalur produksi ini. */
     private fun triggerFlush() {
         if (autoFlush) flush()
     }
@@ -440,7 +458,7 @@ class Sender(
      * dinyatakan durable — jadi item yang didrain ikut diproses pada
      * pass yang sama. Langkah: (1) item di memori proses dicoba masuk
      * buffer durable; (2) tiap item buffer: bila sudah di antrean atau
-     * sudah terminal, buang dari buffer saja; bila belum, enqueue lewat
+     * chain sudah terminal, buang dari buffer saja; bila belum, enqueue lewat
      * jalur INTERNAL (tanpa self-scheduling, audit 09) — bila enqueue
      * gagal, berhenti (sisanya tetap di buffer, tidak dibuang).
      * @return true bila drain selesai tanpa kegagalan; false bila drain
@@ -488,7 +506,12 @@ class Sender(
                 store.clearVolatileAdmission(id)
                 continue
             }
-            if (dedupe.isNotEmpty() && store.terminalOutcomeFor(dedupe) != null) {
+            // Audit 10: kepemilikan terminal hanya untuk chain. Item
+            // single untuk rute berbeda boleh berbagi dedupe_key dengan
+            // pembayaran terminal dan tidak boleh ditekan olehnya.
+            if (item.optString("kind") == "chain" && dedupe.isNotEmpty() &&
+                store.terminalOutcomeFor(dedupe) != null
+            ) {
                 if (!removePendingChecked(store, key)) return false
                 store.clearVolatileAdmission(id)
                 continue
