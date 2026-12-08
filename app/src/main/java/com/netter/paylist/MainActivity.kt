@@ -16,6 +16,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.PersistableBundle
+import android.os.SystemClock
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -473,55 +474,109 @@ class HeartbeatReceiver : BroadcastReceiver() {
     }
 }
 
-/** Job retry/heartbeat yang durable dan lifecycle-safe (audit 12). */
+/** Gerbang generasi job retry (audit 13): onStopJob membatalkan generasi
+ * aktif; worker lama tidak boleh memanggil jobFinished sesudah stop atau
+ * sesudah digantikan generasi baru. Murni supaya bisa diuji unit. */
+internal class RetryGenerationGate {
+    private val generation = java.util.concurrent.atomic.AtomicLong(0L)
+    fun begin(): Long = generation.incrementAndGet()
+    fun cancel() { generation.incrementAndGet() }
+    fun isCurrent(token: Long): Boolean = generation.get() == token
+}
+
+/** Keputusan penjadwalan + hasil job retry (audit 13), murni untuk tes. */
+internal object RetryJobLogic {
+    /** Job yang sudah pending/aktif tidak diganti; permintaan baru
+     * digabung (heartbeat-nya disimpan durable di Store). */
+    fun shouldScheduleNewJob(hasPendingJob: Boolean): Boolean = !hasPendingJob
+
+    /** Idle saja bukan sukses: sukses hanya bila antrean + buffer kosong
+     * dan tidak ada heartbeat pending yang belum diproses. */
+    fun isSuccess(queueSize: Int, pendingSize: Int, heartbeatPending: Boolean): Boolean =
+        queueSize == 0 && pendingSize == 0 && !heartbeatPending
+}
+
+/** Job retry/heartbeat durable (audit 12) + lifecycle aman (audit 13). */
 class RetryJobService : JobService() {
     @Volatile private var worker: Thread? = null
+    private val gate = RetryGenerationGate()
 
     override fun onStartJob(params: JobParameters?): Boolean {
-        val heartbeat = params?.extras?.getBoolean(EXTRA_HEARTBEAT, false) == true
+        val token = gate.begin()
+        val heartbeatParam = params?.extras?.getBoolean(EXTRA_HEARTBEAT, false) == true
         worker = Thread {
-            var success = true
+            var success = false
             try {
                 val store = Store(this)
                 val sender = Sender(this)
-                if (heartbeat) {
-                    store.routes()
-                        .filter { it.enabled && it.url.isNotEmpty() && it.secret.isNotEmpty() }
-                        .forEach { r ->
-                            val payload = JSONObject().apply {
-                                put("type", "heartbeat")
-                                put("device", store.deviceLabel())
-                                put("pkg", "")
-                                put(
-                                    "dedupe_key",
-                                    "hb-${r.id}-${System.currentTimeMillis() / 900000}"
-                                )
-                                put("title", "")
-                                put("text", "")
+                if (heartbeatParam) store.setRetryHeartbeatPending(true)
+                // Deadline monotonik berbatas; perubahan jam dinding tidak
+                // memperpanjang atau memendekkan job.
+                val deadline = SystemClock.elapsedRealtime() + 10L * 60L * 1000L
+                while (gate.isCurrent(token) && SystemClock.elapsedRealtime() < deadline) {
+                    if (store.retryHeartbeatPending()) {
+                        var allEnqueued = true
+                        store.routes()
+                            .filter { it.enabled && it.url.isNotEmpty() && it.secret.isNotEmpty() }
+                            .forEach { r ->
+                                val payload = JSONObject().apply {
+                                    put("type", "heartbeat")
+                                    put("device", store.deviceLabel())
+                                    put("pkg", "")
+                                    put(
+                                        "dedupe_key",
+                                        "hb-${r.id}-${System.currentTimeMillis() / 900000}"
+                                    )
+                                    put("title", "")
+                                    put("text", "")
+                                }
+                                if (!sender.enqueueToRoute(payload, r.id)) allEnqueued = false
                             }
-                            sender.enqueueToRoute(payload, r.id)
-                        }
+                        // Hanya bersihkan flag durable bila semua heartbeat
+                        // benar-benar masuk antrean; bila gagal, flag tetap
+                        // pending untuk job berikutnya.
+                        if (allEnqueued) store.setRetryHeartbeatPending(false)
+                    }
+                    sender.flushSync()
+                    while (gate.isCurrent(token) && !Sender.isFlushIdle() &&
+                        SystemClock.elapsedRealtime() < deadline
+                    ) {
+                        Thread.sleep(250L)
+                    }
+                    if (!gate.isCurrent(token)) break
+                    if (!Sender.isFlushIdle()) break
+                    success = RetryJobLogic.isSuccess(
+                        store.authoritativeQueue().size,
+                        store.pendingAdmissions().size,
+                        store.retryHeartbeatPending()
+                    )
+                    // Heartbeat yang tiba selama pass diproses putaran
+                    // berikut; antrean tak kosong sesudah idle = belum
+                    // sukses, minta reschedule backoff (bukan sukses palsu).
+                    if (success || !store.retryHeartbeatPending()) break
                 }
-                // Drain sinkron di dalam job; bila worker flush lain sedang
-                // jalan, tunggu idle berbatas supaya job tidak selesai
-                // sebelum pass itu berakhir.
-                sender.flushSync()
-                val deadline = System.currentTimeMillis() + 10L * 60L * 1000L
-                while (!Sender.isFlushIdle() && System.currentTimeMillis() < deadline) {
-                    Thread.sleep(250L)
-                }
-                success = Sender.isFlushIdle()
+            } catch (e: InterruptedException) {
+                success = false
             } catch (e: Exception) {
                 success = false
             } finally {
-                jobFinished(params, !success)
+                // Worker yang sudah di-stop/digantikan tidak boleh
+                // menyelesaikan job generasi lain.
+                if (gate.isCurrent(token)) {
+                    jobFinished(params, !success)
+                }
             }
         }.apply { start() }
         return true
     }
 
     override fun onStopJob(params: JobParameters?): Boolean {
-        // Minta reschedule dengan backoff JobScheduler.
+        // Pembatalan kooperatif: batalkan generasi + interupsi tunggu.
+        // Flush jaringan yang sedang jalan tidak bisa diputus paksa di
+        // tengah POST; ia berhenti di batas pass berikutnya dan hasil
+        // worker lama dibuang oleh gerbang generasi.
+        gate.cancel()
+        worker?.interrupt()
         return true
     }
 
@@ -529,14 +584,23 @@ class RetryJobService : JobService() {
         private const val JOB_ID = 4101
         private const val EXTRA_HEARTBEAT = "heartbeat"
 
-        fun schedule(ctx: Context, heartbeat: Boolean) {
+        /** @return true bila job baru terjadwal atau permintaan tergabung
+         * ke job yang sudah ada; false bila JobScheduler menolak. */
+        fun schedule(ctx: Context, heartbeat: Boolean): Boolean {
+            val store = Store(ctx)
+            if (heartbeat && !store.setRetryHeartbeatPending(true)) {
+                store.logLocal("heartbeat pending gagal disimpan durable")
+            }
             val scheduler =
                 ctx.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
-            val pendingHeartbeat =
-                scheduler.getPendingJob(JOB_ID)?.extras
-                    ?.getBoolean(EXTRA_HEARTBEAT, false) == true
+            if (!RetryJobLogic.shouldScheduleNewJob(scheduler.getPendingJob(JOB_ID) != null)) {
+                // Jangan ganti job aktif/pending (penggantian menghentikan
+                // job berjalan). Heartbeat sudah durable di Store dan
+                // diproses job itu atau job berikutnya.
+                return true
+            }
             val extras = PersistableBundle().apply {
-                putBoolean(EXTRA_HEARTBEAT, heartbeat || pendingHeartbeat)
+                putBoolean(EXTRA_HEARTBEAT, heartbeat || store.retryHeartbeatPending())
             }
             val job = JobInfo.Builder(
                 JOB_ID,
@@ -547,7 +611,12 @@ class RetryJobService : JobService() {
                 .setBackoffCriteria(30_000L, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
                 .setExtras(extras)
                 .build()
-            scheduler.schedule(job)
+            val result = scheduler.schedule(job)
+            if (result != JobScheduler.RESULT_SUCCESS) {
+                store.logLocal("penjadwalan job retry ditolak JobScheduler (result=$result)")
+                return false
+            }
+            return true
         }
     }
 }
