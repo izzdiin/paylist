@@ -60,11 +60,13 @@ class PaylistListenerService : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        Store(this).markListenerConnected()
         registerRescanReceiver()
         Thread { rescanActive("otomatis") }.start()
     }
 
     override fun onListenerDisconnected() {
+        Store(this).markListenerDisconnected()
         unregisterRescanReceiver()
         super.onListenerDisconnected()
     }
@@ -139,6 +141,8 @@ class PaylistListenerService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val pkg = sbn.packageName ?: return
         val store = Store(this)
+        // Audit 11: timestamp kesehatan saja; isi notifikasi tidak disimpan.
+        store.markListenerEvent()
         val routes = store.routes().filter { it.enabled && pkg in it.packages }
         if (routes.isEmpty()) {
             // Observasi paket: simpan nama paket saja, bukan isi notifikasi.
