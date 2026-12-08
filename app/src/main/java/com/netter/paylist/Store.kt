@@ -363,6 +363,11 @@ class Store(ctx: Context) {
      * Audit 04 (MVP-02): UPSERT idempotent berdasarkan dedupe_key — hasil
      * yang sama tidak menumpuk entri ganda. Dibatasi 1000 entri terakhir
      * supaya retensi menutup jendela replay (pindai ulang 24 jam).
+     * Audit 06 (MVP-02): batas 1000 TIDAK BOLEH mengusir outcome yang
+     * belum terselesaikan (ambiguous / all-logged) — dibutuhkan
+     * rekonsiliasi durable. Bila melebihi 1000, buang yang matched
+     * tertua dulu; unresolved selalu dipertahankan (daftar bisa melebihi
+     * 1000 bila unresolved-nya sendiri banyak — itu disengaja).
      * Pemanggil menahan item bila pencatatan gagal.
      */
     fun recordTerminalOutcome(entry: JSONObject): Boolean {
@@ -373,8 +378,14 @@ class Store(ctx: Context) {
         val key = entry.optString("dedupe_key")
         val idx = out.indexOfFirst { it.optString("dedupe_key") == key && key.isNotEmpty() }
         if (idx >= 0) out[idx] = entry else out.add(entry)
+        val kept = mutableListOf<JSONObject>()
+        for (e in out.asReversed()) {
+            if (e.optString("outcome") != "matched" || kept.size < 1000) {
+                kept.add(e)
+            }
+        }
         val next = JSONArray()
-        out.takeLast(1000).forEach { next.put(it) }
+        kept.asReversed().forEach { next.put(it) }
         val ok = sp.edit().putString("terminal_outcomes", next.toString()).commit()
         if (ok) lastGoodTerminalJson = next.toString()
         return ok
