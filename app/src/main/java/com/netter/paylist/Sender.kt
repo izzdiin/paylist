@@ -182,8 +182,15 @@ class Sender(
      * Catatan residual: SharedPreferences sudah menerapkan perubahan di
      * memori walau commit() gagal (perilaku platform); mitigasinya adalah
      * Boolean ini + jalur pindai ulang, bukan Room (di luar scope minimal).
+     * @param scheduleRecovery bila true (default, enqueue EKSTERNAL dari
+     * listener): kegagalan menjadwalkan SATU flush sebagai pemicu pemulihan
+     * terbatas. Audit 09 (MVP-01): drain (INTERNAL, di dalam pass flush)
+     * WAJIB memanggil dengan false — menjadwalkan flush dari dalam pass
+     * membuat loop self-trigger tanpa henti (drain → enqueue gagal →
+     * triggerFlush → dirty → flush jalan lagi → drain lagi) bila tulis
+     * antrean gagal terus-menerus.
      */
-    private fun enqueueItem(item: JSONObject, qkey: String): Boolean {
+    private fun enqueueItem(item: JSONObject, qkey: String, scheduleRecovery: Boolean = true): Boolean {
         val kind = item.optString("kind")
         val dedupe = item.optJSONObject("payload")?.optString("dedupe_key").orEmpty()
         var stored = false
@@ -263,12 +270,14 @@ class Sender(
                 if (admissionDurable) "gagal menyimpan antrean — admission di buffer pending (durable), flush dijadwalkan untuk drain"
                 else "gagal menyimpan antrean — admission HANYA di memori proses (volatile), flush dijadwalkan untuk drain"
             )
-            // Audit 08 (MVP-01): trigger pemulihan TERBATAS — jadwalkan
-            // satu flush supaya drain mencoba lagi. Flush aman saat storage
-            // masih gagal (recoverQueue berhenti tanpa jaringan, tanpa
-            // buang). Tanpa ini, admission tertahan sampai ada event lain
-            // yang memicu flush.
-            triggerFlush()
+            // Audit 08 (MVP-01) + Audit 09: trigger pemulihan TERBATAS —
+            // jadwalkan satu flush supaya drain mencoba lagi. Flush aman
+            // saat storage masih gagal (recoverQueue berhenti tanpa
+            // jaringan, tanpa buang). Tanpa ini, admission tertahan sampai
+            // ada event lain yang memicu flush. Audit 09: HANYA untuk
+            // enqueue eksternal — drain internal memanggil dengan
+            // scheduleRecovery=false supaya tidak self-trigger.
+            if (scheduleRecovery) triggerFlush()
             return false
         }
         // Jaringan tidak boleh di thread utama: flush selalu lewat single
@@ -341,11 +350,15 @@ class Sender(
     private fun recoverPendingLocked(store: Store): Boolean {
         if (!Store.lastQueueSaveFailed) return true
         val ok = store.saveQueue(store.queue())
+        if (!ok) return false
         // Audit 07 (MVP-01): recovery berhasil — item yang tadinya hanya
         // di memori kini durable di antrean; buang salinannya dari buffer
         // pending (invarian buffer ∩ antrean = ∅).
-        if (ok) prunePendingFromQueueLocked(store)
-        return ok
+        // Audit 09 (MVP-01): hasil prune TIDAK BOLEH diabaikan. Bila prune
+        // gagal, salinan buffer yang basi tetap ada dan invarian belum
+        // terjamin — fail closed: pemanggil membatalkan tulisnya supaya
+        // tidak ada yang berjalan di atas invarian yang dilanggar.
+        return prunePendingFromQueueLocked(store)
     }
 
     /**
@@ -371,6 +384,8 @@ class Sender(
         val alreadyDurable = store.pendingAdmissions().any { it.optString("qkey") == qkey }
         if (alreadyDurable) {
             pendingMemory.removeAll { it.optString("qkey") == qkey }
+            // Audit 09: item sudah durable di buffer — bukan volatile lagi.
+            store.clearVolatileAdmission(id)
             return true
         }
         if (qkey.isNotEmpty() && pendingMemory.none { it.optString("qkey") == qkey }) {
@@ -381,9 +396,15 @@ class Sender(
             pendingMemory.removeAll { it.optString("qkey") == qkey }
             store.setLastFailure("admission gagal — disimpan di buffer pending (durable), drain mencoba lagi: $id")
             store.logLocal("admission gagal — disimpan di buffer pending (durable): $id")
+            // Audit 09: item kini durable di buffer — bukan volatile lagi.
+            store.clearVolatileAdmission(id)
         } else {
             store.setLastFailure("admission gagal + buffer durable gagal — item HANYA di memori proses (volatile): $id")
             store.logLocal("admission gagal + buffer durable gagal — item di memori proses saja (drain mencoba lagi): $id")
+            // Audit 09: indikator volatile yang MENEMPEL — independen dari
+            // lastFailure (yang ditimpa pesan generik berikutnya). Bertahan
+            // sampai item pulih (drain) atau direkonsiliasi owner.
+            store.noteVolatileAdmission(id)
         }
         return durable
     }
@@ -420,10 +441,13 @@ class Sender(
      * pass yang sama. Langkah: (1) item di memori proses dicoba masuk
      * buffer durable; (2) tiap item buffer: bila sudah di antrean atau
      * sudah terminal, buang dari buffer saja; bila belum, enqueue lewat
-     * jalur normal (dedupe/terminal ikut berlaku) — bila enqueue gagal,
-     * berhenti (sisanya tetap di buffer, tidak dibuang).
+     * jalur INTERNAL (tanpa self-scheduling, audit 09) — bila enqueue
+     * gagal, berhenti (sisanya tetap di buffer, tidak dibuang).
+     * @return true bila drain selesai tanpa kegagalan; false bila drain
+     * berhenti lebih awal karena storage gagal — pemanggil (flushSerial)
+     * WAJIB menghentikan pass, bukan lanjut seolah drain sukses.
      */
-    private fun drainPending() {
+    private fun drainPending(): Boolean {
         val store = storeFactory()
         // (1) Memori proses → buffer durable.
         synchronized(STORE_LOCK) {
@@ -432,20 +456,27 @@ class Sender(
             while (it.hasNext()) {
                 val item = it.next()
                 val key = item.optString("qkey")
+                val id = volatileIdFor(item)
                 if (key in bufferedKeys) {
                     it.remove()
+                    // Sudah durable di buffer — bukan volatile lagi.
+                    store.clearVolatileAdmission(id)
                 } else if (store.addPendingAdmission(item)) {
                     it.remove()
+                    store.clearVolatileAdmission(id)
                 } else {
-                    break // storage masih gagal — berhenti, coba lagi nanti
+                    // Storage masih gagal — berhenti, coba lagi nanti.
+                    // Item tetap volatile; indikator menempel.
+                    return false
                 }
             }
         }
-        // (2) Buffer durable → antrean (lewat jalur normal).
+        // (2) Buffer durable → antrean (lewat jalur INTERNAL, audit 09).
         val buffered = synchronized(STORE_LOCK) { store.pendingAdmissions() }
         for (item in buffered) {
             val key = item.optString("qkey")
             val dedupe = item.optJSONObject("payload")?.optString("dedupe_key").orEmpty()
+            val id = if (dedupe.isNotEmpty()) dedupe else key
             val alreadyQueued = synchronized(STORE_LOCK) {
                 store.authoritativeQueue().any { it.optString("qkey") == key }
             }
@@ -453,16 +484,29 @@ class Sender(
                 // Audit 08 (MVP-01): hasil removal DIPERIKSA — bila gagal,
                 // item MASIH di buffer; drain berhenti (dicoba lagi pada
                 // flush berikut), jangan klaim invarian terpenuhi.
-                if (!removePendingChecked(store, key)) break
+                if (!removePendingChecked(store, key)) return false
+                store.clearVolatileAdmission(id)
                 continue
             }
             if (dedupe.isNotEmpty() && store.terminalOutcomeFor(dedupe) != null) {
-                if (!removePendingChecked(store, key)) break
+                if (!removePendingChecked(store, key)) return false
+                store.clearVolatileAdmission(id)
                 continue
             }
-            if (!enqueueItem(item, key)) break
-            if (!removePendingChecked(store, key)) break
+            // Audit 09: jalur INTERNAL tanpa triggerFlush — drain berjalan
+            // di dalam pass flush; menjadwalkan flush dari sini membuat
+            // loop self-trigger bila tulis antrean gagal terus-menerus.
+            if (!enqueueItem(item, key, scheduleRecovery = false)) return false
+            if (!removePendingChecked(store, key)) return false
+            store.clearVolatileAdmission(id)
         }
+        return true
+    }
+
+    /** Identitas aman-privasi untuk indikator volatile: dedupe_key bila ada, qkey bila tidak. */
+    private fun volatileIdFor(item: JSONObject): String {
+        val dedupe = item.optJSONObject("payload")?.optString("dedupe_key").orEmpty()
+        return if (dedupe.isNotEmpty()) dedupe else item.optString("qkey")
     }
 
     /**
@@ -525,8 +569,10 @@ class Sender(
         }
         // Audit 07 (MVP-01): antrean sudah durable — kembalikan admission
         // yang tertahan di buffer pending ke antrean, supaya ikut diproses
-        // pada pass ini.
-        drainPending()
+        // pada pass ini. Audit 09: kegagalan drain menghentikan pass —
+        // jangan lanjut ke loop antrean utama seolah drain sukses. Item
+        // tetap di buffer/antrean untuk flush berikut.
+        if (!drainPending()) return
         // Satu pass atas antrean OTORITATIF saat flush dimulai; tiap item
         // diproses MAKSIMAL sekali per pass (item yang parkir tetap di
         // antrean dan dicoba lagi pada flush berikut, bukan diulang tanpa
