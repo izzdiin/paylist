@@ -705,4 +705,40 @@ class StoreSenderTest {
         )
         assertEquals("replay tidak membuat antrean baru", 0, store.authoritativeQueue().size)
     }
+
+    @Test
+    fun retryGenerationGateCancelsStaleWorker() {
+        val gate = RetryGenerationGate()
+        val first = gate.begin()
+        assertTrue(gate.isCurrent(first))
+        gate.cancel()
+        assertFalse("worker lama tidak boleh menyelesaikan job", gate.isCurrent(first))
+        val second = gate.begin()
+        assertTrue(gate.isCurrent(second))
+        assertFalse(gate.isCurrent(first))
+    }
+
+    @Test
+    fun retryScheduleCoalescesAndIdleAloneIsNotSuccess() {
+        assertFalse(RetryJobLogic.shouldScheduleNewJob(hasPendingJob = true))
+        assertTrue(RetryJobLogic.shouldScheduleNewJob(hasPendingJob = false))
+        // Idle dengan antrean tak kosong / buffer / heartbeat pending bukan sukses.
+        assertFalse(RetryJobLogic.isSuccess(queueSize = 1, pendingSize = 0, heartbeatPending = false))
+        assertFalse(RetryJobLogic.isSuccess(queueSize = 0, pendingSize = 1, heartbeatPending = false))
+        assertFalse(RetryJobLogic.isSuccess(queueSize = 0, pendingSize = 0, heartbeatPending = true))
+        assertTrue(RetryJobLogic.isSuccess(queueSize = 0, pendingSize = 0, heartbeatPending = false))
+    }
+
+    @Test
+    fun historyDedupeStableIdentityAndExplicitPaging() {
+        val rows = listOf("a", "b", "a", "", "", "c")
+        assertEquals(
+            listOf("a", "b", "", "", "c"),
+            HistoryLogic.dedupeByIdentity(rows) { it }
+        )
+        val many = (1..450).toList()
+        assertEquals(200, HistoryLogic.page(many, 200).size)
+        assertEquals(400, HistoryLogic.page(many, 400).size)
+        assertEquals(450, HistoryLogic.page(many, 600).size)
+    }
 }
