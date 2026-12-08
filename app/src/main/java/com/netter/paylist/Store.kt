@@ -94,8 +94,14 @@ data class Route(
 /** Satu entri log lokal terstruktur. pkg kosong = event rute/aplikasi. */
 data class LogEntry(val t: Long, val pkg: String, val text: String, val n: Int = 1)
 
-/** Penyimpanan konfigurasi + antrean + log lokal, tanpa library eksternal. */
-class Store(ctx: Context) {
+/** Penyimpanan konfigurasi + antrean + log lokal, tanpa library eksternal.
+ * Konstruktor utama menerima SharedPreferences langsung (audit 08, MVP-01):
+ * tes deterministik menyuntikkan prefs palsu yang commit()-nya bisa dibuat
+ * gagal, supaya jalur kegagalan storage bisa diuji tanpa perangkat.
+ * Produksi memakai konstruktor Context (prefs "paylist", MODE_PRIVATE). */
+class Store(private val sp: SharedPreferences) {
+    constructor(ctx: Context) : this(ctx.getSharedPreferences("paylist", Context.MODE_PRIVATE))
+
     companion object {
         // Audit 03 (MVP-01): commit() yang gagal tetap menerapkan perubahan
         // di MEMORI (perilaku SharedPreferences) — antrean di memori bisa
@@ -123,10 +129,20 @@ class Store(ctx: Context) {
         // antrean — tulis antrean yang gagal tidak pernah menimpanya.
         @Volatile var lastGoodPendingJson: String? = null
             private set
-    }
 
-    private val sp: SharedPreferences =
-        ctx.getSharedPreferences("paylist", Context.MODE_PRIVATE)
+        /**
+         * Reset keadaan last-good antar tes (audit 08, MVP-01). State ini
+         * statis per proses — tanpa reset, satu tes memengaruhi tes
+         * berikutnya. HANYA untuk tes; produksi tidak pernah memanggilnya.
+         */
+        @JvmStatic
+        fun resetForTests() {
+            lastQueueSaveFailed = false
+            lastGoodQueueJson = null
+            lastGoodTerminalJson = null
+            lastGoodPendingJson = null
+        }
+    }
 
     init {
         // Audit 05 (MVP-01): last-good TIDAK BOLEH mulai null. Saat Store
