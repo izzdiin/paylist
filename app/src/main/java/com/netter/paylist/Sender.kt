@@ -47,6 +47,12 @@ import java.net.URL
  *   terminal sebelum removal tidak kirim ulang); migrasi legacy parkir
  *   bila snapshot tak lengkap (persist sebelum POST); ambiguous dibedakan
  *   dari matched untuk rekonsiliasi.
+ *   Audit 06: SATU protokol mutasi terperiksa — capture pending
+ *   dipulihkan SEBELUM tiap tulis antrean (audit 05 masih bisa menimpa
+ *   capture yang gagal: enqueue B sukses dari last-good menghapus A);
+ *   outcome unresolved (ambiguous/all-logged) tidak pernah diusir saat
+ *   trim 1000; flag worker dipisah running vs dirty (coalescing audit 05
+ *   ternyata membuat tugas baru saat pass jalan).
  *
  * Pelajaran insiden 5-6 Nov 2026 (antrean macet total karena satu rute mati):
  * flush TIDAK BOLEH berhenti di item pertama yang gagal. Satu item yang
@@ -69,14 +75,19 @@ class Sender(private val ctx: Context) {
         // flush bisa tumpang tindih dan memperebutkan antrean. Sekarang
         // flush selalu antre berurutan di satu thread; tidak ada lagi
         // Thread { flush() } di pemanggil.
-        // flushRequested (audit 05, MVP-01 P2): coalescing — permintaan
-        // flush yang datang saat worker sudah antre/jalan TIDAK membuat
-        // tugas baru; worker mengulang pass-nya bila ada permintaan baru.
-        // Burst notifikasi tidak lagi menumpuk tugas flush tanpa batas.
+        // flushRunning + flushDirty (audit 06, MVP-01 P2): DUA flag yang
+        // dipisah — running = worker sedang jalan, dirty = ada permintaan
+        // baru selama worker jalan. Audit 05 memakai satu flag yang
+        // di-reset di awal pass, sehingga tiap flush() saat pass jalan
+        // malah membuat tugas executor baru (coalescing tidak benar).
+        // Sekarang flush() saat worker jalan hanya menandai dirty; worker
+        // mengulang pass-nya, dan antrean tugas executor tetap terbatas
+        // (maks. 1 tugas menunggu).
         private val STORE_LOCK = Any()
         private val FLUSH_EXECUTOR =
             java.util.concurrent.Executors.newSingleThreadExecutor()
-        private val flushRequested = java.util.concurrent.atomic.AtomicBoolean(false)
+        private val flushRunning = java.util.concurrent.atomic.AtomicBoolean(false)
+        private val flushDirty = java.util.concurrent.atomic.AtomicBoolean(false)
     }
 
     fun enqueueToRoute(payload: JSONObject, routeId: String): Boolean {
@@ -121,44 +132,48 @@ class Sender(private val ctx: Context) {
         var stored = false
         synchronized(STORE_LOCK) {
             val store = Store(ctx)
-            // Audit 05 (MVP-01): enqueue memakai antrean OTORITATIF
-            // (last-good), bukan peta memori — item yang tulisnya gagal
-            // tidak boleh masuk ke pandangan flush.
-            val q = store.authoritativeQueue()
-            // Duplikat = qkey sama ATAU (khusus chain) dedupe_key+kind sama.
-            // Audit 03 (MVP-02): fallback dedupe_key+kind HANYA untuk chain —
-            // single (heartbeat/tes) untuk rute berbeda boleh berbagi
-            // dedupe_key dan tidak boleh saling menekan.
-            val duplicate = q.any {
-                it.optString("qkey") == qkey ||
-                    (kind == "chain" && it.optString("kind") == "chain" && dedupe.isNotEmpty() &&
-                        it.optJSONObject("payload")?.optString("dedupe_key") == dedupe)
-            }
-            // Audit 04 (MVP-02): pembayaran yang SUDAH terminal (matched /
-            // all-logged) tidak dienqueue ulang — pindai ulang sesudah
-            // selesai tidak boleh membuat rantai baru. Kembalikan true
-            // (sudah ditangani), bukan false.
-            val terminal = if (kind == "chain" && dedupe.isNotEmpty()) {
-                store.terminalOutcomeFor(dedupe)
-            } else {
-                null
-            }
-            if (terminal != null) {
-                stored = true
-            } else if (!duplicate) {
-                item.put("qkey", qkey)
-                q.add(item)
-                stored = store.saveQueue(q)
-            } else if (Store.lastQueueSaveFailed) {
-                // Audit 03 (MVP-01): tulis durable sebelumnya GAGAL — entri
-                // di memori menipu (ada di memori, belum tentu di disk).
-                // Jangan return true begitu saja: coba tulis ulang antrean
-                // (yang sudah memuat item ini) dan kembalikan HASILNYA.
-                // Bila gagal lagi, pemanggil tidak mengakui → pindai ulang
-                // akan mencoba lagi nanti.
-                stored = store.saveQueue(q)
-            } else {
-                stored = true
+            // Audit 06 (MVP-01): protokol mutasi terperiksa — pulihkan
+            // capture pending (tulis gagal sebelumnya) SEBELUM menghitung
+            // perubahan dari antrean otoritatif. Bila pemulihan gagal,
+            // JANGAN menulis apa pun: enqueue dibatalkan (stored=false),
+            // listener tidak ack, pindai ulang mencoba lagi. Tanpa gerbang
+            // ini, enqueue B yang sukses dari last-good menimpa capture A
+            // yang gagal dan A hilang diam-diam.
+            if (recoverPendingLocked(store)) {
+                // Audit 05 (MVP-01): enqueue memakai antrean OTORITATIF
+                // (last-good), bukan peta memori — item yang tulisnya gagal
+                // tidak boleh masuk ke pandangan flush.
+                val q = store.authoritativeQueue()
+                // Duplikat = qkey sama ATAU (khusus chain) dedupe_key+kind sama.
+                // Audit 03 (MVP-02): fallback dedupe_key+kind HANYA untuk chain —
+                // single (heartbeat/tes) untuk rute berbeda boleh berbagi
+                // dedupe_key dan tidak boleh saling menekan.
+                val duplicate = q.any {
+                    it.optString("qkey") == qkey ||
+                        (kind == "chain" && it.optString("kind") == "chain" && dedupe.isNotEmpty() &&
+                            it.optJSONObject("payload")?.optString("dedupe_key") == dedupe)
+                }
+                // Audit 04 (MVP-02): pembayaran yang SUDAH terminal (matched /
+                // all-logged) tidak dienqueue ulang — pindai ulang sesudah
+                // selesai tidak boleh membuat rantai baru. Kembalikan true
+                // (sudah ditangani), bukan false.
+                val terminal = if (kind == "chain" && dedupe.isNotEmpty()) {
+                    store.terminalOutcomeFor(dedupe)
+                } else {
+                    null
+                }
+                if (terminal != null) {
+                    stored = true
+                } else if (!duplicate) {
+                    item.put("qkey", qkey)
+                    q.add(item)
+                    stored = store.saveQueue(q)
+                } else {
+                    // Duplikat: gerbang pemulihan di atas sudah menjamin
+                    // entri di antrean otoritatif itu durable — return true
+                    // aman (cabang retry audit 03 tidak lagi diperlukan).
+                    stored = true
+                }
             }
         }
         if (!stored) {
@@ -173,24 +188,46 @@ class Sender(private val ctx: Context) {
     }
 
     /** Antrekan flush ke single worker (audit 04, MVP-01), dengan
-     * coalescing (audit 05, MVP-01 P2): bila worker sudah antre/jalan,
-     * permintaan hanya dicatat — worker mengulang pass-nya. Semua
-     * pemanggil (enqueue, rescan, boot) memakai jalur ini. */
+     * coalescing (audit 05, diperbaiki audit 06, MVP-01 P2): bila worker
+     * sudah jalan, permintaan hanya menandai dirty — tidak ada tugas baru.
+     * Semua pemanggil (enqueue, rescan, boot) memakai jalur ini. */
     fun flush() {
-        if (flushRequested.compareAndSet(false, true)) {
+        flushDirty.set(true)
+        if (flushRunning.compareAndSet(false, true)) {
             FLUSH_EXECUTOR.execute { runFlushLoop() }
         }
     }
 
     /** Loop worker: satu pass, lalu ulangi hanya bila ada permintaan baru
-     * yang masuk selama pass. Tidak ada permintaan yang hilang, dan burst
-     * tidak menumpuk tugas. */
+     * yang masuk selama pass. finally memastikan flag running selalu
+     * direset (dan permintaan yang masuk sesudah pemeriksaan terakhir
+     * tetap menjalankan worker baru) — tidak ada permintaan yang hilang,
+     * dan burst tidak menumpuk tugas. */
     private fun runFlushLoop() {
-        while (true) {
-            flushRequested.set(false)
-            flushSerial()
-            if (!flushRequested.compareAndSet(true, false)) return
+        try {
+            while (true) {
+                flushDirty.set(false)
+                flushSerial()
+                if (!flushDirty.get()) return
+            }
+        } finally {
+            flushRunning.set(false)
+            if (flushDirty.get()) flush()
         }
+    }
+
+    /**
+     * Pulihkan capture pending (audit 06, MVP-01) — SATU-SATUNYA jalan
+     * mutasi antrean. Dipanggil di bawah STORE_LOCK, SEBELUM perubahan
+     * apa pun dihitung dari antrean otoritatif. Bila tulis terakhir
+     * gagal, coba tulis ulang antrean memori (yang memuat capture yang
+     * belum di-ACK); bila berhasil, memori=disk dan perubahan boleh
+     * dihitung. Bila gagal, kembalikan false — pemanggil WAJIB
+     * membatalkan tulisnya, bukan menimpa data yang belum di-ACK.
+     */
+    private fun recoverPendingLocked(store: Store): Boolean {
+        if (!Store.lastQueueSaveFailed) return true
+        return store.saveQueue(store.queue())
     }
 
     /**
@@ -207,8 +244,7 @@ class Sender(private val ctx: Context) {
     private fun recoverQueue(): Boolean {
         synchronized(STORE_LOCK) {
             val store = Store(ctx)
-            if (!Store.lastQueueSaveFailed) return true
-            if (store.saveQueue(store.queue())) return true
+            if (recoverPendingLocked(store)) return true
             val lastGoodCount = try {
                 org.json.JSONArray(Store.lastGoodQueueJson ?: "[]").length()
             } catch (e: Exception) {
@@ -262,6 +298,15 @@ class Sender(private val ctx: Context) {
             var missing = false
             synchronized(STORE_LOCK) {
                 val store = Store(ctx)
+                // Audit 06 (MVP-01): pulihkan capture pending SEBELUM
+                // persist — enqueue gagal yang masuk saat POST tidak boleh
+                // tertimpa tulis dari antrean otoritatif. Bila pemulihan
+                // gagal, pass berhenti tanpa menulis apa pun.
+                if (!recoverPendingLocked(store)) {
+                    store.setLastFailure("flush berhenti sebelum persist: antrean belum durable (tulis gagal)")
+                    store.logLocal("flush berhenti sebelum persist: antrean belum durable, dicoba lagi pada flush berikut")
+                    return
+                }
                 val q = store.authoritativeQueue()
                 val idx = q.indexOfFirst { it.optString("qkey") == qkey }
                 if (idx < 0) {
@@ -288,6 +333,9 @@ class Sender(private val ctx: Context) {
     private fun persistItem(item: JSONObject): Boolean {
         synchronized(STORE_LOCK) {
             val store = Store(ctx)
+            // Audit 06 (MVP-01): pulihkan capture pending SEBELUM persist —
+            // jangan timpa data yang belum di-ACK.
+            if (!recoverPendingLocked(store)) return false
             val q = store.authoritativeQueue()
             val idx = q.indexOfFirst { it.optString("qkey") == item.optString("qkey") }
             if (idx < 0) return false // item sudah tidak ada — fail-closed, parkir
