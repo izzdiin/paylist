@@ -145,9 +145,12 @@ class StoreSenderTest {
         prefs.failKeys = setOf("pending_admissions")
         sender.flushSync()
 
+        // Kegagalan removal terlihat di LOG (append-only). lastFailure tidak
+        // dipakai di sini karena bisa ditimpa kegagalan lain pada pass yang
+        // sama (mis. prune di recoverPendingLocked sesudah drain).
         assertTrue(
-            "kegagalan removal terlihat",
-            store.lastFailure().contains("gagal menghapus admission dari buffer pending")
+            "kegagalan removal terlihat di log",
+            store.logText().contains("gagal menghapus admission dari buffer pending")
         )
         assertEquals("X TETAP di buffer (removal tidak diklaim)", 1, store.pendingAdmissions().size)
         assertEquals("X tetap di antrean", 1, store.authoritativeQueue().size)
@@ -194,7 +197,13 @@ class StoreSenderTest {
         prefs.failKeys = emptySet()
         simulateRestart()
         sender.flushSync()
-        assertEquals("antrean kosong (memori-only hilang)", 0, store.authoritativeQueue().size)
+        // D (durable, dari bagian a) TETAP di antrean — yang hilang hanya V.
+        // Jadi antrean berisi tepat 1 item (D), bukan kosong.
+        val keys = store.authoritativeQueue()
+            .map { it.optJSONObject("payload")?.optString("dedupe_key") }.toSet()
+        assertFalse("admission memori-only hilang (V tidak di antrean)", keys.contains("test-dedupe-V"))
+        assertTrue("admission durable D tetap di antrean", keys.contains("test-dedupe-D"))
+        assertEquals("antrean hanya berisi D", 1, store.authoritativeQueue().size)
         assertEquals("buffer kosong", 0, store.pendingAdmissions().size)
     }
 
