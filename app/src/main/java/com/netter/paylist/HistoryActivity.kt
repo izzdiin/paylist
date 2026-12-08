@@ -1,6 +1,7 @@
 package com.netter.paylist
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
@@ -24,17 +25,24 @@ import java.util.Locale
 
 /**
  * Opsi A: layar Riwayat khusus dengan ikon permanen di bar bawah,
- * pencarian, filter status, dan tombol Cocokkan ulang.
+ * pencarian, dan filter status.
  *
- * Sumber data lokal: outcome terminal durable, antrean, dan buffer
- * pending. Payload pembayaran terminal tidak disimpan ulang di outcome,
- * jadi Cocokkan ulang bekerja dengan mem-flush antrean/buffer lewat job
- * durable dan memindai ulang notifikasi aktif yang masih tersedia.
+ * Sumber data lokal yang masih tersimpan: outcome terminal durable,
+ * antrean, dan buffer pending. Ini BUKAN semua notifikasi dan bukan
+ * jaminan 90 hari. Tombol retry bersifat GLOBAL (semua antrean + rescan
+ * semua notifikasi aktif), bukan cocokkan ulang item terpilih; payload
+ * terminal tidak disimpan ulang dan outcome terminal dapat menekan
+ * replay item terpilih.
  */
 class HistoryActivity : Activity() {
     private var filter = "semua"
     private var query = ""
+    private var visibleLimit = PAGE_SIZE
     private val expanded = mutableSetOf<String>()
+    private var resultsBox: LinearLayout? = null
+    private val filterButtons = mutableMapOf<String, Button>()
+
+    companion object { const val PAGE_SIZE = 200 }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
@@ -49,7 +57,8 @@ class HistoryActivity : Activity() {
         buildUi()
     }
 
-    private data class Row(
+    internal data class Row(
+        val identity: String,
         val status: String,
         val label: String,
         val amount: Long,
@@ -74,6 +83,7 @@ class HistoryActivity : Activity() {
                 else -> "Belum cocok"
             }
             out += Row(
+                identity = e.optString("dedupe_key"),
                 status = status,
                 label = label,
                 amount = e.optLong("amount"),
@@ -90,6 +100,7 @@ class HistoryActivity : Activity() {
                     payload.optString("type") == "test"
                 ) return@forEach
                 out += Row(
+                    identity = payload.optString("dedupe_key"),
                     status = "antre",
                     label = "Antre",
                     amount = payload.optLong("amount"),
@@ -102,7 +113,7 @@ class HistoryActivity : Activity() {
         }
         queued(store.authoritativeQueue(), "antrean")
         queued(store.pendingAdmissions(), "buffer pending")
-        return out.sortedByDescending { it.time }
+        return HistoryLogic.dedupe(out).sortedByDescending { it.time }
     }
 
     private fun buildUi() {
@@ -125,7 +136,7 @@ class HistoryActivity : Activity() {
             setTypeface(typeface, Typeface.BOLD)
         })
         root.addView(TextView(this).apply {
-            text = "90 hari terakhir\nSemua notifikasi yang ditangkap listener, termasuk yang gagal cocok."
+            text = "Catatan lokal yang masih tersimpan: hasil terminal, antrean, dan buffer pending. Bukan semua notifikasi dan bukan jaminan 90 hari."
             textSize = 13f
             setTextColor(gray)
             setPadding(0, dp(2), 0, dp(12))
@@ -148,8 +159,9 @@ class HistoryActivity : Activity() {
                 val next = s?.toString().orEmpty()
                 if (next != query) {
                     query = next
+                    visibleLimit = PAGE_SIZE
                     Handler(Looper.getMainLooper()).postDelayed({
-                        if (search.text.toString() == query) buildUi()
+                        if (search.text.toString() == query) renderResults()
                     }, 350)
                 }
             }
@@ -168,8 +180,10 @@ class HistoryActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, dp(10), 0, dp(4))
         }
+        filterButtons.clear()
         filters.forEach { (key, label) ->
             filterRow.addView(Button(this).apply {
+                filterButtons[key] = this
                 text = label
                 textSize = 11f
                 setTextColor(if (filter == key) Color.WHITE else teal)
@@ -183,12 +197,54 @@ class HistoryActivity : Activity() {
                 ).apply { setMargins(dp(2), 0, dp(2), 0) }
                 setOnClickListener {
                     filter = key
-                    buildUi()
+                    visibleLimit = PAGE_SIZE
+                    refreshFilterStyles()
+                    renderResults()
                 }
             })
         }
         root.addView(filterRow)
 
+        resultsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(resultsBox)
+        val shell = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(bg)
+        }
+        shell.addView(ScrollView(this).apply {
+            setBackgroundColor(bg)
+            addView(root)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+            )
+        })
+        shell.addView(bottomBar(this, selected = if (filter == "karantina") "karantina" else "riwayat"))
+        setContentView(shell)
+        renderResults()
+    }
+
+    private fun refreshFilterStyles() {
+        val teal = Color.rgb(0, 131, 116)
+        filterButtons.forEach { (key, button) ->
+            button.setTextColor(if (filter == key) Color.WHITE else teal)
+            button.background = GradientDrawable().apply {
+                setColor(if (filter == key) teal else Color.WHITE)
+                cornerRadius = dp(16).toFloat()
+                setStroke(dp(1), teal)
+            }
+        }
+    }
+
+    /** Render hanya daftar hasil; kolom pencarian tidak dibangun ulang,
+     * jadi fokus dan isi input tetap terjaga (audit 13). */
+    private fun renderResults() {
+        val box = resultsBox ?: return
+        box.removeAllViews()
+        val teal = Color.rgb(0, 131, 116)
+        val dark = Color.rgb(23, 42, 40)
+        val gray = Color.rgb(91, 107, 104)
+        val line = Color.rgb(214, 224, 221)
+        val store = Store(this)
         val all = rows(store)
         val q = query.trim().lowercase(Locale.US)
         val shown = all.filter { row ->
@@ -198,15 +254,15 @@ class HistoryActivity : Activity() {
                     row.detail.lowercase(Locale.US).contains(q) ||
                     row.label.lowercase(Locale.US).contains(q))
         }
-        root.addView(TextView(this).apply {
-            text = "${shown.size} dari ${all.size} riwayat"
+        box.addView(TextView(this).apply {
+            text = "Menampilkan ${minOf(visibleLimit, shown.size)} dari ${shown.size} hasil filter (${all.size} catatan lokal)"
             textSize = 12f
             setTextColor(gray)
             setPadding(0, dp(6), 0, dp(10))
         })
 
         if (shown.isEmpty()) {
-            root.addView(TextView(this).apply {
+            box.addView(TextView(this).apply {
                 text = "Tidak ada riwayat yang cocok dengan filter ini."
                 textSize = 14f
                 setTextColor(gray)
@@ -215,7 +271,7 @@ class HistoryActivity : Activity() {
 
         val money = NumberFormat.getIntegerInstance(Locale("id", "ID"))
         val fmt = SimpleDateFormat("dd MMM yyyy HH:mm", Locale("id", "ID"))
-        shown.take(200).forEach { row ->
+        HistoryLogic.page(shown, visibleLimit).forEach { row ->
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(14), dp(12), dp(14), dp(12))
@@ -264,7 +320,7 @@ class HistoryActivity : Activity() {
             val rowKey = row.detail + row.time
             card.setOnClickListener {
                 if (expanded.contains(rowKey)) expanded.remove(rowKey) else expanded.add(rowKey)
-                buildUi()
+                renderResults()
             }
             card.addView(TextView(this).apply {
                 val whenText = if (row.time > 0) fmt.format(Date(row.time)) else "waktu tidak tercatat"
@@ -279,7 +335,7 @@ class HistoryActivity : Activity() {
             })
             if (row.canRematch && expanded.contains(row.detail + row.time)) {
                 card.addView(Button(this).apply {
-                    text = "Cocokkan ulang…"
+                    text = "Coba kirim ulang semua antrean…"
                     textSize = 13f
                     setTextColor(Color.WHITE)
                     setTypeface(typeface, Typeface.BOLD)
@@ -292,32 +348,57 @@ class HistoryActivity : Activity() {
                         LinearLayout.LayoutParams.WRAP_CONTENT
                     ).apply { setMargins(0, dp(10), 0, 0) }
                     setOnClickListener {
-                        RetryJobService.schedule(this@HistoryActivity, heartbeat = false)
-                        Sender(this@HistoryActivity).flush()
-                        sendBroadcast(
-                            Intent(PaylistListenerService.ACTION_RESCAN)
-                                .setPackage(packageName)
-                        )
-                        store.logLocal("cocokkan ulang diminta dari Riwayat")
-                        Handler(Looper.getMainLooper()).postDelayed({ buildUi() }, 2500)
+                        AlertDialog.Builder(this@HistoryActivity)
+                            .setTitle("Kirim ulang semua antrean?")
+                            .setMessage(
+                                "Ini retry GLOBAL, bukan cocokkan ulang item ini saja. " +
+                                    "Semua item antrean/buffer akan dicoba kirim dan semua " +
+                                    "notifikasi aktif dipindai ulang. Item yang sudah terminal " +
+                                    "dapat tetap ditekan oleh catatan terminalnya."
+                            )
+                            .setNegativeButton("Batal", null)
+                            .setPositiveButton("Kirim ulang semua") { _, _ ->
+                                RetryJobService.schedule(this@HistoryActivity, heartbeat = false)
+                                Sender(this@HistoryActivity).flush()
+                                sendBroadcast(
+                                    Intent(PaylistListenerService.ACTION_RESCAN)
+                                        .setPackage(packageName)
+                                )
+                                store.logLocal("retry global diminta dari Riwayat")
+                                Handler(Looper.getMainLooper()).postDelayed({ renderResults() }, 2500)
+                            }
+                            .show()
                     }
                 })
             }
-            root.addView(card)
+            box.addView(card)
         }
-
-        val shell = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(bg)
+        if (shown.size > visibleLimit) {
+            box.addView(Button(this).apply {
+                text = "Tampilkan ${PAGE_SIZE} berikutnya"
+                setOnClickListener {
+                    visibleLimit += PAGE_SIZE
+                    renderResults()
+                }
+            })
         }
-        shell.addView(ScrollView(this).apply {
-            setBackgroundColor(bg)
-            addView(root)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
-            )
-        })
-        shell.addView(bottomBar(this, selected = if (filter == "karantina") "karantina" else "riwayat"))
-        setContentView(shell)
     }
+}
+
+/** Logika murni Riwayat (audit 13): dedupe identitas stabil dan paging
+ * eksplisit, supaya bisa diuji unit tanpa Activity. */
+internal object HistoryLogic {
+    fun <T> dedupeByIdentity(rows: List<T>, identity: (T) -> String): List<T> {
+        val seen = mutableSetOf<String>()
+        return rows.filter { row ->
+            val id = identity(row)
+            id.isEmpty() || seen.add(id)
+        }
+    }
+
+    fun dedupe(rows: List<HistoryActivity.Row>): List<HistoryActivity.Row> =
+        dedupeByIdentity(rows) { it.identity }
+
+    fun <T> page(rows: List<T>, limit: Int): List<T> =
+        rows.take(limit.coerceAtLeast(0))
 }
