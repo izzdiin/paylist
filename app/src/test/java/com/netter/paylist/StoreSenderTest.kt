@@ -265,4 +265,162 @@ class StoreSenderTest {
         sender.flushSync()
         assertEquals("buffer kosong sesudah storage pulih", 0, store.pendingAdmissions().size)
     }
+
+    /**
+     * Audit 09 (P1 — regresi audit 08): kegagalan tulis antrean yang
+     * PERSISTEN tidak boleh membuat flush berputar tanpa henti. Sebelum
+     * perbaikan, drain memanggil enqueueItem (yang triggerFlush saat
+     * gagal) dari dalam pass flush → dirty disetel → runFlushLoop jalan
+     * lagi → drain lagi → loop tak berujung (busy loop). Sesudah
+     * perbaikan, drain memakai jalur internal tanpa self-scheduling:
+     * flushSync HARUS kembali (tes ini selesai = tidak ada busy loop),
+     * item tetap di buffer (identitas terjaga), dan sesudah storage
+     * pulih item didrain ke antrean (pemulihan dengan identitas eksak).
+     */
+    @Test
+    fun persistentQueueFailureTerminatesNoBusyLoop() {
+        // Satu admission durable di buffer (langsung, commit berhasil).
+        val payload = paymentPayload("test-dedupe-L", 101608L)
+        val item = JSONObject().apply {
+            put("kind", "chain")
+            put("route_ids", JSONArray(listOf("test-route-1")))
+            put("route_snapshot", JSONArray(listOf(testRoute.toSnapshotJson())))
+            put("next", 0)
+            put("payload", payload)
+            put("qkey", "test-dedupe-L|chain")
+        }
+        assertTrue("admission masuk buffer", store.addPendingAdmission(item))
+        assertEquals(1, store.pendingAdmissions().size)
+
+        // Gagalkan SEMUA tulis antrean (persisten). flushSync harus kembali,
+        // bukan berputar tanpa henti.
+        prefs.failKeys = setOf("queue")
+        sender.flushSync() // <- sebelum perbaikan: tidak pernah kembali (busy loop)
+
+        assertEquals("item TETAP di buffer (tidak hilang, tidak duplikat)", 1, store.pendingAdmissions().size)
+        assertEquals("antrean masih kosong", 0, store.authoritativeQueue().size)
+        assertEquals(
+            "identitas terjaga",
+            "test-dedupe-L",
+            store.pendingAdmissions().first().optJSONObject("payload")?.optString("dedupe_key")
+        )
+
+        // Storage pulih -> drain berhasil, identitas eksak.
+        prefs.failKeys = emptySet()
+        sender.flushSync()
+        assertEquals("buffer kosong sesudah drain", 0, store.pendingAdmissions().size)
+        assertEquals("item kembali ke antrean", 1, store.authoritativeQueue().size)
+        assertEquals(
+            "identitas eksak sesudah pemulihan",
+            "test-dedupe-L",
+            store.authoritativeQueue().first().optJSONObject("payload")?.optString("dedupe_key")
+        )
+    }
+
+    /**
+     * Audit 09: replay salinan buffer yang basi (stale) — item sudah di
+     * antrean DAN salinannya masih di buffer (mis. prune gagal dulu).
+     * Drain harus membuang salinan basi TANPA enqueue ulang (tidak ada
+     * duplikat di antrean).
+     */
+    @Test
+    fun staleBufferReplayNoDuplicate() {
+        val payload = paymentPayload("test-dedupe-S", 101609L)
+        assertTrue("enqueue S berhasil", sender.enqueueChain(payload, listOf(testRoute)))
+        assertEquals(1, store.authoritativeQueue().size)
+        val queued = store.authoritativeQueue().first()
+        assertTrue("salinan basi S masuk buffer", store.addPendingAdmission(queued))
+        assertEquals(1, store.pendingAdmissions().size)
+
+        sender.flushSync()
+
+        assertEquals("salinan basi dibuang dari buffer", 0, store.pendingAdmissions().size)
+        assertEquals("antrean tetap 1 item (tanpa duplikat)", 1, store.authoritativeQueue().size)
+        assertEquals(
+            "identitas tetap S",
+            "test-dedupe-S",
+            store.authoritativeQueue().first().optJSONObject("payload")?.optString("dedupe_key")
+        )
+    }
+
+    /**
+     * Audit 09: indikator volatile MENEMPEL — independen dari lastFailure.
+     * Admission volatile dicatat; lastFailure yang ditimpa pesan generik
+     * (flush ditunda) TIDAK menghapus indikator; sesudah item pulih
+     * (drain berhasil) indikator dibersihkan.
+     */
+    @Test
+    fun volatileIndicatorStickyUntilRecovery() {
+        // (a) Volatile: gagalkan tulis antrean + buffer.
+        prefs.failKeys = setOf("queue", "pending_admissions")
+        val payload = paymentPayload("test-dedupe-V2", 101610L)
+        assertFalse("enqueue gagal", sender.enqueueChain(payload, listOf(testRoute)))
+        assertTrue("volatile dicatat", store.volatileAdmissions().contains("test-dedupe-V2"))
+        assertEquals("volatile count 1", 1, store.volatileCount())
+        assertTrue(
+            "lastFailure menyebut volatile",
+            store.lastFailure().contains("HANYA di memori proses (volatile)")
+        )
+
+        // (b) Flush gagal -> lastFailure generik menimpa pesan volatile.
+        sender.flushSync()
+        assertFalse(
+            "lastFailure sudah ditimpa pesan generik",
+            store.lastFailure().contains("HANYA di memori proses (volatile)")
+        )
+        assertTrue(
+            "indikator volatile MENEMPEL meski lastFailure tertimpa",
+            store.volatileAdmissions().contains("test-dedupe-V2")
+        )
+        assertEquals("volatile count tetap 1", 1, store.volatileCount())
+
+        // (c) Storage pulih -> drain berhasil, indikator dibersihkan.
+        prefs.failKeys = emptySet()
+        sender.flushSync()
+        assertEquals("indikator volatile dibersihkan sesudah pulih", 0, store.volatileCount())
+        assertFalse(
+            "V2 tidak lagi volatile",
+            store.volatileAdmissions().contains("test-dedupe-V2")
+        )
+        assertEquals("V2 di antrean sesudah drain", 1, store.authoritativeQueue().size)
+    }
+
+    /**
+     * Audit 09: hasil prune TIDAK BOLEH diabaikan. Bila recovery antrean
+     * berhasil tapi prune gagal (salinan buffer basi tetap ada),
+     * recoverPendingLocked mengembalikan false dan operasi yang
+     * bergantung padanya DIBATALKAN (fail closed) — bukan berjalan
+     * seolah invarian terjamin.
+     */
+    @Test
+    fun pruneFailureAbortsWrite() {
+        // (a) Gagalkan tulis antrean -> X masuk buffer durable.
+        prefs.failKeys = setOf("queue")
+        val xPayload = paymentPayload("test-dedupe-X2", 101611L)
+        assertFalse("enqueue X gagal", sender.enqueueChain(xPayload, listOf(testRoute)))
+        assertEquals(1, store.pendingAdmissions().size)
+        // (b) Pulihkan tulis antrean, gagalkan tulis buffer -> prune gagal.
+        prefs.failKeys = setOf("pending_admissions")
+        val yPayload = paymentPayload("test-dedupe-Y2", 101612L)
+        assertFalse(
+            "enqueue Y DIBATALKAN (prune gagal, recoverPendingLocked false)",
+            sender.enqueueChain(yPayload, listOf(testRoute))
+        )
+        assertTrue(
+            "kegagalan prune terlihat di log",
+            store.logText().contains("gagal prune buffer pending")
+        )
+        assertEquals("X pulih ke antrean (recovery antrean berhasil)", 1, store.authoritativeQueue().size)
+        assertEquals("X TETAP di buffer (salinan basi, prune gagal)", 1, store.pendingAdmissions().size)
+        assertFalse(
+            "Y TIDAK masuk antrean (operasi dibatalkan)",
+            store.authoritativeQueue().any {
+                it.optJSONObject("payload")?.optString("dedupe_key") == "test-dedupe-Y2"
+            }
+        )
+        assertTrue(
+            "Y dicatat volatile (hanya di memori, bukan hilang diam-diam)",
+            store.volatileAdmissions().contains("test-dedupe-Y2")
+        )
+    }
 }
