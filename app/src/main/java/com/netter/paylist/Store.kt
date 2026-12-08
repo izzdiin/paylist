@@ -520,6 +520,15 @@ class Store(private val sp: SharedPreferences) {
      * ("volatile_admissions", array JSON string). Best-effort: bila commit
      * gagal, catatan tidak durable — log lokal tetap mencatatnya.
      */
+    /** Heartbeat retry yang menunggu job berikutnya (audit 13): durable,
+     * supaya permintaan saat job aktif tidak mengganti job itu dan tidak
+     * hilang bila proses mati. */
+    fun retryHeartbeatPending(): Boolean =
+        sp.getBoolean("retry_heartbeat_pending", false)
+
+    fun setRetryHeartbeatPending(pending: Boolean): Boolean =
+        sp.edit().putBoolean("retry_heartbeat_pending", pending).commit()
+
     fun volatileAdmissions(): List<String> {
         val arr = JSONArray(sp.getString("volatile_admissions", "[]").orEmpty())
         return (0 until arr.length()).map { arr.optString(it) }.filter { it.isNotEmpty() }
