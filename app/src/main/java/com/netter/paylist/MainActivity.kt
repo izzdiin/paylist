@@ -702,8 +702,10 @@ class RetryJobService : JobService() {
                 val sender = Sender(this)
                 // Recovery produksi (audit 16): pulihkan snapshot durable
                 // + putar niat request yang gagal sebelum pass apa pun.
-                store.recoverHeartbeatDurable()
-                var heartbeatPersistFailed = false
+                var heartbeatPersistFailed = !store.recoverHeartbeatDurable()
+                if (heartbeatPersistFailed) {
+                    store.logLocal("recovery heartbeat gagal; job tidak boleh sukses")
+                }
                 if (heartbeatParam && store.requestRetryHeartbeat() == null) {
                     heartbeatPersistFailed = true
                     store.logLocal("request heartbeat gagal disimpan durable")
@@ -750,7 +752,7 @@ class RetryJobService : JobService() {
                         store.retryHeartbeatPending(),
                         store.volatileCount(),
                         Sender.pendingMemoryCount(),
-                        Store.lastQueueSaveFailed || Store.heartbeatDurableFailure
+                        Store.lastQueueSaveFailed || Store.heartbeatDurableFailure || Store.heartbeatRequestIntent
                     )
                     if (success || !store.retryHeartbeatPending()) break
                     // Batas pass + backoff: storage gagal persisten tidak
@@ -777,14 +779,14 @@ class RetryJobService : JobService() {
                                 store.retryHeartbeatPending(),
                                 store.volatileCount(),
                                 Sender.pendingMemoryCount(),
-                                Store.lastQueueSaveFailed || Store.heartbeatDurableFailure
+                                Store.lastQueueSaveFailed || Store.heartbeatDurableFailure || Store.heartbeatRequestIntent
                             )
                             val reschedule = !finalSuccess && RetryJobLogic.shouldReschedule(
                                 store.authoritativeQueue().size,
                                 store.pendingAdmissions().size,
                                 store.retryHeartbeatPending(),
                                 Sender.pendingMemoryCount(),
-                                Store.lastQueueSaveFailed || Store.heartbeatDurableFailure
+                                Store.lastQueueSaveFailed || Store.heartbeatDurableFailure || Store.heartbeatRequestIntent
                             )
                             activeParams = null
                             jobFinished(params, reschedule)
@@ -832,7 +834,9 @@ class RetryJobService : JobService() {
                 val scheduler =
                     ctx.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
                 if (!RetryJobLogic.shouldScheduleNewJob(scheduler.getPendingJob(JOB_ID) != null)) {
-                    return@synchronized true
+                    // Audit 17: coalesced bukan sukses bila persist gagal;
+                    // job yang ada tetap menjalankan recovery.
+                    return@synchronized !persistFailed
                 }
                 val extras = PersistableBundle().apply {
                     putBoolean(EXTRA_HEARTBEAT, heartbeat || persistFailed || store.retryHeartbeatPending())
