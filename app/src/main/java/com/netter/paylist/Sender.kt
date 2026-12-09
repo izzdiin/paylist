@@ -154,6 +154,11 @@ class Sender(
         fun isFlushIdle(): Boolean =
             !flushRunning.get() && !flushDirty.get()
 
+        /** Admission hanya-di-memori yang belum durable (audit 14):
+         * job retry tidak boleh melaporkan sukses selama ini tak kosong. */
+        @JvmStatic
+        fun pendingMemoryCount(): Int = synchronized(STORE_LOCK) { pendingMemory.size }
+
         @JvmStatic
         fun isFlushIdleForTests(): Boolean = isFlushIdle()
     }
