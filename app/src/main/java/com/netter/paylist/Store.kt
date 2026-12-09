@@ -588,7 +588,9 @@ class Store(private val sp: SharedPreferences) {
         val ok = commitHeartbeatSnapshot(retryHeartbeatRequestVersion(), version)
         if (ok) {
             lastGoodHeartbeatAck = version
-            heartbeatDurableFailure = false
+            // Audit 17: ack sukses tidak menghapus kegagalan selama niat
+            // request yang belum terpersist masih ada.
+            heartbeatDurableFailure = heartbeatRequestIntent
         } else {
             heartbeatDurableFailure = true
         }
