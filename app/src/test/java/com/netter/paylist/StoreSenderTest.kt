@@ -779,4 +779,43 @@ class StoreSenderTest {
         // terminal kedua dengan identitas sama didedupe.
         assertEquals(listOf("cocok", "antre"), out.map { it.status })
     }
+
+    @Test
+    fun heartbeatCommitFailureDoesNotLookDurable() {
+        val v1 = store.requestRetryHeartbeat()
+        assertNotNull(v1)
+        // Commit ack gagal: memori sp berubah, last-good tidak boleh.
+        prefs.failKeys = setOf("retry_heartbeat_ack_version")
+        assertFalse(store.ackRetryHeartbeat(v1!!))
+        assertTrue(store.retryHeartbeatPending())
+        assertTrue(Store.heartbeatDurableFailure)
+        // Request baru juga gagal durable dan tidak menaikkan versi.
+        prefs.failKeys = setOf("retry_heartbeat_ack_version", "retry_heartbeat_request_version")
+        assertNull(store.requestRetryHeartbeat())
+        assertEquals(v1, store.retryHeartbeatRequestVersion())
+        // Storage pulih: ack versi lama berhasil, pending bersih.
+        prefs.failKeys = emptySet()
+        assertTrue(store.ackRetryHeartbeat(v1))
+        assertFalse(store.retryHeartbeatPending())
+        assertFalse(Store.heartbeatDurableFailure)
+    }
+
+    @Test
+    fun volatileOnlyMarkerDoesNotRescheduleForever() {
+        assertFalse(RetryJobLogic.shouldReschedule(0, 0, false, 0, false))
+        assertTrue(RetryJobLogic.shouldReschedule(1, 0, false, 0, false))
+        assertTrue(RetryJobLogic.shouldReschedule(0, 0, true, 0, false))
+        assertTrue(RetryJobLogic.shouldReschedule(0, 0, false, 0, true))
+    }
+
+    @Test
+    fun historyDedupeKeepsEmptyIdentities() {
+        fun row(id: String) = HistoryActivity.Row(
+            identity = id, status = "antre", label = "Antre",
+            amount = 101601L, pkg = "com.android.shell", time = 1L,
+            detail = id, canRematch = true
+        )
+        val out = HistoryLogic.dedupe(listOf(row(""), row(""), row("qkey-1"), row("qkey-1")))
+        assertEquals(3, out.size)
+    }
 }
