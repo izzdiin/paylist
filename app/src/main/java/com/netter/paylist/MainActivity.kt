@@ -700,6 +700,9 @@ class RetryJobService : JobService() {
             try {
                 val store = Store(this)
                 val sender = Sender(this)
+                // Recovery produksi (audit 16): pulihkan snapshot durable
+                // + putar niat request yang gagal sebelum pass apa pun.
+                store.recoverHeartbeatDurable()
                 var heartbeatPersistFailed = false
                 if (heartbeatParam && store.requestRetryHeartbeat() == null) {
                     heartbeatPersistFailed = true
@@ -819,9 +822,12 @@ class RetryJobService : JobService() {
         fun schedule(ctx: Context, heartbeat: Boolean): Boolean =
             synchronized(SCHEDULE_LOCK) {
                 val store = Store(ctx)
+                var persistFailed = false
                 if (heartbeat && store.requestRetryHeartbeat() == null) {
-                    store.logLocal("request heartbeat gagal disimpan durable")
-                    return@synchronized false
+                    // Jangan berhenti sebelum menjadwalkan: job itulah yang
+                    // menjalankan recovery + memutar niat request (audit 16).
+                    persistFailed = true
+                    store.logLocal("request heartbeat gagal disimpan durable; job recovery tetap dijadwalkan")
                 }
                 val scheduler =
                     ctx.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
@@ -829,7 +835,7 @@ class RetryJobService : JobService() {
                     return@synchronized true
                 }
                 val extras = PersistableBundle().apply {
-                    putBoolean(EXTRA_HEARTBEAT, heartbeat || store.retryHeartbeatPending())
+                    putBoolean(EXTRA_HEARTBEAT, heartbeat || persistFailed || store.retryHeartbeatPending())
                 }
                 val job = JobInfo.Builder(
                     JOB_ID,
