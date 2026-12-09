@@ -83,7 +83,9 @@ class HistoryActivity : Activity() {
                 else -> "Belum cocok"
             }
             out += Row(
-                identity = e.optString("dedupe_key"),
+                identity = e.optString("dedupe_key").ifEmpty {
+                    "terminal-${e.optString("route")}-${e.optLong("amount")}-${e.optLong("t")}"
+                },
                 status = status,
                 label = label,
                 amount = e.optLong("amount"),
@@ -100,7 +102,8 @@ class HistoryActivity : Activity() {
                     payload.optString("type") == "test"
                 ) return@forEach
                 out += Row(
-                    identity = payload.optString("dedupe_key"),
+                    identity = payload.optString("dedupe_key")
+                    .ifEmpty { item.optString("qkey") },
                     status = "antre",
                     label = "Antre",
                     amount = payload.optLong("amount"),
@@ -404,7 +407,8 @@ internal object HistoryLogic {
         // antre/buffer yang masih unresolved dengan identitas sama.
         // Salinan antrean vs buffer (keduanya "antre") tetap didedupe.
         dedupeByIdentity(rows) {
-            it.identity + "|" + if (it.status == "antre") "pending" else "terminal"
+            if (it.identity.isEmpty()) ""
+            else it.identity + "|" + if (it.status == "antre") "pending" else "terminal"
         }
 
     fun <T> page(rows: List<T>, limit: Int): List<T> =
