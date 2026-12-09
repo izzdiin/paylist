@@ -818,4 +818,44 @@ class StoreSenderTest {
         val out = HistoryLogic.dedupe(listOf(row(""), row(""), row("qkey-1"), row("qkey-1")))
         assertEquals(3, out.size)
     }
+
+    @Test
+    fun failedAckThenSuccessfulRequestDoesNotPersistUnackedAck() {
+        val v1 = store.requestRetryHeartbeat()!!
+        prefs.failKeys = setOf("retry_heartbeat_ack_version")
+        assertFalse(store.ackRetryHeartbeat(v1))
+        prefs.failKeys = emptySet()
+        val v2 = store.requestRetryHeartbeat()!!
+        assertTrue(v2 > v1)
+        // Snapshot atomik: ack yang belum ter-ack tidak ikut terppersist.
+        prefs.simulateRestart()
+        Store.resetForTests()
+        val restarted = Store(prefs)
+        assertEquals(v2, restarted.retryHeartbeatRequestVersion())
+        assertEquals(0L, restarted.retryHeartbeatAckVersion())
+        assertTrue(restarted.retryHeartbeatPending())
+    }
+
+    @Test
+    fun failedRequestIntentRecoveredByCheckedRecovery() {
+        prefs.failKeys = setOf("retry_heartbeat_request_version")
+        assertNull(store.requestRetryHeartbeat())
+        assertTrue(Store.heartbeatRequestIntent)
+        prefs.failKeys = emptySet()
+        assertTrue(store.recoverHeartbeatDurable())
+        assertFalse(Store.heartbeatRequestIntent)
+        assertFalse(Store.heartbeatDurableFailure)
+        assertTrue(store.retryHeartbeatPending())
+    }
+
+    @Test
+    fun historyDedupeKeepsDistinctPendingRoutes() {
+        fun row(route: String) = HistoryActivity.Row(
+            identity = "same-id", status = "antre", label = "Antre",
+            amount = 101601L, pkg = "com.android.shell", time = 1L,
+            detail = "same-id", canRematch = true, route = route
+        )
+        val out = HistoryLogic.dedupe(listOf(row("rute-a"), row("rute-b"), row("rute-a")))
+        assertEquals(listOf("rute-a", "rute-b"), out.map { it.route })
+    }
 }
