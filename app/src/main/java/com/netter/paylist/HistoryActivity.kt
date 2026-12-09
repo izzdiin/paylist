@@ -118,11 +118,11 @@ class HistoryActivity : Activity() {
 
     private fun buildUi() {
         val store = Store(this)
-        val teal = Color.rgb(0, 131, 116)
-        val dark = Color.rgb(23, 42, 40)
-        val gray = Color.rgb(91, 107, 104)
-        val bg = Color.rgb(244, 246, 245)
-        val line = Color.rgb(214, 224, 221)
+        val teal = Color.rgb(15, 118, 110)
+        val dark = Color.rgb(23, 32, 28)
+        val gray = Color.rgb(91, 107, 98)
+        val bg = Color.rgb(248, 250, 248)
+        val line = Color.rgb(221, 227, 221)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -186,11 +186,12 @@ class HistoryActivity : Activity() {
                 filterButtons[key] = this
                 text = label
                 textSize = 11f
-                setTextColor(if (filter == key) Color.WHITE else teal)
+                setTextColor(if (filter == key) Color.rgb(248, 250, 248) else dark)
+                setTypeface(typeface, Typeface.BOLD)
                 background = GradientDrawable().apply {
-                    setColor(if (filter == key) teal else Color.WHITE)
-                    cornerRadius = dp(16).toFloat()
-                    setStroke(dp(1), teal)
+                    setColor(if (filter == key) dark else Color.WHITE)
+                    cornerRadius = dp(999).toFloat()
+                    setStroke(dp(1), if (filter == key) dark else line)
                 }
                 layoutParams = LinearLayout.LayoutParams(
                     0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
@@ -224,13 +225,15 @@ class HistoryActivity : Activity() {
     }
 
     private fun refreshFilterStyles() {
-        val teal = Color.rgb(0, 131, 116)
+        val teal = Color.rgb(15, 118, 110)
         filterButtons.forEach { (key, button) ->
-            button.setTextColor(if (filter == key) Color.WHITE else teal)
+            val dark = Color.rgb(23, 32, 28)
+            val line = Color.rgb(221, 227, 221)
+            button.setTextColor(if (filter == key) Color.rgb(248, 250, 248) else dark)
             button.background = GradientDrawable().apply {
-                setColor(if (filter == key) teal else Color.WHITE)
-                cornerRadius = dp(16).toFloat()
-                setStroke(dp(1), teal)
+                setColor(if (filter == key) dark else Color.WHITE)
+                cornerRadius = dp(999).toFloat()
+                setStroke(dp(1), if (filter == key) dark else line)
             }
         }
     }
@@ -240,10 +243,10 @@ class HistoryActivity : Activity() {
     private fun renderResults() {
         val box = resultsBox ?: return
         box.removeAllViews()
-        val teal = Color.rgb(0, 131, 116)
-        val dark = Color.rgb(23, 42, 40)
-        val gray = Color.rgb(91, 107, 104)
-        val line = Color.rgb(214, 224, 221)
+        val teal = Color.rgb(15, 118, 110)
+        val dark = Color.rgb(23, 32, 28)
+        val gray = Color.rgb(91, 107, 98)
+        val line = Color.rgb(221, 227, 221)
         val store = Store(this)
         val all = rows(store)
         val q = query.trim().lowercase(Locale.US)
@@ -300,20 +303,20 @@ class HistoryActivity : Activity() {
             })
             head.addView(TextView(this).apply {
                 text = row.label.uppercase(Locale.US)
-                textSize = 11f
-                setTextColor(Color.WHITE)
+                textSize = 10.5f
                 setTypeface(typeface, Typeface.BOLD)
-                setPadding(dp(8), dp(3), dp(8), dp(3))
-                background = GradientDrawable().apply {
-                    setColor(
-                        when (row.status) {
-                            "cocok" -> teal
-                            "ambigu" -> Color.rgb(180, 83, 9)
-                            "antre" -> Color.rgb(37, 99, 235)
-                            else -> Color.rgb(185, 28, 28)
-                        }
-                    )
-                    cornerRadius = dp(9).toFloat()
+                setPadding(dp(7), dp(4), dp(7), dp(4))
+                // Badge lunak persis mockup: ok/warn/quar.
+                when (row.status) {
+                    "cocok" -> { setTextColor(Color.rgb(22, 101, 52))
+                        background = GradientDrawable().apply {
+                            setColor(Color.rgb(220, 252, 231)); cornerRadius = dp(999).toFloat() } }
+                    "ambigu" -> { setTextColor(Color.rgb(146, 64, 14))
+                        background = GradientDrawable().apply {
+                            setColor(Color.rgb(254, 243, 199)); cornerRadius = dp(999).toFloat() } }
+                    else -> { setTextColor(Color.rgb(153, 27, 27))
+                        background = GradientDrawable().apply {
+                            setColor(Color.rgb(254, 226, 226)); cornerRadius = dp(999).toFloat() } }
                 }
             })
             card.addView(head)
@@ -397,7 +400,12 @@ internal object HistoryLogic {
     }
 
     fun dedupe(rows: List<HistoryActivity.Row>): List<HistoryActivity.Row> =
-        dedupeByIdentity(rows) { it.identity }
+        // Audit 14: catatan terminal tidak boleh menyembunyikan pekerjaan
+        // antre/buffer yang masih unresolved dengan identitas sama.
+        // Salinan antrean vs buffer (keduanya "antre") tetap didedupe.
+        dedupeByIdentity(rows) {
+            it.identity + "|" + if (it.status == "antre") "pending" else "terminal"
+        }
 
     fun <T> page(rows: List<T>, limit: Int): List<T> =
         rows.take(limit.coerceAtLeast(0))
