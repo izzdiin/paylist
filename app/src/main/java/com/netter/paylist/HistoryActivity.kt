@@ -65,7 +65,8 @@ class HistoryActivity : Activity() {
         val pkg: String,
         val time: Long,
         val detail: String,
-        val canRematch: Boolean
+        val canRematch: Boolean,
+        val route: String = ""
     )
 
     private fun rows(store: Store): List<Row> {
@@ -92,7 +93,8 @@ class HistoryActivity : Activity() {
                 pkg = e.optString("pkg"),
                 time = e.optLong("t"),
                 detail = e.optString("dedupe_key"),
-                canRematch = outcome != "matched"
+                canRematch = outcome != "matched",
+                route = e.optString("route")
             )
         }
         fun queued(items: List<JSONObject>, source: String) {
@@ -110,7 +112,8 @@ class HistoryActivity : Activity() {
                     pkg = payload.optString("pkg"),
                     time = payload.optString("notif_time").toLongOrNull() ?: 0L,
                     detail = "$source • ${payload.optString("dedupe_key")}",
-                    canRematch = true
+                    canRematch = true,
+                    route = item.optString("route_id")
                 )
             }
         }
@@ -408,7 +411,8 @@ internal object HistoryLogic {
         // Salinan antrean vs buffer (keduanya "antre") tetap didedupe.
         dedupeByIdentity(rows) {
             if (it.identity.isEmpty()) ""
-            else it.identity + "|" + if (it.status == "antre") "pending" else "terminal"
+            else if (it.status == "antre") it.identity + "|pending|" + it.route
+            else it.identity + "|terminal"
         }
 
     fun <T> page(rows: List<T>, limit: Int): List<T> =
