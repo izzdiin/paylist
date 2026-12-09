@@ -40,12 +40,12 @@ import org.json.JSONObject
  */
 class MainActivity : Activity() {
     companion object {
-        private val TEAL = Color.rgb(0, 131, 116)      // brand #008374
-        private val TEAL_DARK = Color.rgb(0, 105, 92)
-        private val DARK = Color.rgb(23, 42, 40)       // brand #172a28
-        private val GRAY = Color.rgb(91, 107, 104)
-        private val BG = Color.rgb(244, 246, 245)
-        private val LINE = Color.rgb(214, 224, 221)
+        private val TEAL = Color.rgb(15, 118, 110)     // mockup #0f766e
+        private val TEAL_DARK = Color.rgb(11, 79, 74)  // mockup #0b4f4a
+        private val DARK = Color.rgb(23, 32, 28)       // mockup #17201c
+        private val GRAY = Color.rgb(91, 107, 98)      // mockup #5b6b62
+        private val BG = Color.rgb(248, 250, 248)      // mockup #f8faf8
+        private val LINE = Color.rgb(221, 227, 221)    // mockup #dde3dd
         private val RED = Color.rgb(185, 28, 28)
     }
 
@@ -98,7 +98,7 @@ class MainActivity : Activity() {
         textSize = 13f
         setTextColor(TEAL_DARK)
         background = GradientDrawable().apply {
-            setColor(Color.rgb(232, 242, 240))
+            setColor(Color.rgb(230, 244, 241))
             cornerRadius = dp(8).toFloat()
         }
         val lp = LinearLayout.LayoutParams(
@@ -152,18 +152,162 @@ class MainActivity : Activity() {
             setPadding(dp(16), dp(18), dp(16), dp(20))
         }
 
+        // Appbar + sapaan + ringkasan persis mockup Opsi A.
+        val appbar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(TEAL_DARK)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(-dp(16), -dp(18), -dp(16), dp(14)) }
+        }
+        appbar.addView(TextView(this).apply {
+            text = "✓ Paylist"
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            setTypeface(typeface, Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+            )
+        })
+        appbar.addView(TextView(this).apply {
+            text = if (store.listenerConnected() && !store.listenerNeedsRebind())
+                "Listener aktif" else "Listener perlu cek"
+            textSize = 12f
+            setTextColor(Color.WHITE)
+        })
+        root.addView(appbar)
+        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        val greeting = when (hour) {
+            in 4..10 -> "Selamat pagi,"
+            in 11..14 -> "Selamat siang,"
+            in 15..18 -> "Selamat sore,"
+            else -> "Selamat malam,"
+        }
         root.addView(TextView(this).apply {
-            text = "Paylist"
-            textSize = 26f
+            text = "$greeting\nOperator Paylist"
+            textSize = 22f
             setTextColor(DARK)
             setTypeface(typeface, Typeface.BOLD)
+            setPadding(0, 0, 0, dp(12))
         })
-        root.addView(TextView(this).apply {
-            text = "Payment Listener — meneruskan notifikasi pembayaran ke endpoint billing"
+        val outcomes = store.terminalOutcomes()
+        val queuedPayments = store.authoritativeQueue().count {
+            val t = it.optJSONObject("payload")?.optString("type")
+            t != "heartbeat" && t != "test"
+        }
+        val statCard = cardLayout()
+        statCard.addView(TextView(this).apply {
+            text = "Ringkasan hari ini"
             textSize = 13f
-            setTextColor(GRAY)
-            setPadding(0, dp(2), 0, dp(14))
+            setTextColor(DARK)
+            setTypeface(typeface, Typeface.BOLD)
+            setPadding(0, 0, 0, dp(8))
         })
+        val statsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf(
+            outcomes.size.toString() to "Notif",
+            outcomes.count { it.optString("outcome") == "matched" }.toString() to "Cocok",
+            outcomes.count { it.optString("outcome") == "ambiguous" }.toString() to "Ambigu",
+            (outcomes.count { it.optString("outcome") != "matched" &&
+                it.optString("outcome") != "ambiguous" } + queuedPayments).toString() to "Karantina"
+        ).forEach { (num, label) ->
+            statsRow.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                background = GradientDrawable().apply {
+                    setColor(BG); cornerRadius = dp(10).toFloat()
+                }
+                setPadding(dp(2), dp(8), dp(2), dp(8))
+                layoutParams = LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+                ).apply { setMargins(dp(3), 0, dp(3), 0) }
+                addView(TextView(this@MainActivity).apply {
+                    text = num; textSize = 16f; setTextColor(DARK)
+                    setTypeface(typeface, Typeface.BOLD); gravity = Gravity.CENTER
+                })
+                addView(TextView(this@MainActivity).apply {
+                    text = label; textSize = 10.5f; setTextColor(GRAY)
+                    setTypeface(typeface, Typeface.BOLD); gravity = Gravity.CENTER
+                })
+            })
+        }
+        statCard.addView(statsRow)
+        root.addView(statCard)
+        val latestHead = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(2), 0, dp(8))
+        }
+        latestHead.addView(TextView(this).apply {
+            text = "Terakhir masuk"
+            textSize = 14f; setTextColor(DARK)
+            setTypeface(typeface, Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+            )
+        })
+        latestHead.addView(TextView(this).apply {
+            text = "Lihat semua →"
+            textSize = 12.5f; setTextColor(TEAL)
+            setTypeface(typeface, Typeface.BOLD)
+            setOnClickListener {
+                startActivity(Intent(this@MainActivity, HistoryActivity::class.java))
+            }
+        })
+        root.addView(latestHead)
+        val moneyFmt = java.text.NumberFormat.getIntegerInstance(java.util.Locale("id", "ID"))
+        outcomes.sortedByDescending { it.optLong("t") }.take(2).forEach { e ->
+            val outcome = e.optString("outcome")
+            val card = cardLayout()
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            row.addView(TextView(this).apply {
+                text = e.optString("pkg").substringAfterLast('.').take(2).uppercase()
+                    .ifEmpty { "QR" }
+                textSize = 12f; setTextColor(TEAL_DARK)
+                setTypeface(typeface, Typeface.BOLD); gravity = Gravity.CENTER
+                background = GradientDrawable().apply {
+                    setColor(Color.rgb(230, 244, 241)); cornerRadius = dp(10).toFloat()
+                }
+                layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
+                    .apply { setMargins(0, 0, dp(10), 0) }
+            })
+            row.addView(TextView(this).apply {
+                val amt = e.optLong("amount")
+                text = "${e.optString("pkg")}" +
+                    (if (amt > 0) " — Rp${moneyFmt.format(amt)}" else "")
+                textSize = 13.5f; setTextColor(DARK)
+                layoutParams = LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+                )
+            })
+            row.addView(TextView(this).apply {
+                text = when (outcome) {
+                    "matched" -> "COCOK"; "ambiguous" -> "AMBIGU"; else -> "DITAHAN"
+                }
+                textSize = 10.5f
+                setTypeface(typeface, Typeface.BOLD)
+                setPadding(dp(7), dp(4), dp(7), dp(4))
+                when (outcome) {
+                    "matched" -> { setTextColor(Color.rgb(22, 101, 52))
+                        background = GradientDrawable().apply {
+                            setColor(Color.rgb(220, 252, 231)); cornerRadius = dp(999).toFloat() } }
+                    "ambiguous" -> { setTextColor(Color.rgb(146, 64, 14))
+                        background = GradientDrawable().apply {
+                            setColor(Color.rgb(254, 243, 199)); cornerRadius = dp(999).toFloat() } }
+                    else -> { setTextColor(Color.rgb(153, 27, 27))
+                        background = GradientDrawable().apply {
+                            setColor(Color.rgb(254, 226, 226)); cornerRadius = dp(999).toFloat() } }
+                }
+            })
+            card.addView(row)
+            root.addView(card)
+        }
 
         // --- Kartu status ---
         val statusCard = cardLayout()
@@ -387,11 +531,11 @@ fun bottomBar(activity: Activity, selected: String): LinearLayout {
             text = "$icon\n$label$badge"
             textSize = 11f
             val isSelected = selected == key
-            setTextColor(if (isSelected) Color.rgb(0, 131, 116) else Color.rgb(91, 107, 104))
+            setTextColor(if (isSelected) Color.rgb(15, 118, 110) else Color.rgb(91, 107, 98))
             setTypeface(typeface, if (isSelected) Typeface.BOLD else Typeface.NORMAL)
             background = GradientDrawable().apply {
-                setColor(if (isSelected) Color.rgb(232, 242, 240) else Color.WHITE)
-                cornerRadius = dp(10).toFloat()
+                setColor(if (isSelected) Color.rgb(230, 244, 241) else Color.WHITE)
+                cornerRadius = dp(11).toFloat()
             }
             layoutParams = LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
@@ -474,9 +618,8 @@ class HeartbeatReceiver : BroadcastReceiver() {
     }
 }
 
-/** Gerbang generasi job retry (audit 13): onStopJob membatalkan generasi
- * aktif; worker lama tidak boleh memanggil jobFinished sesudah stop atau
- * sesudah digantikan generasi baru. Murni supaya bisa diuji unit. */
+/** Gerbang generasi job retry (audit 13/14): onStopJob membatalkan
+ * generasi aktif; worker lama tidak boleh menyelesaikan job sesudah stop. */
 internal class RetryGenerationGate {
     private val generation = java.util.concurrent.atomic.AtomicLong(0L)
     fun begin(): Long = generation.incrementAndGet()
@@ -484,75 +627,86 @@ internal class RetryGenerationGate {
     fun isCurrent(token: Long): Boolean = generation.get() == token
 }
 
-/** Keputusan penjadwalan + hasil job retry (audit 13), murni untuk tes. */
+/** Keputusan penjadwalan + hasil job retry (audit 13/14), murni untuk tes. */
 internal object RetryJobLogic {
-    /** Job yang sudah pending/aktif tidak diganti; permintaan baru
-     * digabung (heartbeat-nya disimpan durable di Store). */
     fun shouldScheduleNewJob(hasPendingJob: Boolean): Boolean = !hasPendingJob
 
-    /** Idle saja bukan sukses: sukses hanya bila antrean + buffer kosong
-     * dan tidak ada heartbeat pending yang belum diproses. */
-    fun isSuccess(queueSize: Int, pendingSize: Int, heartbeatPending: Boolean): Boolean =
-        queueSize == 0 && pendingSize == 0 && !heartbeatPending
+    /** Sukses hanya bila tidak ada pekerjaan tersisa di antrean, buffer,
+     * memori volatile, indikator volatile, kegagalan durable, maupun
+     * heartbeat pending. Idle saja bukan sukses (audit 13/14). */
+    fun isSuccess(
+        queueSize: Int,
+        pendingSize: Int,
+        heartbeatPending: Boolean,
+        volatileCount: Int = 0,
+        memoryPendingCount: Int = 0,
+        durableFailure: Boolean = false
+    ): Boolean =
+        queueSize == 0 && pendingSize == 0 && !heartbeatPending &&
+            volatileCount == 0 && memoryPendingCount == 0 && !durableFailure
 }
 
-/** Job retry/heartbeat durable (audit 12) + lifecycle aman (audit 13). */
+/** Job retry/heartbeat durable + lifecycle/concurrency aman (audit 12-14).
+ * Penjadwalan, stop, dan penyelesaian diserialisasi satu lock statis;
+ * penyelesaian dimarshal ke main looper dan generasi/params dicek ulang
+ * di sana di dalam lock yang sama dengan onStopJob. */
 class RetryJobService : JobService() {
-    @Volatile private var worker: Thread? = null
-    private val gate = RetryGenerationGate()
-
     override fun onStartJob(params: JobParameters?): Boolean {
-        val token = gate.begin()
+        val token = synchronized(SCHEDULE_LOCK) {
+            activeParams = params
+            gate.begin()
+        }
         val heartbeatParam = params?.extras?.getBoolean(EXTRA_HEARTBEAT, false) == true
-        worker = Thread {
+        val t = Thread {
             var success = false
             try {
                 val store = Store(this)
                 val sender = Sender(this)
-                if (heartbeatParam) store.setRetryHeartbeatPending(true)
-                // Deadline monotonik berbatas; perubahan jam dinding tidak
-                // memperpanjang atau memendekkan job.
+                if (heartbeatParam && store.requestRetryHeartbeat() == null) {
+                    store.logLocal("request heartbeat gagal disimpan durable")
+                }
                 val deadline = SystemClock.elapsedRealtime() + 10L * 60L * 1000L
                 while (gate.isCurrent(token) && SystemClock.elapsedRealtime() < deadline) {
-                    if (store.retryHeartbeatPending()) {
+                    val requestVersion = store.retryHeartbeatRequestVersion()
+                    if (requestVersion > store.retryHeartbeatAckVersion()) {
                         var allEnqueued = true
-                        store.routes()
-                            .filter { it.enabled && it.url.isNotEmpty() && it.secret.isNotEmpty() }
-                            .forEach { r ->
-                                val payload = JSONObject().apply {
-                                    put("type", "heartbeat")
-                                    put("device", store.deviceLabel())
-                                    put("pkg", "")
-                                    put(
-                                        "dedupe_key",
-                                        "hb-${r.id}-${System.currentTimeMillis() / 900000}"
-                                    )
-                                    put("title", "")
-                                    put("text", "")
-                                }
-                                if (!sender.enqueueToRoute(payload, r.id)) allEnqueued = false
+                        for (r in store.routes()
+                            .filter { it.enabled && it.url.isNotEmpty() && it.secret.isNotEmpty() }) {
+                            // Batas rute: worker yang sudah di-stop tidak
+                            // boleh enqueue heartbeat berikutnya.
+                            if (!gate.isCurrent(token)) { allEnqueued = false; break }
+                            val payload = JSONObject().apply {
+                                put("type", "heartbeat")
+                                put("device", store.deviceLabel())
+                                put("pkg", "")
+                                put("dedupe_key", "hb-${r.id}-${System.currentTimeMillis() / 900000}")
+                                put("title", "")
+                                put("text", "")
                             }
-                        // Hanya bersihkan flag durable bila semua heartbeat
-                        // benar-benar masuk antrean; bila gagal, flag tetap
-                        // pending untuk job berikutnya.
-                        if (allEnqueued) store.setRetryHeartbeatPending(false)
+                            if (!sender.enqueueToRoute(payload, r.id)) allEnqueued = false
+                        }
+                        if (allEnqueued && gate.isCurrent(token)) {
+                            if (!store.ackRetryHeartbeat(requestVersion)) {
+                                store.logLocal("ack heartbeat gagal disimpan durable")
+                            }
+                        }
                     }
+                    if (!gate.isCurrent(token)) break
                     sender.flushSync()
                     while (gate.isCurrent(token) && !Sender.isFlushIdle() &&
                         SystemClock.elapsedRealtime() < deadline
                     ) {
                         Thread.sleep(250L)
                     }
-                    if (!gate.isCurrent(token)) break
-                    if (!Sender.isFlushIdle()) break
+                    if (!gate.isCurrent(token) || !Sender.isFlushIdle()) break
                     success = RetryJobLogic.isSuccess(
                         store.authoritativeQueue().size,
                         store.pendingAdmissions().size,
-                        store.retryHeartbeatPending()
+                        store.retryHeartbeatPending(),
+                        store.volatileCount(),
+                        Sender.pendingMemoryCount(),
+                        Store.lastQueueSaveFailed
                     )
-                    // Heartbeat yang tiba selama pass diproses putaran
-                    // berikut; antrean tak kosong sesudah idle = belum
-                    // sukses, minta reschedule backoff (bukan sukses palsu).
                     if (success || !store.retryHeartbeatPending()) break
                 }
             } catch (e: InterruptedException) {
@@ -560,63 +714,85 @@ class RetryJobService : JobService() {
             } catch (e: Exception) {
                 success = false
             } finally {
-                // Worker yang sudah di-stop/digantikan tidak boleh
-                // menyelesaikan job generasi lain.
-                if (gate.isCurrent(token)) {
-                    jobFinished(params, !success)
+                // Marshal penyelesaian ke main looper; cek generasi +
+                // params + snapshot akhir di dalam lock yang sama dengan
+                // onStopJob/schedule, supaya request yang tiba sesudah
+                // snapshot sukses tidak hilang (reschedule diminta).
+                Handler(Looper.getMainLooper()).post {
+                    synchronized(SCHEDULE_LOCK) {
+                        if (gate.isCurrent(token) && activeParams === params) {
+                            val store = Store(this)
+                            val finalSuccess = success && RetryJobLogic.isSuccess(
+                                store.authoritativeQueue().size,
+                                store.pendingAdmissions().size,
+                                store.retryHeartbeatPending(),
+                                store.volatileCount(),
+                                Sender.pendingMemoryCount(),
+                                Store.lastQueueSaveFailed
+                            )
+                            activeParams = null
+                            jobFinished(params, !finalSuccess)
+                        }
+                    }
                 }
             }
-        }.apply { start() }
+        }
+        synchronized(SCHEDULE_LOCK) { worker = t }
+        t.start()
         return true
     }
 
     override fun onStopJob(params: JobParameters?): Boolean {
-        // Pembatalan kooperatif: batalkan generasi + interupsi tunggu.
-        // Flush jaringan yang sedang jalan tidak bisa diputus paksa di
-        // tengah POST; ia berhenti di batas pass berikutnya dan hasil
-        // worker lama dibuang oleh gerbang generasi.
-        gate.cancel()
-        worker?.interrupt()
+        synchronized(SCHEDULE_LOCK) {
+            gate.cancel()
+            if (activeParams === params) activeParams = null
+            worker?.interrupt()
+        }
         return true
     }
 
     companion object {
         private const val JOB_ID = 4101
         private const val EXTRA_HEARTBEAT = "heartbeat"
+        private val SCHEDULE_LOCK = Any()
+        private val gate = RetryGenerationGate()
+        @Volatile private var worker: Thread? = null
+        @Volatile private var activeParams: JobParameters? = null
 
         /** @return true bila job baru terjadwal atau permintaan tergabung
-         * ke job yang sudah ada; false bila JobScheduler menolak. */
-        fun schedule(ctx: Context, heartbeat: Boolean): Boolean {
-            val store = Store(ctx)
-            if (heartbeat && !store.setRetryHeartbeatPending(true)) {
-                store.logLocal("heartbeat pending gagal disimpan durable")
+         * ke job yang sudah ada DAN request heartbeat durable tersimpan;
+         * false bila persist gagal atau JobScheduler menolak. Seluruh
+         * cek-pending-lalu-schedule diserialisasi antar pemanggil. */
+        fun schedule(ctx: Context, heartbeat: Boolean): Boolean =
+            synchronized(SCHEDULE_LOCK) {
+                val store = Store(ctx)
+                if (heartbeat && store.requestRetryHeartbeat() == null) {
+                    store.logLocal("request heartbeat gagal disimpan durable")
+                    return@synchronized false
+                }
+                val scheduler =
+                    ctx.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
+                if (!RetryJobLogic.shouldScheduleNewJob(scheduler.getPendingJob(JOB_ID) != null)) {
+                    return@synchronized true
+                }
+                val extras = PersistableBundle().apply {
+                    putBoolean(EXTRA_HEARTBEAT, heartbeat || store.retryHeartbeatPending())
+                }
+                val job = JobInfo.Builder(
+                    JOB_ID,
+                    ComponentName(ctx, RetryJobService::class.java)
+                )
+                    .setPersisted(true)
+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                    .setBackoffCriteria(30_000L, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
+                    .setExtras(extras)
+                    .build()
+                val result = scheduler.schedule(job)
+                if (result != JobScheduler.RESULT_SUCCESS) {
+                    store.logLocal("penjadwalan job retry ditolak JobScheduler (result=$result)")
+                    return@synchronized false
+                }
+                true
             }
-            val scheduler =
-                ctx.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
-            if (!RetryJobLogic.shouldScheduleNewJob(scheduler.getPendingJob(JOB_ID) != null)) {
-                // Jangan ganti job aktif/pending (penggantian menghentikan
-                // job berjalan). Heartbeat sudah durable di Store dan
-                // diproses job itu atau job berikutnya.
-                return true
-            }
-            val extras = PersistableBundle().apply {
-                putBoolean(EXTRA_HEARTBEAT, heartbeat || store.retryHeartbeatPending())
-            }
-            val job = JobInfo.Builder(
-                JOB_ID,
-                ComponentName(ctx, RetryJobService::class.java)
-            )
-                .setPersisted(true)
-                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                .setBackoffCriteria(30_000L, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
-                .setExtras(extras)
-                .build()
-            val result = scheduler.schedule(job)
-            if (result != JobScheduler.RESULT_SUCCESS) {
-                store.logLocal("penjadwalan job retry ditolak JobScheduler (result=$result)")
-                return false
-            }
-            return true
-        }
     }
 }
