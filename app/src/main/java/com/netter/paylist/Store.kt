@@ -114,6 +114,10 @@ class Store(private val sp: SharedPreferences) {
             private set
         @Volatile var heartbeatDurableFailure: Boolean = false
             private set
+        // Audit 16: niat request yang commit-nya gagal dipertahankan
+        // in-process supaya recovery bisa memutarnya, bukan hilang.
+        @Volatile var heartbeatRequestIntent: Boolean = false
+            private set
         // Audit 03 (MVP-01): commit() yang gagal tetap menerapkan perubahan
         // di MEMORI (perilaku SharedPreferences) — antrean di memori bisa
         // berbeda dari disk. Flag ini menandai tulis antrean terakhir gagal,
@@ -155,6 +159,7 @@ class Store(private val sp: SharedPreferences) {
             lastGoodHeartbeatRequest = null
             lastGoodHeartbeatAck = null
             heartbeatDurableFailure = false
+            heartbeatRequestIntent = false
         }
     }
 
@@ -552,20 +557,27 @@ class Store(private val sp: SharedPreferences) {
     fun retryHeartbeatPending(): Boolean =
         retryHeartbeatRequestVersion() > retryHeartbeatAckVersion()
 
-    /** @return versi request baru, atau null bila commit durable gagal.
-     * Last-good hanya bergerak sesudah commit berhasil (audit 15). */
+    /** Tulis kedua versi otoritatif atomik dalam satu commit (audit 16):
+     * mutasi satu field tidak boleh mempersist nilai field lain yang
+     * belum ter-ack dari mutasi memori commit sebelumnya yang gagal. */
+    private fun commitHeartbeatSnapshot(request: Long, ack: Long): Boolean =
+        sp.edit()
+            .putLong("retry_heartbeat_request_version", request)
+            .putLong("retry_heartbeat_ack_version", ack)
+            .putBoolean("retry_heartbeat_pending", request > ack)
+            .commit()
+
+    /** @return versi request baru, atau null bila commit durable gagal. */
     fun requestRetryHeartbeat(): Long? = synchronized(HEARTBEAT_LOCK) {
         val next = retryHeartbeatRequestVersion() + 1L
-        val ok = sp.edit()
-            .putLong("retry_heartbeat_request_version", next)
-            .putBoolean("retry_heartbeat_pending", true)
-            .commit()
-        if (ok) {
+        if (commitHeartbeatSnapshot(next, retryHeartbeatAckVersion())) {
             lastGoodHeartbeatRequest = next
             heartbeatDurableFailure = false
+            heartbeatRequestIntent = false
             next
         } else {
             heartbeatDurableFailure = true
+            heartbeatRequestIntent = true
             null
         }
     }
@@ -573,13 +585,7 @@ class Store(private val sp: SharedPreferences) {
     /** Ack hanya versi yang benar-benar diproses. @return hasil commit. */
     fun ackRetryHeartbeat(version: Long): Boolean = synchronized(HEARTBEAT_LOCK) {
         if (version <= retryHeartbeatAckVersion()) return@synchronized true
-        val ok = sp.edit()
-            .putLong("retry_heartbeat_ack_version", version)
-            .putBoolean(
-                "retry_heartbeat_pending",
-                retryHeartbeatRequestVersion() > version
-            )
-            .commit()
+        val ok = commitHeartbeatSnapshot(retryHeartbeatRequestVersion(), version)
         if (ok) {
             lastGoodHeartbeatAck = version
             heartbeatDurableFailure = false
@@ -589,17 +595,24 @@ class Store(private val sp: SharedPreferences) {
         ok
     }
 
-    /** Coba pulihkan keadaan durable heartbeat sesudah commit gagal:
-     * tulis ulang versi last-good; sukses membersihkan flag gagal. */
+    /** Recovery tercek (audit 15/16): tulis ulang snapshot last-good;
+     * bila ada niat request yang gagal, putar request itu sesudahnya. */
     fun recoverHeartbeatDurable(): Boolean = synchronized(HEARTBEAT_LOCK) {
-        if (!heartbeatDurableFailure) return@synchronized true
-        val ok = sp.edit()
-            .putLong("retry_heartbeat_request_version", retryHeartbeatRequestVersion())
-            .putLong("retry_heartbeat_ack_version", retryHeartbeatAckVersion())
-            .putBoolean("retry_heartbeat_pending", retryHeartbeatPending())
-            .commit()
-        if (ok) heartbeatDurableFailure = false
-        ok
+        if (!heartbeatDurableFailure && !heartbeatRequestIntent) {
+            return@synchronized true
+        }
+        if (!commitHeartbeatSnapshot(
+                retryHeartbeatRequestVersion(), retryHeartbeatAckVersion()
+            )
+        ) {
+            heartbeatDurableFailure = true
+            return@synchronized false
+        }
+        heartbeatDurableFailure = false
+        if (heartbeatRequestIntent) {
+            return@synchronized requestRetryHeartbeat() != null
+        }
+        true
     }
 
     fun volatileAdmissions(): List<String> {
