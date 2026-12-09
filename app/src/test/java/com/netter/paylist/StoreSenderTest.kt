@@ -858,4 +858,22 @@ class StoreSenderTest {
         val out = HistoryLogic.dedupe(listOf(row("rute-a"), row("rute-b"), row("rute-a")))
         assertEquals(listOf("rute-a", "rute-b"), out.map { it.route })
     }
+
+    @Test
+    fun failedRequestThenSuccessfulAckKeepsIntentUntilRecovery() {
+        val v1 = store.requestRetryHeartbeat()!!
+        prefs.failKeys = setOf("retry_heartbeat_request_version")
+        assertNull(store.requestRetryHeartbeat())
+        assertTrue(Store.heartbeatRequestIntent)
+        prefs.failKeys = emptySet()
+        assertTrue(store.ackRetryHeartbeat(v1))
+        // Audit 17: ack sukses tidak menghapus niat request yang belum
+        // terpersist; job tidak boleh selesai sukses sebelum recovery.
+        assertTrue(Store.heartbeatRequestIntent)
+        assertTrue(Store.heartbeatDurableFailure)
+        assertTrue(store.recoverHeartbeatDurable())
+        assertFalse(Store.heartbeatRequestIntent)
+        assertFalse(Store.heartbeatDurableFailure)
+        assertTrue(store.retryHeartbeatPending())
+    }
 }
