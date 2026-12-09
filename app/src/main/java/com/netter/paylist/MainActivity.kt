@@ -49,6 +49,17 @@ class MainActivity : Activity() {
         private val RED = Color.rgb(185, 28, 28)
     }
 
+    private var mainScroll: ScrollView? = null
+    private var settingsAnchor: android.view.View? = null
+
+    /** Setelan di bar bawah menggulir ke kartu status/rute (audit 15),
+     * bukan no-op saat sudah di Beranda. */
+    fun scrollToSettings() {
+        val sv = mainScroll ?: return
+        val anchor = settingsAnchor ?: return
+        sv.post { sv.smoothScrollTo(0, anchor.top) }
+    }
+
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     private fun cardLayout(): LinearLayout = LinearLayout(this).apply {
@@ -174,7 +185,7 @@ class MainActivity : Activity() {
         })
         appbar.addView(TextView(this).apply {
             text = if (store.listenerConnected() && !store.listenerNeedsRebind())
-                "Listener aktif" else "Listener perlu cek"
+                "Listener tercatat aktif (heuristik)" else "Listener perlu cek"
             textSize = 12f
             setTextColor(Color.WHITE)
         })
@@ -193,7 +204,13 @@ class MainActivity : Activity() {
             setTypeface(typeface, Typeface.BOLD)
             setPadding(0, 0, 0, dp(12))
         })
-        val outcomes = store.terminalOutcomes()
+        val dayStart = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY, 0)
+            set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val outcomes = store.terminalOutcomes().filter { it.optLong("t") >= dayStart }
         val queuedPayments = store.authoritativeQueue().count {
             val t = it.optJSONObject("payload")?.optString("type")
             t != "heartbeat" && t != "test"
@@ -311,6 +328,7 @@ class MainActivity : Activity() {
 
         // --- Kartu status ---
         val statusCard = cardLayout()
+        settingsAnchor = statusCard
         statusCard.addView(TextView(this).apply {
             text = "STATUS"
             textSize = 12f
@@ -498,15 +516,18 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(BG)
         }
-        shell.addView(ScrollView(this).apply {
+        val scroll = ScrollView(this).apply {
             setBackgroundColor(BG)
             addView(root)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
             )
-        })
+        }
+        mainScroll = scroll
+        shell.addView(scroll)
         shell.addView(bottomBar(this, selected = "beranda"))
         setContentView(shell)
+        if (intent?.getStringExtra("section") == "setelan") scrollToSettings()
     }
 }
 
@@ -562,8 +583,13 @@ fun bottomBar(activity: Activity, selected: String): LinearLayout {
         }
     })
     bar.addView(item("⚙", "Setelan", "setelan") {
-        if (selected != "beranda") {
-            activity.startActivity(Intent(activity, MainActivity::class.java))
+        if (activity is MainActivity) {
+            activity.scrollToSettings()
+        } else {
+            activity.startActivity(
+                Intent(activity, MainActivity::class.java)
+                    .putExtra("section", "setelan")
+            )
             activity.finish()
         }
     })
@@ -644,6 +670,18 @@ internal object RetryJobLogic {
     ): Boolean =
         queueSize == 0 && pendingSize == 0 && !heartbeatPending &&
             volatileCount == 0 && memoryPendingCount == 0 && !durableFailure
+
+    /** Marker volatile saja = perlu rekonsiliasi operator, bukan pekerjaan
+     * retryable: jangan reschedule tanpa akhir karenanya (audit 15). */
+    fun shouldReschedule(
+        queueSize: Int,
+        pendingSize: Int,
+        heartbeatPending: Boolean,
+        memoryPendingCount: Int = 0,
+        durableFailure: Boolean = false
+    ): Boolean =
+        queueSize > 0 || pendingSize > 0 || heartbeatPending ||
+            memoryPendingCount > 0 || durableFailure
 }
 
 /** Job retry/heartbeat durable + lifecycle/concurrency aman (audit 12-14).
@@ -662,13 +700,17 @@ class RetryJobService : JobService() {
             try {
                 val store = Store(this)
                 val sender = Sender(this)
+                var heartbeatPersistFailed = false
                 if (heartbeatParam && store.requestRetryHeartbeat() == null) {
+                    heartbeatPersistFailed = true
                     store.logLocal("request heartbeat gagal disimpan durable")
                 }
+                var heartbeatPasses = 0
                 val deadline = SystemClock.elapsedRealtime() + 10L * 60L * 1000L
                 while (gate.isCurrent(token) && SystemClock.elapsedRealtime() < deadline) {
                     val requestVersion = store.retryHeartbeatRequestVersion()
                     if (requestVersion > store.retryHeartbeatAckVersion()) {
+                        heartbeatPasses++
                         var allEnqueued = true
                         for (r in store.routes()
                             .filter { it.enabled && it.url.isNotEmpty() && it.secret.isNotEmpty() }) {
@@ -699,15 +741,19 @@ class RetryJobService : JobService() {
                         Thread.sleep(250L)
                     }
                     if (!gate.isCurrent(token) || !Sender.isFlushIdle()) break
-                    success = RetryJobLogic.isSuccess(
+                    success = !heartbeatPersistFailed && RetryJobLogic.isSuccess(
                         store.authoritativeQueue().size,
                         store.pendingAdmissions().size,
                         store.retryHeartbeatPending(),
                         store.volatileCount(),
                         Sender.pendingMemoryCount(),
-                        Store.lastQueueSaveFailed
+                        Store.lastQueueSaveFailed || Store.heartbeatDurableFailure
                     )
                     if (success || !store.retryHeartbeatPending()) break
+                    // Batas pass + backoff: storage gagal persisten tidak
+                    // boleh memutar enqueue/flush rapat selama 10 menit.
+                    if (heartbeatPasses >= 3) break
+                    Thread.sleep(1000L shl (heartbeatPasses - 1).coerceIn(0, 2))
                 }
             } catch (e: InterruptedException) {
                 success = false
@@ -728,10 +774,17 @@ class RetryJobService : JobService() {
                                 store.retryHeartbeatPending(),
                                 store.volatileCount(),
                                 Sender.pendingMemoryCount(),
-                                Store.lastQueueSaveFailed
+                                Store.lastQueueSaveFailed || Store.heartbeatDurableFailure
+                            )
+                            val reschedule = !finalSuccess && RetryJobLogic.shouldReschedule(
+                                store.authoritativeQueue().size,
+                                store.pendingAdmissions().size,
+                                store.retryHeartbeatPending(),
+                                Sender.pendingMemoryCount(),
+                                Store.lastQueueSaveFailed || Store.heartbeatDurableFailure
                             )
                             activeParams = null
-                            jobFinished(params, !finalSuccess)
+                            jobFinished(params, reschedule)
                         }
                     }
                 }
