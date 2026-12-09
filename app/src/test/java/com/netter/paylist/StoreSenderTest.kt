@@ -793,11 +793,16 @@ class StoreSenderTest {
         prefs.failKeys = setOf("retry_heartbeat_ack_version", "retry_heartbeat_request_version")
         assertNull(store.requestRetryHeartbeat())
         assertEquals(v1, store.retryHeartbeatRequestVersion())
-        // Storage pulih: ack versi lama berhasil, pending bersih.
+        // Storage pulih: ack versi lama berhasil, tapi niat request yang
+        // gagal tetap menahan (audit 17) sampai recovery memutarnya.
         prefs.failKeys = emptySet()
         assertTrue(store.ackRetryHeartbeat(v1))
-        assertFalse(store.retryHeartbeatPending())
+        assertTrue(Store.heartbeatRequestIntent)
+        assertTrue(Store.heartbeatDurableFailure)
+        assertTrue(store.recoverHeartbeatDurable())
+        assertFalse(Store.heartbeatRequestIntent)
         assertFalse(Store.heartbeatDurableFailure)
+        assertTrue(store.retryHeartbeatPending())
     }
 
     @Test
