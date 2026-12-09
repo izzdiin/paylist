@@ -741,4 +741,42 @@ class StoreSenderTest {
         assertEquals(400, HistoryLogic.page(many, 400).size)
         assertEquals(450, HistoryLogic.page(many, 600).size)
     }
+
+    @Test
+    fun retrySuccessExcludesVolatileAndDurableFailure() {
+        assertFalse(RetryJobLogic.isSuccess(0, 0, false, volatileCount = 1))
+        assertFalse(RetryJobLogic.isSuccess(0, 0, false, memoryPendingCount = 1))
+        assertFalse(RetryJobLogic.isSuccess(0, 0, false, durableFailure = true))
+        assertTrue(RetryJobLogic.isSuccess(0, 0, false, 0, 0, false))
+    }
+
+    @Test
+    fun versionedHeartbeatAckDoesNotEraseNewerRequest() {
+        val v1 = store.requestRetryHeartbeat()
+        assertNotNull(v1)
+        assertTrue(store.retryHeartbeatPending())
+        val v2 = store.requestRetryHeartbeat()
+        assertNotNull(v2)
+        assertTrue(v2!! > v1!!)
+        // Ack versi lama tidak menghapus request yang lebih baru.
+        assertTrue(store.ackRetryHeartbeat(v1))
+        assertTrue(store.retryHeartbeatPending())
+        assertTrue(store.ackRetryHeartbeat(v2))
+        assertFalse(store.retryHeartbeatPending())
+    }
+
+    @Test
+    fun historyDedupeKeepsPendingBehindTerminal() {
+        fun row(status: String) = HistoryActivity.Row(
+            identity = "same-id", status = status, label = status,
+            amount = 101601L, pkg = "com.android.shell", time = 1L,
+            detail = "same-id", canRematch = status == "antre"
+        )
+        val out = HistoryLogic.dedupe(
+            listOf(row("cocok"), row("antre"), row("antre"), row("ambigu"))
+        )
+        // Terminal + pending sama-sama tampil; salinan antre kedua didedupe;
+        // terminal kedua dengan identitas sama didedupe.
+        assertEquals(listOf("cocok", "antre"), out.map { it.status })
+    }
 }
