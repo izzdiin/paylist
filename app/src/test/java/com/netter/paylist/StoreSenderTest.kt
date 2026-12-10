@@ -806,6 +806,19 @@ class StoreSenderTest {
     }
 
     @Test
+    fun quarantinedItemDoesNotBlockOrReschedule() {
+        val quarantined = JSONObject().put("quarantined", true)
+        val eligible = JSONObject().put("quarantined", false)
+        assertEquals(0, RetryJobLogic.eligibleQueueSize(listOf(quarantined)))
+        assertEquals(1, RetryJobLogic.eligibleQueueSize(listOf(quarantined, eligible)))
+        assertFalse(
+            RetryJobLogic.shouldReschedule(
+                RetryJobLogic.eligibleQueueSize(listOf(quarantined)), 0, false, 0, false
+            )
+        )
+    }
+
+    @Test
     fun volatileOnlyMarkerDoesNotRescheduleForever() {
         assertFalse(RetryJobLogic.shouldReschedule(0, 0, false, 0, false))
         assertTrue(RetryJobLogic.shouldReschedule(1, 0, false, 0, false))
