@@ -316,7 +316,13 @@ class Sender(
      * true. Sebagian tes memakai autoFlush=false + flushSync(); tes
      * scheduler audit 10 memakai jalur produksi ini. */
     private fun triggerFlush() {
-        if (autoFlush) flush()
+        if (!autoFlush) return
+        flush()
+        // D13 (Audit 26): flush langsung gagal saat offline tidak boleh
+        // menunggu heartbeat 15 menit. Jadwalkan job retry persisted
+        // ber-constraint jaringan supaya Android memicunya saat jaringan
+        // pulih. Job yang sudah pending tergabung (coalesce), bukan duplikat.
+        ctx?.let { RetryJobService.schedule(it, heartbeat = false) }
     }
 
     /** Antrekan flush ke single worker (audit 04, MVP-01), dengan
@@ -745,9 +751,18 @@ class Sender(
                         live.url.isEmpty() || live.secret.isEmpty() -> "rute belum lengkap (URL/secret kosong)"
                         else -> "rute tujuan diubah sesudah enqueue"
                     }
+                    // D13: karantina non-destruktif — item dipertahankan
+                    // utuh (payload/snapshot/riwayat), hanya ditandai supaya
+                    // tidak memblokir item lain dan tidak memicu reschedule
+                    // tanpa akhir. Tanda dicabut bila rute cocok lagi.
+                    item.put("quarantined", true)
                     markFail(store, item, describe(payload), snap.name, why)
                     persistItem(item)
                     return false
+                }
+                if (item.optBoolean("quarantined", false)) {
+                    item.put("quarantined", false)
+                    persistItem(item)
                 }
                 val res = post(live, payload)
                 if (res.retryable) {
