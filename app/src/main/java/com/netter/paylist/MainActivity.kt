@@ -682,6 +682,13 @@ internal object RetryJobLogic {
     ): Boolean =
         queueSize > 0 || pendingSize > 0 || heartbeatPending ||
             memoryPendingCount > 0 || durableFailure
+
+    /** D13: item terkarantina (snapshot rute tak cocok) dipertahankan
+     * sebagai bukti dan tidak dihitung sebagai pekerjaan retryable —
+     * antrean yang isinya hanya item terkarantina tidak reschedule
+     * tanpa akhir dan tidak memblokir item eligible lain. */
+    fun eligibleQueueSize(queue: List<JSONObject>): Int =
+        queue.count { !it.optBoolean("quarantined", false) }
 }
 
 /** Job retry/heartbeat durable + lifecycle/concurrency aman (audit 12-14).
@@ -747,7 +754,7 @@ class RetryJobService : JobService() {
                     }
                     if (!gate.isCurrent(token) || !Sender.isFlushIdle()) break
                     success = !heartbeatPersistFailed && RetryJobLogic.isSuccess(
-                        store.authoritativeQueue().size,
+                        RetryJobLogic.eligibleQueueSize(store.authoritativeQueue()),
                         store.pendingAdmissions().size,
                         store.retryHeartbeatPending(),
                         store.volatileCount(),
@@ -774,7 +781,7 @@ class RetryJobService : JobService() {
                         if (gate.isCurrent(token) && activeParams === params) {
                             val store = Store(this)
                             val finalSuccess = success && RetryJobLogic.isSuccess(
-                                store.authoritativeQueue().size,
+                                RetryJobLogic.eligibleQueueSize(store.authoritativeQueue()),
                                 store.pendingAdmissions().size,
                                 store.retryHeartbeatPending(),
                                 store.volatileCount(),
@@ -782,7 +789,7 @@ class RetryJobService : JobService() {
                                 Store.lastQueueSaveFailed || Store.heartbeatDurableFailure || Store.heartbeatRequestIntent
                             )
                             val reschedule = !finalSuccess && RetryJobLogic.shouldReschedule(
-                                store.authoritativeQueue().size,
+                                RetryJobLogic.eligibleQueueSize(store.authoritativeQueue()),
                                 store.pendingAdmissions().size,
                                 store.retryHeartbeatPending(),
                                 Sender.pendingMemoryCount(),
