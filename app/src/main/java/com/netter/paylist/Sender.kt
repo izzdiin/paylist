@@ -706,12 +706,61 @@ class Sender(
         }
     }
 
+    /**
+     * Tandai item sebagai BUKTI yang dipertahankan eksplisit
+     * (immutable evidence hold, Audit29/D13). Sekali true, tidak ada
+     * jalur kode yang mencabutnya: rute yang cocok lagi, restart,
+     * flush manual/rematch, dan catatan terminal tidak me-replay
+     * maupun menghapus item ini. Berbeda dari karantina transien
+     * (`quarantined` + `quarantine_transient`, dicabut otomatis bila
+     * snapshot rute cocok lagi). @return hasil tulis durable tercek;
+     * false = hold BELUM durable dan pemanggil tidak boleh mengklaimnya.
+     * Tidak memicu flush/job (tanpa self-trigger).
+     */
+    fun markEvidenceHold(qkey: String): Boolean {
+        synchronized(STORE_LOCK) {
+            val store = storeFactory()
+            if (!recoverPendingLocked(store)) return false
+            val q = store.authoritativeQueue()
+            val idx = q.indexOfFirst { it.optString("qkey") == qkey }
+            if (idx < 0) return false
+            q[idx].put("evidence_hold", true)
+            q[idx].put("quarantined", true)
+            q[idx].remove("quarantine_transient")
+            return store.saveQueue(q)
+        }
+    }
+
     /** @return true bila item selesai dan boleh dihapus dari antrean.
      * Dipanggil TANPA kunci apa pun — jaringan terjadi di sini, dan
      * persist dilakukan via persistItem() (kunci pendek) per transisi. */
     private fun processItem(item: JSONObject): Boolean {
         val store = storeFactory()
         val payload = item.getJSONObject("payload")
+        // Audit29/D13: evidence hold diperiksa PALING AWAL, sebelum
+        // terminal/snapshot/jaringan. Item bukti tidak diubah sama
+        // sekali (attempts/next/last_error/payload/snapshot utuh),
+        // tidak dihapus walau ada catatan terminal, dan tidak
+        // memblokir item lain (flushSerial lanjut ke item berikut).
+        if (item.optBoolean("evidence_hold", false)) {
+            return false
+        }
+        // Karantina legacy (sebelum penanda transien ada) tidak bisa
+        // dibedakan dari bukti yang dipertahankan owner. Fail-closed:
+        // promosikan ke evidence hold dengan tulis durable tercek dan
+        // JANGAN replay walau rute kini cocok lagi. Karantina baru
+        // selalu membawa quarantine_transient=true (lihat mismatch di
+        // bawah) sehingga jalur transien tetap bisa pulih otomatis.
+        if (item.optBoolean("quarantined", false) &&
+            !item.optBoolean("quarantine_transient", false)
+        ) {
+            item.put("evidence_hold", true)
+            if (!persistItem(item)) {
+                store.setLastFailure("gagal menyimpan evidence hold karantina legacy (tulis durable gagal); item tidak di-replay")
+                store.logLocal("evidence hold karantina legacy gagal disimpan durable; item dipertahankan tanpa replay")
+            }
+            return false
+        }
         if (item.optString("kind") == "chain") {
             // Audit 05 (MVP-02): terminal-aware flush — pembayaran yang
             // sudah punya catatan terminal DURABLE (mis. crash sesudah
@@ -751,18 +800,38 @@ class Sender(
                         live.url.isEmpty() || live.secret.isEmpty() -> "rute belum lengkap (URL/secret kosong)"
                         else -> "rute tujuan diubah sesudah enqueue"
                     }
-                    // D13: karantina non-destruktif — item dipertahankan
-                    // utuh (payload/snapshot/riwayat), hanya ditandai supaya
-                    // tidak memblokir item lain dan tidak memicu reschedule
-                    // tanpa akhir. Tanda dicabut bila rute cocok lagi.
+                    // D13: karantina TRANSIEN non-destruktif — item
+                    // dipertahankan utuh (payload/snapshot/riwayat),
+                    // hanya ditandai supaya tidak memblokir item lain
+                    // dan tidak memicu reschedule tanpa akhir. Penanda
+                    // quarantine_transient membedakannya dari evidence
+                    // hold: tanda ini dicabut bila rute cocok lagi.
+                    // Tulis karantina DIPERIKSA; gagal = terlihat di
+                    // log/lastFailure, bukan diklaim durable.
                     item.put("quarantined", true)
+                    item.put("quarantine_transient", true)
                     markFail(store, item, describe(payload), snap.name, why)
-                    persistItem(item)
+                    if (!persistItem(item)) {
+                        store.setLastFailure("gagal menyimpan karantina transien (tulis durable gagal): $why")
+                        store.logLocal("karantina transien gagal disimpan durable; dicoba lagi pada flush berikut")
+                    }
                     return false
                 }
                 if (item.optBoolean("quarantined", false)) {
+                    // Auto-unquarantine HANYA untuk karantina transien
+                    // (evidence hold/legacy sudah berhenti di atas).
+                    // Pencabutan harus durable tercek SEBELUM jaringan:
+                    // gagal tulis = kembalikan tanda di item dan jangan
+                    // POST pada pass ini.
                     item.put("quarantined", false)
-                    persistItem(item)
+                    item.remove("quarantine_transient")
+                    if (!persistItem(item)) {
+                        item.put("quarantined", true)
+                        item.put("quarantine_transient", true)
+                        store.setLastFailure("gagal mencabut karantina transien (tulis durable gagal); pengiriman ditunda")
+                        store.logLocal("pencabutan karantina transien gagal disimpan durable; tidak ada pengiriman pada pass ini")
+                        return false
+                    }
                 }
                 val res = post(live, payload)
                 if (res.retryable) {
