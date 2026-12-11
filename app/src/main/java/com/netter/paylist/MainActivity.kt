@@ -683,12 +683,18 @@ internal object RetryJobLogic {
         queueSize > 0 || pendingSize > 0 || heartbeatPending ||
             memoryPendingCount > 0 || durableFailure
 
-    /** D13: item terkarantina (snapshot rute tak cocok) dipertahankan
-     * sebagai bukti dan tidak dihitung sebagai pekerjaan retryable —
-     * antrean yang isinya hanya item terkarantina tidak reschedule
-     * tanpa akhir dan tidak memblokir item eligible lain. */
+    /** D13/Audit29: item terkarantina transien maupun evidence hold
+     * immutable tidak dihitung sebagai pekerjaan retryable — antrean
+     * yang isinya hanya item tersebut tidak reschedule tanpa akhir
+     * (bounded, tanpa self-trigger loop) dan tidak memblokir item
+     * eligible lain. Evidence hold dicek eksplisit, bukan hanya
+     * lewat quarantined, supaya hold tetap tertahan walau tanda
+     * karantina suatu saat tidak ada. */
     fun eligibleQueueSize(queue: List<JSONObject>): Int =
-        queue.count { !it.optBoolean("quarantined", false) }
+        queue.count {
+            !it.optBoolean("quarantined", false) &&
+                !it.optBoolean("evidence_hold", false)
+        }
 }
 
 /** Job retry/heartbeat durable + lifecycle/concurrency aman (audit 12-14).
