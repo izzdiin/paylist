@@ -894,4 +894,160 @@ class StoreSenderTest {
         assertFalse(Store.heartbeatDurableFailure)
         assertTrue(store.retryHeartbeatPending())
     }
+
+    // --- Audit29/D13: immutable evidence hold vs karantina transien ---
+
+    @Test
+    fun evidenceHoldNotReplayedWhenRouteMatchesRestartOrTerminal() {
+        assertTrue(sender.enqueueChain(paymentPayload("hold-1", 101618L), listOf(testRoute)))
+        val qkey = store.authoritativeQueue().first().optString("qkey")
+        assertTrue("mark hold durable tercek", sender.markEvidenceHold(qkey))
+        val before = store.authoritativeQueue().first()
+        val payloadBefore = before.optJSONObject("payload").toString()
+        val snapshotBefore = before.optJSONArray("route_snapshot").toString()
+        // Rute live COCOK dengan snapshot; URL http akan menaikkan
+        // attempts bila item benar-benar diproses/dikirim.
+        sender.flushSync()
+        var item = store.authoritativeQueue().first()
+        assertEquals(1, store.authoritativeQueue().size)
+        assertTrue(item.optBoolean("evidence_hold", false))
+        assertEquals("tidak ada percobaan kirim", 0, item.optInt("attempts", 0))
+        assertEquals(payloadBefore, item.optJSONObject("payload").toString())
+        assertEquals(snapshotBefore, item.optJSONArray("route_snapshot").toString())
+        // Restart: hold bertahan, tetap tidak di-replay.
+        simulateRestart()
+        sender.flushSync()
+        item = store.authoritativeQueue().first()
+        assertTrue(item.optBoolean("evidence_hold", false))
+        assertEquals(0, item.optInt("attempts", 0))
+        // Catatan terminal tidak menghapus item bukti.
+        assertTrue(store.recordTerminalOutcome(terminalEntry("hold-1", "matched", 6000L)))
+        sender.flushSync()
+        assertEquals("item bukti tidak dihapus terminal", 1, store.authoritativeQueue().size)
+        assertEquals(0, store.authoritativeQueue().first().optInt("attempts", 0))
+    }
+
+    @Test
+    fun legacyQuarantinePromotedToEvidenceHoldWithoutReplay() {
+        assertTrue(sender.enqueueChain(paymentPayload("hold-legacy", 101619L), listOf(testRoute)))
+        val q = store.authoritativeQueue()
+        q.first().put("quarantined", true)
+        q.first().put("attempts", 7)
+        q.first().put("last_error", "rute tujuan diubah sesudah enqueue")
+        assertTrue(store.saveQueue(q))
+        // Rute cocok lagi: karantina legacy TIDAK auto-unquarantine.
+        sender.flushSync()
+        var item = store.authoritativeQueue().first()
+        assertTrue("dipromosikan ke evidence hold", item.optBoolean("evidence_hold", false))
+        assertEquals("attempts utuh, tanpa replay", 7, item.optInt("attempts", 0))
+        assertEquals("rute tujuan diubah sesudah enqueue", item.optString("last_error"))
+        simulateRestart()
+        sender.flushSync()
+        item = store.authoritativeQueue().first()
+        assertTrue(item.optBoolean("evidence_hold", false))
+        assertEquals(7, item.optInt("attempts", 0))
+    }
+
+    @Test
+    fun transientQuarantineAutoClearsWhenRouteRestored() {
+        assertTrue(sender.enqueueChain(paymentPayload("transient-1", 101620L), listOf(testRoute)))
+        store.upsertRoute(testRoute.copy(url = "http://invalid.test/other"))
+        sender.flushSync()
+        var item = store.authoritativeQueue().first()
+        assertTrue(item.optBoolean("quarantined", false))
+        assertTrue(item.optBoolean("quarantine_transient", false))
+        assertFalse(item.optBoolean("evidence_hold", false))
+        assertEquals(1, item.optInt("attempts", 0))
+        // Rute dipulihkan persis snapshot: transien dicabut dan item
+        // diproses lagi (attempts naik karena POST http parkir).
+        store.upsertRoute(testRoute)
+        sender.flushSync()
+        item = store.authoritativeQueue().first()
+        assertFalse(item.optBoolean("quarantined", false))
+        assertFalse(item.has("quarantine_transient"))
+        assertEquals(2, item.optInt("attempts", 0))
+    }
+
+    @Test
+    fun evidenceHeadDoesNotBlockLaterChainItem() {
+        assertTrue(sender.enqueueChain(paymentPayload("hold-head", 101621L), listOf(testRoute)))
+        val headKey = store.authoritativeQueue().first().optString("qkey")
+        assertTrue(sender.markEvidenceHold(headKey))
+        assertTrue(sender.enqueueChain(paymentPayload("behind-hold", 101622L), listOf(testRoute)))
+        store.upsertRoute(testRoute.copy(url = "http://invalid.test/other"))
+        sender.flushSync()
+        val q = store.authoritativeQueue()
+        assertEquals(2, q.size)
+        assertEquals("hold-head", q[0].optJSONObject("payload")?.optString("dedupe_key"))
+        assertEquals("kepala hold utuh", 0, q[0].optInt("attempts", 0))
+        assertEquals("item belakang tetap diproses", 1, q[1].optInt("attempts", 0))
+        assertTrue(q[1].optBoolean("quarantine_transient", false))
+        // Keduanya bukan pekerjaan retryable: job tidak reschedule.
+        assertEquals(0, RetryJobLogic.eligibleQueueSize(q))
+        assertFalse(RetryJobLogic.shouldReschedule(0, 0, false, 0, false))
+    }
+
+    @Test
+    fun evidenceHoldAloneIsNotEligibleOrRescheduled() {
+        val holdOnly = JSONObject().put("evidence_hold", true).put("quarantined", false)
+        assertEquals(0, RetryJobLogic.eligibleQueueSize(listOf(holdOnly)))
+        assertFalse(
+            RetryJobLogic.shouldReschedule(
+                RetryJobLogic.eligibleQueueSize(listOf(holdOnly)), 0, false, 0, false
+            )
+        )
+        assertTrue(RetryJobLogic.isSuccess(0, 0, false, 0, 0, false))
+    }
+
+    @Test
+    fun durableQuarantineAndHoldWritesAreChecked() {
+        // Mark hold gagal tulis: false, hold belum durable.
+        assertTrue(sender.enqueueChain(paymentPayload("hold-write", 101623L), listOf(testRoute)))
+        val qkey = store.authoritativeQueue().first().optString("qkey")
+        prefs.failKeys = setOf("queue")
+        assertFalse("hold gagal tulis tidak diklaim", sender.markEvidenceHold(qkey))
+        assertFalse(store.authoritativeQueue().first().optBoolean("evidence_hold", false))
+        prefs.failKeys = emptySet()
+        assertTrue(sender.markEvidenceHold(qkey))
+        assertTrue(store.authoritativeQueue().first().optBoolean("evidence_hold", false))
+    }
+
+    @Test
+    fun transientQuarantineWriteFailureIsCheckedAndRetried() {
+        assertTrue(sender.enqueueChain(paymentPayload("transient-write", 101624L), listOf(testRoute)))
+        store.upsertRoute(testRoute.copy(url = "http://invalid.test/other"))
+        prefs.failKeys = setOf("queue")
+        sender.flushSync()
+        assertFalse(
+            "karantina belum durable tidak diklaim",
+            store.authoritativeQueue().first().optBoolean("quarantined", false)
+        )
+        assertTrue(store.logText().contains("karantina transien gagal disimpan durable"))
+        prefs.failKeys = emptySet()
+        sender.flushSync()
+        val item = store.authoritativeQueue().first()
+        assertTrue(item.optBoolean("quarantined", false))
+        assertTrue(item.optBoolean("quarantine_transient", false))
+        assertTrue(item.optInt("attempts", 0) >= 1)
+    }
+
+    @Test
+    fun unquarantineWriteFailureDoesNotPost() {
+        assertTrue(sender.enqueueChain(paymentPayload("transient-unq", 101625L), listOf(testRoute)))
+        store.upsertRoute(testRoute.copy(url = "http://invalid.test/other"))
+        sender.flushSync()
+        assertEquals(1, store.authoritativeQueue().first().optInt("attempts", 0))
+        store.upsertRoute(testRoute)
+        prefs.failKeys = setOf("queue")
+        sender.flushSync()
+        var item = store.authoritativeQueue().first()
+        assertTrue("masih terkarantina durable", item.optBoolean("quarantined", false))
+        assertEquals("tidak ada POST saat pencabutan gagal tulis", 1, item.optInt("attempts", 0))
+        assertTrue(store.logText().contains("pencabutan karantina transien gagal disimpan durable"))
+        prefs.failKeys = emptySet()
+        sender.flushSync()
+        item = store.authoritativeQueue().first()
+        assertFalse(item.optBoolean("quarantined", false))
+        assertEquals(2, item.optInt("attempts", 0))
+    }
 }
