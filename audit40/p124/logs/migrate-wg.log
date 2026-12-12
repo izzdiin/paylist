@@ -1,0 +1,27 @@
+FENCE-ABSENT
+fence rc=0
+sebelum cols=id,log_id,kind,payload,status,attempts,next_attempt_at,last_error,message_id,created_at,sent_at,claimed_at,claim_token idx={"PRIMARY":["id"],"uq_effect_log_kind":["log_id","kind"],"idx_effect_due":["status","next_attempt_at","id"]} n=0
+kolom source ditambah
+indeks lama uq_effect_log_kind dihapus
+indeks uq_effect_source_log_kind ditambah
+sesudah cols=id,log_id,source,kind,payload,status,attempts,next_attempt_at,last_error,message_id,created_at,sent_at,claimed_at,claim_token idx={"PRIMARY":["id"],"uq_effect_source_log_kind":["source","log_id","kind"],"idx_effect_due":["status","next_attempt_at","id"]} n=0
+CREATE TABLE `paylist_effect_outbox` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `log_id` bigint(20) unsigned NOT NULL,
+  `source` enum('qris','manual') NOT NULL DEFAULT 'qris',
+  `kind` enum('mikrotik','wa','email') NOT NULL,
+  `payload` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL CHECK (json_valid(`payload`)),
+  `status` enum('pending','sending','sent','failed','cancelled') NOT NULL DEFAULT 'pending',
+  `attempts` int(11) NOT NULL DEFAULT 0,
+  `next_attempt_at` timestamp NULL DEFAULT NULL,
+  `last_error` varchar(255) DEFAULT NULL,
+  `message_id` varchar(128) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `sent_at` timestamp NULL DEFAULT NULL,
+  `claimed_at` timestamp NULL DEFAULT NULL,
+  `claim_token` varchar(64) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_effect_source_log_kind` (`source`,`log_id`,`kind`),
+  KEY `idx_effect_due` (`status`,`next_attempt_at`,`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=1462 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci
+migrate rc=0

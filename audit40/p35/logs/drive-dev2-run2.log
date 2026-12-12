@@ -1,0 +1,54 @@
+No syntax errors detected in /tmp/a40-harness-dev2.php
+PASS setup nominal fixture 916611 belum terklaim
+PASS setup nominal fixture 920000 belum terklaim
+PASS setup nominal fixture 926682 belum terklaim
+PASS setup nominal fixture 930000 belum terklaim
+PASS setup nominal fixture 936753 belum terklaim
+PASS setup nominal fixture 940000 belum terklaim
+PASS setup nominal fixture 946824 belum terklaim
+PASS setup 918/919/920 logged 3
+HASIL SETUP: 8 PASS, 0 FAIL
+rc=0
+PETA deV2 ledger-manual>7hari baris=285 kode-ada=4 kode-NULL=176 tanpa-proforma=105 nominal-turunan-unik=25 nominal-uncovered=4 klaim-total=73 klaim-backfill-manual=19
+BACKFILL deV2 klaim-sebelum=73 klaim-baru=4 dilewati-sudah-ada=285 klaim-sesudah=77 uncovered-sebelum=4
+PETA deV2 ledger-manual>7hari baris=285 kode-ada=4 kode-NULL=176 tanpa-proforma=105 nominal-turunan-unik=25 nominal-uncovered=0 klaim-total=77 klaim-backfill-manual=23
+BACKFILL uncovered-sesudah=0 PASS
+rc=0
+PASS replay B klaim backfill tertanam (manual-ledger-backfill)
+log B1 id=3861 amount=916611
+{"status":"logged","candidates":0,"suspected":true,"via":"spent-claim","suspected_of":0,"loser_noted":true}
+PASS replay B legacy>7hari tertahan karantina, kandidat UNPAID
+PASS replay B rematch otomatis tetap tertahan
+PASS replay B bukti tertahan terjaga (logged, belum applied)
+{"ok":true,"log_id":3861,"mode":"forcematch","before":"logged","after":"matched","applied":true,"note":"force-match + dilunasi","id_pelanggan":999999840,"proforma":5259,"candidates":[5259,5260],"applied_at":"2026-12-12 10:17:28","apply_note":"force-match: bukti A40BUKTIB0000001; provider lainnya; oleh a40-operator; kandidat [5259,5260]; lepas-tahan-spent-claim: diduga pembayaran ganda log #0 (klaim spent durable) \u2014 dilepas manual operator dengan bukti \u2014 ok: proforma 5259 PAID; pemasukan INV-A4","rematch_count":2,"last_rematch_at":"2026-12-12 10:17:28","rematched_by":"a40-operator"}
+PASS replay B pembayaran asli berbeda lepas berbukti lunas
+PASS replay B ikatan bukti tercatat
+log B2 id=3862 amount=916611
+{"status":"logged","candidates":0,"spent":true,"spent_of":3861}
+PASS replay B kedua sesudah lepas tetap tertahan, B2 UNPAID (tidak lunas ganda)
+PASS replay K klaim nominal-harapan tertanam
+log K2 id=3863 amount=926682
+{"status":"logged","candidates":0,"suspected":true,"via":"spent-claim","suspected_of":0,"loser_noted":true}
+PASS replay K legacy kode-ada >7hari tertahan, kandidat UNPAID
+PASS replay K lepas berbukti lunas
+PASS residual E klaim tagihan-dasar tertanam
+log E1 id=3864 amount=936753
+{"status":"matched","candidates":1,"id_pelanggan":999999838,"proforma":5263,"transitioned":true}
+RESIDUAL-E hasil match={"status":"matched","candidates":1,"id_pelanggan":999999838,"proforma":5263,"transitioned":true} applied={"log_id":3864,"applied":true,"steps":["klaim spent nominal Rp 936753 terklaim untuk log ini","proforma 5263 -> PAID","pemasukan INV-A40-E1 tercatat Rp 930000.00","pelanggan -> PAID, masa_aktif 0 -> 30, jatuhTempo 2027-01-11","poin +10 (status lama UNPAID)","efek luar diantrikan ke qris_effect_outbox"]} proforma=PAID
+PASS RESIDUAL-E-TERBUKTI kode-NULL dasar>7hari event nominal-harapan lunas (tidak tertahan klaim nominal)
+log W1 id=3865 amount=946824
+{"status":"logged","candidates":1,"suspected":true,"via":"manual-ledger","manual_idtrx":"INV-A40-WX","loser_noted":true}
+PASS jendela7hari W ledger hari ini dasar saja tertahan manual-ledger, kandidat UNPAID
+HASIL REPLAY: 13 PASS, 0 FAIL
+rc=0
+PASS cleanup fixture proforma/log/pemasukan/pelanggan 0
+PASS cleanup klaim fixture 0
+PASS cleanup outbox 0
+PASS cleanup 918/919/920 logged 3
+HASIL CLEANUP: 4 PASS, 0 FAIL
+rc=0
+PETA deV2 ledger-manual>7hari baris=282 kode-ada=3 kode-NULL=176 tanpa-proforma=103 nominal-turunan-unik=21 nominal-uncovered=0 klaim-total=73 klaim-backfill-manual=19
+VERIFY uncovered=0 PASS
+rc=0
+P998={"status_pembayaran":"PAID","masa_aktif":"330","poin":"10","jatuhTempo":"2027-11-06"}
+918logged=3 outbox=0 klaim=73

@@ -1,0 +1,236 @@
+=== regress-a34-wg host=laptopgrt2.netter.my.id sub=regress-wg cmd=./drive-a34-wg.sh test 2026-12-12T10:28:16+00:00 ===
+lock bersama dipegang inode=6; cron dilewati selama uji
+=== setup ===
+setup pelanggan err=
+outbox=0 (harap 0)
+log918/919/920 logged=3 (harap 3)
+HASIL SETUP: 0 PASS, 0 FAIL
+=== t1 ===
+Alokasi kode unik warganet GAGAL exception: payment 2847 RuntimeException code=0
+fixture F1: pay=2847 kode= total=815670 log=4706 layanan=A34-Profile
+PASS pra: UNPAID + applied_at NULL
+PASS rename tabel berhasil
+rename-kembali err= jendela=0.155 dtk
+apply result={"applied":false,"note":"gagal: Table 'warganet_staging.paylist_effect_outbox' doesn't exist","attempts":1}
+PASS apply gagal (applied=false)
+PASS payment tetap UNPAID
+PASS applied_at tetap NULL
+PASS pemasukan tetap 0
+PASS provisioning 0 (rollback ikut)
+PASS outbox kembali 0
+HASIL T1: 8 PASS, 0 FAIL
+FAKE-DOWN ok
+=== t2 ===
+Alokasi kode unik warganet GAGAL exception: payment 2848 RuntimeException code=0
+fixture F1: pay=2848 kode= total=815670 log=4707 layanan=A34-Profile
+apply={"applied":true,"note":"lunas via Paylist (payment 2848, idtrx A34MT-1)","attempts":1}
+PASS apply sukses
+PASS payment PAID sesudah apply
+PASS struk pemasukan 1 sesudah apply (sebelum flush)
+PASS pelanggan PAID masa 30
+PASS outbox mikrotik pending
+PASS outbox wa pending
+PASS TIDAK ada baris email (wg: struk email belum diaktifkan)
+PASS provisioning 1 pending gen1
+PASS payload mikrotik bawa provisioning_id
+flush={"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":2,"skipped":0,"cancelled":0,"by_kind":{"mikrotik":1,"wa":1,"email":0}}
+PASS MT gagal connect -> pending attempts=1
+backoff1 delta=60 dtk (harap ~60)
+PASS MT backoff pertama ~60 dtk
+PASS WA tetap dicoba walau MT gagal (attempts=1)
+PASS provisioning masih pending (belum failed/active)
+PASS struk tetap 1 + payment tetap PAID sesudah MT gagal
+HASIL T2: 14 PASS, 0 FAIL
+=== t3 ===
+flush={"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":2,"skipped":0,"cancelled":0,"by_kind":{"mikrotik":1,"wa":1,"email":0}}
+PASS MT attempts=2
+backoff2 delta=300 dtk (harap ~300)
+PASS MT backoff kedua ~300 dtk
+HASIL T3: 2 PASS, 0 FAIL
+=== t4a ===
+[A31-FAILED-ALERT] outbox_id=1571 log_id=4707 kind=mikrotik attempts=5 last_error=mikrotik connect gagal
+flush={"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":1,"requeued":0,"skipped":0,"cancelled":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}}
+PASS MT status failed attempts=5
+PASS provisioning FAILED
+PASS failed-log tercatat
+PASS payment tetap PAID
+PASS pelanggan tetap PAID masa 30 (tidak berubah)
+PASS pemasukan tetap 1
+A39-PROV=698 A39-OID=1571
+HASIL T4A: 6 PASS, 0 FAIL
+=== t4 requeue job kanonis prov=698 ===
+FENCE-ACQUIRED label=requeue generation=192 (hash token host)
+2026-12-12T17:28:50+07:00 RUN label=requeue generation=192 job=paylist-job-192-e5635c container=warganet-staging start_by=1797071348
+{"ok":true,"prov":698,"force":false,"actor":"a34-harness","message":"provisioning 698 kembali pending (requeue ke-1, force=tidak), outbox mikrotik direset: 1 — dicatat audit oleh a34-harness"}
+2026-12-12T10:28:51+00:00 supervisor label=requeue script=mikrotik_requeue.php leader_pid=8 leader_pgid=8 observed_pids=1 observed_pgids=1 observed_sids=2 deadline_s=50 dur_s=0.179 timed_out=0 child_exit=0 fencing_event=- generation=192 verified_quiescence=1
+2026-12-12T10:28:51+00:00 ACK label=requeue generation=192 exit=0 verified_quiescence=1 job=paylist-job-192-e5635c
+FENCE-CLEARED clear-host ack terverifikasi generation=192
+2026-12-12T17:28:52+07:00 ACK-OK label=requeue generation=192 exit=0 fence dibersihkan sesudah ack cocok
+requeue job rc=0
+=== t4b 698 1571 0 ===
+PASS requeue CLI sukses
+PASS provisioning kembali pending requeue=1
+PASS outbox MT kembali pending attempts=0
+PASS payment MASIH PAID sesudah requeue
+HASIL T4: 4 PASS, 0 FAIL
+=== t4clean ===
+PASS P0 kembali UNPAID/0/0
+PASS prov P0 0
+HASIL T4CLEAN: 2 PASS, 0 FAIL
+FAKE-UP
+=== t5 ===
+Alokasi kode unik warganet GAGAL exception: payment 2849 RuntimeException code=0
+fixture F2: pay=2849 kode= total=816677 log=4708 layanan=A34-Profile
+PASS apply F2 sukses
+Alokasi kode unik warganet GAGAL exception: payment 2850 RuntimeException code=0
+fixture F3: pay=2850 kode= total=817684 log=4709 layanan=A34-Profile
+PASS apply F3 sukses
+PASS prov gen1+gen2 pending
+[A34-SUPERSEDED] prov=699 pelanggan=999999996 gen=1 < max=2; tidak diterapkan
+flush1={"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":2,"skipped":1,"cancelled":1,"by_kind":{"mikrotik":1,"wa":2,"email":0}}
+PASS gen1 MT cancelled (superseded)
+PASS gen2 MT ter-skip cap router (pending attempts=0)
+PASS prov gen1 superseded
+PASS belum ada set profil sampai sini (gen1 tanpa set)
+flush2={"reaped":0,"reap_skipped_alive":0,"sent":1,"failed":0,"requeued":0,"skipped":0,"cancelled":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}}
+PASS gen2 MT sent
+PASS prov gen2 active + verified
+PASS profil live fake = A34-Profile
+PASS tepat 1 set profil A34-Profile (hanya gen2)
+HASIL T5: 11 PASS, 0 FAIL
+=== t6a ===
+Alokasi kode unik warganet GAGAL exception: payment 2851 RuntimeException code=0
+[A34-OVERRIDE] prov=701 pelanggan=999999996 live="A34-MANUAL" desired="A34-Profile2" prior="A34-Profile"; tidak ditimpa
+fixture F4: pay=2851 kode= total=818691 log=4710 layanan=A34-Profile2
+PASS apply F4 sukses
+PASS prov gen3 pending + last_known diwariskan
+flush1={"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":1,"skipped":0,"cancelled":1,"by_kind":{"mikrotik":1,"wa":1,"email":0}}
+PASS gen3 MT cancelled (override)
+PASS prov gen3 overridden + catatan operator
+PASS TIDAK ada set profil saat override (tidak ditimpa)
+PASS profil live fake tetap A34-Profile
+A39-PROV=701 A39-L4=4710
+HASIL T6A: 6 PASS, 0 FAIL
+=== t6 requeue --force job kanonis prov=701 ===
+FENCE-ACQUIRED label=requeue generation=193 (hash token host)
+2026-12-12T17:28:58+07:00 RUN label=requeue generation=193 job=paylist-job-193-bc1e61 container=warganet-staging start_by=1797071356
+{"ok":true,"prov":701,"force":true,"actor":"a34-harness","message":"provisioning 701 kembali pending (requeue ke-1, force=ya), outbox mikrotik direset: 1 — dicatat audit oleh a34-harness"}
+2026-12-12T10:28:58+00:00 supervisor label=requeue script=mikrotik_requeue.php leader_pid=7 leader_pgid=7 observed_pids=1 observed_pgids=1 observed_sids=1 deadline_s=50 dur_s=0.167 timed_out=0 child_exit=0 fencing_event=- generation=193 verified_quiescence=1
+2026-12-12T10:28:58+00:00 ACK label=requeue generation=193 exit=0 verified_quiescence=1 job=paylist-job-193-bc1e61
+FENCE-CLEARED clear-host ack terverifikasi generation=193
+2026-12-12T17:29:00+07:00 ACK-OK label=requeue generation=193 exit=0 fence dibersihkan sesudah ack cocok
+requeue job rc=0
+=== t6b 701 4710 0 ===
+PASS requeue --force sukses
+PASS prov gen3 pending force_next=1
+flush2={"reaped":0,"reap_skipped_alive":0,"sent":1,"failed":0,"requeued":0,"skipped":0,"cancelled":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}}
+PASS gen3 MT sent sesudah force
+PASS prov gen3 active live=A34-Profile2
+PASS tepat 1 set A34-Profile2 sesudah force
+HASIL T6: 5 PASS, 0 FAIL
+=== t7 watchdog job kanonis (sehat) ===
+FENCE-ACQUIRED label=watchdog generation=194 (hash token host)
+2026-12-12T17:29:02+07:00 RUN label=watchdog generation=194 job=paylist-job-194-49be4c container=warganet-staging start_by=1797071361
+[A35-WATCHDOG] outbox mikrotik cancelled (perlu tinjau operator): 1
+2026-12-12T17:29:03+07:00 a34_watchdog {"reaped":0,"reaped_skipped_alive":0,"outbox_cancelled_mikrotik":1,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-12 17:29:00","heartbeat_stale":false,"anomaly":[]}
+2026-12-12T10:29:03+00:00 supervisor label=watchdog script=mikrotik_watchdog.php leader_pid=7 leader_pgid=1 observed_pids=1 observed_pgids=0 observed_sids=1 deadline_s=25 dur_s=0.134 timed_out=0 child_exit=0 fencing_event=- generation=194 verified_quiescence=1
+2026-12-12T10:29:03+00:00 ACK label=watchdog generation=194 exit=0 verified_quiescence=1 job=paylist-job-194-49be4c
+FENCE-CLEARED clear-host ack terverifikasi generation=194
+2026-12-12T17:29:04+07:00 ACK-OK label=watchdog generation=194 exit=0 fence dibersihkan sesudah ack cocok
+watchdog job rc=0
+=== t7check sehat 0 0 ===
+PASS watchdog sehat exit 0
+HASIL T7-sehat: 1 PASS, 0 FAIL
+=== t7basi-prep ===
+HASIL T7BASI-PREP: 0 PASS, 0 FAIL
+=== t7 watchdog job kanonis (basi) ===
+FENCE-ACQUIRED label=watchdog generation=195 (hash token host)
+2026-12-12T17:29:06+07:00 RUN label=watchdog generation=195 job=paylist-job-195-19ea2d container=warganet-staging start_by=1797071365
+[A35-WATCHDOG] outbox mikrotik cancelled (perlu tinjau operator): 1
+[A34-WATCHDOG] worker effect tidak jalan: heartbeat terakhir 2026-12-12 17:19:04
+2026-12-12T17:29:07+07:00 a34_watchdog {"reaped":0,"reaped_skipped_alive":0,"outbox_cancelled_mikrotik":1,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-12 17:19:04","heartbeat_stale":true,"anomaly":["worker effect tidak jalan: heartbeat terakhir 2026-12-12 17:19:04"]}
+2026-12-12T10:29:07+00:00 supervisor label=watchdog script=mikrotik_watchdog.php leader_pid=8 leader_pgid=8 observed_pids=1 observed_pgids=1 observed_sids=2 deadline_s=25 dur_s=0.18 timed_out=0 child_exit=2 fencing_event=- generation=195 verified_quiescence=1
+2026-12-12T10:29:07+00:00 ACK label=watchdog generation=195 exit=2 verified_quiescence=1 job=paylist-job-195-19ea2d
+FENCE-CLEARED clear-host ack terverifikasi generation=195
+2026-12-12T17:29:08+07:00 ACK-OK label=watchdog generation=195 exit=2 fence dibersihkan sesudah ack cocok
+watchdog job rc=2
+=== t7check basi 2 1 ===
+PASS watchdog heartbeat basi exit 2
+HASIL T7-basi: 1 PASS, 0 FAIL
+=== t7macet-prep ===
+A39-PID=702
+HASIL T7MACET-PREP: 0 PASS, 0 FAIL
+=== t7 watchdog job kanonis (macet) ===
+FENCE-ACQUIRED label=watchdog generation=196 (hash token host)
+2026-12-12T17:29:10+07:00 RUN label=watchdog generation=196 job=paylist-job-196-dff428 container=warganet-staging start_by=1797071369
+[A34-WATCHDOG] pending mikrotik macet: 1 (tertua 2026-12-12 17:09:08)
+[A35-WATCHDOG] outbox mikrotik cancelled (perlu tinjau operator): 1
+2026-12-12T17:29:11+07:00 a34_watchdog {"reaped":0,"reaped_skipped_alive":0,"outbox_cancelled_mikrotik":1,"stuck_pending_mikrotik":1,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-12 17:29:08","heartbeat_stale":false,"anomaly":["pending mikrotik macet: 1 (tertua 2026-12-12 17:09:08)"]}
+2026-12-12T10:29:11+00:00 supervisor label=watchdog script=mikrotik_watchdog.php leader_pid=7 leader_pgid=7 observed_pids=1 observed_pgids=1 observed_sids=2 deadline_s=25 dur_s=0.168 timed_out=0 child_exit=2 fencing_event=- generation=196 verified_quiescence=1
+2026-12-12T10:29:11+00:00 ACK label=watchdog generation=196 exit=2 verified_quiescence=1 job=paylist-job-196-dff428
+FENCE-CLEARED clear-host ack terverifikasi generation=196
+2026-12-12T17:29:12+07:00 ACK-OK label=watchdog generation=196 exit=2 fence dibersihkan sesudah ack cocok
+watchdog job rc=2
+=== t7check macet 2 1 ===
+PASS watchdog pending macet exit 2
+HASIL T7-macet: 1 PASS, 0 FAIL
+=== t7sehat-prep 702 ===
+HASIL T7SEHAT-PREP: 0 PASS, 0 FAIL
+=== t7 watchdog job kanonis (sehat2) ===
+FENCE-ACQUIRED label=watchdog generation=197 (hash token host)
+2026-12-12T17:29:14+07:00 RUN label=watchdog generation=197 job=paylist-job-197-3c51c9 container=warganet-staging start_by=1797071373
+[A35-WATCHDOG] outbox mikrotik cancelled (perlu tinjau operator): 1
+2026-12-12T17:29:15+07:00 a34_watchdog {"reaped":0,"reaped_skipped_alive":0,"outbox_cancelled_mikrotik":1,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-12 17:29:13","heartbeat_stale":false,"anomaly":[]}
+2026-12-12T10:29:15+00:00 supervisor label=watchdog script=mikrotik_watchdog.php leader_pid=7 leader_pgid=1 observed_pids=1 observed_pgids=0 observed_sids=1 deadline_s=25 dur_s=0.135 timed_out=0 child_exit=0 fencing_event=- generation=197 verified_quiescence=1
+2026-12-12T10:29:15+00:00 ACK label=watchdog generation=197 exit=0 verified_quiescence=1 job=paylist-job-197-3c51c9
+FENCE-CLEARED clear-host ack terverifikasi generation=197
+2026-12-12T17:29:16+07:00 ACK-OK label=watchdog generation=197 exit=0 fence dibersihkan sesudah ack cocok
+watchdog job rc=0
+=== t7check sehat2 0 0 ===
+PASS watchdog kembali sehat exit 0
+HASIL T7-sehat2: 1 PASS, 0 FAIL
+=== t8 ===
+Alokasi kode unik warganet GAGAL exception: payment 2852 RuntimeException code=0
+PASS apply B1 sukses
+Alokasi kode unik warganet GAGAL exception: payment 2853 RuntimeException code=0
+PASS apply B2 sukses
+Alokasi kode unik warganet GAGAL exception: payment 2854 RuntimeException code=0
+PASS apply B3 sukses
+flush={"reaped":0,"reap_skipped_alive":0,"sent":2,"failed":0,"requeued":3,"skipped":3,"cancelled":0,"by_kind":{"mikrotik":2,"wa":2,"email":1}}
+MT attempted=2 untouched=1 | WA attempted=2 untouched=1 | email attempted=1 untouched=1
+PASS anggaran MT: tepat 2 dicoba, 1 utuh
+PASS anggaran WA: tepat 2 dicoba, 1 utuh
+PASS anggaran email: tepat 1 dicoba, 1 utuh
+PASS by_kind flush cocok anggaran
+HASIL T8: 7 PASS, 0 FAIL
+=== t9 ===
+flush1={"reaped":0,"reap_skipped_alive":0,"sent":2,"failed":0,"requeued":0,"skipped":3,"cancelled":0,"by_kind":{"mikrotik":2,"wa":0,"email":0}}
+PASS cap router: putaran 1 tepat 1 dicoba, 1 utuh
+flush2={"reaped":0,"reap_skipped_alive":0,"sent":1,"failed":0,"requeued":0,"skipped":2,"cancelled":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}}
+PASS cap router: putaran 2 baris kedua ikut terkirim
+HASIL T9: 2 PASS, 0 FAIL
+=== t10 ===
+PASS kunci pelanggan B3 dipegang koneksi lain
+flush-terkunci={"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":0,"skipped":3,"cancelled":0,"by_kind":{"mikrotik":0,"wa":0,"email":0}}
+PASS baris B3 di-skip (attempts tetap 0, pending)
+PASS stats skipped >= 1
+flush-lepas={"reaped":0,"reap_skipped_alive":0,"sent":1,"failed":0,"requeued":0,"skipped":2,"cancelled":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}}
+PASS baris B3 terkirim sesudah kunci lepas
+HASIL T10: 4 PASS, 0 FAIL
+=== cleanup ===
+PASS outbox 0
+PASS prov 0
+PASS payment A34MT 0
+PASS log A34MT 0
+PASS pemasukan A34MT 0
+PASS P997 utuh ISOLIR/0/0
+PASS log918/919/920 tetap logged
+HASIL CLEANUP: 7 PASS, 0 FAIL
+=== STATE AKHIR ===
+P0=null
+P997={"id_pelanggan":"999999997","status_pembayaran":"ISOLIR","masa_aktif":"0","poin":"0","router":"WARGANET"} (harus ISOLIR/0/0)
+outbox total=0 prov total=0
+log918/919/920 logged=3
+fake=null
+DRIVE-WG: SEMUA LULUS
+=== regress-a34-wg SELESAI rc=0 2026-12-12T10:29:22+00:00 ===

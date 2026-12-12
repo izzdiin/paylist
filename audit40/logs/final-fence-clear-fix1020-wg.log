@@ -1,0 +1,2 @@
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=0a14f82cb89d
+FENCE-CLEARED generation=209 label=deploy isolasi/restart+rekonsiliasi terverifikasi

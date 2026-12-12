@@ -1,0 +1,44 @@
+No syntax errors detected in /tmp/probe2-wg.php
+== tipe_payment counts ==
+{"tipe_payment":null,"n":"561","mn":"2023-04-03","mx":"2026-09-30"}
+{"tipe_payment":"bank_transfer","n":"183","mn":"2024-08-09","mx":"2026-10-05"}
+{"tipe_payment":"echannel","n":"2","mn":"2026-02-01","mx":"2026-08-05"}
+{"tipe_payment":"manual","n":"19","mn":"2026-10-11","mx":"2026-12-02"}
+{"tipe_payment":"qris","n":"505","mn":"2024-08-02","mx":"2026-12-10"}
+pemasukan total=1270
+manual total=19
+manual >7d=19
+manual dlm jendela=0
+== manual idtrx prefix ==
+{"p":"INV-","n":"19"}
+== payment metode/status ==
+{"metode":"","status":"UNPAID","n":"2"}
+{"metode":"bank_transfer","status":"EXPIRED","n":"1"}
+{"metode":"bank_transfer","status":"PAID","n":"202"}
+{"metode":"bank_transfer","status":"PENDING","n":"2"}
+{"metode":"echannel","status":"PAID","n":"2"}
+{"metode":"qris","status":"EXPIRED","n":"20"}
+{"metode":"qris","status":"PAID","n":"654"}
+{"metode":"qris","status":"PENDING","n":"3"}
+{"metode":"qris","status":"UNPAID","n":"5"}
+{"metode":"Unknown","status":"EXPIRED","n":"14"}
+{"metode":"Unknown","status":"PAID","n":"126"}
+{"metode":"Unknown","status":"UNPAID","n":"119"}
+== payment kode ==
+{"k":"kode-ada","n":"90"}
+{"k":"kode-NULL","n":"1060"}
+manual join payment idtrx persis=0
+manual>7d nominal tagihan unik=4
+== manual tagihan format ==
+{"k":"numerik","n":"19"}
+klaim total=42
+== klaim identity ==
+{"k":"noref","n":"42"}
+918logged=3 outbox=0
+manual>7d nominal unik=4 sudahAdaKlaimNominal=0 belum=4 barisBelum=19
+log applied=56
+expected fn: paylist_expected_nominal 
+== explain ledger manual 7d wg (analog) ==
+{"id":"1","select_type":"SIMPLE","table":"m","type":"ALL","possible_keys":"id_pelanggan","key":null,"key_len":null,"ref":null,"rows":"1270","Extra":"Using where"}
+{"id":"1","select_type":"SIMPLE","table":"p","type":"ALL","possible_keys":null,"key":null,"key_len":null,"ref":null,"rows":"1150","Extra":"Using where; Using join buffer (flat, BNL join)"}
+rc=0

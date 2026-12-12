@@ -1,0 +1,24 @@
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1714029, host laptopgrt2, mode install-new)
+FENCE-ACQUIRED label=deploy generation=169 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=169
+SPEC: 1 berkas (mode install-new)
+[A] finance/manual_in.php: live BELUM ADA (berkas baru, akan dipasang)
+[B] finance/manual_in.php
+  [B1] install-new: tanpa .bak (tidak ada live sebelumnya; rollback = hapus berkas)
+  [B2] stage /var/www/html/finance/.manual_in.php.a35tmp sha cocok patch 089208682be8… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=089208682be8… 644 www-data:www-data
+[C] smoke http://127.0.0.1:3110/ -> 200 OK
+[C] auth probe http://127.0.0.1:3110/paylist/notify.php POST {} -> 401 OK
+DEPLOY-OK: 1 berkas diubah, 0 sudah patch (idempotent)
+FENCE-CLEARED clear-host ack terverifikasi generation=169
+FENCE-CLEARED deploy ack terverifikasi generation=169 exit=0
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+INSTALL-RC=0
+total 220
+-rw-r--r-- 1 root root  66079 Dec 12 11:08 effect_outbox.php.bak-20261212-audit40
+-rw-r--r-- 1 root root  10355 Dec 12 15:59 history_proforma.php.bak-20261212-audit40
+-rw-r--r-- 1 root root   1661 Dec 12 17:17 outbox-source-migration.log
+-rw-r--r-- 1 root root  22277 Dec 12 15:59 paylist_apply.php.bak-20261212-audit40
+-rw-r--r-- 1 root root 113542 Dec 12 15:59 paylist_match.php.bak-20261212-audit40

@@ -1,0 +1,198 @@
+No syntax errors detected in /tmp/a40-backup-tables.php
+No syntax errors detected in /tmp/a40-backfill-dev2.php
+
+Deprecated: Using ${var} in strings is deprecated, use {$var} instead in /tmp/a40-index-dev2.php on line 36
+No syntax errors detected in /tmp/a40-index-dev2.php
+No syntax errors detected in /tmp/a40-harness-dev2.php
+sha qris_match live: 2aa1d8028c3dab6515d4fc134b93d344fac5f6911c79194c83825e9a0daa7e6d  /var/www/html/bayarQR/qris_match.php
+=== /tmp/a40-harness-dev2.php state ===
+P998={"status_pembayaran":"PAID","masa_aktif":"330","poin":"10","jatuhTempo":"2027-11-06"}
+918logged=3 outbox=0 klaim=54
+rc=0
+=== /tmp/a40-backfill-dev2.php map ===
+PETA deV2 ledger-manual>7hari baris=282 kode-ada=3 kode-NULL=176 tanpa-proforma=103 nominal-turunan-unik=21 nominal-uncovered=19 klaim-total=54 klaim-backfill-manual=0
+MAP-OK
+rc=0
+=== backup skema+data tabel terkait ===
+backup pemasukan baris=357
+backup proforma baris=368
+backup qris_spent_claims baris=54
+backup berkas=/tmp/a40-backup-dev2.sql bytes=143595 sha256=1e34bc33e3396141d4363ca7d660685e1882276b8da389d747b466b2818ac22b
+rc=0
+1e34bc33e3396141d4363ca7d660685e1882276b8da389d747b466b2818ac22b  /usr/local/app/deV2/backup-audit40-20261212/a40-backup-dev2.sql
+total 152
+drwxr-xr-x  2 root root   4096 Dec 12 17:16 .
+drwxr-xr-x 29 root root   4096 Dec 12 17:16 ..
+-rw-r--r--  1 root root 143595 Dec 12 17:16 a40-backup-dev2.sql
+=== /tmp/a40-index-dev2.php explain sebelum ===
+
+Deprecated: Using ${var} in strings is deprecated, use {$var} instead in /tmp/a40-index-dev2.php on line 36
+EXPLAIN[sebelum] SELECT m.id_pembayaran, m.idtrx, m.id_pelanggan, m.tagihan, m.tanggal_pembayaran, p.id AS proforma_id, p.tagihan AS p_tagihan, p.addon, p.biaya_instalasi, p.pajak, p.diskon, p.total_tagihan, p.kode_unik FROM pemasukan m LEFT JOIN proforma p ON p.idtrx = REPLACE(m.idtrx, 'INV-', 'PRO-') WHERE m.metode = 'Manual' AND m.tanggal_pembayaran BETWEEN DATE_SUB(CURDATE(), INTERVAL 7 DAY) AND DATE_ADD(CURDATE(), INTERVAL 1 DAY) AND (CAST(m.tagihan AS DECIMAL(14,2)) = 614501 OR CAST(m.tagihan AS DECIMAL(14,2)) = 610000 OR m.id_pelanggan = 999999870 OR p.kode_unik IS NOT NULL) ORDER BY m.tanggal_pembayaran DESC, m.id_pembayaran DESC
+EXPLAIN[sebelum] table=m type=ALL possible_keys=id_pelanggan key=NULL key_len=NULL rows=357 Extra=Using where; Using temporary; Using filesort
+EXPLAIN[sebelum] table=p type=ALL possible_keys=NULL key=NULL key_len=NULL rows=368 Extra=Using where; Using join buffer (flat, BNL join)
+EXPLAIN[sebelum-idtrx] SELECT COUNT(*) AS n FROM pemasukan WHERE idtrx = 'INV-A40-TIDAK-ADA'
+EXPLAIN[sebelum-idtrx] table=pemasukan type=ALL possible_keys=NULL key=NULL key_len=NULL rows=357 Extra=Using where
+index pemasukan PRIMARY(id_pembayaran)
+index pemasukan id_pelanggan(id_pelanggan)
+index proforma PRIMARY(id)
+index proforma id_pelanggan(id_pelanggan)
+index proforma idx_kode_unik(kode_unik)
+rc=0
+=== /tmp/a40-index-dev2.php timing sebelum ===
+
+Deprecated: Using ${var} in strings is deprecated, use {$var} instead in /tmp/a40-index-dev2.php on line 36
+TIMING[sebelum] query-ledger iterasi=200 total=736.3ms per-query=3.681ms baris-per-query=0
+rc=0
+=== /tmp/a40-backfill-dev2.php backfill ===
+PETA deV2 ledger-manual>7hari baris=282 kode-ada=3 kode-NULL=176 tanpa-proforma=103 nominal-turunan-unik=21 nominal-uncovered=19 klaim-total=54 klaim-backfill-manual=0
+BACKFILL deV2 klaim-sebelum=54 klaim-baru=19 dilewati-sudah-ada=266 klaim-sesudah=73 uncovered-sebelum=19
+PETA deV2 ledger-manual>7hari baris=282 kode-ada=3 kode-NULL=176 tanpa-proforma=103 nominal-turunan-unik=21 nominal-uncovered=0 klaim-total=73 klaim-backfill-manual=19
+BACKFILL uncovered-sesudah=0 PASS
+rc=0
+=== backfill jalan kedua (idempoten) ===
+=== /tmp/a40-backfill-dev2.php backfill ===
+PETA deV2 ledger-manual>7hari baris=282 kode-ada=3 kode-NULL=176 tanpa-proforma=103 nominal-turunan-unik=21 nominal-uncovered=0 klaim-total=73 klaim-backfill-manual=19
+BACKFILL deV2 klaim-sebelum=73 klaim-baru=0 dilewati-sudah-ada=285 klaim-sesudah=73 uncovered-sebelum=0
+PETA deV2 ledger-manual>7hari baris=282 kode-ada=3 kode-NULL=176 tanpa-proforma=103 nominal-turunan-unik=21 nominal-uncovered=0 klaim-total=73 klaim-backfill-manual=19
+BACKFILL uncovered-sesudah=0 PASS
+rc=0
+=== /tmp/a40-backfill-dev2.php verify ===
+PETA deV2 ledger-manual>7hari baris=282 kode-ada=3 kode-NULL=176 tanpa-proforma=103 nominal-turunan-unik=21 nominal-uncovered=0 klaim-total=73 klaim-backfill-manual=19
+VERIFY uncovered=0 PASS
+rc=0
+=== /tmp/a40-index-dev2.php step1 ===
+
+Deprecated: Using ${var} in strings is deprecated, use {$var} instead in /tmp/a40-index-dev2.php on line 36
+INDEKS idx_a40_ledger_manual DIBUAT 96.8ms DDL: ALTER TABLE pemasukan ADD INDEX idx_a40_ledger_manual (metode, tanggal_pembayaran, id_pelanggan)
+rc=0
+=== /tmp/a40-index-dev2.php explain sesudah-step1 ===
+
+Deprecated: Using ${var} in strings is deprecated, use {$var} instead in /tmp/a40-index-dev2.php on line 36
+EXPLAIN[sesudah-step1] SELECT m.id_pembayaran, m.idtrx, m.id_pelanggan, m.tagihan, m.tanggal_pembayaran, p.id AS proforma_id, p.tagihan AS p_tagihan, p.addon, p.biaya_instalasi, p.pajak, p.diskon, p.total_tagihan, p.kode_unik FROM pemasukan m LEFT JOIN proforma p ON p.idtrx = REPLACE(m.idtrx, 'INV-', 'PRO-') WHERE m.metode = 'Manual' AND m.tanggal_pembayaran BETWEEN DATE_SUB(CURDATE(), INTERVAL 7 DAY) AND DATE_ADD(CURDATE(), INTERVAL 1 DAY) AND (CAST(m.tagihan AS DECIMAL(14,2)) = 614501 OR CAST(m.tagihan AS DECIMAL(14,2)) = 610000 OR m.id_pelanggan = 999999870 OR p.kode_unik IS NOT NULL) ORDER BY m.tanggal_pembayaran DESC, m.id_pembayaran DESC
+EXPLAIN[sesudah-step1] table=m type=range possible_keys=id_pelanggan,idx_a40_ledger_manual key=idx_a40_ledger_manual key_len=205 rows=1 Extra=Using index condition; Using temporary; Using filesort
+EXPLAIN[sesudah-step1] table=p type=ALL possible_keys=NULL key=NULL key_len=NULL rows=368 Extra=Using where; Using join buffer (flat, BNL join)
+EXPLAIN[sesudah-step1-idtrx] SELECT COUNT(*) AS n FROM pemasukan WHERE idtrx = 'INV-A40-TIDAK-ADA'
+EXPLAIN[sesudah-step1-idtrx] table=pemasukan type=ALL possible_keys=NULL key=NULL key_len=NULL rows=357 Extra=Using where
+index pemasukan PRIMARY(id_pembayaran)
+index pemasukan id_pelanggan(id_pelanggan)
+index pemasukan idx_a40_ledger_manual(metode)
+index pemasukan idx_a40_ledger_manual(tanggal_pembayaran)
+index pemasukan idx_a40_ledger_manual(id_pelanggan)
+index proforma PRIMARY(id)
+index proforma id_pelanggan(id_pelanggan)
+index proforma idx_kode_unik(kode_unik)
+rc=0
+=== /tmp/a40-index-dev2.php step2 ===
+
+Deprecated: Using ${var} in strings is deprecated, use {$var} instead in /tmp/a40-index-dev2.php on line 36
+INDEKS idx_a40_proforma_idtrx DIBUAT 1939.1ms DDL: ALTER TABLE proforma ADD INDEX idx_a40_proforma_idtrx (idtrx)
+rc=0
+=== /tmp/a40-index-dev2.php explain sesudah-step2 ===
+
+Deprecated: Using ${var} in strings is deprecated, use {$var} instead in /tmp/a40-index-dev2.php on line 36
+EXPLAIN[sesudah-step2] SELECT m.id_pembayaran, m.idtrx, m.id_pelanggan, m.tagihan, m.tanggal_pembayaran, p.id AS proforma_id, p.tagihan AS p_tagihan, p.addon, p.biaya_instalasi, p.pajak, p.diskon, p.total_tagihan, p.kode_unik FROM pemasukan m LEFT JOIN proforma p ON p.idtrx = REPLACE(m.idtrx, 'INV-', 'PRO-') WHERE m.metode = 'Manual' AND m.tanggal_pembayaran BETWEEN DATE_SUB(CURDATE(), INTERVAL 7 DAY) AND DATE_ADD(CURDATE(), INTERVAL 1 DAY) AND (CAST(m.tagihan AS DECIMAL(14,2)) = 614501 OR CAST(m.tagihan AS DECIMAL(14,2)) = 610000 OR m.id_pelanggan = 999999870 OR p.kode_unik IS NOT NULL) ORDER BY m.tanggal_pembayaran DESC, m.id_pembayaran DESC
+EXPLAIN[sesudah-step2] table=m type=range possible_keys=id_pelanggan,idx_a40_ledger_manual key=idx_a40_ledger_manual key_len=205 rows=1 Extra=Using index condition; Using filesort
+EXPLAIN[sesudah-step2] table=p type=ref possible_keys=idx_a40_proforma_idtrx key=idx_a40_proforma_idtrx key_len=1023 rows=1 Extra=Using where
+EXPLAIN[sesudah-step2-idtrx] SELECT COUNT(*) AS n FROM pemasukan WHERE idtrx = 'INV-A40-TIDAK-ADA'
+EXPLAIN[sesudah-step2-idtrx] table=pemasukan type=ALL possible_keys=NULL key=NULL key_len=NULL rows=357 Extra=Using where
+index pemasukan PRIMARY(id_pembayaran)
+index pemasukan id_pelanggan(id_pelanggan)
+index pemasukan idx_a40_ledger_manual(metode)
+index pemasukan idx_a40_ledger_manual(tanggal_pembayaran)
+index pemasukan idx_a40_ledger_manual(id_pelanggan)
+index proforma PRIMARY(id)
+index proforma id_pelanggan(id_pelanggan)
+index proforma idx_kode_unik(kode_unik)
+index proforma idx_a40_proforma_idtrx(idtrx)
+rc=0
+=== /tmp/a40-index-dev2.php step3 ===
+
+Deprecated: Using ${var} in strings is deprecated, use {$var} instead in /tmp/a40-index-dev2.php on line 36
+INDEKS idx_a40_pemasukan_idtrx DIBUAT 65.8ms DDL: ALTER TABLE pemasukan ADD INDEX idx_a40_pemasukan_idtrx (idtrx)
+rc=0
+=== /tmp/a40-index-dev2.php explain sesudah ===
+
+Deprecated: Using ${var} in strings is deprecated, use {$var} instead in /tmp/a40-index-dev2.php on line 36
+EXPLAIN[sesudah] SELECT m.id_pembayaran, m.idtrx, m.id_pelanggan, m.tagihan, m.tanggal_pembayaran, p.id AS proforma_id, p.tagihan AS p_tagihan, p.addon, p.biaya_instalasi, p.pajak, p.diskon, p.total_tagihan, p.kode_unik FROM pemasukan m LEFT JOIN proforma p ON p.idtrx = REPLACE(m.idtrx, 'INV-', 'PRO-') WHERE m.metode = 'Manual' AND m.tanggal_pembayaran BETWEEN DATE_SUB(CURDATE(), INTERVAL 7 DAY) AND DATE_ADD(CURDATE(), INTERVAL 1 DAY) AND (CAST(m.tagihan AS DECIMAL(14,2)) = 614501 OR CAST(m.tagihan AS DECIMAL(14,2)) = 610000 OR m.id_pelanggan = 999999870 OR p.kode_unik IS NOT NULL) ORDER BY m.tanggal_pembayaran DESC, m.id_pembayaran DESC
+EXPLAIN[sesudah] table=m type=range possible_keys=id_pelanggan,idx_a40_ledger_manual key=idx_a40_ledger_manual key_len=205 rows=1 Extra=Using index condition; Using filesort
+EXPLAIN[sesudah] table=p type=ref possible_keys=idx_a40_proforma_idtrx key=idx_a40_proforma_idtrx key_len=1023 rows=1 Extra=Using where
+EXPLAIN[sesudah-idtrx] SELECT COUNT(*) AS n FROM pemasukan WHERE idtrx = 'INV-A40-TIDAK-ADA'
+EXPLAIN[sesudah-idtrx] table=pemasukan type=ref possible_keys=idx_a40_pemasukan_idtrx key=idx_a40_pemasukan_idtrx key_len=1023 rows=1 Extra=Using where; Using index
+index pemasukan PRIMARY(id_pembayaran)
+index pemasukan id_pelanggan(id_pelanggan)
+index pemasukan idx_a40_ledger_manual(metode)
+index pemasukan idx_a40_ledger_manual(tanggal_pembayaran)
+index pemasukan idx_a40_ledger_manual(id_pelanggan)
+index pemasukan idx_a40_pemasukan_idtrx(idtrx)
+index proforma PRIMARY(id)
+index proforma id_pelanggan(id_pelanggan)
+index proforma idx_kode_unik(kode_unik)
+index proforma idx_a40_proforma_idtrx(idtrx)
+rc=0
+=== /tmp/a40-index-dev2.php timing sesudah ===
+
+Deprecated: Using ${var} in strings is deprecated, use {$var} instead in /tmp/a40-index-dev2.php on line 36
+TIMING[sesudah] query-ledger iterasi=200 total=513.9ms per-query=2.569ms baris-per-query=0
+rc=0
+=== /tmp/a40-harness-dev2.php setup ===
+PASS setup nominal fixture 916611 belum terklaim
+PASS setup nominal fixture 920000 belum terklaim
+PASS setup nominal fixture 926682 belum terklaim
+PASS setup nominal fixture 930000 belum terklaim
+PASS setup nominal fixture 936753 belum terklaim
+PASS setup nominal fixture 940000 belum terklaim
+PASS setup nominal fixture 946824 belum terklaim
+PASS setup 918/919/920 logged 3
+HASIL SETUP: 8 PASS, 0 FAIL
+rc=0
+=== backfill fixture legacy (run ketiga) ===
+=== /tmp/a40-backfill-dev2.php backfill ===
+PETA deV2 ledger-manual>7hari baris=285 kode-ada=4 kode-NULL=176 tanpa-proforma=105 nominal-turunan-unik=25 nominal-uncovered=4 klaim-total=73 klaim-backfill-manual=19
+BACKFILL deV2 klaim-sebelum=73 klaim-baru=4 dilewati-sudah-ada=285 klaim-sesudah=77 uncovered-sebelum=4
+PETA deV2 ledger-manual>7hari baris=285 kode-ada=4 kode-NULL=176 tanpa-proforma=105 nominal-turunan-unik=25 nominal-uncovered=0 klaim-total=77 klaim-backfill-manual=23
+BACKFILL uncovered-sesudah=0 PASS
+rc=0
+=== /tmp/a40-harness-dev2.php replay ===
+PASS replay B klaim backfill tertanam (manual-ledger-backfill)
+log B1 id=3856 amount=916611
+{"status":"logged","candidates":0,"suspected":true,"via":"spent-claim","suspected_of":0,"loser_noted":true}
+PASS replay B legacy>7hari tertahan karantina, kandidat UNPAID
+PASS replay B rematch otomatis tetap tertahan
+PASS replay B bukti tertahan terjaga (logged, belum applied)
+{"ok":true,"log_id":3856,"mode":"forcematch","before":"logged","after":"matched","applied":true,"note":"force-match + dilunasi","id_pelanggan":999999840,"proforma":5253,"candidates":[5253,5254],"applied_at":"2026-12-12 10:17:06","apply_note":"force-match: bukti A40BUKTIB0000001; provider lainnya; oleh a40-operator; kandidat [5253,5254]; lepas-tahan-spent-claim: diduga pembayaran ganda log #0 (klaim spent durable) \u2014 dilepas manual operator dengan bukti \u2014 ok: proforma 5253 PAID; pemasukan INV-A4","rematch_count":2,"last_rematch_at":"2026-12-12 10:17:06","rematched_by":"a40-operator"}
+PASS replay B pembayaran asli berbeda lepas berbukti lunas
+PASS replay B ikatan bukti tercatat
+log B2 id=3857 amount=916611
+{"status":"logged","candidates":0,"spent":true,"spent_of":3856}
+FAIL replay B kedua sesudah lepas tetap tertahan, B2 UNPAID (tidak lunas ganda)
+PASS replay K klaim nominal-harapan tertanam
+log K2 id=3858 amount=926682
+{"status":"logged","candidates":0,"suspected":true,"via":"spent-claim","suspected_of":0,"loser_noted":true}
+PASS replay K legacy kode-ada >7hari tertahan, kandidat UNPAID
+PASS replay K lepas berbukti lunas
+PASS residual E klaim tagihan-dasar tertanam
+log E1 id=3859 amount=936753
+{"status":"matched","candidates":1,"id_pelanggan":999999838,"proforma":5257,"transitioned":true}
+RESIDUAL-E hasil match={"status":"matched","candidates":1,"id_pelanggan":999999838,"proforma":5257,"transitioned":true} applied={"log_id":3859,"applied":true,"steps":["klaim spent nominal Rp 936753 terklaim untuk log ini","proforma 5257 -> PAID","pemasukan INV-A40-E1 tercatat Rp 930000.00","pelanggan -> PAID, masa_aktif 0 -> 30, jatuhTempo 2027-01-11","poin +10 (status lama UNPAID)","efek luar diantrikan ke qris_effect_outbox"]} proforma=PAID
+PASS RESIDUAL-E-TERBUKTI kode-NULL dasar>7hari event nominal-harapan lunas (tidak tertahan klaim nominal)
+log W1 id=3860 amount=946824
+{"status":"logged","candidates":1,"suspected":true,"via":"manual-ledger","manual_idtrx":"INV-A40-WX","loser_noted":true}
+PASS jendela7hari W ledger hari ini dasar saja tertahan manual-ledger, kandidat UNPAID
+HASIL REPLAY: 12 PASS, 1 FAIL
+rc=1
+=== /tmp/a40-harness-dev2.php cleanup ===
+PASS cleanup fixture proforma/log/pemasukan/pelanggan 0
+PASS cleanup klaim fixture 0
+PASS cleanup outbox 0
+PASS cleanup 918/919/920 logged 3
+HASIL CLEANUP: 4 PASS, 0 FAIL
+rc=0
+=== /tmp/a40-backfill-dev2.php verify ===
+PETA deV2 ledger-manual>7hari baris=282 kode-ada=3 kode-NULL=176 tanpa-proforma=103 nominal-turunan-unik=21 nominal-uncovered=0 klaim-total=73 klaim-backfill-manual=19
+VERIFY uncovered=0 PASS
+rc=0
+=== /tmp/a40-harness-dev2.php state ===
+P998={"status_pembayaran":"PAID","masa_aktif":"330","poin":"10","jatuhTempo":"2027-11-06"}
+918logged=3 outbox=0 klaim=73
+rc=0
+DRIVE-DEV2-SELESAI

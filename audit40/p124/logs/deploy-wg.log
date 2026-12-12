@@ -1,0 +1,36 @@
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1712493, host laptopgrt2, mode deploy)
+FENCE-ACQUIRED label=deploy generation=168 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=168
+SPEC: 4 berkas (mode deploy)
+[A] paylist/paylist_match.php: sha live cocok basis 0f08675fb4c3…
+[A] paylist/paylist_apply.php: sha live cocok basis a77e730cafcc…
+[A] paylist/effect_outbox.php: sha live cocok basis 061ad979e6e5…
+[A] finance/history_proforma.php: sha live cocok basis b87379105b96…
+[B] paylist/paylist_match.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit40-20261212/paylist_match.php.bak-20261212-audit40 sha cocok live
+  [B2] stage /var/www/html/paylist/.paylist_match.php.a35tmp sha cocok patch 94c261fbfe0a… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r + include
+  [B5] rename atomik OK: live=94c261fbfe0a… 644 www-data:www-data
+[B] paylist/paylist_apply.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit40-20261212/paylist_apply.php.bak-20261212-audit40 sha cocok live
+  [B2] stage /var/www/html/paylist/.paylist_apply.php.a35tmp sha cocok patch 2ddeb8c1074b… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=2ddeb8c1074b… 644 www-data:www-data
+[B] paylist/effect_outbox.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit40-20261212/effect_outbox.php.bak-20261212-audit40 sha cocok live
+  [B2] stage /var/www/html/paylist/.effect_outbox.php.a35tmp sha cocok patch 685f1400d52f… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=685f1400d52f… 644 www-data:www-data
+[B] finance/history_proforma.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit40-20261212/history_proforma.php.bak-20261212-audit40 sha cocok live
+  [B2] stage /var/www/html/finance/.history_proforma.php.a35tmp sha cocok patch 893504c05fd3… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=893504c05fd3… 644 www-data:www-data
+[C] smoke http://127.0.0.1:3110/ -> 200 OK
+[C] auth probe http://127.0.0.1:3110/paylist/notify.php POST {} -> 401 OK
+DEPLOY-OK: 4 berkas diubah, 0 sudah patch (idempotent)
+FENCE-CLEARED clear-host ack terverifikasi generation=168
+FENCE-CLEARED deploy ack terverifikasi generation=168 exit=0
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+DEPLOY-RC=0
