@@ -1,0 +1,14 @@
+forms=1 payment_id=3283 opkey_len=32 csrf_len=64
+PASS tepat 1 form manual
+PASS payment_id numerik
+PASS operation_key 32 hex
+PASS csrf 64 hex
+PASS Bayar manual terlihat sesudah hover dropdown
+PASS Lihat terlihat sesudah hover dropdown
+edit_row_display_sesudah_cancel=none
+PASS cancel-btn handler jalan (baris edit none)
+PASS finance tanpa edit-btn di DOM
+pageerrors=[]
+requestfailed_hosts=["cdn.jsdelivr.net","cdnjs.cloudflare.com"]
+PASS pageerror 0
+HASIL UI-PLAYWRIGHT-WG: 9 PASS, 0 FAIL
