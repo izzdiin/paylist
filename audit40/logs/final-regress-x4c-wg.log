@@ -1,0 +1,260 @@
+=== regress-x4c-wg host=laptopgrt2.netter.my.id sub=regress-wg cmd=./drive-a36d20-regress-x4c-wg.sh test 2026-12-12T10:39:47+00:00 ===
+lock singlewriter+worker+watchdog dipegang; cron dilewati selama uji
+=== SHA LIVE PERBAIKAN P1 (harus cocok) ===
+685f1400d52f07a6c0176e6c5a41406720daa5b9fe7d08abe7d21d504d80aa9e  /var/www/html/paylist/effect_outbox.php
+50670caa28a9f2520d0882d3a992a79849f0d2b3726ffe2de5732aed035f11a9  /var/www/html/paylist/paylist_apply.php
+8464f33c0faa55f7b1686418ac80ec97395f337586ff06b61ad7c465ad3f276d  /var/www/html/paylist/paylist_match.php
+6f4b696ca9e5c2191a5dac4cf456b2b22965d30bed4601b0a04c7f2097e36f49  /var/www/html/paylist/mikrotik_requeue.php
+bdee908e8ee576f80aaad24573da09306fdafb991c931b1fc956c92999e5634b  /var/www/html/paylist/mikrotik_watchdog.php
+SHA-P1-COCOK
+=== SMOKE ===
+wg /: 302
+notify POST {}: 401
+No syntax errors detected in /tmp/a36d20-regress-x4c-harness-wg.php
+No syntax errors detected in /tmp/a35x-apply-wg.php
+No syntax errors detected in /tmp/a35x-apply-wg-nomatch.php
+No syntax errors detected in /tmp/a35x-match-wg.php
+=== setup ===
+outbox=0 (harap 0)
+log918/919/920 logged=3 (harap 3)
+HASIL SETUP: 0 PASS, 0 FAIL
+FAKE-UP
+=== x1a ===
+fixture X1A1: pel=999999980 pay=2923 log=4787 amount=101001
+fixture X1A2: pel=999999980 pay=2924 log=4788 amount=101001
+apply-konkuren: pid=467/470 rc=0/0
+  A: {"applied":true,"note":"lunas via Paylist (payment 2923, idtrx A35X-X1A1)","attempts":1}
+  B: {"applied":false,"note":"gagal: klaim spent: nominal ini sudah diklaim log #4787 pada akun yang sama \u2014 diduga pembayaran ganda\/replay, pelunasan ditahan; lepas manual berbukti bila memang pembayaran berbeda","attempts":1}
+PASS x1a tepat satu apply berhasil
+PASS x1a tepat satu payment PAID
+PASS x1a tepat satu pemasukan
+PASS x1a klaim resi tepat satu, milik pemenang
+PASS x1a log pemenang applied_at terisi
+PASS x1a log kalah applied_at NULL
+x1a catatan log kalah: gagal: klaim spent: nominal ini sudah diklaim log #4787 pada akun yang sama — diduga pembayaran ganda/replay, pelunasan ditahan; lepas manual berbukti bila memang pembayaran berbeda
+PASS x1a log kalah ditolak tanpa efek
+PASS x1a payment kalah tetap UNPAID
+HASIL X1A: 8 PASS, 0 FAIL
+=== x1b ===
+fixture X1B1: pel=999999979 pay=2925 log=4789 amount=102009
+fixture X1B2: pel=999999978 pay=2926 log=4790 amount=102009
+apply-konkuren: pid=479/482 rc=0/0
+  A: {"applied":true,"note":"lunas via Paylist (payment 2925, idtrx A35X-X1B1)","attempts":1}
+  B: {"applied":false,"note":"gagal: klaim spent: nominal ini sudah diklaim log #4789 pada akun yang sama \u2014 diduga pembayaran ganda\/replay, pelunasan ditahan; lepas manual berbukti bila memang pembayaran berbeda","attempts":1}
+PASS x1b tepat satu apply berhasil
+PASS x1b tepat satu payment PAID
+PASS x1b tepat satu pemasukan
+PASS x1b klaim resi tepat satu
+PASS x1b log kalah applied_at NULL
+x1b catatan log kalah: gagal: klaim spent: nominal ini sudah diklaim log #4789 pada akun yang sama — diduga pembayaran ganda/replay, pelunasan ditahan; lepas manual berbukti bila memang pembayaran berbeda
+PASS x1b log kalah ditolak tanpa efek
+HASIL X1B: 6 PASS, 0 FAIL
+=== x1c ===
+log-only X1C1: pel=999999977 log=4791 amount=103017
+log-only X1C2: pel=999999977 log=4792 amount=103017
+PASS x1c klaim pertama berhasil
+x1c klaim kedua: ok=false err=referensi struk shopee:1021571685500103 sudah diklaim log #4791 — pelunasan ditahan, periksa manual
+PASS x1c klaim kedua ditolak
+PASS x1c pesan penolakan menyebut log pemilik
+PASS x1c klaim ulang pemilik sama idempoten
+PASS x1c rollback melepaskan klaim (0 baris)
+HASIL X1C: 5 PASS, 0 FAIL
+=== x1d ===
+fixture X1D1: pel=999999980 pay=2927 log=4793 amount=101001
+fixture X1D2: pel=999999979 pay=2928 log=4794 amount=101001
+apply-konkuren-nomatch: pid=498/501 rc=0/0
+  A: {"applied":true,"note":"lunas via Paylist (payment 2927, idtrx A35X-X1D1)","attempts":1}
+  B: {"applied":false,"note":"gagal: klaim spent: nominal ini sudah diklaim log #4793 pada akun yang sama \u2014 diduga pembayaran ganda\/replay, pelunasan ditahan; lepas manual berbukti bila memang pembayaran berbeda","attempts":1}
+PASS x1d tepat satu apply berhasil (tanpa match.php di pemanggil)
+PASS x1d tepat satu payment PAID
+PASS x1d tepat satu pemasukan
+PASS x1d klaim resi tepat satu (auto-load bekerja)
+HASIL X1D: 4 PASS, 0 FAIL
+=== x2 ===
+fixture X2A: pel=999999976 pay=2929 log=4795 amount=103017
+fixture X2B: pel=999999975 pay=2930 log=4796 amount=104025
+apply-konkuren: pid=510/513 rc=0/0
+  A: {"applied":true,"note":"lunas via Paylist (payment 2929, idtrx A35X-X2A)","attempts":1}
+  B: {"applied":true,"note":"lunas via Paylist (payment 2930, idtrx A35X-X2B)","attempts":1}
+PASS x2 kedua apply berhasil
+PASS x2 kedua payment PAID
+PASS x2 dua pemasukan
+PASS x2 dua klaim berbeda
+HASIL X2: 4 PASS, 0 FAIL
+=== x3a ===
+fixture X3AG: pel=999999974 pay=2931 log=4797 amount=105033
+fixture X3AS: pel=999999973 pay=2932 log=4798 amount=106041
+PASS x3a GoPay: receipt_ref NULL (pkg-gated)
+PASS x3a ShopeePay: receipt_ref shopee:<digit>
+PASS x3a touch GoPay tetap NULL
+PASS x3a touch ShopeePay kanonis
+PASS x3a apply GoPay berhasil
+PASS x3a apply ShopeePay berhasil
+PASS x3a kedua payment PAID
+PASS x3a klaim shopee tepat satu (milik log ShopeePay)
+PASS x3a log GoPay receipt_ref tetap NULL sesudah apply
+HASIL X3A: 9 PASS, 0 FAIL
+=== x3b ===
+PASS x3b key shopeepay kanonis
+PASS x3b key gopay BUKAN kanonis shopee
+PASS x3b key tanpa provider BUKAN kanonis shopee
+PASS x3b dua deretan digit = ambigu kosong
+PASS x3b ambiguous terdeteksi
+PASS x3b satu deretan tidak ambigu
+HASIL X3B: 6 PASS, 0 FAIL
+=== x3c ===
+fixture X3CM: pel=999999972 pay=2933 log=4799 amount=107049
+PASS x3c watch gopay tertanam
+fixture X3CS: pel=999999971 pay=2934 log=4800 amount=108057
+x3c match ShopeePay: {"status":"logged","candidates":0,"suspected":true,"via":"watch"}
+PASS x3c struk ShopeePay ditahan sebagai dugaan (watch)
+PASS x3c log tetap logged + belum diterapkan
+PASS x3c log BUKAN spent (spent_of NULL)
+PASS x3c catatan menyebut provider gopay + log manual
+PASS x3c payment ShopeePay tetap UNPAID
+PASS x3c apply atas log tertahan ditolak
+HASIL X3C: 7 PASS, 0 FAIL
+=== x3d ===
+fixture X3DP: pel=999999970 pay=2935 log=4801 amount=109065
+log-only X3DB: pel=999999970 log=4802 amount=109065
+match-konkuren: pid=540/543 rc=0/0
+  A: {"status":"matched","candidates":1,"id_pelanggan":"999999970","payment":2935,"transitioned":true}
+  B: {"status":"logged","candidates":0,"suspected":true,"via":"watch"}
+PASS x3d tepat satu log matched
+PASS x3d log kalah tertahan sebagai dugaan
+PASS x3d log kalah tetap logged + belum diterapkan
+PASS x3d jangkar watch tepat satu (provider auto)
+HASIL X3D: 4 PASS, 0 FAIL
+=== x4a ===
+fixture X4A1: pel=999999969 pay=2936 log=4803 amount=109065
+PASS x4a apply pemenang berhasil
+log-only X4A2: pel=999999969 log=4804 amount=109065
+x4a match repost: {"status":"logged","candidates":0,"spent":true,"spent_of":4803,"via":"receipt_ref"}
+PASS x4a repost ditahan spent via receipt_ref
+PASS x4a repost spent_of = log pemenang
+PASS x4a repost matched_* dilepas + belum diterapkan
+PASS x4a apply repost ditolak
+PASS x4a re-match repost tetap ditolak (spent)
+PASS x4a pemasukan pemenang tetap 1
+HASIL X4A: 7 PASS, 0 FAIL
+=== x4b ===
+fixture X4B1: pel=999999968 pay=2937 log=4805 amount=110073
+PASS x4b apply pemenang berhasil
+log-only X4B2: pel=999999968 log=4806 amount=110073
+x4b match repost: {"status":"logged","candidates":0,"suspected":true,"via":"x4c-notiftime"}
+PASS x4b repost 0 kandidat (invoice sudah PAID)
+PASS x4b repost ditahan dugaan x4c (notif_time sama)
+PASS x4b repost tetap logged + belum diterapkan
+PASS x4b repost BUKAN spent (di luar jendela 72 jam)
+PASS x4b catatan menyebut log pemenang
+PASS x4b apply repost ditolak
+PASS x4b pemasukan pemenang tetap 1
+HASIL X4B: 8 PASS, 0 FAIL
+=== x4c ===
+fixture X4C1W: pel=999999967 pay=2938 log=4807 amount=111081
+PASS x4c-V1 apply pemenang berhasil
+fixture X4C1N: pel=999999966 pay=2939 log=0 amount=111081
+PASS x4c-V1 invoice baru nominal sama + UNPAID
+log-only X4C1R: pel=999999967 log=4808 amount=111081
+x4c-V1 match repost: {"status":"logged","candidates":0,"suspected":true,"via":"x4c-notiftime"}
+PASS x4c-V1 repost ditahan dugaan x4c-notiftime
+PASS x4c-V1 log tetap logged + belum diterapkan + bukan spent
+PASS x4c-V1 catatan menyebut log pemenang + notif_time
+PASS x4c-V1 apply repost ditolak
+x4c-V1 rematch repost: {"ok":true,"log_id":4808,"before":"logged","after":"logged","applied":false,"note":"tetap logged \u2014 tidak ada kandidat yang cocok","candidates":0,"applied_at":null,"apply_note":"diduga repost GoPay >72 jam: notif_time sama persis dengan pembayaran log #4807 yang sudah terpakai (nominal sama, tanpa referensi) \u2014 ditahan untuk tinjauan operator; lunasi manual di finance bila memang pembayaran berbeda","rematch_count":1,"last_rematch_at":"2026-12-12 17:40:25","rematched_by":"A35X4C-TEST"}
+PASS x4c-V1 re-match menahan kembali (logged, tanpa apply)
+x4c-V1 force-match repost: {"ok":false,"log_id":4808,"mode":"forcematch","before":"logged","after":"logged","applied":false,"note":"diduga repost GoPay >72 jam (notif_time sama dengan pembayaran log #4807 yang sudah terpakai) \u2014 force-match ditolak; lunasi manual di finance bila memang pembayaran berbeda"}
+PASS x4c-V1 force-match ditolak (tanpa jalan pintas)
+PASS x4c-V1 invoice baru tetap UNPAID
+PASS x4c-V1 pemasukan tetap 1 (pemenang saja)
+PASS x4c-V1 masa/poin pemenang tidak berubah (30/10)
+fixture X4C2W: pel=999999968 pay=2940 log=4809 amount=112089
+PASS x4c-V2 apply pemenang berhasil
+fixture X4C2N: pel=999999968 pay=2941 log=0 amount=112089
+PASS x4c-V2 invoice baru pelanggan sama, nominal sama + UNPAID
+log-only X4C2R: pel=999999968 log=4810 amount=112089
+x4c-V2 match repost: {"status":"logged","candidates":0,"suspected":true,"via":"x4c-notiftime"}
+PASS x4c-V2 repost ditahan dugaan x4c-notiftime
+PASS x4c-V2 catatan menyebut log pemenang
+PASS x4c-V2 apply repost ditolak
+PASS x4c-V2 re-match menahan kembali (logged, tanpa apply)
+PASS x4c-V2 force-match ditolak (tanpa jalan pintas)
+PASS x4c-V2 invoice baru tetap UNPAID + pemasukan tetap 1
+fixture X4C3W: pel=999999969 pay=2942 log=4811 amount=113097
+PASS x4c-V3 apply pemenang berhasil
+fixture X4C3N: pel=999999970 pay=2943 log=0 amount=113097
+PASS x4c-V3 invoice baru nominal sama + UNPAID
+log-only X4C3R1: pel=999999969 log=4812 amount=113097
+x4c-V3 match repost-1: {"status":"logged","candidates":0,"suspected":true,"via":"x4c-notiftime"}
+PASS x4c-V3 repost-1 ditahan dugaan x4c-notiftime
+log-only X4C3R2: pel=999999969 log=4813 amount=113097
+x4c-V3 match repost-2: {"status":"logged","candidates":0,"suspected":true,"via":"x4c-notiftime"}
+PASS x4c-V3 repost-2 (sidik sama) juga ditahan x4c-notiftime
+PASS x4c-V3 catatan repost-2 menyebut log pemenang ASLI
+PASS x4c-V3 apply repost-2 ditolak
+PASS x4c-V3 re-match repost-2 menahan kembali
+PASS x4c-V3 force-match repost-2 ditolak
+PASS x4c-V3 invoice baru tetap UNPAID + pemasukan tetap 1
+HASIL X4C: 28 PASS, 0 FAIL, TEMUAN=0
+=== x4d ===
+fixture X4D1W: pel=999999971 pay=2944 log=4814 amount=114105
+PASS x4d apply pemenang berhasil
+fixture X4D1N: pel=999999972 pay=2945 log=4815 amount=114105
+x4d match pembayaran sah: {"status":"logged","candidates":0,"suspected":true,"via":"d20-durable","suspected_of":4814,"loser_noted":true}
+PASS x4d (D20) pembayaran sah DITAHAN d20-durable, bukan matched
+PASS x4d (D20) pembayaran sah BELUM lunas sebelum pelepasan
+x4d force-match berbukti: {"ok":false,"log_id":4815,"mode":"forcematch","before":"logged","after":"logged","applied":false,"note":"diduga pembayaran ganda (D20): sidik sama dengan pembayaran log #4814 yang sudah diterapkan di luar jendela 72 jam \u2014 force-match ditolak; lunasi manual di finance atau lepas-manual berbukti bila memang pembayaran berbeda"}
+PASS x4d (D20) force-match DITOLAK (baris D20, warganet)
+PASS x4d (D20) pelepasan manual finance: payment baru PAID
+PASS x4d kedua payment PAID
+PASS x4d dua pemasukan (satu per pembayaran)
+PASS x4d baris tetap menunjukkan identitas pemenang (D20)
+PASS x4d pelanggan baru PAID masa 30 poin 10
+HASIL X4D: 9 PASS, 0 FAIL
+=== x5 ===
+fixture X5A: pel=999999965 pay=2946 log=4816 amount=716289
+PASS x5 apply berhasil
+PASS x5 outbox mikrotik pending tepat 1
+PASS x5 outbox wa pending tepat 1
+PASS x5 TIDAK ada baris email (apply wg tidak mengantre email)
+PASS x5 outbox total untuk log ini = 2
+x5 flush-mt={"reaped":0,"reap_skipped_alive":0,"sent":1,"failed":0,"requeued":0,"skipped":1,"cancelled":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}}
+PASS x5 MT sent
+PASS x5 prov gen1 active live=A35X-Profile
+PASS x5 live fake = A35X-Profile
+PASS x5 tepat 1 set A35X-Profile
+x5 flush-wa={"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":1,"skipped":0,"cancelled":0,"by_kind":{"mikrotik":0,"wa":1,"email":0}}
+PASS x5 WA dicoba tepat 1x (tanpa kiriman sungguhan)
+x5 status WA=pending (staging: pending = gateway gagal, diharapkan)
+PASS x5 WA tetap pending di staging
+x5 flush-email={"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":1,"skipped":1,"cancelled":0,"by_kind":{"mikrotik":0,"wa":0,"email":1}}
+PASS x5 anggaran email: tepat 1 dicoba, 1 utuh
+PASS x5 by_kind email=1
+[A35-LEGACY] outbox=1697 tanpa provisioning_id; eksekusi legacy terklasifikasi (tanpa fencing)
+[A35-PROV-MISSING] provisioning 999999999 tidak ditemukan; eksekusi mikrotik ditolak (bukan legacy)
+x5 flush-p1={"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":0,"skipped":1,"cancelled":1,"by_kind":{"mikrotik":1,"wa":0,"email":0}}
+PASS x5 P1 legacy sent terverifikasi read-back (desain wg)
+PASS x5 P1 legacy: TIDAK ada prov tercipta
+PASS x5 P1 legacy: tepat 1 set A35X-Profile
+PASS x5 P1 prov hilang cancelled TERMINAL-PROV-MISSING
+HASIL X5: 17 PASS, 0 FAIL
+=== cleanup ===
+PASS outbox kembali baseline 0
+PASS prov kembali baseline 0
+PASS payment A35X 0
+PASS log A35X 0
+PASS pemasukan A35X 0
+PASS klaim A35X 0
+PASS watch A35X 0
+PASS audit requeue yatim 0
+PASS P997 utuh ISOLIR/0/0
+PASS log918/919/920 tetap logged
+HASIL CLEANUP: 10 PASS, 0 FAIL
+=== STATE AKHIR ===
+P997={"id_pelanggan":"999999997","status_pembayaran":"ISOLIR","masa_aktif":"0","poin":"0","router":"WARGANET","layanan":"Family 7Mbps"} (harus ISOLIR/0/0)
+outbox total=0 prov total=0
+log918/919/920 logged=3
+klaim A35X=0 watch A35X=0
+fake=null
+DRIVE-A36D20-REGRESS-X4C-WG: SEMUA LULUS
+=== regress-x4c-wg SELESAI rc=0 2026-12-12T10:40:29+00:00 ===

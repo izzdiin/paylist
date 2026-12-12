@@ -1,0 +1,140 @@
+lock dipegang inode=6
+=== setup ===
+PASS setup log 918/919/920 logged=3
+PASS setup tabel klaim ada
+HASIL SETUP: 2 PASS, 0 FAIL
+=== P1 long worker + child, supervisor timeout=3 ===
+supervisor long rc=1 dur=60s (harap 124, ~3-8s)
+FAIL long supervisor exit 124 timeout
+proses tersisa=0 marker=0
+PASS long tidak ada PHP/child tersisa
+PASS long marker tidak tertulis
+FAIL flock bebas sesudah timeout
+=== P1 WA stub SUKSES ===
+=== ext-wa-prep WA1 1000000 ===
+fixture EXTWA1 pel=999999907 payment=2244 log=4037 amount=1007121
+PASS ext-wa apply
+PASS ext-wa outbox WA pending
+EXT-LOG=4037 EXT-WA=809 EXT-PAY=2244
+HASIL EXT-WA-PREP: 2 PASS, 0 FAIL
+2026-12-12T11:13:30+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":2,"skipped":2,"cancelled":0,"by_kind":{"mikrotik":0,"wa":2,"email":0}} failed_total=0 pending_total=4
+2026-12-12T04:13:30+00:00 supervisor label=wa-success script=effect_worker.php pid=11718 pgid=11718 timeout_s=50 dur_s=0.152 timed_out=0 term=0 kill=0 child_exit=0 verified_no_survivors=1
+tick wa-success rc=0
+=== ext-check 809 sent ===
+outbox {"id":"809","log_id":"4037","kind":"wa","status":"pending","attempts":"0","message_id":null,"last_error":null}
+FAIL ext outbox 809 status=sent
+HASIL EXT-CHECK: 0 PASS, 1 FAIL
+cat: /tmp/a37-wa-store.json: No such file or directory
+wa-store: 
+=== P1 WA respons TIDAK PASTI (stub terima, respons > timeout klien) ===
+=== ext-wa-prep WA2 1010000 ===
+fixture EXTWA2 pel=999999907 payment=2245 log=4038 amount=1017191
+PASS ext-wa apply
+PASS ext-wa outbox WA pending
+EXT-LOG=4038 EXT-WA=811 EXT-PAY=2245
+HASIL EXT-WA-PREP: 2 PASS, 0 FAIL
+2026-12-12T11:13:31+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":2,"skipped":1,"cancelled":0,"by_kind":{"mikrotik":0,"wa":2,"email":0}} failed_total=0 pending_total=5
+2026-12-12T04:13:31+00:00 supervisor label=wa-uncertain script=effect_worker.php pid=11746 pgid=11746 timeout_s=50 dur_s=0.152 timed_out=0 term=0 kill=0 child_exit=0 verified_no_survivors=1
+tick wa-uncertain-1 rc=0 (curl timeout 10 dtk, supervisor 50)
+=== ext-check 811 pending ===
+outbox {"id":"811","log_id":"4038","kind":"wa","status":"pending","attempts":"1","message_id":null,"last_error":"curl: Failed to connect to 127.0.0.1 port 18099 after 0 ms: Could not connect to server"}
+PASS ext outbox 811 status=pending
+HASIL EXT-CHECK: 1 PASS, 0 FAIL
+
+Parse error: Unclosed '(' in Command line code on line 1
+2026-12-12T11:13:32+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":0,"skipped":1,"cancelled":0,"by_kind":{"mikrotik":0,"wa":0,"email":0}} failed_total=0 pending_total=5
+2026-12-12T04:13:32+00:00 supervisor label=wa-uncertain-retry script=effect_worker.php pid=11765 pgid=11765 timeout_s=50 dur_s=0.152 timed_out=0 term=0 kill=0 child_exit=0 verified_no_survivors=1
+tick wa-uncertain-retry rc=0
+=== ext-check 811 sent ===
+outbox {"id":"811","log_id":"4038","kind":"wa","status":"pending","attempts":"1","message_id":null,"last_error":"curl: Failed to connect to 127.0.0.1 port 18099 after 0 ms: Could not connect to server"}
+FAIL ext outbox 811 status=sent
+HASIL EXT-CHECK: 0 PASS, 1 FAIL
+cat: /tmp/a37-wa-store.json: No such file or directory
+wa-store: 
+report sent fixture=0 (harap 2: WA1+WA2, tanpa duplikat uncertain)
+FAIL wa uncertain report tepat 2 tanpa duplikat
+=== P1 MikroTik fake SUKSES ===
+=== ext-mt-prep MT1 1020000 ===
+fixture EXTMT1 pel=999999906 payment=2246 log=4039 amount=1027262
+PASS ext-mt apply
+PASS ext-mt outbox MT pending + prov pending
+EXT-LOG=4039 EXT-MT=814 EXT-PROV=314 EXT-PEL=999999906
+HASIL EXT-MT-PREP: 2 PASS, 0 FAIL
+[A35-PROV-MISSING] provisioning 303 tidak ditemukan; eksekusi mikrotik ditolak (bukan legacy)
+2026-12-12T11:13:33+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":0,"skipped":1,"cancelled":1,"by_kind":{"mikrotik":1,"wa":0,"email":0}} failed_total=0 pending_total=5
+2026-12-12T04:13:33+00:00 supervisor label=mt-success script=effect_worker.php pid=11797 pgid=11797 timeout_s=50 dur_s=0.101 timed_out=0 term=0 kill=0 child_exit=0 verified_no_survivors=1
+tick mt-success rc=0
+=== ext-check 814 sent ===
+outbox {"id":"814","log_id":"4039","kind":"mikrotik","status":"pending","attempts":"0","message_id":null,"last_error":null}
+FAIL ext outbox 814 status=sent
+HASIL EXT-CHECK: 0 PASS, 1 FAIL
+cat: /tmp/a37fake/mt-state.json: No such file or directory
+fake state: 
+grep: /tmp/a37fake/mt-state.json: No such file or directory
+FAIL mt profil berubah ke A37-Profile
+=== P1 MikroTik lambat: supervisor timeout=3 di tengah print ===
+sh: 1: cannot create /tmp/a37fake/mt-state.json: Directory nonexistent
+sh: 1: cannot create /tmp/a37fake/mt-delay-print: Directory nonexistent
+sh: 1: cannot create /tmp/a37fake/mt-log.jsonl: Directory nonexistent
+=== ext-mt-prep MT2 1030000 ===
+fixture EXTMT2 pel=999999906 payment=2247 log=4040 amount=1037332
+PASS ext-mt apply
+PASS ext-mt outbox MT pending + prov pending
+EXT-LOG=4040 EXT-MT=816 EXT-PROV=315 EXT-PEL=999999906
+HASIL EXT-MT-PREP: 2 PASS, 0 FAIL
+2026-12-12T11:13:34+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":1,"skipped":1,"cancelled":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}} failed_total=0 pending_total=6
+2026-12-12T04:13:35+00:00 supervisor label=mt-slow script=effect_worker.php pid=11835 pgid=11835 timeout_s=3 dur_s=0.152 timed_out=0 term=0 kill=0 child_exit=0 verified_no_survivors=1
+supervisor mt-slow rc=0 dur=1s (harap 124)
+FAIL mt-slow supervisor timeout 124
+PASS mt-slow tidak ada PHP worker tersisa
+menunggu 10 dtk: pastikan tidak ada tulis router sesudah flock lepas...
+cat: /tmp/a37fake/mt-state.json: No such file or directory
+fake state sesudah tunggu: 
+cat: /tmp/a37fake/mt-log.jsonl: No such file or directory
+fake log: 
+grep: /tmp/a37fake/mt-state.json: No such file or directory
+FAIL mt-slow profil TIDAK berubah sesudah flock lepas
+=== sesudah timeout: watchdog + deploy idempotent + requeue ===
+[A35-WATCHDOG] outbox mikrotik cancelled (perlu tinjau operator): 2
+2026-12-12T11:13:45+07:00 a34_watchdog {"reaped":0,"reaped_skipped_alive":0,"outbox_cancelled_mikrotik":2,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-12 11:13:34","heartbeat_stale":false,"anomaly":[]}
+2026-12-12T04:13:45+00:00 supervisor label=watchdog script=mikrotik_watchdog.php pid=11876 pgid=11876 timeout_s=50 dur_s=0.054 timed_out=0 term=0 kill=0 child_exit=0 verified_no_survivors=1
+watchdog rc=0 (2=anomali heartbeat/stuck dapat diterima, dicatat)
+deploy idempotent rc=0
+[C] auth probe http://127.0.0.1:3110/paylist/notify.php POST {} -> 401 OK
+DEPLOY-OK: 0 berkas diubah, 5 sudah patch (idempotent)
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+klaim MT2 dituakan 200 dtk
+[A35-WATCHDOG] outbox mikrotik cancelled (perlu tinjau operator): 2
+2026-12-12T11:13:48+07:00 a34_watchdog {"reaped":0,"reaped_skipped_alive":0,"outbox_cancelled_mikrotik":2,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-12 11:13:34","heartbeat_stale":false,"anomaly":[]}
+2026-12-12T04:13:48+00:00 supervisor label=watchdog script=mikrotik_watchdog.php pid=11965 pgid=11965 timeout_s=50 dur_s=0.102 timed_out=0 term=0 kill=0 child_exit=0 verified_no_survivors=1
+watchdog reap rc=0
+2026-12-12T11:13:48+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":1,"skipped":0,"cancelled":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}} failed_total=0 pending_total=6
+2026-12-12T04:13:48+00:00 supervisor label=mt-retry script=effect_worker.php pid=11972 pgid=11972 timeout_s=50 dur_s=0.203 timed_out=0 term=0 kill=0 child_exit=0 verified_no_survivors=1
+tick mt-retry rc=0
+=== ext-check 816 sent ===
+outbox {"id":"816","log_id":"4040","kind":"mikrotik","status":"pending","attempts":"1","message_id":null,"last_error":"mikrotik connect gagal"}
+FAIL ext outbox 816 status=sent
+HASIL EXT-CHECK: 0 PASS, 1 FAIL
+cat: /tmp/a37fake/mt-state.json: No such file or directory
+fake state akhir: 
+grep: /tmp/a37fake/mt-state.json: No such file or directory
+FAIL mt-retry profil A37-Profile sesudah reap
+prov+outbox dibuat failed untuk uji requeue
+requeue di bawah lock:
+{"ok":true,"prov":315,"force":false,"actor":"a37","message":"provisioning 315 kembali pending (requeue ke-1, force=tidak), outbox mikrotik direset: 1 — dicatat audit oleh a37"}
+=== ext-check 816 pending ===
+outbox {"id":"816","log_id":"4040","kind":"mikrotik","status":"pending","attempts":"0","message_id":null,"last_error":null}
+PASS ext outbox 816 status=pending
+HASIL EXT-CHECK: 1 PASS, 0 FAIL
+=== cleanup ===
+PASS cleanup fixture payment 0
+PASS cleanup fixture log 0
+PASS cleanup fixture pemasukan 0
+PASS cleanup klaim fixture 0
+PASS cleanup rilis fixture 0
+PASS cleanup admin fixture 0
+PASS cleanup P997 ISOLIR/0/0
+PASS cleanup log 918/919/920 logged=3
+HASIL CLEANUP: 8 PASS, 0 FAIL
+DRIVE-A37-P1: ADA YANG GAGAL
+RC=1

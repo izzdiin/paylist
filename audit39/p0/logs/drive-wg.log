@@ -1,0 +1,76 @@
+No syntax errors detected in /tmp/a39-harness-wg.php
+No syntax errors detected in /tmp/a39-runner-wg.php
+No syntax errors detected in /tmp/a39-holder-wg.php
+=== state ===
+P997={"status_pembayaran":"ISOLIR","masa_aktif":"0","poin":"0"}
+918logged=3 outbox=0 prov=0
+fixture payment=0 log=0 pemasukan=0
+rc=0
+=== setup ===
+PASS setup 918/919/920 logged 3
+PASS setup outbox 0
+HASIL SETUP: 2 PASS, 0 FAIL
+rc=0
+=== deadlock ===
+fixture DL1 pel=999999870 payment=2649 log=4494 amount=715211
+holder: HOLDER-LOCKED 715211
+holder selesai: HOLDER-RELEASED 715211
+retry hasil={"applied":true,"note":"lunas via Paylist (payment 2649, idtrx A39-DL1)","attempts":3} elapsed=2.53
+PASS deadlock retry terbatas lunas (attempts 2..3)
+PASS deadlock retry tepat satu settlement
+PASS deadlock retry idempoten: apply ulang tanpa settlement kedua
+fixture DL2 pel=999999869 payment=2650 log=4495 amount=725282
+holder: HOLDER-LOCKED 725282
+hold hasil={"applied":false,"note":"tertahan deadlock: 3 percobaan apply gagal (1213\/1205), pembayaran TIDAK hilang \u2014 tekan Re-match untuk memulihkan; gagal: klaim spent deadlock-1205: kunci nominal bertabrakan \u2014 pelunasan ditahan untuk retry terbatas","attempts":3,"held":true}
+PASS deadlock hold sesudah 3 percobaan (held=true, belum applied)
+PASS deadlock hold durable: logged + catatan tertahan + belum applied
+PASS deadlock hold tanpa settlement/outbox/klaim
+PASS deadlock hold terlihat di antrean Perlu Tindakan
+holder selesai: HOLDER-RELEASED 725282
+rematch={"ok":true,"log_id":4495,"before":"logged","after":"matched","applied":true,"note":"cocok + dilunasi","candidates":1,"id_pelanggan":"999999869","payment":2650,"applied_at":"2026-12-12 16:02:33","apply_note":"lunas via Paylist (payment 2650, idtrx A39-DL2)","rematch_count":1,"last_rematch_at":"2026-12-12 16:02:33","rematched_by":"a39-operator"}
+PASS deadlock pemulihan Re-match lunas tepat sekali
+HASIL DEADLOCK: 8 PASS, 0 FAIL
+rc=0
+fixture RC1 pel=999999868 payment=2651 log=4496 amount=735353
+fixture RC2 pel=999999867 payment=2652 log=4497 amount=735353
+RC-PAY1=2651 RC-LOG1=4496 RC-PAY2=2652 RC-LOG2=4497 RC-AMOUNT=735353
+HASIL RACE-PREP: 0 PASS, 0 FAIL
+=== lomba apply ref berbeda epoch=1797066157.2365077 ===
+APPLY {"applied":true,"note":"lunas via Paylist (payment 2651, idtrx A39-RC1)","attempts":1}
+APPLY {"applied":true,"note":"lunas via Paylist (payment 2652, idtrx A39-RC2)","attempts":1}
+=== race-check 2651 4496 2652 4497 735353 ===
+PASS race ref berbeda nominal sama bersamaan: keduanya PAID (retry deadlock bila ada)
+PASS race pemasukan tepat 2 klaim tepat 2
+HASIL RACE-CHECK: 2 PASS, 0 FAIL
+rc=0
+=== lomba klaim 8 proses kelahiran kunci pertama ===
+KALAH konflik-terlihat
+KALAH 1213 Deadlock found when trying to get lock; try restarting transaction
+KALAH 1213 Deadlock found when trying to get lock; try restarting transaction
+KALAH 1213 Deadlock found when trying to get lock; try restarting transaction
+MENANG
+KALAH 1213 Deadlock found when trying to get lock; try restarting transaction
+KALAH 1213 Deadlock found when trying to get lock; try restarting transaction
+KALAH 1213 Deadlock found when trying to get lock; try restarting transaction
+MENANG=1 KALAH=7 DEADLOCK1213=6
+=== HTTP stub ===
+GET /finance/in.php?id=999999870 => 410 (harap 410) {"success":false,"message":"Jalur pembayaran manual lama dinonaktifkan untuk MVP (Audit39 P0)."}
+GET /cust/in.php?idPelanggan=999999870 => 410 (harap 410) {"success":false,"message":"Jalur pembayaran manual lama dinonaktifkan untuk MVP (Audit39 P0)."}
+GET /finance/status.php => 404 (harap 404) <!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">
+<html><head>
+<title>404 Not Found</title>
+</head><body>
+<h1>Not Found
+=== cleanup ===
+PASS cleanup fixture payment/log/pemasukan 0
+PASS cleanup klaim/kunci race 0
+PASS cleanup outbox 0
+PASS cleanup 918/919/920 logged 3
+HASIL CLEANUP: 4 PASS, 0 FAIL
+rc=0
+=== state ===
+P997={"status_pembayaran":"ISOLIR","masa_aktif":"0","poin":"0"}
+918logged=3 outbox=0 prov=0
+fixture payment=0 log=0 pemasukan=0
+rc=0
+DRIVE-WG-SELESAI

@@ -1,0 +1,44 @@
+No syntax errors detected in /tmp/a38final-p2.php
+No syntax errors detected in /tmp/a38final-race.php
+counts qris_notif_log=1765 qris_spent_claims=54 pemasukan_manual=282
+log918_919_920=[{"id":"918","match_status":"logged"},{"id":"919","match_status":"logged"},{"id":"920","match_status":"logged"}]
+EXPLAIN klaim-spent-PK
+{"id":"1","select_type":"SIMPLE","table":"qris_spent_claims","type":"const","possible_keys":"PRIMARY,idx_spent_amount","key":"PRIMARY","key_len":"514","ref":"const,const","rows":"1","Extra":""}
+EXPLAIN matcher-spent-sidik
+{"id":"1","select_type":"SIMPLE","table":"qris_notif_log","type":"ref","possible_keys":"PRIMARY,idx_amount","key":"idx_amount","key_len":"9","ref":"const","rows":"1","Extra":"Using index condition; Using where; Using filesort"}
+EXPLAIN matcher-receipt-ref
+{"id":"1","select_type":"SIMPLE","table":"qris_notif_log","type":"ref","possible_keys":"PRIMARY,idx_receipt_ref","key":"idx_receipt_ref","key_len":"259","ref":"const","rows":"1","Extra":"Using index condition; Using where; Using filesort"}
+EXPLAIN manual-ledger-scan-7hari
+{"id":"1","select_type":"SIMPLE","table":"m","type":"ALL","possible_keys":"id_pelanggan","key":null,"key_len":null,"ref":null,"rows":"357","Extra":"Using where; Using temporary; Using filesort"}
+{"id":"1","select_type":"SIMPLE","table":"p","type":"ALL","possible_keys":null,"key":null,"key_len":null,"ref":null,"rows":"368","Extra":"Using where; Using join buffer (flat, BNL join)"}
+SHOW INDEX qris_spent_claims
+PRIMARY seq=1 col=account card=1
+PRIMARY seq=2 col=claim_key card=54
+idx_spent_amount seq=1 col=account card=1
+idx_spent_amount seq=2 col=amount card=54
+idx_spent_log seq=1 col=log_id card=54
+SHOW INDEX qris_notif_log
+PRIMARY seq=1 col=id card=1787
+uq_dedupe seq=1 col=dedupe_key card=1787
+idx_received seq=1 col=received_at card=1787
+idx_amount seq=1 col=amount card=85
+idx_device seq=1 col=device card=11
+idx_receipt_ref seq=1 col=receipt_ref card=7
+SHOW INDEX pemasukan
+PRIMARY seq=1 col=id_pembayaran card=357
+id_pelanggan seq=1 col=id_pelanggan card=35
+timing klaim_lookup iters=200 per_call_ms=3.708 hasil=true
+=== lomba klaim sintetis 8 proses PK sama ===
+KALAH 1062
+KALAH 1062
+KALAH 1062
+KALAH 1062
+MENANG
+KALAH 1062
+KALAH 1062
+KALAH 1062
+MENANG=1 KALAH=7
+klaim_fixture=1
+klaim_fixture_sesudah_cleanup=0
+918=logged 919=logged 920=logged 
+P2-DEV2-SELESAI

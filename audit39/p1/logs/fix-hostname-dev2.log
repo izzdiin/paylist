@@ -1,0 +1,8 @@
+25251c28285627c35bc7fc645258945e8ea7cf6a1f9611da4557a89d656d17ce  /usr/local/bin/paylist-run-lib.sh
+FENCE-ACTIVE host state=ok generation=8 label=test-a39 container=deV2 container_id=7a38509fb05346a7f91811367ea4ab5a72939f72592fdb3d85b63d32d0deb635 job=paylist-job-8-700c39 job_id=
+FENCE-ACTIVE {"v":39,"label":"test-a39","owner_pid":0,"started_at":"2026-12-12T09:13:50+00:00","state":"active","observed":[],"pgids":[],"sids":[],"token_hash":"446af9810184\u2026","generation":8,"container_id":"7a38509fb05346a7f91811367ea4ab5a72939f72592fdb3d85b63d32d0deb635","job_name":"paylist-job-8-700c39","start_by":1797066849,"acquired_by":"host"}
+LOCK-BUSY clear-verify ditolak
+clear_rc=3
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=18499ba88538
+FENCE-CLEARED generation=8 label=test-a39 isolasi/restart+rekonsiliasi terverifikasi
+clear_rc=0

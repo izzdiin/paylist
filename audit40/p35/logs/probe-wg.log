@@ -1,0 +1,49 @@
+No syntax errors detected in /tmp/probe-wg.php
+db=warganet_staging now=2026-12-12 17:14:14
+== SHOW CREATE pemasukan ==
+{"Table":"pemasukan","Create Table":"CREATE TABLE `pemasukan` (\n  `id_pembayaran` int(11) NOT NULL AUTO_INCREMENT,\n  `idtrx` varchar(255) DEFAULT NULL,\n  `id_pelanggan` int(11) NOT NULL,\n  `nama_pelanggan` varchar(50) NOT NULL,\n  `layanan` varchar(50) NOT NULL,\n  `tagihan` varchar(20) NOT NULL,\n  `tanggal_pembayaran` date NOT NULL,\n  `biaya_instalasi` varchar(25) DEFAULT NULL,\n  `diskon` varchar(25) DEFAULT NULL,\n  `tipe_payment` varchar(50) DEFAULT NULL,\n  PRIMARY KEY (`id_pembayaran`),\n  KEY `id_pelanggan` (`id_pelanggan`),\n  CONSTRAINT `pemasukan_ibfk_1` FOREIGN KEY (`id_pelanggan`) REFERENCES `pelanggan` (`id_pelanggan`)\n) ENGINE=InnoDB AUTO_INCREMENT=2477 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci"}
+== index pemasukan ==
+{"Table":"pemasukan","Non_unique":"0","Key_name":"PRIMARY","Seq_in_index":"1","Column_name":"id_pembayaran","Collation":"A","Cardinality":"1270","Sub_part":null,"Packed":null,"Null":"","Index_type":"BTREE","Comment":"","Index_comment":"","Ignored":"NO"}
+{"Table":"pemasukan","Non_unique":"1","Key_name":"id_pelanggan","Seq_in_index":"1","Column_name":"id_pelanggan","Collation":"A","Cardinality":"63","Sub_part":null,"Packed":null,"Null":"","Index_type":"BTREE","Comment":"","Index_comment":"","Ignored":"NO"}
+== index payment ==
+{"Table":"payment","Non_unique":"0","Key_name":"PRIMARY","Seq_in_index":"1","Column_name":"id","Collation":"A","Cardinality":"1150","Sub_part":null,"Packed":null,"Null":"","Index_type":"BTREE","Comment":"","Index_comment":"","Ignored":"NO"}
+{"Table":"payment","Non_unique":"1","Key_name":"idx_kode_unik","Seq_in_index":"1","Column_name":"kode_unik","Collation":"A","Cardinality":"63","Sub_part":null,"Packed":null,"Null":"YES","Index_type":"BTREE","Comment":"","Index_comment":"","Ignored":"NO"}
+== index paylist_spent_claims ==
+{"Table":"paylist_spent_claims","Non_unique":"0","Key_name":"PRIMARY","Seq_in_index":"1","Column_name":"account","Collation":"A","Cardinality":"1","Sub_part":null,"Packed":null,"Null":"","Index_type":"BTREE","Comment":"","Index_comment":"","Ignored":"NO"}
+{"Table":"paylist_spent_claims","Non_unique":"0","Key_name":"PRIMARY","Seq_in_index":"2","Column_name":"amount","Collation":"A","Cardinality":"42","Sub_part":null,"Packed":null,"Null":"","Index_type":"BTREE","Comment":"","Index_comment":"","Ignored":"NO"}
+{"Table":"paylist_spent_claims","Non_unique":"0","Key_name":"PRIMARY","Seq_in_index":"3","Column_name":"identity_key","Collation":"A","Cardinality":"42","Sub_part":null,"Packed":null,"Null":"","Index_type":"BTREE","Comment":"","Index_comment":"","Ignored":"NO"}
+{"Table":"paylist_spent_claims","Non_unique":"1","Key_name":"idx_spent_claim_log","Seq_in_index":"1","Column_name":"log_id","Collation":"A","Cardinality":"42","Sub_part":null,"Packed":null,"Null":"","Index_type":"BTREE","Comment":"","Index_comment":"","Ignored":"NO"}
+{"Table":"paylist_spent_claims","Non_unique":"1","Key_name":"idx_spent_claim_idtrx","Seq_in_index":"1","Column_name":"idtrx","Collation":"A","Cardinality":"42","Sub_part":null,"Packed":null,"Null":"YES","Index_type":"BTREE","Comment":"","Index_comment":"","Ignored":"NO"}
+== kolom pemasukan ==
+{"Field":"id_pembayaran","Type":"int(11)","Null":"NO","Key":"PRI","Default":null,"Extra":"auto_increment"}
+{"Field":"idtrx","Type":"varchar(255)","Null":"YES","Key":"","Default":null,"Extra":""}
+{"Field":"id_pelanggan","Type":"int(11)","Null":"NO","Key":"MUL","Default":null,"Extra":""}
+{"Field":"nama_pelanggan","Type":"varchar(50)","Null":"NO","Key":"","Default":null,"Extra":""}
+{"Field":"layanan","Type":"varchar(50)","Null":"NO","Key":"","Default":null,"Extra":""}
+{"Field":"tagihan","Type":"varchar(20)","Null":"NO","Key":"","Default":null,"Extra":""}
+{"Field":"tanggal_pembayaran","Type":"date","Null":"NO","Key":"","Default":null,"Extra":""}
+{"Field":"biaya_instalasi","Type":"varchar(25)","Null":"YES","Key":"","Default":null,"Extra":""}
+{"Field":"diskon","Type":"varchar(25)","Null":"YES","Key":"","Default":null,"Extra":""}
+{"Field":"tipe_payment","Type":"varchar(50)","Null":"YES","Key":"","Default":null,"Extra":""}
+== kolom payment ==
+{"COLUMN_NAME":"id","COLUMN_TYPE":"int(11)"}
+{"COLUMN_NAME":"nama_pelanggan","COLUMN_TYPE":"varchar(255)"}
+{"COLUMN_NAME":"idtrx","COLUMN_TYPE":"varchar(255)"}
+{"COLUMN_NAME":"status","COLUMN_TYPE":"varchar(255)"}
+{"COLUMN_NAME":"id_pelanggan","COLUMN_TYPE":"varchar(20)"}
+{"COLUMN_NAME":"layanan","COLUMN_TYPE":"varchar(255)"}
+{"COLUMN_NAME":"tagihan","COLUMN_TYPE":"decimal(10,2)"}
+{"COLUMN_NAME":"waktu","COLUMN_TYPE":"timestamp"}
+{"COLUMN_NAME":"processed","COLUMN_TYPE":"int(11)"}
+{"COLUMN_NAME":"nama_mitra","COLUMN_TYPE":"varchar(255)"}
+{"COLUMN_NAME":"metode","COLUMN_TYPE":"varchar(255)"}
+{"COLUMN_NAME":"kode_unik","COLUMN_TYPE":"smallint(5) unsigned"}
+== metode counts (bila ada) ==
+
+Fatal error: Uncaught mysqli_sql_exception: Unknown column 'metode' in 'SELECT' in /tmp/probe-wg.php:8
+Stack trace:
+#0 /tmp/probe-wg.php(8): mysqli->query('SELECT metode, ...')
+#1 /tmp/probe-wg.php(16): show(Object(mysqli), 'metode counts (...', 'SELECT metode, ...')
+#2 {main}
+  thrown in /tmp/probe-wg.php on line 8
+rc=255

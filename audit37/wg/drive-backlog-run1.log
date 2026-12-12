@@ -1,0 +1,122 @@
+lock dipegang inode=6 mulai=2026-12-12T11:25:09+07:00
+=== setup ===
+PASS setup log 918/919/920 logged=3
+PASS setup tabel klaim ada
+HASIL SETUP: 2 PASS, 0 FAIL
+=== backlog-prep 14 ===
+PASS backlog 14 baris WA pending
+HASIL BACKLOG-PREP: 1 PASS, 0 FAIL
+{"code":"SUCCESS","results":{"message_id":"A37MSG-cd66384d4a40"}}
+=== backlog-state ===
+BACKLOG pending=14 heartbeat=2026-12-12 11:25:01 umur=10s
+cron log awal worker=2465 watchdog=1065 alert=2321
+deploy-wait pid=1496872 mulai epoch=1797049512 (menunggu lock maks 120 dtk)
+pendatang flock -n: ditolak selama lock dipegang (non-FIFO: tidak ada jaminan urutan waiter)
+--- tick manual 1 t=0s 2026-12-12T11:25:14+07:00 ---
+2026-12-12T11:25:33+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":2,"failed":0,"requeued":0,"skipped":12,"cancelled":0,"by_kind":{"mikrotik":0,"wa":2,"email":0}} failed_total=0 pending_total=12
+2026-12-12T04:25:33+00:00 supervisor label=backlog script=effect_worker.php pid=1340 pgid=1340 timeout_s=50 dur_s=18.374 timed_out=0 term=0 kill=0 child_exit=0 verified_no_survivors=1
+tick 1 rc=0 dur=19s
+=== backlog-state ===
+BACKLOG pending=12 sent=2 heartbeat=2026-12-12 11:25:33 umur=0s
+2026-12-12T11:25:33+07:00 a34_watchdog {"reaped":0,"reaped_skipped_alive":0,"outbox_cancelled_mikrotik":0,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-12 11:25:33","heartbeat_stale":false,"anomaly":[]}
+2026-12-12T04:25:33+00:00 supervisor label=backlog-watchdog script=mikrotik_watchdog.php pid=1354 pgid=1354 timeout_s=50 dur_s=0.102 timed_out=0 term=0 kill=0 child_exit=0 verified_no_survivors=1
+watchdog sela tick 1 rc=0 (2=anomali heartbeat dapat diterima, dicatat)
+tunggu kadens 41s
+--- tick manual 2 t=60s 2026-12-12T11:26:14+07:00 ---
+2026-12-12T11:26:33+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":2,"failed":0,"requeued":0,"skipped":10,"cancelled":0,"by_kind":{"mikrotik":0,"wa":2,"email":0}} failed_total=0 pending_total=10
+2026-12-12T04:26:33+00:00 supervisor label=backlog script=effect_worker.php pid=1362 pgid=1362 timeout_s=50 dur_s=18.374 timed_out=0 term=0 kill=0 child_exit=0 verified_no_survivors=1
+tick 2 rc=0 dur=19s
+=== backlog-state ===
+BACKLOG pending=10 sent=4 heartbeat=2026-12-12 11:26:33 umur=0s
+2026-12-12T11:26:33+07:00 a34_watchdog {"reaped":0,"reaped_skipped_alive":0,"outbox_cancelled_mikrotik":0,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-12 11:26:33","heartbeat_stale":false,"anomaly":[]}
+2026-12-12T04:26:33+00:00 supervisor label=backlog-watchdog script=mikrotik_watchdog.php pid=1375 pgid=1375 timeout_s=50 dur_s=0.102 timed_out=0 term=0 kill=0 child_exit=0 verified_no_survivors=1
+watchdog sela tick 2 rc=0 (2=anomali heartbeat dapat diterima, dicatat)
+tunggu kadens 41s
+--- tick manual 3 t=120s 2026-12-12T11:27:14+07:00 ---
+2026-12-12T11:27:33+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":2,"failed":0,"requeued":0,"skipped":8,"cancelled":0,"by_kind":{"mikrotik":0,"wa":2,"email":0}} failed_total=0 pending_total=8
+2026-12-12T04:27:33+00:00 supervisor label=backlog script=effect_worker.php pid=1382 pgid=1382 timeout_s=50 dur_s=18.322 timed_out=0 term=0 kill=0 child_exit=0 verified_no_survivors=1
+tick 3 rc=0 dur=19s
+=== backlog-state ===
+BACKLOG pending=8 sent=6 heartbeat=2026-12-12 11:27:33 umur=0s
+2026-12-12T11:27:33+07:00 a34_watchdog {"reaped":0,"reaped_skipped_alive":0,"outbox_cancelled_mikrotik":0,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-12 11:27:33","heartbeat_stale":false,"anomaly":[]}
+2026-12-12T04:27:33+00:00 supervisor label=backlog-watchdog script=mikrotik_watchdog.php pid=1405 pgid=1405 timeout_s=50 dur_s=0.101 timed_out=0 term=0 kill=0 child_exit=0 verified_no_survivors=1
+watchdog sela tick 3 rc=0 (2=anomali heartbeat dapat diterima, dicatat)
+deploy-wait selesai rc=3 dur=141s
+LOCK-BUSY: /var/lock/paylist-staging-singlewriter.lock dipegang penulis lain sesudah menunggu 120 dtk — ditolak bersih, tidak ada yang ditulis
+PASS deploy wait 120 LOCK-BUSY rc3
+PASS deploy wait durasi >=115 dtk
+PASS deploy wait tidak menulis (SHA match tetap)
+tunggu kadens 41s
+--- tick manual 4 t=180s 2026-12-12T11:28:14+07:00 ---
+2026-12-12T11:28:33+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":2,"failed":0,"requeued":0,"skipped":6,"cancelled":0,"by_kind":{"mikrotik":0,"wa":2,"email":0}} failed_total=0 pending_total=6
+2026-12-12T04:28:33+00:00 supervisor label=backlog script=effect_worker.php pid=1418 pgid=1418 timeout_s=50 dur_s=18.377 timed_out=0 term=0 kill=0 child_exit=0 verified_no_survivors=1
+tick 4 rc=0 dur=19s
+=== backlog-state ===
+BACKLOG pending=6 sent=8 heartbeat=2026-12-12 11:28:33 umur=0s
+2026-12-12T11:28:33+07:00 a34_watchdog {"reaped":0,"reaped_skipped_alive":0,"outbox_cancelled_mikrotik":0,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-12 11:28:33","heartbeat_stale":false,"anomaly":[]}
+2026-12-12T04:28:33+00:00 supervisor label=backlog-watchdog script=mikrotik_watchdog.php pid=1432 pgid=1432 timeout_s=50 dur_s=0.102 timed_out=0 term=0 kill=0 child_exit=0 verified_no_survivors=1
+watchdog sela tick 4 rc=0 (2=anomali heartbeat dapat diterima, dicatat)
+tunggu kadens 41s
+--- tick manual 5 t=240s 2026-12-12T11:29:14+07:00 ---
+2026-12-12T11:29:33+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":2,"failed":0,"requeued":0,"skipped":4,"cancelled":0,"by_kind":{"mikrotik":0,"wa":2,"email":0}} failed_total=0 pending_total=4
+2026-12-12T04:29:33+00:00 supervisor label=backlog script=effect_worker.php pid=1440 pgid=1440 timeout_s=50 dur_s=18.331 timed_out=0 term=0 kill=0 child_exit=0 verified_no_survivors=1
+tick 5 rc=0 dur=19s
+=== backlog-state ===
+BACKLOG pending=4 sent=10 heartbeat=2026-12-12 11:29:33 umur=0s
+2026-12-12T11:29:33+07:00 a34_watchdog {"reaped":0,"reaped_skipped_alive":0,"outbox_cancelled_mikrotik":0,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-12 11:29:33","heartbeat_stale":false,"anomaly":[]}
+2026-12-12T04:29:33+00:00 supervisor label=backlog-watchdog script=mikrotik_watchdog.php pid=1453 pgid=1453 timeout_s=50 dur_s=0.101 timed_out=0 term=0 kill=0 child_exit=0 verified_no_survivors=1
+watchdog sela tick 5 rc=0 (2=anomali heartbeat dapat diterima, dicatat)
+tunggu kadens 41s
+--- tick manual 6 t=300s 2026-12-12T11:30:14+07:00 ---
+2026-12-12T11:30:33+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":2,"failed":0,"requeued":0,"skipped":2,"cancelled":0,"by_kind":{"mikrotik":0,"wa":2,"email":0}} failed_total=0 pending_total=2
+2026-12-12T04:30:33+00:00 supervisor label=backlog script=effect_worker.php pid=1460 pgid=1460 timeout_s=50 dur_s=18.378 timed_out=0 term=0 kill=0 child_exit=0 verified_no_survivors=1
+tick 6 rc=0 dur=19s
+=== backlog-state ===
+BACKLOG pending=2 sent=12 heartbeat=2026-12-12 11:30:33 umur=0s
+2026-12-12T11:30:33+07:00 a34_watchdog {"reaped":0,"reaped_skipped_alive":0,"outbox_cancelled_mikrotik":0,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-12 11:30:33","heartbeat_stale":false,"anomaly":[]}
+2026-12-12T04:30:33+00:00 supervisor label=backlog-watchdog script=mikrotik_watchdog.php pid=1474 pgid=1474 timeout_s=50 dur_s=0.101 timed_out=0 term=0 kill=0 child_exit=0 verified_no_survivors=1
+watchdog sela tick 6 rc=0 (2=anomali heartbeat dapat diterima, dicatat)
+tunggu kadens 41s
+--- tick manual 7 t=360s 2026-12-12T11:31:14+07:00 ---
+2026-12-12T11:31:33+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":2,"failed":0,"requeued":0,"skipped":0,"cancelled":0,"by_kind":{"mikrotik":0,"wa":2,"email":0}} failed_total=0 pending_total=0
+2026-12-12T04:31:33+00:00 supervisor label=backlog script=effect_worker.php pid=1481 pgid=1481 timeout_s=50 dur_s=18.377 timed_out=0 term=0 kill=0 child_exit=0 verified_no_survivors=1
+tick 7 rc=0 dur=19s
+=== backlog-state ===
+BACKLOG sent=14 heartbeat=2026-12-12 11:31:33 umur=0s
+2026-12-12T11:31:33+07:00 a34_watchdog {"reaped":0,"reaped_skipped_alive":0,"outbox_cancelled_mikrotik":0,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-12 11:31:33","heartbeat_stale":false,"anomaly":[]}
+2026-12-12T04:31:33+00:00 supervisor label=backlog-watchdog script=mikrotik_watchdog.php pid=1494 pgid=1494 timeout_s=50 dur_s=0.101 timed_out=0 term=0 kill=0 child_exit=0 verified_no_survivors=1
+watchdog sela tick 7 rc=0 (2=anomali heartbeat dapat diterima, dicatat)
+backlog total dur=379s
+PASS backlog berlangsung >300 dtk
+=== backlog-state ===
+BACKLOG sent=14 heartbeat=2026-12-12 11:31:33 umur=1s
+BACKLOG sent=14 heartbeat=2026-12-12 11:31:33 umur=1s
+PASS backlog 14 sent sesudah 7 tick x budget2
+cron log akhir worker=2465 watchdog=1065 alert=2321 (awal 2465/1065/2321)
+PASS tick cron worker terlewat selama lock dipegang (log tidak tumbuh)
+PASS tick cron watchdog terlewat selama lock dipegang (log tidak tumbuh)
+wa-store: {"a37-ping":"A37MSG-cd66384d4a40","_sends":15,"wg:effect-4286-wa":"A37MSG-03769e94f79c","wg:effect-4287-wa":"A37MSG-0278851b6379","wg:effect-4288-wa":"A37MSG-f3a5a04cdb49","wg:effect-4289-wa":"A37MSG-086293c2acfa","wg:effect-4290-wa":"A37MSG-597ef41bcf53","wg:effect-4291-wa":"A37MSG-1216062196ee","wg:effect-4292-wa":"A37MSG-59a30bce2f74","wg:effect-4293-wa":"A37MSG-f62f210d25f4","wg:effect-4294-wa":"A37MSG-399ffd1be576","wg:effect-4295-wa":"A37MSG-57dcd8fd8497","wg:effect-4296-wa":"A37MSG-089413364539","wg:effect-4297-wa":"A37MSG-77b0c30604f9","wg:effect-4298-wa":"A37MSG-c6d5980580e9","wg:effect-4299-wa":"A37MSG-30510f88afa4"}
+=== cleanup ===
+PASS cleanup fixture payment 0
+PASS cleanup fixture log 0
+PASS cleanup fixture pemasukan 0
+PASS cleanup klaim fixture 0
+PASS cleanup rilis fixture 0
+PASS cleanup admin fixture 0
+PASS cleanup P997 ISOLIR/0/0
+PASS cleanup log 918/919/920 logged=3
+HASIL CLEANUP: 8 PASS, 0 FAIL
+kill stub pid=1319 php -S 127.0.0.1:18099 /tmp/a37-wa-stub.php 
+stub-dibersihkan
+=== state ===
+P997=ISOLIR/0/0 log918/919/920=3 outbox=0 prov=0
+klaim_spent=42 rilis_manual=2
+lock dilepas 2026-12-12T11:31:35+07:00; menunggu tick cron berikutnya maks 75 dtk...
+cron log sesudah lepas+75s worker=2467 watchdog=1067
+PASS cron worker jalan lagi sesudah lock lepas
+PASS cron watchdog jalan lagi sesudah lock lepas
+2026-12-12T11:32:01+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":0,"skipped":0,"cancelled":0,"by_kind":{"mikrotik":0,"wa":0,"email":0}} failed_total=0 pending_total=0
+2026-12-12T04:32:01+00:00 supervisor label=effect script=effect_worker.php pid=1549 pgid=1549 timeout_s=50 dur_s=0.152 timed_out=0 term=0 kill=0 child_exit=0 verified_no_survivors=1
+2026-12-12T11:32:31+07:00 a34_watchdog {"reaped":0,"reaped_skipped_alive":0,"outbox_cancelled_mikrotik":0,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-12 11:32:01","heartbeat_stale":false,"anomaly":[]}
+2026-12-12T04:32:31+00:00 supervisor label=watchdog script=mikrotik_watchdog.php pid=1557 pgid=1557 timeout_s=50 dur_s=0.101 timed_out=0 term=0 kill=0 child_exit=0 verified_no_survivors=1
+DRIVE-A37-BACKLOG: SEMUA LULUS

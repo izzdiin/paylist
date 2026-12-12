@@ -1,0 +1,221 @@
+===== P1-1 INVENTARIS WRITER/LOCK =====
+--- cron deV2 ---
+*/1 * * * * root /usr/local/bin/paylist-dev2-cron.sh worker >> /var/log/dev2-effect-worker.log 2>&1
+*/1 * * * * root sleep 30; /usr/local/bin/paylist-dev2-cron.sh watchdog >> /var/log/dev2-a34-watchdog.log 2>&1
+*/5 * * * * sleep 45; /usr/local/bin/paylist-dev2-cron.sh alert >> /var/log/dev2-alert-worker.log 2>&1
+--- wrapper lock ---
+# terawasi di dalam container (run_bounded.php), dan penghormatan
+# yang menyalip antrean flock non-FIFO.
+# atas docker exec (flock host dipegang sampai supervisor keluar).
+# Watchdog menunggu flock maks 25 dtk (bukan -n) agar tidak
+LOCK=/var/lock/paylist-staging-singlewriter.lock
+INTENT=/var/lock/paylist-staging-deploy-intent
+      exec timeout 58 docker exec "$CTR" php /var/www/html/bayarQR/run_bounded.php --deadline=45 --grace=5 -- timeout -k 5 50 php effect_worker.php --deadline-seconds=40
+      exec timeout 38 docker exec "$CTR" php /var/www/html/bayarQR/run_bounded.php --deadline=25 --grace=5 -- timeout -k 5 30 php mikrotik_watchdog.php
+      exec timeout 58 docker exec "$CTR" php /var/www/html/bayarQR/run_bounded.php --deadline=45 --grace=5 -- timeout -k 5 50 php alert_worker.php
+if ! flock $WAIT_ARGS 9; then
+/var/lock/paylist-staging-singlewriter.lock inode=4 dev=31
+/var/lock/dev2-alert-worker.lock inode=6 dev=31
+-rw-r--r-- 1 root root 0 Dec 12 01:56 /var/lock/dev2-alert-worker.lock
+-rw-r--r-- 1 root root 0 Dec 12 11:40 /var/lock/paylist-staging-singlewriter.lock
+-rw-r--r-- 1 root root 0 Dec 12 01:56 /var/lock/trafik.lock
+tidak ada cron merujuk lock lama
+PASS cron worker via wrapper singlewriter
+PASS cron watchdog stagger :31 via wrapper
+PASS cron alert stagger :45 via wrapper (bukan lock terpisah)
+PASS wrapper satu path lock bersama untuk semua role
+===== P1-2 SUPERVISOR STUB (proto, logika grup sama dgn final) =====
+No syntax errors detected in /tmp/a37-harness-dev2.php
+No syntax errors detected in /tmp/a37-rb.php
+No syntax errors detected in /tmp/a37-stub.php
+stub pid=11567 pgid=11567
+child spawned
+2026-12-12T04:40:44+00:00 run_bounded: deadline 3dtk tercapai pid=11567 pgid=11567 — TERM grup
+2026-12-12T04:40:44+00:00 run_bounded: masih hidup sesudah grace 2dtk — KILL grup
+2026-12-12T04:40:45+00:00 run_bounded: verifikasi grup kosong
+stub php+child: rc=124 durasi=4dtk
+PASS supervisor deadline rc=124
+PASS tidak ada PHP/child tersisa sesudah deadline
+PASS marker child tidak tertulis sesudah kill
+stub-ignore pid=11606 pgid=  11606
+2026-12-12T04:40:49+00:00 run_bounded: deadline 3dtk tercapai pid=11606 pgid=11606 — TERM grup
+2026-12-12T04:40:51+00:00 run_bounded: masih hidup sesudah grace 2dtk — KILL grup
+2026-12-12T04:40:52+00:00 run_bounded: verifikasi grup kosong
+stub abaikan TERM: rc=124 durasi=6dtk
+PASS stub abaikan TERM dibunuh KILL sesudah grace
+PASS grup ignore-TERM kosong
+--- host timeout membunuh docker exec client, supervisor tetap menegakkan ---
+stub pid=11637 pgid=11637
+child spawned
+host timeout rc=124
+PASS supervisor+worker masih hidup di container sesudah client mati (bukti host timeout tidak cukup)
+PASS supervisor menegakkan deadline walau client mati, grup kosong
+PASS marker tidak tertulis (client mati)
+--- supervisor dibunuh SIGKILL, lapisan GNU timeout tetap membatasi ---
+supervisor-dibunuh
+PASS worker tetap terbatas GNU timeout sesudah supervisor SIGKILL
+PASS marker tidak tertulis (supervisor SIGKILL)
+===== P1-3 STUB EFEK EKSTERNAL SUKSES + RESPONS TAK PASTI =====
+flock singlewriter dipegang drive (inode 4)
+No syntax errors detected in /tmp/a37-fake-mt.php
+No syntax errors detected in /tmp/a37-fake-wa-router.php
+No syntax errors detected in /tmp/a37-makefake.php
+No syntax errors detected in /tmp/a37-flush-fake.php
+=== p1-setup ===
+p1-setup outbox=0
+HASIL P1-SETUP: 0 PASS, 0 FAIL
+fake ok sha=ebfb64e23715c2494de4858093a5e6349ce309361bc7294db34d9722d1b4a0eb live_sha=3f79324d621a64fc30f54c0c41f5ec5bb706911f39d0085468c51947516efab3
+fake-servers-started
+root       11770  5.9  1.2  62120 25772 ?        S    04:41   0:00 php /tmp/a37-fake-mt.php --dir=/tmp/a37fake --port=7128 --maxdetik=1200
+root       11771  6.4  1.3 193284 27428 ?        S    04:41   0:00 php -S 127.0.0.1:18099 /tmp/a37-fake-wa-router.php
+a34-fake-mt listen 7128 pid=11770 dir=/tmp/a37fake
+[Sat Dec 12 04:41:24 2026] PHP 8.4.27 Development Server (http://127.0.0.1:18099) started
+FAKE-MT-UP
+FAKE-WA-UP
+fixture S1: pel=999999910 proforma=4841 log=3501 amount=224784
+PASS p1-success-prep apply berhasil (enqueue MT/WA/email)
+PASS p1-success-prep outbox MT/WA/email pending
+P1-LOG=3501 P1-PROF=4841 P1-PEL=999999910
+HASIL P1-SUCCESS-PREP: 2 PASS, 0 FAIL
+2026-12-12T04:41:29+00:00 effect_flush_fake {"reaped":0,"sent":3,"failed":0,"requeued":0,"skipped":0,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":1,"email":1}} ms=541
+PASS p1-success outbox mikrotik sent
+PASS p1-success outbox wa sent
+PASS p1-success outbox email sent
+PASS p1-success prov active terverifikasi
+PASS p1-success profil fake = A37-Profile
+PASS p1-success WA gateway 1 kiriman tercatat
+PASS p1-success email stub 1 kiriman
+HASIL P1-SUCCESS-CHECK: 7 PASS, 0 FAIL
+fixture U1: pel=999999909 proforma=4842 log=3502 amount=225792
+PASS p1-uncertain-prep apply berhasil (enqueue MT/WA/email)
+PASS p1-uncertain-prep outbox MT/WA/email pending
+P1-LOG=3502 P1-PROF=4842 P1-PEL=999999909
+HASIL P1-UNCERTAIN-PREP: 2 PASS, 0 FAIL
+flush respons tak pasti (WA ditahan 12dtk > curl timeout 10)...
+2026-12-12T04:41:41+00:00 effect_flush_fake {"reaped":0,"sent":0,"failed":0,"requeued":3,"skipped":0,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":1,"email":1}} ms=10405
+p1-uncertain1 mikrotik: status=pending attempts=1 err=routeros koneksi terputus saat membaca
+PASS p1-uncertain1 outbox mikrotik pending requeue attempts=1 (bukan sent/failed)
+p1-uncertain1 wa: status=pending attempts=1 err=curl: Operation timed out after 10002 milliseconds with 0 bytes received
+PASS p1-uncertain1 outbox wa pending requeue attempts=1 (bukan sent/failed)
+p1-uncertain1 email: status=pending attempts=1 err=sendEmailZoho mengembalikan false
+PASS p1-uncertain1 outbox email pending requeue attempts=1 (bukan sent/failed)
+PASS p1-uncertain1 set MT sebenarnya sudah mendarat di fake
+PASS p1-uncertain1 prov belum active (respons hilang)
+HASIL P1-UNCERTAIN-CHECK1: 5 PASS, 0 FAIL
+2026-12-12T04:41:31+00:00 hit=1 idem=dev2:effect-3502-wa dedupe=dev2:effect-3502-wa phone=6280000000000 first=1
+2026-12-12T04:41:31+00:00 send=1 to=a37-test@example.invalid subject=Pembayaran Berhasil - INV-A37-U1 deadline=15
+backoff dibersihkan rows=3
+2026-12-12T04:41:46+00:00 effect_flush_fake {"reaped":0,"sent":3,"failed":0,"requeued":0,"skipped":0,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":1,"email":1}} ms=359
+PASS p1-uncertain2 outbox mikrotik sent sesudah retry
+PASS p1-uncertain2 outbox wa sent sesudah retry
+PASS p1-uncertain2 outbox email sent sesudah retry
+PASS p1-uncertain2 prov active (konvergensi tanpa set kedua)
+p1-uncertain2 set profil di fake MT=1 (set ulang idempoten saat retry diterima, profil akhir yang menentukan)
+PASS p1-uncertain2 set profil terbatas (1-2, tanpa loop)
+PASS p1-uncertain2 WA gateway: 2 hit, 1 kiriman (dedupe_key sama)
+p1-uncertain2 email stub kiriman=2 (duplikat at-least-once = residual terdokumentasi)
+PASS p1-uncertain2 email tercatat (residual duplikat teramati, bukan disembunyikan)
+HASIL P1-UNCERTAIN-CHECK2: 7 PASS, 0 FAIL
+===== P1-4 WORKER LAMA DIBUNUH SUPERVISOR + REAP/REQUEUE =====
+fixture L1: pel=999999908 proforma=4843 log=3503 amount=226800
+PASS p1-long-prep apply berhasil (enqueue MT/WA/email)
+PASS p1-long-prep outbox MT/WA/email pending
+P1-LOG=3503 P1-PROF=4843 P1-PEL=999999908
+HASIL P1-LONG-PREP: 2 PASS, 0 FAIL
+2026-12-12T04:41:52+00:00 run_bounded: deadline 3dtk tercapai pid=11883 pgid=11883 — TERM grup
+2026-12-12T04:41:54+00:00 run_bounded: grup masih hidup sesudah grace 2dtk — KILL grup
+2026-12-12T04:41:54+00:00 run_bounded: verifikasi grup kosong
+worker lama: rc=124 durasi=6dtk
+PASS worker lama dibunuh supervisor rc=124
+PASS tidak ada PHP worker/supervisor tersisa
+set router sebelum/sesudah tunggu: 0/0
+PASS tidak ada tulis router sesudah supervisor kill (flock drive masih dipegang)
+p1-long MT status=sending attempts=1 claimed_at=2026-12-12 04:41:49
+PASS p1-long baris MT tidak sent (worker dibunuh supervisor)
+PASS p1-long prov belum active
+HASIL P1-LONG-CHECK: 2 PASS, 0 FAIL
+klaim dituakan rows=1
+[A34-WATCHDOG] reaped sending basi: 1
+2026-12-12T04:42:02+00:00 a34_watchdog {"reaped":1,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-12 04:41:46","heartbeat_stale":false,"anomaly":[]}
+watchdog rc=0
+PASS p1-reap baris kembali pending sesudah watchdog
+HASIL P1-REAP-CHECK: 1 PASS, 0 FAIL
+P1-OUTBOX=1265
+{"ok":true,"prov":462,"force":false,"actor":"a37-operator","reason":"uji requeue audit37","message":"provisioning 462 kembali pending (requeue ke-1, force=tidak, actor=a37-operator), outbox mikrotik direset: 1"}
+[A35-REQUEUE] prov=462 pelanggan=999999908 status_awal=failed force=tidak actor=a37-operator reason=uji requeue audit37 outbox_reset=1
+requeue rc=0
+PASS p1-requeue baris MT pending attempts=0
+PASS p1-requeue prov pending
+HASIL P1-REQUEUE-CHECK: 2 PASS, 0 FAIL
+2026-12-12T04:42:06+00:00 effect_flush_fake {"reaped":0,"sent":1,"failed":0,"requeued":0,"skipped":2,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}} ms=424
+PASS p1-final MT sent sesudah reap/requeue/flush
+PASS p1-final prov active
+HASIL P1-FINAL-CHECK: 2 PASS, 0 FAIL
+flock drive dilepas
+===== P1-5 INTENT DEPLOY + BATAS TUNGGU FLOCK =====
+wrapper worker saat intent: 2026-12-12T11:42:08+07:00 worker dilewati: intent deploy aktif
+PASS tick worker dilewati selama intent deploy
+wrapper watchdog saat intent: 2026-12-12T11:42:08+07:00 watchdog dilewati: intent deploy aktif
+PASS tick watchdog dilewati selama intent deploy
+deploy-memperoleh-lock
+deploy flock -w 20: rc=0 tunggu=11dtk
+PASS deploy menunggu holder lalu memperoleh lock (batas 120 di produksi staging)
+flock -w 3 saat sibuk: rc=1 tunggu=3dtk
+PASS tunggu flock terbatas: LOCK-BUSY sesudah batas, tanpa tulis
+catatan: flock tidak FIFO untuk pendatang -n; intent deploy menutup celah menyalip itu (tick baru dilewati), holder berjalan maks 58dtk + antrean blocking watchdog/alert yang sudah terlanjur menunggu.
+===== P1-6 BACKLOG CRON NYATA + STAGGER =====
+=== p1-setup ===
+p1-setup outbox=0
+HASIL P1-SETUP: 0 PASS, 0 FAIL
+fixture B1: pel=999999910 proforma=4844 log=3504 amount=231840
+fixture B2: pel=999999909 proforma=4845 log=3505 amount=232848
+fixture B3: pel=999999908 proforma=4846 log=3506 amount=233856
+fixture B4: pel=999999907 proforma=4847 log=3507 amount=234864
+fixture B5: pel=999999906 proforma=4848 log=3508 amount=235872
+fixture B6: pel=999999905 proforma=4849 log=3509 amount=236880
+fixture B7: pel=999999904 proforma=4850 log=3510 amount=237888
+fixture B8: pel=999999903 proforma=4851 log=3511 amount=238896
+fixture B9: pel=999999902 proforma=4852 log=3512 amount=239904
+fixture B10: pel=999999901 proforma=4853 log=3513 amount=240912
+fixture B11: pel=999999900 proforma=4854 log=3514 amount=241920
+fixture B12: pel=999999899 proforma=4855 log=3515 amount=242928
+PASS p1-backlog 12 baris MT pending
+PASS p1-backlog tanpa baris WA/email
+BACKLOG-LOGS=3504,3505,3506,3507,3508,3509,3510,3511,3512,3513,3514,3515
+HASIL P1-BACKLOG-PREP: 2 PASS, 0 FAIL
+fake-servers-started
+root       12004  5.4  1.2  62120 25576 ?        S    04:42   0:00 php /tmp/a37-fake-mt.php --dir=/tmp/a37fake --port=7128 --maxdetik=1200
+root       12005  5.9  1.3 193284 27164 ?        S    04:42   0:00 php -S 127.0.0.1:18099 /tmp/a37-fake-wa-router.php
+a34-fake-mt listen 7128 pid=12004 dir=/tmp/a37fake
+[Sat Dec 12 04:42:29 2026] PHP 8.4.27 Development Server (http://127.0.0.1:18099) started
+FAKE-MT-UP backlog
+backlog MT pending=12 sending=0 sent=0 prov_active=0
+flock dilepas; mengamati cron nyata 330 dtk (>300 dtk backlog berkelanjutan) (worker :01, watchdog :31, alert :45/5mnt)...
+baris log worker +5 watchdog +6
+2026-12-12T11:42:01+07:00 worker dilewati: lock sibuk (tick terlewat)
+2026-12-12T04:43:08+00:00 effect_flush {"reaped":0,"sent":1,"failed":0,"requeued":0,"skipped":11,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}} failed_total=0 pending_total=11
+2026-12-12T04:44:08+00:00 effect_flush {"reaped":0,"sent":1,"failed":0,"requeued":0,"skipped":10,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}} failed_total=0 pending_total=10
+2026-12-12T04:45:08+00:00 effect_flush {"reaped":0,"sent":1,"failed":0,"requeued":0,"skipped":9,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}} failed_total=0 pending_total=9
+2026-12-12T04:46:08+00:00 effect_flush {"reaped":0,"sent":1,"failed":0,"requeued":0,"skipped":8,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}} failed_total=0 pending_total=8
+2026-12-12T04:47:08+00:00 effect_flush {"reaped":0,"sent":1,"failed":0,"requeued":0,"skipped":7,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}} failed_total=0 pending_total=7
+2026-12-12T04:42:33+00:00 a34_watchdog {"reaped":0,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-12 04:42:06","heartbeat_stale":false,"anomaly":[]}
+2026-12-12T04:43:32+00:00 a34_watchdog {"reaped":0,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-12 04:43:08","heartbeat_stale":false,"anomaly":[]}
+2026-12-12T04:44:31+00:00 a34_watchdog {"reaped":0,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-12 04:44:08","heartbeat_stale":false,"anomaly":[]}
+2026-12-12T04:45:32+00:00 a34_watchdog {"reaped":0,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-12 04:45:08","heartbeat_stale":false,"anomaly":[]}
+2026-12-12T04:46:32+00:00 a34_watchdog {"reaped":0,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-12 04:46:08","heartbeat_stale":false,"anomaly":[]}
+2026-12-12T04:47:31+00:00 a34_watchdog {"reaped":0,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-12 04:47:08","heartbeat_stale":false,"anomaly":[]}
+PASS tick worker jalan selama backlog (tick terlewat teramati bila ada di log)
+PASS watchdog tidak kelaparan selama backlog (stagger :31 + tunggu flock)
+backlog MT pending=6 sending=0 sent=6 prov_active=6
+PASS backlog berprogres terbatas per tick (sent=6 dari 12)
+=== cleanup ===
+PASS cleanup fixture proforma 0
+PASS cleanup fixture log 0
+PASS cleanup fixture pelanggan 0
+PASS cleanup P998 utuh PAID/330/10
+PASS cleanup log 918/919/920 logged 3
+PASS cleanup outbox 0
+HASIL CLEANUP: 6 PASS, 0 FAIL
+fake-dibersihkan
+HASIL DRIVE P1 (shell+harness): 58 PASS, 0 FAIL
+DRIVE-A37-P1-DEV2: SEMUA LULUS

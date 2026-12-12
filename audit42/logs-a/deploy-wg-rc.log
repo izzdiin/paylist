@@ -1,0 +1,54 @@
+=== php -l patched (container, sebelum deploy) ===
+No syntax errors detected in /tmp/a42-lint-paylist_match.php
+No syntax errors detected in /tmp/a42-lint-paylist_apply.php
+No syntax errors detected in /tmp/a42-lint-manual_in.php
+No syntax errors detected in /tmp/a42-migrate.php
+=== migrasi audit42a (di bawah lock, sebelum kode) ===
+paylist_legacy_quarantine_claims sudah ada engine=InnoDB pk=account,log_id,legacy_pemasukan_id rows=0 cols=account,log_id,legacy_pemasukan_id,legacy_idtrx_hash,id_pelanggan,base_amount,amount,ambiguity_class,status,payment_id,evidence_key_hash,created_at,released_at
+paylist_legacy_ambiguity (lama, tidak disentuh) rows=0 pk=account,ledger_key
+paylist_manual_operations awal rows=0 pk=operation_key_hash cols=account,operation_key_hash,actor,payment_id,id_pelanggan,state,result_code,result_json,idtrx,amount,created_at,updated_at
+paylist_manual_operations akhir rows=0 engine=InnoDB pk=operation_key_hash cols=account,operation_key_hash,actor,payment_id,id_pelanggan,state,result_code,result_json,idtrx,amount,created_at,updated_at
+MIGRATE-AUDIT42A-WG-OK
+=== migrasi rerun idempotent ===
+paylist_legacy_quarantine_claims sudah ada engine=InnoDB pk=account,log_id,legacy_pemasukan_id rows=0 cols=account,log_id,legacy_pemasukan_id,legacy_idtrx_hash,id_pelanggan,base_amount,amount,ambiguity_class,status,payment_id,evidence_key_hash,created_at,released_at
+paylist_legacy_ambiguity (lama, tidak disentuh) rows=0 pk=account,ledger_key
+paylist_manual_operations awal rows=0 pk=operation_key_hash cols=account,operation_key_hash,actor,payment_id,id_pelanggan,state,result_code,result_json,idtrx,amount,created_at,updated_at
+paylist_manual_operations akhir rows=0 engine=InnoDB pk=operation_key_hash cols=account,operation_key_hash,actor,payment_id,id_pelanggan,state,result_code,result_json,idtrx,amount,created_at,updated_at
+MIGRATE-AUDIT42A-WG-OK
+=== deploy singlewriter ===
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1950262, host laptopgrt2, mode deploy)
+SPEC: 3 berkas (mode deploy)
+[A] paylist/paylist_match.php: sha live cocok basis 0298e8030a8d…
+[A] paylist/paylist_apply.php: sha live cocok basis 4e9aeab89fbf…
+[A] finance/manual_in.php: sha live cocok basis be3d453ef417…
+[B] paylist/paylist_match.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit42a-20261212/paylist_match.php.bak-20261211-audit42a-rc sha cocok live
+  [B2] stage /var/www/html/paylist/.paylist_match.php.a35tmp sha cocok patch 716ff7172fb6… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=716ff7172fb6… 644 www-data:www-data
+[B] paylist/paylist_apply.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit42a-20261212/paylist_apply.php.bak-20261211-audit42a-rc sha cocok live
+  [B2] stage /var/www/html/paylist/.paylist_apply.php.a35tmp sha cocok patch 286b8d4a65b2… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=286b8d4a65b2… 644 www-data:www-data
+[B] finance/manual_in.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit42a-20261212/manual_in.php.bak-20261211-audit42a-rc sha cocok live
+  [B2] stage /var/www/html/finance/.manual_in.php.a35tmp sha cocok patch 0a9990b7fd94… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=0a9990b7fd94… 644 www-data:www-data
+[C] smoke http://127.0.0.1:3110/ -> 200 OK
+[C] auth probe http://127.0.0.1:3110/paylist/notify.php POST {} -> 401 OK
+DEPLOY-OK: 3 berkas diubah, 0 sudah patch (idempotent)
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+singlewriter rc=0
+716ff7172fb6a78c33f2cee3b949a9e4a7415f391b0ba3557c1c20385589d4de  /var/www/html/paylist/paylist_match.php
+286b8d4a65b208850c54088d4e9924da86f2451527cbb8e7705b81d327ab5168  /var/www/html/paylist/paylist_apply.php
+0a9990b7fd945abde994c84fc37e3f55cfd4e25eec60e67de4a63c73cdac8b52  /var/www/html/finance/manual_in.php
+total 376
+-rw-r--r-- 1 root root  21978 Dec 12 18:52 manual_in.php.bak-20261211-audit42a
+-rw-r--r-- 1 root root  25605 Dec 12 21:10 manual_in.php.bak-20261211-audit42a-rc
+-rw-r--r-- 1 root root  26492 Dec 12 18:54 paylist_apply.php.bak-20261211-audit42a
+-rw-r--r-- 1 root root  28647 Dec 12 21:10 paylist_apply.php.bak-20261211-audit42a-rc
+-rw-r--r-- 1 root root 132380 Dec 12 18:52 paylist_match.php.bak-20261211-audit42a
+-rw-r--r-- 1 root root 139263 Dec 12 21:10 paylist_match.php.bak-20261211-audit42a-rc
+deploy_rc=0

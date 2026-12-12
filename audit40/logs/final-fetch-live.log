@@ -1,0 +1,45 @@
+OK live-dev2
+OK live-wg
+OK host-dev2
+OK host-wg
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/host-dev2/paylist-dev2-cron.sh
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/host-dev2/paylist-run-lib.sh
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/host-dev2/paylist-staging-deploy.sh
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/host-dev2/paylist-staging-fence.sh
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/host-dev2/paylist-staging-requeue.sh
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/host-wg/paylist-run-lib.sh
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/host-wg/paylist-staging-deploy.sh
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/host-wg/paylist-staging-fence.sh
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/host-wg/paylist-staging-requeue.sh
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/host-wg/paylist-wg-cron.sh
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/live-dev2/ajax/index2.php
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/live-dev2/bayarQR/alert_worker.php
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/live-dev2/bayarQR/effect_outbox.php
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/live-dev2/bayarQR/effect_worker.php
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/live-dev2/bayarQR/mikrotik_requeue.php
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/live-dev2/bayarQR/mikrotik_watchdog.php
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/live-dev2/bayarQR/paylist_fence.php
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/live-dev2/bayarQR/qris_apply.php
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/live-dev2/bayarQR/qris_match.php
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/live-dev2/bayarQR/qris_rematch.php
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/live-dev2/bayarQR/run_bounded.php
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/live-dev2/cust/in.php
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/live-dev2/finance/history_proforma.php
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/live-dev2/finance/in.php
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/live-dev2/finance/status.php
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/live-dev2/index.php
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/live-wg/cust/in.php
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/live-wg/finance/history_proforma.php
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/live-wg/finance/in.php
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/live-wg/finance/manual_in.php
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/live-wg/paylist/alert_worker.php
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/live-wg/paylist/effect_outbox.php
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/live-wg/paylist/effect_worker.php
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/live-wg/paylist/mikrotik_requeue.php
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/live-wg/paylist/mikrotik_watchdog.php
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/live-wg/paylist/paylist_apply.php
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/live-wg/paylist/paylist_fence.php
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/live-wg/paylist/paylist_match.php
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/live-wg/paylist/paylist_rematch.php
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/live-wg/paylist/worker_supervisor.php
+/home/hatch/workspace/pl28d-work/mvp-p1/a40-final/live-wg/payment/index.php

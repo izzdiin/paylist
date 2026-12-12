@@ -1,0 +1,24 @@
+No syntax errors detected in /tmp/probe2-dev2.php
+== manual idtrx prefix ==
+{"p":"","n":"1"}
+{"p":"B3TE","n":"1"}
+{"p":"INV-","n":"280"}
+== manual joined proforma status ==
+{"s":"(tanpa)","n":"103"}
+{"s":"PAID","n":"179"}
+== manual tagihan vs proforma ==
+{"k":"tagihan=dasar","n":"117"}
+{"k":"tagihan=total","n":"62"}
+{"k":"tanpa","n":"103"}
+== QRIS tagihan vs proforma ==
+{"k":"tagihan=total","n":"67"}
+{"k":"tanpa","n":"8"}
+account=qris-pool
+manual>7d baris=282 kodeAda=3 kodeNull=176 tanpa=103 nominalTagihanUnik=18 nominalExpectedUnik=3
+nominal turunan unik=21 sudahTerklaim=2 belum=19
+baris manual>7d tagihan belum terklaim=282
+log applied=70 nominal applied unik=54
+== explain ledger query persis harness a39 ==
+{"id":"1","select_type":"SIMPLE","table":"m","type":"ALL","possible_keys":"id_pelanggan","key":null,"key_len":null,"ref":null,"rows":"357","Extra":"Using where"}
+{"id":"1","select_type":"SIMPLE","table":"p","type":"ALL","possible_keys":null,"key":null,"key_len":null,"ref":null,"rows":"368","Extra":"Using where; Using join buffer (flat, BNL join)"}
+rc=0

@@ -1,0 +1,51 @@
+LOCK-OK singlewriter, fence absen, cron dilewati
+No syntax errors detected in /tmp/a42-harness-dev2.php
+No syntax errors detected in /tmp/a42-runner-dev2.php
+=== harness state ===
+nonfixture={"claims":"6794358ca64ac3547fa0aeeb7228587080e55046c8c008f0bd171885e5701dee:73","log918":"c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19"} outbox=0 prov=0 account=qris-pool
+fixture proforma=0 operasi=0
+rc=0
+=== harness setup ===
+PASS setup 918/919/920 logged 3
+nonfixture awal {"claims":"6794358ca64ac3547fa0aeeb7228587080e55046c8c008f0bd171885e5701dee:73","log918":"c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19"} account=qris-pool
+HASIL SETUP: 1 PASS, 0 FAIL
+rc=0
+=== harness operation ===
+manual a42d-finance pel=999999730 prof=5542 op=a42d-op-00000001 => {"success":true,"message":"Pembayaran manual berhasil diproses dan dikonfirmasi! Struk INV-A42D-OP1 tercatat; notifikasi + aktivasi layanan diantrikan (outbox, provisioning pending).","manual_claim":"planted","proforma_id":5542,"idtrx":"INV-A42D-OP1","amount_base":971000,"operation_status":"settled","replay":false} CODE=200
+PASS D-OP settle akun ini + binding account tersimpan
+manual a42d-finance pel=999999730 prof=5542 op=a42d-op-00000001 => {"success":true,"message":"Pembayaran manual berhasil diproses dan dikonfirmasi! Struk INV-A42D-OP1 tercatat; notifikasi + aktivasi layanan diantrikan (outbox, provisioning pending).","manual_claim":"planted","proforma_id":5542,"idtrx":"INV-A42D-OP1","amount_base":971000,"replay":true,"operation_status":"settled"} CODE=200
+PASS D-OP replay sah akun ini hasil lama, invoice berikut utuh
+manual a42d-finance pel=999999729 prof=5544 op=a42d-op-acctbound1 => {"success":false,"message":"operation_key sudah terikat ke akun\/invoice\/pelanggan\/user lain \u2014 retargeting ditolak."} CODE=409
+PASS D-OP bound akun lain lookup 409, invoice utuh, baris akun lain utuh
+manual a42d-finance pel=999999729 prof=5545 op=a42d-op-acctsettled1 => {"success":false,"message":"operation_key sudah terikat ke akun\/invoice\/pelanggan\/user lain \u2014 retargeting ditolak."} CODE=409
+PASS D-OP settled akun lain replay 409 (bukan sukses lama), invoice utuh
+manual a42d-finance pel=999999729 prof=5546 op=a42d-op-acctrejected1 => {"success":false,"message":"operation_key sudah terikat ke akun\/invoice\/pelanggan\/user lain \u2014 retargeting ditolak."} CODE=409
+PASS D-OP rejected akun lain replay 409 binding, invoice utuh
+manual a42d-finance pel=999999727 prof=5547 op=a42d-op-reassign01 => {"success":false,"message":"operation_key sudah terikat ke akun\/invoice\/pelanggan\/user lain \u2014 retargeting ditolak."} CODE=409
+PASS D-OP bound invoice reassignment 409, invoice utuh
+HASIL OPERATION: 6 PASS, 0 FAIL
+rc=0
+=== grep scope akun ===
+59://    mencakup ACCOUNT (qris_spent_account) — lookup hash saja
+142:        if ($op && (string)($op['account'] ?? '') !== qris_spent_account()) {
+153:        $accountReject = qris_spent_account();
+180:    if ((string)($opAda['account'] ?? '') !== qris_spent_account()
+208:        $accountOp = qris_spent_account();
+226:            || (string)($opAda['account'] ?? '') !== qris_spent_account()
+268:        if (!$op || (string)($op['account'] ?? '') !== qris_spent_account()
+507:$accountSettle = qris_spent_account();
+=== harness cleanup ===
+PASS cleanup fixture proforma 0
+PASS cleanup fixture operasi/pelanggan 0
+PASS 918/919/920 tetap logged
+nonfixture awal={"claims":"6794358ca64ac3547fa0aeeb7228587080e55046c8c008f0bd171885e5701dee:73","log918":"c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19"} akhir={"claims":"6794358ca64ac3547fa0aeeb7228587080e55046c8c008f0bd171885e5701dee:73","log918":"c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19"}
+PASS klaim nonfixture + 918 tidak berubah (hash)
+HASIL CLEANUP: 4 PASS, 0 FAIL
+rc=0
+=== harness state ===
+nonfixture={"claims":"6794358ca64ac3547fa0aeeb7228587080e55046c8c008f0bd171885e5701dee:73","log918":"c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19"} outbox=0 prov=0 account=qris-pool
+fixture proforma=0 operasi=0
+rc=0
+LOCK-LEPAS
+DRIVE-DEV2-SELESAI fail=0
+drive_rc=0

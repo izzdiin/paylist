@@ -1,0 +1,61 @@
+== show create spent ==
+{"Table":"qris_spent_claims","Create Table":"CREATE TABLE `qris_spent_claims` (\n  `account` varchar(64) NOT NULL,\n  `claim_key` char(64) NOT NULL,\n  `amount` bigint(20) unsigned NOT NULL,\n  `log_id` bigint(20) unsigned NOT NULL,\n  `proforma_id` int(11) DEFAULT NULL,\n  `fingerprint_hash` char(64) DEFAULT NULL,\n  `receipt_ref` varchar(64) DEFAULT NULL,\n  `claim_kind` varchar(32) NOT NULL DEFAULT 'amount',\n  `evidence_key_hash` char(64) DEFAULT NULL,\n  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  PRIMARY KEY (`account`,`claim_key`),\n  KEY `idx_spent_amount` (`account`,`amount`),\n  KEY `idx_spent_log` (`log_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci"}
+== pemasukan cols ==
+{"Field":"id_pembayaran","Type":"int(11)","Null":"NO","Key":"PRI","Default":null,"Extra":"auto_increment"}
+{"Field":"idtrx","Type":"varchar(255)","Null":"YES","Key":"","Default":null,"Extra":""}
+{"Field":"id_pelanggan","Type":"int(11)","Null":"NO","Key":"MUL","Default":null,"Extra":""}
+{"Field":"nama_pelanggan","Type":"varchar(50)","Null":"NO","Key":"","Default":null,"Extra":""}
+{"Field":"layanan","Type":"varchar(50)","Null":"NO","Key":"","Default":null,"Extra":""}
+{"Field":"tagihan","Type":"varchar(20)","Null":"NO","Key":"","Default":null,"Extra":""}
+{"Field":"tanggal_pembayaran","Type":"date","Null":"NO","Key":"","Default":null,"Extra":""}
+{"Field":"biaya_instalasi","Type":"varchar(25)","Null":"YES","Key":"","Default":null,"Extra":""}
+{"Field":"diskon","Type":"varchar(25)","Null":"YES","Key":"","Default":null,"Extra":""}
+{"Field":"metode","Type":"varchar(50)","Null":"NO","Key":"","Default":null,"Extra":""}
+{"Field":"user","Type":"varchar(50)","Null":"NO","Key":"","Default":null,"Extra":""}
+== pemasukan metode ==
+{"metode":"Manual","n":"282","mn":"2025-02-24","mx":"2026-12-01"}
+{"metode":"QRIS","n":"75","mn":"2026-11-05","mx":"2026-12-11"}
+== proforma cols ==
+{"Field":"id","Type":"int(11)","Null":"NO","Key":"PRI","Default":null,"Extra":"auto_increment"}
+{"Field":"idtrx","Type":"varchar(255)","Null":"YES","Key":"","Default":null,"Extra":""}
+{"Field":"tripayRef","Type":"varchar(255)","Null":"YES","Key":"","Default":null,"Extra":""}
+{"Field":"router","Type":"varchar(255)","Null":"YES","Key":"","Default":null,"Extra":""}
+{"Field":"id_pelanggan","Type":"int(11)","Null":"NO","Key":"MUL","Default":null,"Extra":""}
+{"Field":"nama_pelanggan","Type":"varchar(255)","Null":"NO","Key":"","Default":null,"Extra":""}
+{"Field":"layanan","Type":"varchar(255)","Null":"NO","Key":"","Default":null,"Extra":""}
+{"Field":"tagihan","Type":"decimal(10,2)","Null":"NO","Key":"","Default":null,"Extra":""}
+{"Field":"tanggal_terbit","Type":"date","Null":"NO","Key":"","Default":null,"Extra":""}
+{"Field":"biaya_instalasi","Type":"decimal(10,2)","Null":"YES","Key":"","Default":null,"Extra":""}
+{"Field":"addon","Type":"decimal(10,2)","Null":"YES","Key":"","Default":null,"Extra":""}
+{"Field":"diskon","Type":"decimal(10,2)","Null":"YES","Key":"","Default":null,"Extra":""}
+{"Field":"total_tagihan","Type":"decimal(10,2)","Null":"YES","Key":"","Default":null,"Extra":""}
+{"Field":"pajak","Type":"decimal(10,2)","Null":"YES","Key":"","Default":null,"Extra":""}
+{"Field":"status","Type":"varchar(50)","Null":"YES","Key":"","Default":null,"Extra":""}
+{"Field":"tanggal_bayar","Type":"date","Null":"YES","Key":"","Default":null,"Extra":""}
+{"Field":"kode_unik","Type":"smallint(5) unsigned","Null":"YES","Key":"MUL","Default":null,"Extra":""}
+== applied vs claim ==
+{"applied_logs":"70","distinct_amount":"54"}
+== claims ==
+{"claim_kind":"backfill","n":"54","da":"54"}
+== uncovered applied amount ==
+{"n":"0"}
+== collision amounts ==
+{"n":"14"}
+== collision max ==
+{"mx":"3","logs_in_collision":"30"}
+== manual recent counts ==
+{"n":"0"}
+== receipt claims ==
+{"Table":"qris_receipt_claims","Create Table":"CREATE TABLE `qris_receipt_claims` (\n  `receipt_ref` varchar(64) NOT NULL,\n  `log_id` bigint(20) unsigned NOT NULL,\n  `claimed_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  `account` varchar(64) NOT NULL DEFAULT '',\n  PRIMARY KEY (`receipt_ref`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci"}
+== evidence bindings ==
+{"Table":"qris_evidence_bindings","Create Table":"CREATE TABLE `qris_evidence_bindings` (\n  `evidence_key` varchar(191) NOT NULL,\n  `log_id` bigint(20) NOT NULL,\n  `target_id` bigint(20) NOT NULL,\n  `action` varchar(16) NOT NULL,\n  `bound_by` varchar(64) NOT NULL DEFAULT '',\n  `bound_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  PRIMARY KEY (`evidence_key`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci"}
+== users roles ==
+{"role":"administrator","n":"2"}
+{"role":"operator","n":"1"}
+{"role":"super administrator","n":"1"}
+== 918 ==
+{"id":"918","match_status":"logged","applied_at":null}
+{"id":"919","match_status":"logged","applied_at":null}
+{"id":"920","match_status":"logged","applied_at":null}
+== outbox ==
+{"n":"0"}

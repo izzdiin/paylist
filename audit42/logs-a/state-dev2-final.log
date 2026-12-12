@@ -1,0 +1,8 @@
+nonfixture={"claims":"6794358ca64ac3547fa0aeeb7228587080e55046c8c008f0bd171885e5701dee:73","log918":"c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19"} outbox=0 prov=0 account=qris-pool
+fixture proforma=0 operasi=0
+FENCE-ABSENT
+fence_rc=0
+ls: cannot access '/var/lock/paylist-staging-fence.host': No such file or directory
+ls: cannot access '/var/lock/paylist-staging-deploy-intent': No such file or directory
+93e3966b1de4a5df377ab1463c315f44046d8f59fe5aa248b67116f86af75f2a  /var/www/html/finance/in.php
+in.php.bak-20261211-audit42a

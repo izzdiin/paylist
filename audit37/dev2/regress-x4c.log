@@ -1,0 +1,200 @@
+lock singlewriter A37 dipegang; cron dilewati selama uji
+=== SHA LIVE (match=x4c, apply/outbox/requeue=P1) ===
+9bb82b38aed3fee2c7cf1fb5789ad0375ed6a3e57d7313eedb54a5cc81b17b7a  /var/www/html/bayarQR/qris_match.php
+97c3a764792d6e277c1a985e59da1d43b3d0af2f9fc4eb590a3ce5c9dd1fe105  /var/www/html/bayarQR/qris_apply.php
+3f79324d621a64fc30f54c0c41f5ec5bb706911f39d0085468c51947516efab3  /var/www/html/bayarQR/effect_outbox.php
+849d0bfafd7321242c33d807c5c25ff97e910fd06e6570a5e905a94c8a596437  /var/www/html/bayarQR/mikrotik_requeue.php
+SHA-COCOK (x4c + P1 utuh)
+=== SMOKE ===
+bayar.php: 200
+notify POST {}: 401
+No syntax errors detected in /tmp/a35x4c-harness-dev2.php
+=== setup ===
+outbox=0 (harap 0)
+log918/919/920 logged=3 (harap 3)
+HASIL SETUP: 0 PASS, 0 FAIL
+=== x4c ===
+fixture C11: pel=999999960 proforma=4911 log=3571 amount=111081
+fixture C12: pel=999999959 proforma=4912 log=0 amount=111081
+log-only C13: pel=999999960 log=3572 amount=111081 notif_time=2026-12-07 10:00:01
+PASS x4c-C1 apply pemenang berhasil
+PASS x4c-C1 invoice baru nominal sama (111081), UNPAID
+x4c-C1 match repost: {"status":"logged","candidates":0,"suspected":true,"via":"notif-time","suspected_of":3571,"loser_noted":true}
+PASS x4c-C1 matcher logged + suspected via notif-time
+PASS x4c-C1 baris tetap logged + belum diterapkan
+PASS x4c-C1 BUKAN spent (spent_of NULL, bisa diputuskan operator)
+PASS x4c-C1 kecocokan dilepas (matched_* NULL)
+x4c-C1 catatan: diduga repost log #3571 (notif_time sama persis dengan pembayaran yang sudah diterapkan; sidik sama; di luar jendela 72 jam) — ditahan untuk tinjauan operator; periksa manual
+PASS x4c-C1 catatan menyebut log pemenang + notif_time
+PASS x4c-C1 apply repost ditolak (bukan matched)
+PASS x4c-C1 invoice baru tetap UNPAID
+PASS x4c-C1 pemasukan tetap 1 (hanya pemenang)
+PASS x4c-C1 pelanggan baru tanpa efek (UNPAID/0/0)
+fixture C21: pel=999999958 proforma=4913 log=3573 amount=121152
+fixture C22: pel=999999957 proforma=4914 log=0 amount=121152
+log-only C23: pel=999999958 log=3574 amount=121152 notif_time=2026-12-07 10:00:02
+PASS x4c-C2 apply pemenang berhasil
+PASS x4c-C2 invoice baru nominal sama (121152), UNPAID
+x4c-C2 match repost: {"status":"logged","candidates":0,"suspected":true,"via":"notif-time","suspected_of":3573,"loser_noted":true}
+PASS x4c-C2 matcher logged + suspected via notif-time
+PASS x4c-C2 baris tetap logged + belum diterapkan
+PASS x4c-C2 BUKAN spent (spent_of NULL, bisa diputuskan operator)
+PASS x4c-C2 kecocokan dilepas (matched_* NULL)
+x4c-C2 catatan: diduga repost log #3573 (notif_time sama persis dengan pembayaran yang sudah diterapkan; sidik sama; di luar jendela 72 jam) — ditahan untuk tinjauan operator; periksa manual
+PASS x4c-C2 catatan menyebut log pemenang + notif_time
+PASS x4c-C2 apply repost ditolak (bukan matched)
+PASS x4c-C2 invoice baru tetap UNPAID
+PASS x4c-C2 pemasukan tetap 1 (hanya pemenang)
+PASS x4c-C2 pelanggan baru tanpa efek (UNPAID/0/0)
+fixture C31: pel=999999956 proforma=4915 log=3575 amount=131223
+fixture C32: pel=999999955 proforma=4916 log=0 amount=131223
+log-only C33: pel=999999956 log=3576 amount=131223 notif_time=2026-12-07 10:00:03
+PASS x4c-C3 apply pemenang berhasil
+PASS x4c-C3 invoice baru nominal sama (131223), UNPAID
+x4c-C3 match repost: {"status":"logged","candidates":0,"suspected":true,"via":"notif-time","suspected_of":3575,"loser_noted":true}
+PASS x4c-C3 matcher logged + suspected via notif-time
+PASS x4c-C3 baris tetap logged + belum diterapkan
+PASS x4c-C3 BUKAN spent (spent_of NULL, bisa diputuskan operator)
+PASS x4c-C3 kecocokan dilepas (matched_* NULL)
+x4c-C3 catatan: diduga repost log #3575 (notif_time sama persis dengan pembayaran yang sudah diterapkan; sidik sama; di luar jendela 72 jam) — ditahan untuk tinjauan operator; periksa manual
+PASS x4c-C3 catatan menyebut log pemenang + notif_time
+PASS x4c-C3 apply repost ditolak (bukan matched)
+PASS x4c-C3 invoice baru tetap UNPAID
+PASS x4c-C3 pemasukan tetap 1 (hanya pemenang)
+PASS x4c-C3 pelanggan baru tanpa efek (UNPAID/0/0)
+fixture C41: pel=999999954 proforma=4917 log=3577 amount=141294
+fixture C42: pel=999999953 proforma=4918 log=0 amount=141294
+log-only C43: pel=999999954 log=3578 amount=141294 notif_time=2026-12-07 10:00:04
+PASS x4c-C4 apply pemenang berhasil
+PASS x4c-C4 invoice baru nominal sama (141294), UNPAID
+x4c-C4 match repost: {"status":"logged","candidates":0,"suspected":true,"via":"notif-time","suspected_of":3577,"loser_noted":true}
+PASS x4c-C4 matcher logged + suspected via notif-time
+PASS x4c-C4 baris tetap logged + belum diterapkan
+PASS x4c-C4 BUKAN spent (spent_of NULL, bisa diputuskan operator)
+PASS x4c-C4 kecocokan dilepas (matched_* NULL)
+x4c-C4 catatan: diduga repost log #3577 (notif_time sama persis dengan pembayaran yang sudah diterapkan; sidik sama; di luar jendela 72 jam) — ditahan untuk tinjauan operator; periksa manual
+PASS x4c-C4 catatan menyebut log pemenang + notif_time
+PASS x4c-C4 apply repost ditolak (bukan matched)
+PASS x4c-C4 invoice baru tetap UNPAID
+PASS x4c-C4 pemasukan tetap 1 (hanya pemenang)
+PASS x4c-C4 pelanggan baru tanpa efek (UNPAID/0/0)
+fixture C51: pel=999999952 proforma=4919 log=3579 amount=151365
+fixture C52: pel=999999951 proforma=4920 log=0 amount=151365
+log-only C53: pel=999999952 log=3580 amount=151365 notif_time=2026-12-07 10:00:05
+PASS x4c-C5 apply pemenang berhasil
+PASS x4c-C5 invoice baru nominal sama (151365), UNPAID
+x4c-C5 match repost: {"status":"logged","candidates":0,"suspected":true,"via":"notif-time","suspected_of":3579,"loser_noted":true}
+PASS x4c-C5 matcher logged + suspected via notif-time
+PASS x4c-C5 baris tetap logged + belum diterapkan
+PASS x4c-C5 BUKAN spent (spent_of NULL, bisa diputuskan operator)
+PASS x4c-C5 kecocokan dilepas (matched_* NULL)
+x4c-C5 catatan: diduga repost log #3579 (notif_time sama persis dengan pembayaran yang sudah diterapkan; sidik sama; di luar jendela 72 jam) — ditahan untuk tinjauan operator; periksa manual
+PASS x4c-C5 catatan menyebut log pemenang + notif_time
+PASS x4c-C5 apply repost ditolak (bukan matched)
+PASS x4c-C5 invoice baru tetap UNPAID
+PASS x4c-C5 pemasukan tetap 1 (hanya pemenang)
+PASS x4c-C5 pelanggan baru tanpa efek (UNPAID/0/0)
+PASS x4c 5/5 repost tertahan sebagai dugaan
+HASIL X4C: 56 PASS, 0 FAIL (tertahan 5/5)
+=== x4c-rematch ===
+fixture R11: pel=999999960 proforma=4921 log=3581 amount=111081
+fixture R12: pel=999999959 proforma=4922 log=0 amount=111081
+log-only R13: pel=999999960 log=3582 amount=111081 notif_time=2026-12-07 11:00:01
+PASS x4c-rematch awal matcher logged + suspected via notif-time
+PASS x4c-rematch awal baris tetap logged + belum diterapkan
+PASS x4c-rematch awal BUKAN spent (spent_of NULL, bisa diputuskan operator)
+PASS x4c-rematch awal kecocokan dilepas (matched_* NULL)
+x4c-rematch awal catatan: diduga repost log #3581 (notif_time sama persis dengan pembayaran yang sudah diterapkan; sidik sama; di luar jendela 72 jam) — ditahan untuk tinjauan operator; periksa manual
+PASS x4c-rematch awal catatan menyebut log pemenang + notif_time
+x4c-rematch rematch: {"ok":true,"log_id":3582,"before":"logged","after":"logged","applied":false,"note":"tetap logged \u2014 tidak ada kandidat yang cocok","candidates":0,"applied_at":null,"apply_note":"diduga repost log #3581 (notif_time sama persis dengan pembayaran yang sudah diterapkan; sidik sama; di luar jendela 72 jam) \u2014 ditahan untuk tinjauan operator; periksa manual","rematch_count":1,"last_rematch_at":"2026-12-12 04:53:10","rematched_by":"A35X4C-uji"}
+PASS x4c-rematch re-match tetap logged + tidak lunas
+PASS x4c-rematch baris tetap logged + belum diterapkan
+x4c-rematch kode-birth: {"proforma":4922,"kode_unik":411,"expected":111081,"checked":1,"applied":0}
+PASS x4c-rematch kode-birth 0 lunas
+PASS x4c-rematch kode-birth baris tetap tertahan
+x4c-rematch resolve: {"ok":false,"log_id":3582,"mode":"resolve","before":"logged","after":"logged","applied":false,"note":"baris tidak bertanda spent \u2014 gunakan re-match biasa"}
+PASS x4c-rematch resolve ditolak (bukan baris spent)
+PASS x4c-rematch invoice baru tetap UNPAID + pemasukan tetap 1
+HASIL X4C-REMATCH: 11 PASS, 0 FAIL
+=== x4c-release ===
+fixture L11: pel=999999960 proforma=4923 log=3583 amount=111081
+fixture L12: pel=999999959 proforma=4924 log=0 amount=111081
+log-only L13: pel=999999960 log=3584 amount=111081 notif_time=2026-12-07 12:00:01
+PASS x4c-release awal matcher logged + suspected via notif-time
+PASS x4c-release awal baris tetap logged + belum diterapkan
+PASS x4c-release awal BUKAN spent (spent_of NULL, bisa diputuskan operator)
+PASS x4c-release awal kecocokan dilepas (matched_* NULL)
+x4c-release awal catatan: diduga repost log #3583 (notif_time sama persis dengan pembayaran yang sudah diterapkan; sidik sama; di luar jendela 72 jam) — ditahan untuk tinjauan operator; periksa manual
+PASS x4c-release awal catatan menyebut log pemenang + notif_time
+PASS x4c-release force-match tanpa bukti ditolak
+PASS x4c-release baris tetap tertahan sesudah tolak tanpa bukti
+x4c-release force-match: {"ok":true,"log_id":3584,"mode":"forcematch","before":"logged","after":"matched","applied":true,"note":"force-match + dilunasi","id_pelanggan":999999959,"proforma":4924,"candidates":[4924],"applied_at":"2026-12-12 04:53:12","apply_note":"force-match: bukti transaksi 1021571685500999; provider gopay; oleh A35X4C-uji; kandidat [4924]; lepas-tahan-notif-time: diduga repost log #3583 (notif_time sama) \u2014 dilepas manual operator dengan bukti \u2014 ok: proforma 4924 PAID; pemasukan INV-A35X4C-L12","rematch_count":1,"last_rematch_at":"2026-12-12 04:53:11","rematched_by":"A35X4C-uji"}
+PASS x4c-release force-match berbukti berhasil + lunas
+PASS x4c-release invoice baru PAID
+PASS x4c-release pemasukan kini 2 (pemenang + lepas manual)
+x4c-release catatan akhir: force-match: bukti transaksi 1021571685500999; provider gopay; oleh A35X4C-uji; kandidat [4924]; lepas-tahan-notif-time: diduga repost log #3583 (notif_time sama) — dilepas manual operator dengan bukti — ok: proforma 4924 PAID; pemasukan INV-A35X4C-L12
+PASS x4c-release catatan akhir jejak lepas-tahan + log pemenang
+PASS x4c-release catatan akhir memuat bukti operator
+HASIL X4C-RELEASE: 12 PASS, 0 FAIL
+=== x4c-legit ===
+fixture G11: pel=999999960 proforma=4925 log=3585 amount=111081
+PASS x4c-legit apply pemenang (bulan lalu) berhasil
+fixture G12: pel=999999959 proforma=4926 log=0 amount=111081
+log-only G13: pel=999999959 log=3586 amount=111081 notif_time=2026-12-07 10:00:00
+x4c-legit match pembayaran baru: {"status":"logged","candidates":0,"suspected":true,"via":"d20-durable","suspected_of":3585,"loser_noted":true}
+PASS x4c-legit pembayaran baru tertahan dugaan d20-durable (A37)
+x4c-legit force-match operator: {"ok":true,"log_id":3586,"mode":"forcematch","before":"logged","after":"matched","applied":true,"note":"force-match + dilunasi","id_pelanggan":999999959,"proforma":4926,"candidates":[4926],"applied_at":"2026-12-12 04:53:12","apply_note":"force-match: bukti transaksi 1021571685500777; provider gopay; oleh A37-regress; kandidat [4926]; lepas-tahan-d20: diduga pembayaran ganda log #3585 (sidik sama, di luar jendela 72 jam) \u2014 dilepas manual operator dengan bukti \u2014 ok: proforma 4926 PAID; pema","rematch_count":1,"last_rematch_at":"2026-12-12 04:53:12","rematched_by":"A37-regress"}
+PASS x4c-legit pembayaran baru lunas sesudah lepas operator berbukti
+PASS x4c-legit kedua invoice PAID (2 pembayaran sah)
+PASS x4c-legit pemasukan 2
+HASIL X4C-LEGIT: 5 PASS, 0 FAIL
+=== x4c-shopee ===
+fixture S11: pel=999999960 proforma=4927 log=3587 amount=109065
+PASS x4c-shopee apply pemenang berhasil
+log-only S13: pel=999999960 log=3588 amount=109065 notif_time=2026-12-07 10:00:00
+x4c-shopee match repost: {"status":"logged","candidates":0,"spent":true,"spent_of":3587,"via":"receipt_ref"}
+PASS x4c-shopee repost spent via receipt_ref
+PASS x4c-shopee spent_of = log pemenang
+PASS x4c-shopee apply repost ditolak
+PASS x4c-shopee pemasukan pemenang tetap 1
+HASIL X4C-SHOPEE: 5 PASS, 0 FAIL
+=== x4c-nocand ===
+fixture B11: pel=999999960 proforma=4928 log=3589 amount=110073
+fixture B12: pel=999999959 proforma=4929 log=0 amount=111081
+log-only B13: pel=999999960 log=3590 amount=110073 notif_time=2026-12-07 10:00:00
+x4c-nocand match repost: {"status":"logged","candidates":0,"suspected":true,"via":"notif-time","suspected_of":3589,"loser_noted":true}
+PASS x4c-nocand repost 0 kandidat + tertahan dugaan
+PASS x4c-nocand catatan loser menyebut pemenang
+PASS x4c-nocand repost BUKAN spent
+PASS x4c-nocand apply repost ditolak
+PASS x4c-nocand pemasukan pemenang tetap 1
+HASIL X4C-NOCAND: 5 PASS, 0 FAIL
+=== x4c-noref ===
+fixture N11: pel=999999960 proforma=4930 log=3591 amount=111081
+fixture N12: pel=999999959 proforma=4931 log=0 amount=111081
+log-only N13: pel=999999960 log=3592 amount=111081 notif_time=2026-12-07 13:00:01
+x4c-noref match repost: {"status":"logged","candidates":0,"suspected":true,"via":"notif-time","suspected_of":3591,"loser_noted":true}
+PASS x4c-noref matcher logged + suspected via notif-time
+PASS x4c-noref baris tetap logged + belum diterapkan
+PASS x4c-noref BUKAN spent (spent_of NULL, bisa diputuskan operator)
+PASS x4c-noref kecocokan dilepas (matched_* NULL)
+x4c-noref catatan: diduga repost log #3591 (notif_time sama persis dengan pembayaran yang sudah diterapkan; sidik sama; di luar jendela 72 jam) — ditahan untuk tinjauan operator; periksa manual
+PASS x4c-noref catatan menyebut log pemenang + notif_time
+PASS x4c-noref apply repost ditolak
+PASS x4c-noref pemasukan tetap 1
+HASIL X4C-NOREF: 7 PASS, 0 FAIL
+=== cleanup ===
+PASS outbox 0
+PASS prov 0
+PASS proforma A35X4C 0
+PASS log A35X4C 0
+PASS pemasukan A35X4C 0
+PASS P998 utuh PAID/330/10/2027-11-06
+PASS log918/919/920 tetap logged
+HASIL CLEANUP: 7 PASS, 0 FAIL
+=== STATE AKHIR ===
+P998={"id_pelanggan":"999999998","status_pembayaran":"PAID","masa_aktif":"330","poin":"10","jatuhTempo":"2027-11-06","router":"BANGKA","layanan":"E2E 10Mbps","username":null} (harus PAID/330/10/2027-11-06)
+outbox total=0 prov total=0
+log918/919/920 logged=3
+fixture A35X4C proforma=0 log=0
+DRIVE-A35X4C-DEV2: SEMUA LULUS
