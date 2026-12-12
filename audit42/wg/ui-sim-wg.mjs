@@ -1,0 +1,22 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch();
+const page = await browser.newPage();
+const errors = [];
+const failed = [];
+page.on('pageerror', e => errors.push(String(e)));
+page.on('requestfailed', r => failed.push(r.url().split('/')[2] || r.url()));
+await page.goto('file:///home/hatch/workspace/pl28d-work/mvp-p1/audit42-b-work/logs/a42bui-history.html');
+const forms = await page.locator("form[action='manual_in.php']").count();
+const payId = forms ? await page.locator("form[action='manual_in.php'] input[name='payment_id']").inputValue() : '';
+const opkey = forms ? await page.locator("form[action='manual_in.php'] input[name='operation_key']").inputValue() : '';
+const title = await page.locator('h1').first().textContent();
+console.log(`forms=${forms} payment_id=${payId} opkey_len=${opkey.length} h1=${title}`);
+// fungsi tetangga: dropdown hover menampilkan form Bayar
+await page.locator('.dropdown').first().hover();
+const bayarVisible = await page.locator("form[action='manual_in.php'] button").first().isVisible();
+console.log('bayar_visible=' + bayarVisible);
+console.log('pageerrors=' + JSON.stringify(errors));
+console.log('requestfailed_hosts=' + JSON.stringify([...new Set(failed)]));
+await browser.close();
+if (forms !== 1 || !/^[0-9a-f]{32}$/.test(opkey) || !bayarVisible || errors.length) process.exit(1);
+console.log('UI-PLAYWRIGHT-WG PASS');
