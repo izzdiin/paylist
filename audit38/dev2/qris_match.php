@@ -1,0 +1,2473 @@
+<?php
+require_once __DIR__ . '/c2_fence.php'; // Audit34: dipulihkan dari .bak-20261205-fenceentry — qris_resolve_spent/qris_force_match memanggil c2_fence_check_commit().
+/**
+ * Matcher bersama notifikasi QRIS v2New + re-match operator (perbaikan C2,
+ * desain 08-c2-operator-rematch-design-v1.0.md).
+ *
+ * Diekstrak VERBATIM dari bayarQR/notify.php — rumus nominal TIDAK berubah:
+ * nominal = ceil(dasar) + ceil(dasar * 0,7%) + kode_unik, dasar =
+ * total_tagihan (atau hitung ulang komponen bila kosong).
+ *
+ * ATURAN KANDIDAT (C6, keputusan user 23 Nov 2026 21:13): kandidat = SEMUA
+ * proforma UNPAID yang sudah berkode unik — disamakan dengan warganet
+ * ("periksa semua tunggakan"). Sebelumnya hanya proforma TERBARU tiap
+ * pelanggan (JOIN MAX(id)), sehingga bayar tunggakan lama tidak pernah
+ * cocok. Konsekuensi yang disengaja: bayar tunggakan lama kini cocok dan
+ * lunas; kembar nominal — termasuk dua tunggakan satu pelanggan — kini
+ * ambiguous dan tidak ada yang lunas (sebelumnya yang terbaru yang menang).
+ * Harness S5b-R9 menguji perilaku baru ini; S1-S4/S6 harus tetap hijau.
+ *
+ * Fungsi:
+ *   qris_expected_nominal($dasar, $kode) — rumus nominal, satu tempat.
+ *   qris_find_candidates($db, $amount)   — kandidat yang nominalnya cocok.
+ *   qris_match_notification($db, $logId) — jalankan matcher atas satu baris
+ *       log dan tulis transisi statusnya. Dipakai notify.php (insert baru)
+ *       dan qris_rematch_log().
+ *   qris_rematch_log($db, $logId, $oleh) — algoritma re-match per §5 desain:
+ *       kunci baris (FOR UPDATE), cocokkan ulang, stempel audit, lunasi
+ *       bila cocok lewat qris_apply_payment() yang sudah ada.
+ *   qris_kode_birth_rematch($db, $proformaId, $kodeUnik) — hook kode-birth
+ *       (§4c): cocokkan ulang baris `logged` yang nominalnya sama dengan
+ *       nominal baru proforma ini.
+ *   qris_alokasi_kode_unik($db, $proformaId) — alokator kode unik terpusat
+ *       (perbaikan alokasi opsi D, 29 Nov 2026): keputusan lahir /
+ *       pertahankan / regenerasi legacy duplikat untuk satu proforma.
+ *       Dipanggil titik penerbitan (kode lahir saat terbit) dan halaman
+ *       bayar (jaring pengaman + regenerasi).
+ *   qris_ambiguous_alert($db, $logId, $candidates) — titik hook alert kasus
+ *       ambigu (keputusan C1). NO-OP: channel alert diputuskan berjalan di
+ *       sisi APLIKASI Android (Stage D); WA/email dari server DIPENDING.
+ *       Hook dipertahankan sebagai titik integrasi bila WA/email nanti
+ *       dibutuhkan.
+ *   qris_maybe_mark_loser($db, $logId) — penanda loser C3 bentuk A: baris
+ *       matched + belum diterapkan karena pelunasan kalah klaim atomik;
+ *       menulis apply_note yang menyebut proforma + log pemenang.
+ *
+ * Keputusan C1/C3 (user 23 Nov 2026 21:08): kasus ambigu diputuskan operator
+ * setelah pemeriksaan (harus terlihat jelas + terhitung di tampilan log);
+ * loser dicocokkan manual operator lewat re-match — karena itu baris
+ * matched + belum diterapkan JUGA bisa di-re-match (matcher melepaskan
+ * kecocokan lama bila re-match tidak menemukan kandidat). Penandaan loser
+ * bentuk B (baris `logged` yang nominalnya sama dengan pembayaran yang
+ * sudah dilunasi) ditulis matcher pada hasil 0-hit. C6 DIPUTUSKAN user 23
+ * Nov 2026 21:13 (samakan kedua sistem jadi "periksa semua tunggakan") —
+ * lihat ATURAN KANDIDAT di atas.
+ *
+ * Batasan desain (review #6): tanpa kunci dedupe baru; tanpa fuzzy matching;
+ * tanpa auto-sweep — re-match hanya dipicu operator (qris_rematch.php) atau
+ * hook kode-birth, dan setiap re-match tercatat (rematch_count,
+ * last_rematch_at, rematched_by).
+ */
+
+// Audit34 (11 Des 2026, staging deV2): lapisan klaim-resi dipulihkan
+// selektif dari qris_match.php.bak-20261205-fenceentry — qris_receipt_ref,
+// qris_touch_receipt_ref, qris_spent_source, qris_evidence_*,
+// qris_bind_evidence, qris_claim_receipt_ref, qris_resolve_spent,
+// qris_force_match — TANPA menimpa perbaikan terbaru (fix2 loser rematch,
+// fix3 deny sync CAS, epoch sumber, tombstone late QR, alert outbox
+// Audit31, fail-closed refresh). qris_apply.php: fallback diam-diam
+// function_exists pada klaim diganti fail-closed.
+
+function qris_expected_nominal($dasar, $kode) {
+    $dasarInt = (int)ceil((float)$dasar);
+    return $dasarInt + (int)ceil($dasarInt * 0.007) + (int)$kode;
+}
+
+// Dasar nominal dari satu baris proforma, rumus yang sama dengan matcher
+// (total_tagihan bila ada, bila tidak hitung ulang dari komponen).
+function qris_base_from_proforma_row($row) {
+    $base = (float)($row['total_tagihan'] ?? 0);
+    if ($base <= 0) {
+        $base = (float)$row['tagihan'] + (float)$row['addon'] + (float)$row['biaya_instalasi'] + (float)$row['pajak'] - (float)$row['diskon'];
+    }
+    return $base;
+}
+
+function qris_find_candidates(mysqli $db, $amount) {
+    $amount = (int)$amount;
+    // Audit33 — tombstone: kandidat yang nominalnya sudah dipensiunkan
+    // guard reaktivasi TIDAK BOLEH cocok (QR lama atas total pensiun
+    // tidak boleh melunasi invoice baru yang kebetulan bertotal sama).
+    // Baca tombstone gagal = fail-closed: tanpa kandidat (baris log
+    // tetap `logged` untuk operator) + error_log, bukan cocok tanpa
+    // pemeriksaan.
+    try { $tombTotals = qris_tombstone_totals($db); }
+    catch (Throwable $e) { error_log('Matcher tombstone GAGAL: ' . get_class($e)); return []; }
+    // C6 (keputusan user 23 Nov 2026 21:13): kandidat = SEMUA proforma
+    // UNPAID yang sudah berkode unik — disamakan dengan warganet
+    // ("periksa semua tunggakan"). Sebelumnya hanya proforma TERBARU tiap
+    // pelanggan (JOIN MAX(id) pada subquery), sehingga bayar tunggakan
+    // lama tidak pernah cocok. Rumus nominal TIDAK berubah.
+    $candSql = "SELECT p.id, p.idtrx, p.id_pelanggan, p.tagihan, p.addon, p.biaya_instalasi,
+                       p.pajak, p.diskon, p.total_tagihan, p.kode_unik
+                FROM proforma p
+                WHERE p.status = 'UNPAID' AND p.kode_unik IS NOT NULL";
+    $hits = [];
+    if ($res = $db->query($candSql)) {
+        while ($row = $res->fetch_assoc()) {
+            $expected = qris_expected_nominal(qris_base_from_proforma_row($row), (int)$row['kode_unik']);
+            if ($expected === $amount && !isset($tombTotals[$expected])) {
+                $hits[] = $row;
+            }
+        }
+        $res->free();
+    }
+    return $hits;
+}
+
+// Menjalankan matcher atas satu baris log dan menulis transisi statusnya.
+// Penjaga repost (paket identitas repost (b), temuan S3/S4 30 Nov 2026).
+// Teks notifikasi pembayaran produksi bersifat generik dan identik antar
+// pembayaran berbeda ("Rp 160.217 di Intermedia Network Solution."), jadi
+// sidik (nominal + judul + teks) BUKAN identitas struk yang cukup sendiri:
+// pengulangan bulanan yang sah memakai sidik yang sama. Yang membedakan
+// repost dari pembayaran baru adalah kedekatan waktu tiba — repost adalah
+// peristiwa siklus-hidup notifikasi yang sama (tiba dalam hitungan menit),
+// sedangkan pengulangan sah berjarak satu periode tagihan. Di dalam
+// jendela 72 jam, baris ditahan sebagai spent (qris_spent_source).
+// D20 (keputusan owner 11 Des 2026, D20): DI LUAR jendela, sidik yang
+// sama dengan pembayaran yang sudah diterapkan TIDAK LAGI dicocokkan
+// normal — klaim spent atas sidik itu DURABLE (tanpa TTL) dan baris
+// ditahan sebagai dugaan untuk tinjauan operator
+// (qris_durable_spent_source, via=d20-durable). notif_time hanya sinyal
+// tambahan: sama persis = dugaan repost kuat (penjaga x4c, via=notif-time);
+// berbeda/kosong = ambigu (via=d20-durable). Keduanya bukan spent —
+// operator melepas lewat force-match berbukti atau menolak (tetap logged).
+// Konsekuensi yang disadari: pembayaran bulanan sah bernominal sama
+// dengan sidik identik ikut ditahan untuk tinjauan (bukan lunas otomatis)
+// dan dipulihkan lewat pelepasan operator — harga fail-closed atas
+// pelunasan ganda. Jendela 72 jam tetap konstanta yang bisa disetel;
+// mengubahnya mengubah cakupan tahan-spent, bukan kebenaran klaim durable.
+if (!defined('QRIS_REPOST_GUARD_WINDOW_HOURS')) {
+    define('QRIS_REPOST_GUARD_WINDOW_HOURS', 72);
+}
+
+// Referensi transaksi provider dari teks notifikasi (keputusan D+B
+// owner 1 Des 2026 12:57 — komentar keputusan PR #7 7302341725).
+// ShopeePay Merchant menyertakan nomor transaksi otoritatif di teks
+// ('... telah diterima pada transaksi 102157168550502758.'); GoPay
+// Merchant tidak menyertakan referensi apa pun (terverifikasi dari
+// sampel produksi). Referensi dinormalisasi berprefix provider agar
+// cakupannya eksplisit. Null bila notifikasi tidak membawa referensi.
+function qris_receipt_ref($pkg, $title, $text) {
+    // D20 (1): referensi provider dinamespacing — 'shopee:<digit>' hanya
+    // lahir dari paket ShopeePay DAN tepat SATU deretan digit berbeda
+    // sesudah kata 'transaksi'. Dua deretan digit berbeda = ambigu =
+    // TANPA referensi kanonis (jatuh ke jalur sidik + klaim durable
+    // D20, bukan menebak deretan pertama). Deretan yang sama yang
+    // muncul dua kali (judul + teks mengulang nomor yang sama) tetap
+    // satu identitas — dihitung unik, seperti qris_evidence_runs.
+    if (stripos((string)$pkg, 'shopeepay') !== false) {
+        $hay = (string)$title . ' ' . (string)$text;
+        if (preg_match_all('/transaksi\s+(\d{12,})/', $hay, $all)) {
+            $uniq = array_values(array_unique($all[1]));
+            if (count($uniq) === 1) {
+                return 'shopee:' . $uniq[0];
+            }
+        }
+    }
+    return null;
+}
+
+// Menghitung receipt_ref satu baris log dan menyimpannya bila kolomnya
+// masih kosong. Idempoten. Dipanggil matcher + rematch agar setiap
+// baris yang kelak diterapkan punya referensi tersimpan — prasyarat
+// dedupe eksak. Mengembalikan referensi (atau null).
+function qris_touch_receipt_ref(mysqli $db, $logId) {
+    $logId = (int)$logId;
+    $sel = $db->prepare("SELECT source_pkg, raw_title, raw_text, receipt_ref FROM qris_notif_log WHERE id = ?");
+    $sel->bind_param('i', $logId);
+    $sel->execute();
+    $row = $sel->get_result()->fetch_assoc();
+    $sel->close();
+    if (!$row) { return null; }
+    if (!empty($row['receipt_ref'])) { return (string)$row['receipt_ref']; }
+    $ref = qris_receipt_ref($row['source_pkg'] ?? '', $row['raw_title'] ?? '', $row['raw_text'] ?? '');
+    if ($ref !== null) {
+        $upd = $db->prepare("UPDATE qris_notif_log SET receipt_ref = ? WHERE id = ? AND receipt_ref IS NULL");
+        $upd->bind_param('si', $ref, $logId);
+        $upd->execute();
+        $upd->close();
+    }
+    return $ref;
+}
+
+// Mencari pembayaran yang SUDAH diterapkan dengan sidik sama dan waktu
+// tiba berdekatan (repost dari uang yang sama). Mengembalikan id baris
+// pemenang atau null. $log wajib punya id/amount/raw_title/raw_text/
+// received_at.
+function qris_spent_source(mysqli $db, $log) {
+    $w = $db->prepare("SELECT id FROM qris_notif_log WHERE id <> ? AND amount = ? AND raw_title = ? AND raw_text = ? AND match_status = 'matched' AND applied_at IS NOT NULL AND ABS(TIMESTAMPDIFF(HOUR, received_at, ?)) <= " . (int)QRIS_REPOST_GUARD_WINDOW_HOURS . " ORDER BY applied_at DESC LIMIT 1");
+    $w->bind_param('iisss', $log['id'], $log['amount'], $log['raw_title'], $log['raw_text'], $log['received_at']);
+    $w->execute();
+    $row = $w->get_result()->fetch_assoc();
+    $w->close();
+    return $row ? (int)$row['id'] : null;
+}
+
+// Penjaga notif-time (Audit35-x4c, keputusan owner 11 Des 2026 19:58).
+// Mencari pembayaran yang SUDAH diterapkan dengan sidik SAMA
+// (nominal + judul + teks) DAN notif_time SAMA PERSIS, dengan jarak
+// tiba (received_at) LEBIH dari jendela 72 jam. Mengembalikan id baris
+// pemenang atau null. $log wajib punya id/amount/raw_title/raw_text/
+// notif_time/received_at.
+//
+// Alasan: teks notifikasi GoPay generik dan identik antar pembayaran,
+// sehingga sidik saja tidak membedakan repost dari pembayaran bulanan
+// sah berikutnya — tetapi notif_time adalah stempel waktu perangkat
+// atas peristiwa notifikasi itu sendiri: dua pembayaran berbeda
+// praktis tidak mungkin berbagi notif_time yang sama persis sampai
+// detiknya, sedangkan struk yang sama yang dikirim ulang membawa
+// notif_time yang sama persis. Di DALAM jendela 72 jam penjaga sidik
+// (qris_spent_source) sudah menahan sebagai spent; penjaga ini hanya
+// menutup celah DI LUAR jendela. notif_time kosong ('') tidak pernah
+// dianggap sama (baris lama tanpa stempel tidak boleh saling menahan).
+function qris_notiftime_repost_source(mysqli $db, $log) {
+    if (($log['notif_time'] ?? '') === '') {
+        return null;
+    }
+    $w = $db->prepare("SELECT id FROM qris_notif_log WHERE id <> ? AND amount = ? AND raw_title = ? AND raw_text = ? AND notif_time = ? AND notif_time <> '' AND match_status = 'matched' AND applied_at IS NOT NULL AND ABS(TIMESTAMPDIFF(HOUR, received_at, ?)) > " . (int)QRIS_REPOST_GUARD_WINDOW_HOURS . " ORDER BY applied_at DESC LIMIT 1");
+    $w->bind_param('iissss', $log['id'], $log['amount'], $log['raw_title'], $log['raw_text'], $log['notif_time'], $log['received_at']);
+    $w->execute();
+    $row = $w->get_result()->fetch_assoc();
+    $w->close();
+    return $row ? (int)$row['id'] : null;
+}
+
+// Klaim spent durable D20 (keputusan owner 11 Des 2026, D20; audit
+// 7622703152 P0): mencari pembayaran yang SUDAH diterapkan dengan sidik
+// SAMA (nominal + judul + teks) TANPA BATAS WAKTU. Baris log yang sudah
+// diterapkan ADALAH klaimnya — klaim tidak kedaluwarsa bersama TTL sidik
+// 72 jam. Mengembalikan id baris pemenang atau null. $log wajib punya
+// id/amount/raw_title/raw_text.
+//
+// notif_time TIDAK dipakai di sini: penjaga ini sengaja tidak membedakan
+// notif_time sama/berbeda/kosong — notif_time hanya sinyal tambahan
+// (penjaga x4c di atas sudah menangani kasus sama-persis dengan catatan
+// repost yang lebih kuat). Pemenang tidak difilter receipt_ref-nya:
+// sidik yang identik berarti teks yang identik; pemenang yang referensinya
+// lahir dari aturan lama (satu dari dua deretan) tetap pembayaran yang
+// sama — menahannya adalah fail-closed yang benar.
+function qris_durable_spent_source(mysqli $db, $log) {
+    $w = $db->prepare("SELECT id FROM qris_notif_log WHERE id <> ? AND amount = ? AND raw_title = ? AND raw_text = ? AND match_status = 'matched' AND applied_at IS NOT NULL ORDER BY applied_at DESC LIMIT 1");
+    $w->bind_param('iiss', $log['id'], $log['amount'], $log['raw_title'], $log['raw_text']);
+    $w->execute();
+    $row = $w->get_result()->fetch_assoc();
+    $w->close();
+    return $row ? (int)$row['id'] : null;
+}
+
+// ===== Audit37 (P0 D20 lanjutan): klaim spent durable independen =====
+// Lookup sidik ter-apply (qris_durable_spent_source) TIDAK atomik untuk
+// dua log berbeda sebelum commit, dan klaimnya hidup di baris log yang
+// bisa diubah/dihapus/retensi. Klaim spent kini baris tersendiri di
+// qris_spent_claims (tanpa FK ke log): insert atomik DI DALAM transaksi
+// apply (qris_claim_spent), PK (account, claim_key). Satu pembayaran
+// maksimal satu settlement otomatis per (account, amount): nominal
+// memuat kode unik, sedangkan judul/teks notifikasi generik dan bisa
+// berubah (mutasi judul/teks, referensi muncul/hilang, lintas aplikasi
+// GoPay/ShopeePay atas pembayaran QRIS yang sama) — identitas tanpa
+// referensi otoritatif TIDAK cukup untuk membedakan replay dari
+// pembayaran asli kedua bernominal sama, jadi yang kedua DIKARANTINA
+// (logged + suspected + catatan, tanpa silent drop), bukan dilunasi.
+// Pemulihan pembayaran asli: operator melepas dengan bukti independen
+// (force-match untuk baris suspected, resolve tertaut untuk baris spent
+// <72 jam); pelepasan menulis klaim kedua yang terikat hash kunci bukti
+// unik itu, sehingga replay tanpa bukti baru tetap tertahan klaim
+// pertama dan bukti yang sama tidak bisa dipakai dua kali.
+// Namespace account = pool settlement billing ini, BUKAN aplikasi
+// provider: GoPay Merchant dan ShopeePay Merchant memberi tahu
+// pembayaran QRIS yang sama ke pool yang sama, jadi memisahkan
+// namespace per provider justru membuka replay lintas aplikasi.
+// Privasi: tabel klaim hanya menyimpan hash sidik + nominal + id log/
+// proforma + referensi provider + hash kunci bukti; TIDAK menyimpan
+// judul/teks mentah, nomor HP, atau payload. Retensi: permanen selama
+// pool aktif (itulah gunanya klaim durable); purge/retensi log TIDAK
+// menghapus klaim. Tinjau berkala bersama retensi data keuangan.
+function qris_spent_account() {
+    return defined('QRIS_SPENT_ACCOUNT') ? (string)QRIS_SPENT_ACCOUNT : 'qris-pool';
+}
+function qris_spent_fingerprint_hash($amount, $title, $text) {
+    $norm = mb_strtolower((string)$title . ' ' . (string)$text);
+    $norm = preg_replace('/\d{12,}/', '<ref>', $norm);
+    $norm = preg_replace('/rp\s*[\d.]+/', 'rp<amount>', $norm);
+    $norm = preg_replace('/[^a-z0-9<>]+/', ' ', $norm);
+    $norm = trim(preg_replace('/\s+/', ' ', (string)$norm));
+    return hash('sha256', 'a37-fp' . "\0" . (int)$amount . "\0" . $norm);
+}
+function qris_spent_claim_key($account, $amount) {
+    return hash('sha256', 'a37-amt' . "\0" . (string)$account . "\0" . (int)$amount);
+}
+function qris_spent_release_claim_key($account, $amount, $evidenceKey) {
+    return hash('sha256', 'a37-amt-release' . "\0" . (string)$account . "\0" . (int)$amount . "\0" . hash('sha256', (string)$evidenceKey));
+}
+// Lookup klaim dasar (account, amount). Mengembalikan baris klaim atau
+// null. Melempar bila tabel tidak tersedia — pemanggil matcher
+// mengkarantina fail-closed, pemanggil apply membatalkan transaksi.
+function qris_spent_claim_lookup(mysqli $db, $account, $amount) {
+    $key = qris_spent_claim_key($account, $amount);
+    $sel = $db->prepare("SELECT account, claim_key, amount, log_id, proforma_id, claim_kind, created_at FROM qris_spent_claims WHERE account = ? AND claim_key = ? LIMIT 1");
+    $sel->bind_param('ss', $account, $key);
+    $sel->execute();
+    $row = $sel->get_result()->fetch_assoc();
+    $sel->close();
+    return $row ?: null;
+}
+// Klaim spent atomik. WAJIB di dalam transaksi pemanggil: rollback
+// pelunasan melepaskan klaim. Tanpa $evidenceKey: klaim dasar
+// (account, amount). Dengan $evidenceKey (pelepasan operator yang
+// ikatan buktinya sudah diverifikasi pemanggil): klaim pelepasan
+// terikat bukti itu. Kembali [true, null, ownerLogId] bila klaim baru
+// tertanam atau sudah milik log ini (idempoten); [false, pesan,
+// ownerLogId] bila milik log lain.
+function qris_claim_spent(mysqli $db, $account, $amount, $logId, $proformaId, $fingerprintHash, $receiptRef = null, $evidenceKey = null) {
+    $account = (string)$account; $amount = (int)$amount; $logId = (int)$logId;
+    $isRelease = ($evidenceKey !== null && (string)$evidenceKey !== '');
+    $key = $isRelease ? qris_spent_release_claim_key($account, $amount, (string)$evidenceKey)
+                      : qris_spent_claim_key($account, $amount);
+    $kind = $isRelease ? 'operator-release' : 'amount';
+    $evHash = $isRelease ? hash('sha256', (string)$evidenceKey) : null;
+    $ins = $db->prepare("INSERT INTO qris_spent_claims (account, claim_key, amount, log_id, proforma_id, fingerprint_hash, receipt_ref, claim_kind, evidence_key_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+    $ins->bind_param('ssiisssss', $account, $key, $amount, $logId, $proformaId, $fingerprintHash, $receiptRef, $kind, $evHash);
+    $ok = false; $errno = 0;
+    try {
+        $ok = $ins->execute();
+        if (!$ok) $errno = (int)$ins->errno;
+    } catch (Throwable $e) {
+        if ((int)$e->getCode() === 1062 || (int)$db->errno === 1062) $errno = 1062;
+        else { $ins->close(); throw $e; }
+    }
+    $ins->close();
+    if ($ok) return [true, null, $logId];
+    if ($errno === 1062) {
+        $sel = $db->prepare("SELECT log_id, claim_kind, proforma_id FROM qris_spent_claims WHERE account = ? AND claim_key = ? LIMIT 1");
+        $sel->bind_param('ss', $account, $key);
+        $sel->execute();
+        $row = $sel->get_result()->fetch_assoc();
+        $sel->close();
+        $owner = $row ? (int)$row['log_id'] : 0;
+        if ($owner === $logId && $logId > 0) return [true, null, $owner];
+        if ($row && (string)$row['claim_kind'] === 'manual-ledger') {
+            return [false, 'klaim spent nominal Rp ' . $amount . ' sudah dimiliki settlement manual proforma ' . (int)$row['proforma_id'] . ' (ledger manual, tanpa log) — pelunasan otomatis ditahan sebagai dugaan pembayaran ganda; periksa manual / lepas dengan bukti independen', $owner];
+        }
+        return [false, 'klaim spent nominal Rp ' . $amount . ' sudah dimiliki log #' . $owner . ' — pelunasan ditahan sebagai dugaan pembayaran ganda; periksa manual / lepas dengan bukti independen', $owner];
+    }
+    return [false, 'klaim spent gagal (errno ' . $errno . ') — pelunasan ditahan, periksa manual', 0];
+}
+
+// ===== Audit38 (P0 D20): rekonsiliasi ledger manual deV2 =====
+// Settlement manual finance/in.php tidak membuat baris log, jadi
+// sebelum Audit38 ia tidak menanam klaim spent: event Paylist atas
+// pembayaran yang sama dapat melunasi proforma berikutnya secara
+// otomatis (bypass eksplisit temuan Audit37). Dua lapis penutup:
+//  (1) Prospektif: finance/in.php menanam klaim dasar yang sama
+//      (claim_kind='manual-ledger', log_id=0, proforma_id manual)
+//      DI DALAM transaksi manual, atas nominal harapan QRIS
+//      (dasar + fee 0,7% + kode_unik proforma manual). Event
+//      berikutnya tertahan penjaga klaim spent / apply, permanen.
+//      Lomba manual vs otomatis atas nominal sama diserikan insert
+//      klaim yang sama: yang kalah tidak melunasi kedua kalinya
+//      (apply dikarantina; manual menerima 409 bila klaim pemenang
+//      baru lahir <10 menit — lihat qris_manual_claim_plant).
+//  (2) Retrospektif: matcher + apply memindai pemasukan manual
+//      BARU-BARU INI (jendela 7 hari dari tanggal_pembayaran, yang
+//      hanya bergranularitas tanggal dan bisa di-backdate operator)
+//      sebelum settlement otomatis. Cocok bila: (a) tagihan manual
+//      == nominal event persis (operator mencatat nominal QRIS
+//      penuh), atau (b) proforma manual ter-join (INV->PRO) masih
+//      berkode unik dan nominal harapannya == nominal event, atau
+//      (c) identitas kandidat: pelanggan kandidat == pelanggan
+//      manual DAN tagihan manual == dasar kandidat (kasus umum:
+//      operator mencatat dasar tagihan, kode_unik proforma manual
+//      sudah lepas sesudah PAID sehingga nominal harapan lama
+//      tidak dapat dihitung ulang dari ledger saja).
+//      Event cocok DITAHAN review (logged + suspected + catatan
+//      menyebut idtrx manual; tanpa silent drop, tanpa spent_of).
+//      Operator melepas hanya lewat force-match/resolve berbukti
+//      independen unik; apply memverifikasi ikatan bukti itu.
+// Batas jujur: manual berkode_unik NULL tidak dapat menanam klaim
+// nominal harapan (nominal QRIS-nya tidak diketahui); lapis (2c)
+// menahannya 7 hari. Manual lewat penulis lama lain (cust/in.php,
+// finance/status.php) tidak menanam klaim; hanya tertangkap lapis
+// (2) bila barisnya masuk pemasukan metode='Manual' dalam jendela.
+if (!defined('QRIS_MANUAL_LEDGER_WINDOW_DAYS')) {
+    define('QRIS_MANUAL_LEDGER_WINDOW_DAYS', 7);
+}
+function qris_manual_tagihan_nominal($tagihan) {
+    $s = trim((string)$tagihan);
+    if (preg_match('/^\d+(\.\d{1,2})?$/', $s)) return (int)round((float)$s);
+    $digits = preg_replace('/\D+/', '', $s);
+    return $digits === '' ? 0 : (int)$digits;
+}
+function qris_manual_ledger_hold(mysqli $db, $amount, $candidatePelanggan = null, $candidateBase = null, $excludeIdtrx = null) {
+    $amount = (int)$amount;
+    if ($amount <= 0) return null;
+    $days = (int)QRIS_MANUAL_LEDGER_WINDOW_DAYS;
+    // Query terarah (bukan pindai 200 baris terbaru): hanya baris yang
+    // mungkin cocok — tagihan persis nominal/dasar kandidat, pelanggan
+    // kandidat, atau proforma manual berkode (nominal harapan dihitung
+    // di PHP). Volume manual 7 hari tidak dapat menyembunyikan cocok.
+    $baseInt = $candidateBase !== null ? (int)ceil((float)$candidateBase) : -1;
+    $pelInt = $candidatePelanggan !== null ? (int)$candidatePelanggan : -1;
+    $sel = $db->prepare("SELECT m.id_pembayaran, m.idtrx, m.id_pelanggan, m.tagihan, m.tanggal_pembayaran, p.id AS proforma_id, p.tagihan AS p_tagihan, p.addon, p.biaya_instalasi, p.pajak, p.diskon, p.total_tagihan, p.kode_unik FROM pemasukan m LEFT JOIN proforma p ON p.idtrx = REPLACE(m.idtrx, 'INV-', 'PRO-') WHERE m.metode = 'Manual' AND m.tanggal_pembayaran BETWEEN DATE_SUB(CURDATE(), INTERVAL ? DAY) AND DATE_ADD(CURDATE(), INTERVAL 1 DAY) AND (CAST(m.tagihan AS DECIMAL(14,2)) = ? OR CAST(m.tagihan AS DECIMAL(14,2)) = ? OR m.id_pelanggan = ? OR p.kode_unik IS NOT NULL) ORDER BY m.tanggal_pembayaran DESC, m.id_pembayaran DESC");
+    if ($sel === false) throw new RuntimeException('pindai ledger manual gagal disiapkan');
+    $sel->bind_param('iiii', $days, $amount, $baseInt, $pelInt);
+    $sel->execute();
+    $res = $sel->get_result();
+    $found = null;
+    while ($row = $res->fetch_assoc()) {
+        if ($excludeIdtrx !== null && (string)$row['idtrx'] === (string)$excludeIdtrx) continue;
+        $tagihan = qris_manual_tagihan_nominal($row['tagihan']);
+        $kind = null;
+        if ($tagihan === $amount) {
+            $kind = 'nominal-manual-persis';
+        } elseif ($row['proforma_id'] !== null && $row['kode_unik'] !== null) {
+            $expected = qris_expected_nominal(qris_base_from_proforma_row($row), (int)$row['kode_unik']);
+            if ($expected === $amount) $kind = 'nominal-harapan-proforma-manual';
+        }
+        if ($kind === null && $candidatePelanggan !== null && $candidateBase !== null
+            && (int)$row['id_pelanggan'] === (int)$candidatePelanggan
+            && $tagihan === (int)ceil((float)$candidateBase)) {
+            $kind = 'pelanggan+dasar-kandidat';
+        }
+        if ($kind !== null) {
+            $found = ['id_pembayaran' => (int)$row['id_pembayaran'], 'idtrx' => (string)$row['idtrx'],
+                      'id_pelanggan' => (int)$row['id_pelanggan'], 'tagihan' => $tagihan,
+                      'tanggal_pembayaran' => (string)$row['tanggal_pembayaran'],
+                      'proforma_id' => $row['proforma_id'] !== null ? (int)$row['proforma_id'] : null,
+                      'match_kind' => $kind];
+            break;
+        }
+    }
+    $sel->close();
+    return $found;
+}
+// Tanam klaim manual-ledger di transaksi settlement manual pemanggil.
+// Kembali [status, info]: 'planted' klaim baru; 'exists-old' klaim
+// nominal ini sudah ada dari pembayaran lama (manual bulan berikut
+// tetap boleh jalan; event berikutnya tetap tertahan klaim itu);
+// 'exists-recent' klaim baru lahir <10 menit dari settlement lain
+// (otomatis/manual) atas nominal sama — pemanggil WAJIB rollback +
+// 409, karena inilah bentuk lomba manual vs otomatis yang kalah /
+// pencatatan ganda pembayaran yang baru saja dilunasi jalur lain.
+// Operator yang memang mencatat pembayaran berbeda dapat mengulang
+// sesudah jendela itu / sesudah review; tidak ada override diam-diam.
+function qris_manual_claim_plant(mysqli $db, $amount, $proformaId) {
+    $account = qris_spent_account();
+    $amount = (int)$amount; $proformaId = (int)$proformaId;
+    $key = qris_spent_claim_key($account, $amount);
+    $fp = hash('sha256', 'a38-manual-ledger' . "\0" . $account . "\0" . $amount . "\0" . $proformaId);
+    $ins = $db->prepare("INSERT INTO qris_spent_claims (account, claim_key, amount, log_id, proforma_id, fingerprint_hash, receipt_ref, claim_kind, evidence_key_hash) VALUES (?, ?, ?, 0, ?, ?, NULL, 'manual-ledger', NULL)");
+    $ins->bind_param('ssiis', $account, $key, $amount, $proformaId, $fp);
+    $ok = false; $errno = 0;
+    try { $ok = $ins->execute(); if (!$ok) $errno = (int)$ins->errno; }
+    catch (Throwable $e) {
+        if ((int)$e->getCode() === 1062 || (int)$db->errno === 1062) $errno = 1062;
+        else { $ins->close(); throw $e; }
+    }
+    $ins->close();
+    if ($ok) return ['planted', ['proforma_id' => $proformaId]];
+    if ($errno !== 1062) throw new RuntimeException('tanam klaim manual gagal (errno ' . $errno . ')');
+    $sel = $db->prepare("SELECT log_id, proforma_id, claim_kind, TIMESTAMPDIFF(SECOND, created_at, NOW()) AS age_seconds FROM qris_spent_claims WHERE account = ? AND claim_key = ? LIMIT 1");
+    $sel->bind_param('ss', $account, $key);
+    $sel->execute();
+    $row = $sel->get_result()->fetch_assoc();
+    $sel->close();
+    if (!$row) throw new RuntimeException('klaim manual duplikat tetapi baris pemilik tidak terbaca');
+    $age = (int)$row['age_seconds'];
+    $info = ['log_id' => (int)$row['log_id'], 'proforma_id' => $row['proforma_id'] !== null ? (int)$row['proforma_id'] : null,
+             'claim_kind' => (string)$row['claim_kind'], 'age_seconds' => $age];
+    return [$age < 600 ? 'exists-recent' : 'exists-old', $info];
+}
+
+// Mengembalikan ['status' => matched|ambiguous|logged|not_found,
+// 'candidates' => n, ...]. Untuk 'matched', 'transitioned' menandakan
+// UPDATE berpenjaga benar-benar mengubah baris (false = aktor lain sudah
+// mengubahnya lebih dulu). Fungsi ini TIDAK melunasi — pelunasan adalah
+// urusan pemanggil (notify.php / qris_rematch_log).
+function qris_match_notification(mysqli $db, $logId) {
+    $logId = (int)$logId;
+    $sel = $db->prepare("SELECT id, amount, match_status, applied_at, raw_title, raw_text, notif_time, received_at, spent_of_log_id FROM qris_notif_log WHERE id = ?");
+    $sel->bind_param('i', $logId);
+    $sel->execute();
+    $log = $sel->get_result()->fetch_assoc();
+    $sel->close();
+    if (!$log) {
+        return ['status' => 'not_found', 'candidates' => 0];
+    }
+    $amount = $log['amount'];
+    if ($amount === null || (int)$amount <= 0) {
+        return ['status' => 'logged', 'candidates' => 0, 'note' => 'tanpa nominal'];
+    }
+    // Penjaga repost: baris yang sudah ditandai terpakai tidak pernah
+    // dicocokkan lagi; baris yang sidiknya sama dengan pembayaran yang
+    // sudah diterapkan dan tiba berdekatan ditahan sebagai repost —
+    // status logged + tanda terpakai + catatan untuk operator. Ikatan
+    // matched lama (bila ada) dilepas agar tidak menggantung.
+    if (!empty($log['spent_of_log_id'])) {
+        return ['status' => 'logged', 'candidates' => 0, 'spent' => true, 'spent_of' => (int)$log['spent_of_log_id']];
+    }
+    // Dedupe eksak referensi (keputusan D): referensi yang sama dengan
+    // baris yang SUDAH diterapkan adalah repost pasti — ditahan TANPA
+    // jendela waktu, sebelum penjaga sidik di bawah berjalan.
+    $ref = qris_touch_receipt_ref($db, $logId);
+    if ($ref !== null) {
+        $rq = $db->prepare("SELECT id FROM qris_notif_log WHERE id <> ? AND receipt_ref = ? AND match_status = 'matched' AND applied_at IS NOT NULL ORDER BY applied_at DESC LIMIT 1");
+        $rq->bind_param('is', $logId, $ref);
+        $rq->execute();
+        $srcRow = $rq->get_result()->fetch_assoc();
+        $rq->close();
+        if ($srcRow) {
+            $spentOf = (int)$srcRow['id'];
+            $note = 'repost referensi persis dari pembayaran log #' . $spentOf . ' yang sudah terpakai — ditahan; periksa manual';
+            $upd = $db->prepare("UPDATE qris_notif_log SET match_status = 'logged', matched_id_pelanggan = NULL, matched_id_proforma = NULL, spent_of_log_id = ?, apply_note = ? WHERE id = ? AND match_status IN ('logged','ambiguous','matched') AND applied_at IS NULL");
+            $upd->bind_param('isi', $spentOf, $note, $logId);
+            $upd->execute();
+            $held = $upd->affected_rows === 1;
+            $upd->close();
+            if ($held) {
+                return ['status' => 'logged', 'candidates' => 0, 'spent' => true, 'spent_of' => $spentOf, 'via' => 'receipt_ref'];
+            }
+        }
+    }
+    // Penjaga watch (provenans A+): digit struk ini pernah
+    // dilunasi manual oleh operator dengan provider LAIN — struk
+    // otomatis yang asli tidak boleh melunasi kedua kalinya.
+    // Ditahan sebagai DUGAAN (spent_of_log_id TIDAK ditulis):
+    // baris tetap dapat diputuskan operator lewat rematch.
+    if ($ref !== null && strpos($ref, 'shopee:') === 0) {
+        $wrow = qris_evidence_watch_find($db, substr($ref, 7));
+        if ($wrow && (int)$wrow['log_id'] !== $logId) {
+            $note = 'digit struk ini sudah dilunasi manual via provider ' . $wrow['provider'] . ' (log #' . (int)$wrow['log_id'] . ') — struk otomatis ditahan sebagai dugaan bayar ganda; periksa manual';
+            $upd = $db->prepare("UPDATE qris_notif_log SET match_status = 'logged', matched_id_pelanggan = NULL, matched_id_proforma = NULL, apply_note = ? WHERE id = ? AND match_status IN ('logged','ambiguous','matched') AND applied_at IS NULL");
+            $upd->bind_param('si', $note, $logId);
+            $upd->execute();
+            $held = $upd->affected_rows === 1;
+            $upd->close();
+            if (!$held) {
+                // Tahan harus idempoten: menulis catatan yang sama
+                // persis menghasilkan affected_rows 0 — baris yang
+                // masih belum diterapkan + logged tetap tertahan.
+                $chkW = $db->prepare("SELECT match_status FROM qris_notif_log WHERE id = ? AND applied_at IS NULL");
+                $chkW->bind_param('i', $logId);
+                $chkW->execute();
+                $rowW = $chkW->get_result()->fetch_assoc();
+                $chkW->close();
+                $held = $rowW && $rowW['match_status'] === 'logged';
+            }
+            if ($held) {
+                return ['status' => 'logged', 'candidates' => 0, 'suspected' => true, 'via' => 'watch'];
+            }
+        }
+    }
+    // Jangkar serialisasi (audit 7416938417): tanam baris watch
+    // 'auto' untuk digit struk ini SEBELUM pencocokan berjalan.
+    // Kedatangan belakangan dari jalur mana pun menabrak PK
+    // (digits, account) yang sama; konflik milik log lain berarti
+    // digit ini sudah terkonsumsi — tahan sebagai dugaan.
+    if ($ref !== null && strpos($ref, 'shopee:') === 0) {
+        [$aOk, $aOwner] = qris_evidence_watch_add($db, substr($ref, 7), 'auto', $logId, 0);
+        if (!$aOk && $aOwner) {
+            $note = 'digit struk ini terkonsumsi log #' . (int)$aOwner['log_id'] . ' (provider ' . $aOwner['provider'] . ') — ditahan sebagai dugaan bayar ganda; periksa manual';
+            $upd = $db->prepare("UPDATE qris_notif_log SET match_status = 'logged', matched_id_pelanggan = NULL, matched_id_proforma = NULL, apply_note = ? WHERE id = ? AND match_status IN ('logged','ambiguous','matched') AND applied_at IS NULL");
+            $upd->bind_param('si', $note, $logId);
+            $upd->execute();
+            $held = $upd->affected_rows === 1;
+            $upd->close();
+            if ($held) {
+                return ['status' => 'logged', 'candidates' => 0, 'suspected' => true, 'via' => 'watch-race'];
+            }
+        }
+    }
+    $spentOf = qris_spent_source($db, $log);
+    if ($spentOf !== null) {
+        $note = 'repost dari pembayaran log #' . $spentOf . ' yang sudah terpakai — ditahan; periksa manual';
+        $upd = $db->prepare("UPDATE qris_notif_log SET match_status = 'logged', matched_id_pelanggan = NULL, matched_id_proforma = NULL, spent_of_log_id = ?, apply_note = ? WHERE id = ? AND match_status IN ('logged','ambiguous','matched') AND applied_at IS NULL");
+        $upd->bind_param('isi', $spentOf, $note, $logId);
+        $upd->execute();
+        $held = $upd->affected_rows === 1;
+        $upd->close();
+        if ($held) {
+            return ['status' => 'logged', 'candidates' => 0, 'spent' => true, 'spent_of' => $spentOf];
+        }
+    }
+    // Penjaga notif-time (Audit35-x4c): struk TANPA referensi di luar
+    // jendela 72 jam yang notif_time-nya SAMA PERSIS dengan pembayaran
+    // yang sudah diterapkan dan sidiknya sama adalah repost struk yang
+    // sama — bukan pembayaran baru. Pembayaran bulanan sah memakai
+    // sidik sama tetapi notif_time berbeda, jadi tidak tertahan.
+    // Ditahan sebagai DUGAAN (spent_of_log_id TIDAK ditulis, seperti
+    // penjaga watch): baris tetap logged, tanpa apply/pemasukan/
+    // perubahan masa/poin, dan dapat dilepas operator lewat
+    // force-match berbukti; re-match memanggil matcher yang sama
+    // sehingga ikut tertahan. Hanya untuk ref NULL — struk bereferensi
+    // sudah ditahan permanen oleh dedupe eksak di atas.
+    if ($ref === null && ($log['notif_time'] ?? '') !== '') {
+        $ntOf = qris_notiftime_repost_source($db, $log);
+        if ($ntOf !== null) {
+            $note = 'diduga repost log #' . $ntOf . ' (notif_time sama persis dengan pembayaran yang sudah diterapkan; sidik sama; di luar jendela 72 jam) — ditahan untuk tinjauan operator; periksa manual';
+            $upd = $db->prepare("UPDATE qris_notif_log SET match_status = 'logged', matched_id_pelanggan = NULL, matched_id_proforma = NULL, apply_note = ? WHERE id = ? AND match_status IN ('logged','ambiguous','matched') AND applied_at IS NULL");
+            $upd->bind_param('si', $note, $logId);
+            $upd->execute();
+            $held = $upd->affected_rows === 1;
+            $upd->close();
+            if (!$held) {
+                // Tahan harus idempoten: menulis catatan yang sama
+                // persis menghasilkan affected_rows 0 — baris yang
+                // masih belum diterapkan + logged tetap tertahan.
+                $chkN = $db->prepare("SELECT match_status FROM qris_notif_log WHERE id = ? AND applied_at IS NULL");
+                $chkN->bind_param('i', $logId);
+                $chkN->execute();
+                $rowN = $chkN->get_result()->fetch_assoc();
+                $chkN->close();
+                $held = $rowN && $rowN['match_status'] === 'logged';
+            }
+            if ($held) {
+                // loser_noted=true: catatan ini sekaligus penanda
+                // pemenang (dipakai cabang 0-kandidat di bawah dan
+                // pelepas kecocokan lama di qris_rematch_log, yang
+                // mempertahankan catatan ini bila baris tadinya matched).
+                return ['status' => 'logged', 'candidates' => 0, 'suspected' => true, 'via' => 'notif-time', 'suspected_of' => $ntOf, 'loser_noted' => true];
+            }
+        }
+    }
+    // Penjaga klaim durable D20: struk TANPA referensi yang sidiknya sama
+    // dengan pembayaran yang SUDAH diterapkan — BERAPA PUN usianya —
+    // adalah AMBIGU (repost lama atau pembayaran baru bersidik identik)
+    // dan TIDAK BOLEH dicocokkan normal. Ditahan sebagai DUGAAN
+    // (spent_of_log_id TIDAK ditulis, seperti penjaga watch/x4c): baris
+    // tetap logged, tanpa apply/pemasukan/perubahan masa/poin, terlihat
+    // operator di filter "Belum cocok", dapat dilepas lewat force-match
+    // berbukti (jejak lepas-tahan-d20) atau ditolak (tetap logged).
+    // Penempatan sesudah penjaga sidik 72 jam + penjaga notif-time:
+    // di dalam jendela sudah spent; notif_time sama sudah via=notif-time;
+    // yang sampai ke sini berjarak >72 jam dengan notif_time berbeda
+    // atau kosong. Tanpa penjaga ini, repost dengan notif_time yang
+    // berubah (atau tanpa stempel) melunasi invoice baru — satu
+    // pembayaran, dua settlement (temuan x4c yang sama, tanpa syarat
+    // notif_time sama). Pembayaran bulanan sah bersidik identik ikut
+    // tertahan — dipulihkan lewat pelepasan operator (lihat komentar
+    // di atas qris_spent_source).
+    if ($ref === null) {
+        $d20Of = qris_durable_spent_source($db, $log);
+        if ($d20Of !== null) {
+            $ntKet = ($log['notif_time'] ?? '') === '' ? 'notif_time kosong' : 'notif_time berbeda';
+            $note = 'diduga pembayaran ganda (D20): sidik sama dengan pembayaran log #' . $d20Of . ' yang sudah diterapkan di luar jendela 72 jam (' . $ntKet . ') — ditahan untuk tinjauan operator; periksa manual';
+            $upd = $db->prepare("UPDATE qris_notif_log SET match_status = 'logged', matched_id_pelanggan = NULL, matched_id_proforma = NULL, apply_note = ? WHERE id = ? AND match_status IN ('logged','ambiguous','matched') AND applied_at IS NULL");
+            $upd->bind_param('si', $note, $logId);
+            $upd->execute();
+            $held = $upd->affected_rows === 1;
+            $upd->close();
+            if (!$held) {
+                // Tahan harus idempoten (pola penjaga watch/x4c):
+                // menulis catatan yang sama persis menghasilkan
+                // affected_rows 0 — baris yang masih belum diterapkan
+                // + logged tetap tertahan.
+                $chkD = $db->prepare("SELECT match_status FROM qris_notif_log WHERE id = ? AND applied_at IS NULL");
+                $chkD->bind_param('i', $logId);
+                $chkD->execute();
+                $rowD = $chkD->get_result()->fetch_assoc();
+                $chkD->close();
+                $held = $rowD && $rowD['match_status'] === 'logged';
+            }
+            if ($held) {
+                return ['status' => 'logged', 'candidates' => 0, 'suspected' => true, 'via' => 'd20-durable', 'suspected_of' => $d20Of, 'loser_noted' => true];
+            }
+        }
+    }
+    // Penjaga klaim spent Audit37: klaim durable independen
+    // (qris_spent_claims) atas (account, amount) milik log lain menahan
+    // baris ini sebagai DUGAAN — termasuk bila judul/teks berubah,
+    // referensi muncul/hilang, atau baris log pemenang sudah
+    // dihapus/dibalik/ter-retensi (lookup sidik di atas tidak lagi
+    // menemukannya). Penegak atomiknya insert klaim di transaksi apply;
+    // penjaga ini karantina dini agar baris terlihat operator dan
+    // tidak pernah hilang diam-diam. spent_of_log_id TIDAK ditulis:
+    // pembayaran asli kedua dipulihkan operator dengan bukti
+    // (force-match). Tabel klaim tidak tersedia = fail-closed karantina.
+    try {
+        $spentClaim = qris_spent_claim_lookup($db, qris_spent_account(), (int)$amount);
+    } catch (Throwable $e) {
+        $spentClaim = null;
+        $note = 'klaim spent durable tidak dapat diperiksa (' . get_class($e) . ') — ditahan fail-closed untuk tinjauan operator; periksa manual';
+        $upd = $db->prepare("UPDATE qris_notif_log SET match_status = 'logged', matched_id_pelanggan = NULL, matched_id_proforma = NULL, apply_note = ? WHERE id = ? AND match_status IN ('logged','ambiguous','matched') AND applied_at IS NULL");
+        $upd->bind_param('si', $note, $logId);
+        $upd->execute();
+        $held = $upd->affected_rows === 1;
+        $upd->close();
+        if (!$held) {
+            $chkS = $db->prepare("SELECT match_status FROM qris_notif_log WHERE id = ? AND applied_at IS NULL");
+            $chkS->bind_param('i', $logId);
+            $chkS->execute();
+            $rowS = $chkS->get_result()->fetch_assoc();
+            $chkS->close();
+            $held = $rowS && $rowS['match_status'] === 'logged';
+        }
+        if ($held) {
+            return ['status' => 'logged', 'candidates' => 0, 'suspected' => true, 'via' => 'spent-claim-unavailable', 'loser_noted' => true];
+        }
+    }
+    if ($spentClaim && (int)$spentClaim['log_id'] !== $logId) {
+        $claimOwner = (int)$spentClaim['log_id'];
+        $note = (string)($spentClaim['claim_kind'] ?? '') === 'manual-ledger'
+            ? 'diduga pembayaran ganda (klaim spent durable): nominal Rp ' . (int)$amount . ' sudah terklaim settlement manual proforma ' . (int)$spentClaim['proforma_id'] . ' pada ' . (string)$spentClaim['created_at'] . ' — ditahan untuk tinjauan operator; lepas hanya dengan bukti independen'
+            : 'diduga pembayaran ganda (klaim spent durable): nominal Rp ' . (int)$amount . ' sudah terklaim log #' . $claimOwner . ' pada ' . (string)$spentClaim['created_at'] . ' — ditahan untuk tinjauan operator; lepas hanya dengan bukti independen';
+        $upd = $db->prepare("UPDATE qris_notif_log SET match_status = 'logged', matched_id_pelanggan = NULL, matched_id_proforma = NULL, apply_note = ? WHERE id = ? AND match_status IN ('logged','ambiguous','matched') AND applied_at IS NULL");
+        $upd->bind_param('si', $note, $logId);
+        $upd->execute();
+        $held = $upd->affected_rows === 1;
+        $upd->close();
+        if (!$held) {
+            $chkS = $db->prepare("SELECT match_status FROM qris_notif_log WHERE id = ? AND applied_at IS NULL");
+            $chkS->bind_param('i', $logId);
+            $chkS->execute();
+            $rowS = $chkS->get_result()->fetch_assoc();
+            $chkS->close();
+            $held = $rowS && $rowS['match_status'] === 'logged';
+        }
+        if ($held) {
+            return ['status' => 'logged', 'candidates' => 0, 'suspected' => true, 'via' => 'spent-claim', 'suspected_of' => $claimOwner, 'loser_noted' => true];
+        }
+    }
+    // Penjaga ledger manual Audit38: event yang nominalnya cocok
+    // dengan pemasukan manual baru-baru ini (persis / nominal
+    // harapan proforma manual) ditahan SEBELUM kandidat dicari dan
+    // sebelum settlement otomatis apa pun. Identitas kandidat
+    // (pelanggan+dasar) diperiksa lagi di cabang 1 kandidat di
+    // bawah; penegak lombanya ada di apply + klaim manual-ledger.
+    try {
+        $manualHold = qris_manual_ledger_hold($db, (int)$amount);
+    } catch (Throwable $e) {
+        $note = 'ledger manual tidak dapat diperiksa (' . get_class($e) . ') — ditahan fail-closed untuk tinjauan operator; periksa manual';
+        $upd = $db->prepare("UPDATE qris_notif_log SET match_status = 'logged', matched_id_pelanggan = NULL, matched_id_proforma = NULL, apply_note = ? WHERE id = ? AND match_status IN ('logged','ambiguous','matched') AND applied_at IS NULL");
+        $upd->bind_param('si', $note, $logId);
+        $upd->execute();
+        $held = $upd->affected_rows === 1;
+        $upd->close();
+        if (!$held) {
+            $chkM = $db->prepare("SELECT match_status FROM qris_notif_log WHERE id = ? AND applied_at IS NULL");
+            $chkM->bind_param('i', $logId); $chkM->execute();
+            $rowM = $chkM->get_result()->fetch_assoc(); $chkM->close();
+            $held = $rowM && $rowM['match_status'] === 'logged';
+        }
+        if ($held) {
+            return ['status' => 'logged', 'candidates' => 0, 'suspected' => true, 'via' => 'manual-ledger-unavailable', 'loser_noted' => true];
+        }
+        $manualHold = null;
+    }
+    if ($manualHold !== null) {
+        $note = 'diduga pembayaran sama dengan ledger manual ' . $manualHold['idtrx'] . ' (' . $manualHold['tanggal_pembayaran'] . ', cocok ' . $manualHold['match_kind'] . ') — ditahan untuk tinjauan operator; lepas hanya dengan bukti independen';
+        $upd = $db->prepare("UPDATE qris_notif_log SET match_status = 'logged', matched_id_pelanggan = NULL, matched_id_proforma = NULL, apply_note = ? WHERE id = ? AND match_status IN ('logged','ambiguous','matched') AND applied_at IS NULL");
+        $upd->bind_param('si', $note, $logId);
+        $upd->execute();
+        $held = $upd->affected_rows === 1;
+        $upd->close();
+        if (!$held) {
+            $chkM = $db->prepare("SELECT match_status FROM qris_notif_log WHERE id = ? AND applied_at IS NULL");
+            $chkM->bind_param('i', $logId); $chkM->execute();
+            $rowM = $chkM->get_result()->fetch_assoc(); $chkM->close();
+            $held = $rowM && $rowM['match_status'] === 'logged';
+        }
+        if ($held) {
+            return ['status' => 'logged', 'candidates' => 0, 'suspected' => true, 'via' => 'manual-ledger', 'manual_idtrx' => $manualHold['idtrx'], 'loser_noted' => true];
+        }
+    }
+    $hits = qris_find_candidates($db, (int)$amount);
+    if (count($hits) === 1) {
+        $mid = (int)$hits[0]['id_pelanggan'];
+        $mpf = (int)$hits[0]['id'];
+        // Audit38 identitas kandidat vs ledger manual: pelanggan sama
+        // + dasar sama dengan pemasukan manual baru-baru ini (idtrx
+        // manual berbeda dari kandidat) = diduga pembayaran yang
+        // sama sudah dicatat manual untuk proforma sebelumnya.
+        try {
+            $manualIdHold = qris_manual_ledger_hold($db, (int)$amount, $mid, qris_base_from_proforma_row($hits[0]), str_replace('PRO-', 'INV-', (string)($hits[0]['idtrx'] ?? '')));
+        } catch (Throwable $e) { $manualIdHold = ['idtrx' => '(ledger tidak terbaca)', 'tanggal_pembayaran' => '', 'match_kind' => 'manual-ledger-unavailable']; }
+        if ($manualIdHold !== null) {
+            $note = 'diduga pembayaran sama dengan ledger manual ' . $manualIdHold['idtrx'] . ' (' . $manualIdHold['tanggal_pembayaran'] . ', cocok ' . $manualIdHold['match_kind'] . ') — ditahan untuk tinjauan operator; lepas hanya dengan bukti independen';
+            $upd = $db->prepare("UPDATE qris_notif_log SET match_status = 'logged', matched_id_pelanggan = NULL, matched_id_proforma = NULL, apply_note = ? WHERE id = ? AND match_status IN ('logged','ambiguous','matched') AND applied_at IS NULL");
+            $upd->bind_param('si', $note, $logId);
+            $upd->execute();
+            $held = $upd->affected_rows === 1;
+            $upd->close();
+            if (!$held) {
+                $chkM = $db->prepare("SELECT match_status FROM qris_notif_log WHERE id = ? AND applied_at IS NULL");
+                $chkM->bind_param('i', $logId); $chkM->execute();
+                $rowM = $chkM->get_result()->fetch_assoc(); $chkM->close();
+                $held = $rowM && $rowM['match_status'] === 'logged';
+            }
+            if ($held) {
+                return ['status' => 'logged', 'candidates' => 1, 'suspected' => true, 'via' => 'manual-ledger', 'manual_idtrx' => $manualIdHold['idtrx'], 'loser_noted' => true];
+            }
+        }
+        // Penjaga status: hanya baris yang masih logged/ambiguous/matched
+        // dan belum diterapkan yang boleh bertransisi. 'matched' ikut
+        // dijaga agar loser C3 (matched + belum diterapkan) bisa
+        // dicocokkan ulang ke kandidat lain. Untuk insert baru (logged,
+        // applied_at NULL) penjaga ini selalu lolos — perilaku sama persis
+        // dengan UPDATE berdasarkan dedupe_key sebelumnya.
+        $upd = $db->prepare("UPDATE qris_notif_log SET match_status = 'matched', matched_id_pelanggan = ?, matched_id_proforma = ? WHERE id = ? AND match_status IN ('logged','ambiguous','matched') AND applied_at IS NULL");
+        $upd->bind_param('iii', $mid, $mpf, $logId);
+        $upd->execute();
+        $changed = $upd->affected_rows;
+        $upd->close();
+        return ['status' => 'matched', 'candidates' => 1, 'id_pelanggan' => $mid, 'proforma' => $mpf, 'transitioned' => $changed === 1];
+    }
+    if (count($hits) > 1) {
+        // C1: kasus ambigu harus terlihat jelas — catat jumlah kandidat di
+        // apply_note dan panggil titik hook alert (no-op sampai channel
+        // diputuskan user). Hook hanya dipanggil bila benar-benar ada
+        // transisi/perubahan (baris ambiguous yang di-re-match dengan
+        // kandidat sama tidak memicu alert baru).
+        $note = 'ambiguous: ' . count($hits) . ' kandidat — perlu keputusan operator';
+        $upd = $db->prepare("UPDATE qris_notif_log SET match_status = 'ambiguous', apply_note = ? WHERE id = ? AND match_status IN ('logged','ambiguous','matched') AND applied_at IS NULL");
+        $upd->bind_param('si', $note, $logId);
+        $upd->execute();
+        $changed = $upd->affected_rows;
+        $upd->close();
+        if ($changed === 1) {
+            try { qris_ambiguous_alert($db, $logId, $hits); } catch (Throwable $e) { /* hook tidak boleh merusak matcher */ }
+        }
+        return ['status' => 'ambiguous', 'candidates' => count($hits)];
+    }
+    // 0 kandidat UNPAID. C3 bentuk B: periksa apakah nominal ini sama
+    // dengan pembayaran yang sudah dilunasi — kalah berebut / bayar ganda.
+    // Lookup berindeks pada amount, dibatasi 5 baris terbaru; pemenang
+    // dicatat di apply_note agar operator langsung tahu ke mana nominal
+    // ini pergi. Bila tidak ada pemenang, baris dibiarkan `logged` polos
+    // (kasus C2: kode belum lahir / nominal tidak dikenal).
+    $loserNoted = false;
+    $w = $db->prepare("SELECT id, matched_id_proforma FROM qris_notif_log WHERE amount = ? AND match_status = 'matched' AND applied_at IS NOT NULL ORDER BY applied_at DESC LIMIT 5");
+    $w->bind_param('i', $amount);
+    $w->execute();
+    $wres = $w->get_result();
+    $winner = null;
+    while ($wr = $wres->fetch_assoc()) {
+        if ($wr['matched_id_proforma'] !== null) { $winner = $wr; break; }
+    }
+    $w->close();
+    if ($winner) {
+        $note = 'nominal sama dengan pembayaran log #' . (int)$winner['id'] . ' yang melunasi proforma ' . (int)$winner['matched_id_proforma'] . ' — kemungkinan bayar ganda / kalah berebut; periksa manual';
+        $upd = $db->prepare("UPDATE qris_notif_log SET apply_note = ? WHERE id = ? AND match_status IN ('logged','ambiguous','matched') AND applied_at IS NULL");
+        $upd->bind_param('si', $note, $logId);
+        $upd->execute();
+        $loserNoted = $upd->affected_rows === 1;
+        $upd->close();
+    }
+    return ['status' => 'logged', 'candidates' => 0, 'loser_noted' => $loserNoted];
+}
+
+// Titik hook alert kasus ambigu (keputusan C1, user 23 Nov 2026 21:08 +
+// 21:13): channel alert DIPUTUSKAN berjalan di sisi APLIKASI Android
+// (getar/notifikasi/dering HP + lencana jumlah kasus ambigu — tugas agen
+// Stage D, membaca status ambiguous dari respons notify). WA/email dari
+// server DIPENDING untuk saat ini (nanti dibutuhkan) — JANGAN kirim alert
+// WA/email dari sini. Fungsi ini sengaja NO-OP dan dipertahankan sebagai
+// titik integrasi bila alert server nanti dibutuhkan. Dipanggil matcher
+// hanya pada transisi BARU ke ambiguous (insert baru maupun re-match).
+// Catatan implementasi bila nanti diaktifkan: fungsi ini dipanggil dari
+// DALAM transaksi matcher — antrekan pengiriman / kirim sesudah commit,
+// jangan blokir transaksi dengan HTTP keluar. $candidates = baris kandidat
+// (id proforma + id_pelanggan) untuk isi alert nanti.
+function qris_ambiguous_alert(mysqli $db, $logId, array $candidates) {
+    // Hook point — channel alert = aplikasi Android (Stage D); WA/email server DIPENDING.
+}
+
+/**
+ * Kirim alert ambigu yang mengantre di qris_alert_outbox (maks 5 per
+ * panggilan). Dipanggil notify.php / qris_rematch.php SESUDAH matcher
+ * selesai — tidak pernah dari dalam matcher. Best-effort total: semua
+ * kegagalan dicatat di baris outbox (attempts/last_error) dan fungsi ini
+ * tidak pernah melempar. Keberhasilan dicatat juga ke tabel report,
+ * sama seperti pengiriman WA lain di sistem ini.
+ */
+function qris_alert_claim(mysqli $db, $outboxId) {
+    // Klaim atomik satu baris outbox; mengembalikan [token fencing,
+    // attempts sesudah klaim], atau null bila baris sudah diklaim
+    // flush lain. Percobaan dihitung AWET di klaim (audit
+    // 7324097013): kenaikan attempts satu transaksi dengan klaim,
+    // jadi crash di titik mana pun sesudah klaim tetap mengonsumsi
+    // percobaan itu dan batas 5 tidak bisa dilewati crash berulang.
+    $token = bin2hex(random_bytes(16));
+    $claim = $db->prepare("UPDATE qris_alert_outbox SET status = 'sending', claimed_at = NOW(), claim_token = ?, attempts = attempts + 1 WHERE id = ? AND status = 'pending'");
+    $claim->bind_param('si', $token, $outboxId);
+    $claim->execute();
+    $ok = $claim->affected_rows === 1;
+    $claim->close();
+    if (!$ok) return null;
+    $sel = $db->prepare("SELECT attempts FROM qris_alert_outbox WHERE id = ?");
+    $sel->bind_param('i', $outboxId);
+    $sel->execute();
+    $att = $sel->get_result()->fetch_assoc();
+    $sel->close();
+    return [$token, $att ? (int)$att['attempts'] : 0];
+}
+
+function qris_alert_send(array $row) {
+    // Kirim satu alert ke gateway WA. Murni I/O, tanpa DB.
+    // Mengembalikan [messageId|null, err|null].
+    $err = null; $messageId = null;
+    try {
+        $curl = curl_init();
+        curl_setopt_array($curl, [
+            CURLOPT_URL            => 'https://wa.netter.my.id/send/message',
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST           => true,
+            CURLOPT_TIMEOUT        => 10,
+            CURLOPT_HTTPHEADER     => array_merge(
+                ['Content-Type: application/json'],
+                function_exists('getWaHeaders') ? getWaHeaders() : []),
+            CURLOPT_POSTFIELDS     => json_encode([
+                'phone'   => (string)$row['wa_number'],
+                'message' => (string)$row['message'],
+            ]),
+        ]);
+        $resp = curl_exec($curl);
+        $cerr = curl_error($curl);
+        // (curl_close dihapus: no-op sejak PHP 8.0, deprecated di 8.5; handle cURL dilepas otomatis.)
+        if ($resp === false) {
+            $err = 'curl: ' . $cerr;
+        } else {
+            $jr = json_decode((string)$resp, true);
+            if (isset($jr['results']['message_id'])) {
+                $messageId = (string)$jr['results']['message_id'];
+            } else {
+                $err = 'gateway tanpa message_id: ' . mb_substr((string)$resp, 0, 120);
+            }
+        }
+    } catch (Throwable $e) {
+        $err = $e->getMessage();
+    }
+    return [$messageId, $err];
+}
+
+function qris_alert_finalize(mysqli $db, $outboxId, $token, $attempts, $messageId, $err, $waNumber, $message) {
+    // Finalkan baris HANYA bila klaim masih milik token ini
+    // (fencing): pengirim basi yang terhenti melewati ambang reaper
+    // lalu bangun sesudah baris diklaim ulang flush lain akan gagal
+    // di sini (affected_rows 0) dan tidak menulis apa pun — termasuk
+    // tidak menulis baris report ganda. Mengembalikan true bila
+    // finalisasi diterapkan.
+    if ($messageId !== null) {
+        $upd = $db->prepare("UPDATE qris_alert_outbox SET status = 'sent', attempts = ?, message_id = ?, sent_at = NOW(), last_error = NULL, claimed_at = NULL, claim_token = NULL WHERE id = ? AND status = 'sending' AND claim_token = ?");
+        $upd->bind_param('isis', $attempts, $messageId, $outboxId, $token);
+        $upd->execute();
+        $ok = $upd->affected_rows === 1;
+        $upd->close();
+        if (!$ok) return false;
+        $rep = $db->prepare("INSERT INTO report(target, message, status, message_id, timestamp) VALUES (?, ?, 'sent', ?, NOW())");
+        $rep->bind_param('sss', $waNumber, $message, $messageId);
+        $rep->execute(); $rep->close();
+        return true;
+    }
+    $status = $attempts >= 5 ? 'failed' : 'pending';
+    $err = mb_substr((string)$err, 0, 255);
+    $upd = $db->prepare("UPDATE qris_alert_outbox SET status = ?, attempts = ?, last_error = ?, claimed_at = NULL, claim_token = NULL WHERE id = ? AND status = 'sending' AND claim_token = ?");
+    $upd->bind_param('sisis', $status, $attempts, $err, $outboxId, $token);
+    $upd->execute();
+    $ok = $upd->affected_rows === 1;
+    $upd->close();
+    return $ok;
+}
+
+function qris_alert_flush(mysqli $db, $deadlineTs = null) {
+    // Reaper klaim basi: pengirim yang mati di tengah kirim (timeout
+    // kirim 10 dtk; ambang 120 dtk) meninggalkan status 'sending' -
+    // kembalikan ke 'pending' agar at-least-once tetap hidup. Token
+    // klaim lama dibersihkan; finalisasi basi apa pun sesudah ini
+    // ditolak fencing di qris_alert_finalize.
+    // Mengembalikan ringkasan hitungan putaran ini (reaped/sent/
+    // failed/requeued/cancelled) untuk worker terjadwal dan log.
+    $stats = ['reaped' => 0, 'sent' => 0, 'failed' => 0, 'requeued' => 0, 'cancelled' => 0, 'deadline_hit' => 0];
+    $db->query("UPDATE qris_alert_outbox SET status = 'pending', claimed_at = NULL, claim_token = NULL WHERE status = 'sending' AND claimed_at < (NOW() - INTERVAL 120 SECOND)");
+    $stats['reaped'] = (int)$db->affected_rows;
+    $res = $db->query("SELECT id, log_id, wa_number, message, attempts FROM qris_alert_outbox WHERE status = 'pending' ORDER BY id ASC LIMIT 5");
+    if (!$res) return $stats;
+    $pending = $res->fetch_all(MYSQLI_ASSOC);
+    if (!$pending) return $stats;
+
+    $waCfg = __DIR__ . '/../wa/wa_config.php';
+    if (file_exists($waCfg)) require_once $waCfg;
+
+    foreach ($pending as $row) {
+        // Audit37: deadline putaran — jangan klaim baris baru melewati
+        // deadline; baris tersisa tetap pending untuk tick berikutnya.
+        if ($deadlineTs !== null && microtime(true) >= (float)$deadlineTs) { $stats['deadline_hit'] = 1; break; }
+        $oid = (int)$row['id'];
+        // Baris yang percobaannya sudah habis (klaim terakhir mati
+        // sebelum finalisasi) tidak pernah diklaim/dikirim lagi:
+        // tutup sebagai failed. Tanpa penjaga ini reaper akan
+        // menghidupkan baris attempts>=5 selamanya.
+        if ((int)$row['attempts'] >= 5) {
+            $fx = $db->prepare("UPDATE qris_alert_outbox SET status = 'failed', last_error = 'batas percobaan tercapai; klaim terakhir tidak terfinalisasi' WHERE id = ? AND status = 'pending'");
+            $fx->bind_param('i', $oid);
+            $fx->execute();
+            if ($fx->affected_rows === 1) $stats['failed']++;
+            $fx->close();
+            continue;
+        }
+        $klaim = qris_alert_claim($db, $oid);
+        if ($klaim === null) continue;
+        [$token, $attempts] = $klaim;
+        // Cek ulang keadaan kasus SEBELUM mengirim: alert hanya
+        // bermakna selama kasusnya masih ambigu dan belum diterapkan.
+        // Kasus yang sudah selesai lewat jalur apa pun (apply,
+        // kecocokan susulan, spent, resolve, force-match) dibatalkan
+        // di sini - operator tidak menerima alert basi, dan baris
+        // 'cancelled' menjadi jejak auditnya.
+        $logId = (int)$row['log_id'];
+        $chk = $db->prepare("SELECT match_status, applied_at FROM qris_notif_log WHERE id = ?");
+        $chk->bind_param('i', $logId);
+        $chk->execute();
+        $lg = $chk->get_result()->fetch_assoc();
+        $chk->close();
+        $masihTerbuka = $lg && $lg['match_status'] === 'ambiguous' && $lg['applied_at'] === null;
+        if (!$masihTerbuka) {
+            $alasan = 'kasus selesai sebelum alert terkirim';
+            $cx = $db->prepare("UPDATE qris_alert_outbox SET status = 'cancelled', last_error = ?, claimed_at = NULL, claim_token = NULL WHERE id = ? AND status = 'sending' AND claim_token = ?");
+            $cx->bind_param('sis', $alasan, $oid, $token);
+            $cx->execute();
+            if ($cx->affected_rows === 1) $stats['cancelled']++;
+            $cx->close();
+            continue;
+        }
+        [$messageId, $err] = qris_alert_send($row);
+        $okf = qris_alert_finalize($db, $oid, $token, $attempts, $messageId, $err, (string)$row['wa_number'], (string)$row['message']);
+        if ($okf) {
+            if ($messageId !== null) $stats['sent']++;
+            elseif ($attempts >= 5) $stats['failed']++;
+            else $stats['requeued']++;
+        }
+    }
+    return $stats;
+}
+
+// Penanda loser C3 bentuk A: baris matched + belum diterapkan karena
+// pelunasan kalah klaim atomik (proforma sudah PAID oleh notifikasi lain).
+// Dipanggil pemanggil apply (notify.php dan qris_rematch_log) SESUDAH
+// apply mengembalikan applied=false. Menulis apply_note yang menyebut
+// proforma pemenang + log pemenang — hanya bila baris ini memang matched +
+// belum diterapkan DAN proformanya kini PAID; bila tidak, diam.
+// Best-effort: tidak pernah melempar.
+function qris_maybe_mark_loser(mysqli $db, $logId) {
+    $logId = (int)$logId;
+    try {
+        $sel = $db->prepare("SELECT id, match_status, matched_id_proforma, applied_at, apply_note FROM qris_notif_log WHERE id = ?");
+        $sel->bind_param('i', $logId);
+        $sel->execute();
+        $log = $sel->get_result()->fetch_assoc();
+        $sel->close();
+        if (!$log || $log['match_status'] !== 'matched' || $log['applied_at'] !== null || $log['matched_id_proforma'] === null) {
+            return false;
+        }
+        // Jangan timpa catatan loser yang sudah ada (idempotent).
+        if ($log['apply_note'] !== null && strpos($log['apply_note'], 'kalah berebut') === 0) {
+            return false;
+        }
+        $pf = (int)$log['matched_id_proforma'];
+        $p = $db->prepare("SELECT status FROM proforma WHERE id = ?");
+        $p->bind_param('i', $pf);
+        $p->execute();
+        $prof = $p->get_result()->fetch_assoc();
+        $p->close();
+        if (!$prof || $prof['status'] !== 'PAID') {
+            return false;
+        }
+        // Pemenang = log pertama yang menerapkan proforma ini.
+        $w = $db->prepare("SELECT id FROM qris_notif_log WHERE matched_id_proforma = ? AND applied_at IS NOT NULL ORDER BY applied_at ASC LIMIT 1");
+        $w->bind_param('i', $pf);
+        $w->execute();
+        $winner = $w->get_result()->fetch_assoc();
+        $w->close();
+        if ($winner) {
+            $note = 'kalah berebut: proforma ' . $pf . ' sudah dilunasi notifikasi log #' . (int)$winner['id'] . ' — cocokkan ulang manual bila pembayaran ini untuk tagihan lain';
+        } else {
+            $note = 'kalah berebut: proforma ' . $pf . ' sudah PAID (dilunasi di luar log ini) — cocokkan ulang manual bila pembayaran ini untuk tagihan lain';
+        }
+        $upd = $db->prepare("UPDATE qris_notif_log SET apply_note = ? WHERE id = ? AND match_status = 'matched' AND applied_at IS NULL");
+        $upd->bind_param('si', $note, $logId);
+        $upd->execute();
+        $upd->close();
+        return true;
+    } catch (Throwable $e) {
+        error_log('C3 mark-loser gagal (log ' . $logId . '): ' . $e->getMessage());
+        return false;
+    }
+}
+
+// Re-match satu baris log (§5 desain). Mengembalikan
+// ['ok', 'log_id', 'before', 'after', 'applied', 'note', ...] plus
+// 'applied_at'/'apply_note' segar sesudah pelunasan (untuk tampilan admin).
+function qris_rematch_log(mysqli $db, $logId, $oleh) {
+    $logId = (int)$logId;
+    $oleh = mb_substr((string)$oleh, 0, 64);
+    $out = ['ok' => false, 'log_id' => $logId, 'before' => null, 'after' => null, 'applied' => false, 'note' => ''];
+
+    $match = null;
+    $after = null;
+    $db->begin_transaction();
+    try {
+        $sel = $db->prepare("SELECT id, amount, match_status, matched_id_pelanggan, matched_id_proforma, applied_at, spent_of_log_id FROM qris_notif_log WHERE id = ? FOR UPDATE");
+        $sel->bind_param('i', $logId);
+        $sel->execute();
+        $log = $sel->get_result()->fetch_assoc();
+        $sel->close();
+        if (!$log) {
+            $db->rollback();
+            $out['note'] = 'log tidak ditemukan';
+            return $out;
+        }
+        $out['before'] = $log['match_status'];
+        // Eligibilitas C2+C3: baris yang sudah diterapkan tidak bisa
+        // di-re-match; baris matched + BELUM diterapkan BISA (loser C3 —
+        // dicocokkan ulang ke tagihannya sendiri, atau dilepas bila tidak
+        // ada kandidat). Baris dengan status di luar ketiganya ditolak.
+        if ($log['applied_at'] !== null) {
+            $db->rollback();
+            $out['after'] = $log['match_status'];
+            $out['note'] = 'sudah diterapkan — tidak ada yang dicocokkan ulang';
+            return $out;
+        }
+        // Audit34: baris bertanda spent TIDAK boleh di-re-match (jalurnya
+        // resolve tertaut qris_resolve_spent) — dipulihkan dari .bak.
+        if (!empty($log['spent_of_log_id'])) {
+            $db->rollback();
+            $out['after'] = $log['match_status'];
+            $out['note'] = 'struk sudah terpakai oleh log #' . (int)$log['spent_of_log_id'] . ' — re-match ditolak; lunasi manual bila memang pembayaran berbeda';
+            return $out;
+        }
+        if (!in_array($log['match_status'], ['logged', 'ambiguous', 'matched'], true)) {
+            $db->rollback();
+            $out['after'] = $log['match_status'];
+            $out['note'] = 'status ' . $log['match_status'] . ' tidak bisa dicocokkan ulang';
+            return $out;
+        }
+        // Matcher bersama (transisi status ditulis di sini, masih di dalam
+        // transaksi yang sama; baris terkunci FOR UPDATE sehingga dua
+        // operator yang bersamaan tidak bisa meloloskan dua transisi).
+        $match = qris_match_notification($db, $logId);
+        $after = $match['status'];
+        // C3: re-match atas loser matched yang tidak menemukan kandidat
+        // melepaskan kecocokan lamanya (proforma lama sudah PAID / tidak
+        // cocok lagi) agar baris kembali `logged` dan terlihat di filter
+        // "Belum cocok". Catatan matcher (bila ada penanda loser) dipertahankan;
+        // bila matcher tidak mencatat apa-apa, tulis catatan lepas generik.
+        if ($after === 'logged' && $log['match_status'] === 'matched') {
+            if (!empty($match['loser_noted'])) {
+                $rel = $db->prepare("UPDATE qris_notif_log SET match_status = 'logged', matched_id_pelanggan = NULL, matched_id_proforma = NULL WHERE id = ?");
+                $rel->bind_param('i', $logId);
+            } else {
+                $relNote = 'cocok ulang: tidak ada kandidat — kecocokan lama dilepas';
+                $rel = $db->prepare("UPDATE qris_notif_log SET match_status = 'logged', matched_id_pelanggan = NULL, matched_id_proforma = NULL, apply_note = ? WHERE id = ?");
+                $rel->bind_param('si', $relNote, $logId);
+            }
+            $rel->execute();
+            $rel->close();
+        }
+        // Stempel audit setiap percobaan re-match, apa pun hasilnya.
+        // apply_note TIDAK disentuh di sini — catatan hasil matcher
+        // (ambiguous / loser) sudah ditulis qris_match_notification.
+        $st = $db->prepare("UPDATE qris_notif_log SET rematch_count = rematch_count + 1, last_rematch_at = NOW(), rematched_by = ? WHERE id = ?");
+        $st->bind_param('si', $oleh, $logId);
+        $st->execute();
+        $st->close();
+        $db->commit();
+    } catch (Throwable $e) {
+        try { $db->rollback(); } catch (Throwable $e2) { /* abaikan */ }
+        $out['note'] = 'gagal: ' . $e->getMessage();
+        return $out;
+    }
+
+    $out['after'] = $after;
+    $out['candidates'] = (int)($match['candidates'] ?? 0);
+    if (isset($match['id_pelanggan'])) { $out['id_pelanggan'] = $match['id_pelanggan']; }
+    if (isset($match['proforma'])) { $out['proforma'] = $match['proforma']; }
+    if ($after === 'matched' && !empty($match['transitioned'])) {
+        // Pelunasan lewat fungsi yang sama dengan jalur notify, SESUDAH
+        // commit (fungsi itu membuka transaksinya sendiri). Klaim atomik
+        // di dalamnya mengakui paling banyak satu efek bisnis; bila kalah
+        // lomba dengan jalur lain, baris tetap matched + belum diterapkan
+        // (terlihat operator, tidak pernah hilang diam-diam).
+        try {
+            require_once __DIR__ . '/qris_apply.php';
+            $applyRes = qris_apply_payment($db, $logId);
+            $out['applied'] = !empty($applyRes['applied']);
+            if ($out['applied']) {
+                $out['note'] = 'cocok + dilunasi';
+            } else {
+                $langkah = isset($applyRes['steps']) && is_array($applyRes['steps']) ? implode('; ', $applyRes['steps']) : '';
+                $out['note'] = 'cocok, pelunasan dilewati: ' . mb_substr($langkah, 0, 200);
+            }
+        } catch (Throwable $e) {
+            $out['note'] = 'cocok, pelunasan error: ' . $e->getMessage();
+        }
+    } elseif ($after === 'matched') {
+        // Audit31-fix2 (port warganet): `transitioned=false` TIDAK selalu
+        // berarti kalah oleh aktor lain. UPDATE transisi matcher menulis
+        // nilai yang sama persis bila baris SUDAH `matched` ke proforma
+        // yang sama (loser konkuren C3) -> affected_rows = 0 walau tidak
+        // ada aktor lain yang menang. Karena itu baca ulang state
+        // terbaru: bila baris masih `matched` ke proforma yang sama,
+        // belum diterapkan, dan proforma itu masih UNPAID, coba pelunasan
+        // SEKALI lewat jalur apply yang sama (kunci FOR UPDATE log ->
+        // proforma -> pelanggan, klaim proforma status='UNPAID', klaim
+        // receipt_ref, guard pemasukan, update relatif + fence di dalam
+        // transaksi apply sendiri). Bila klaim kalah di dalam apply,
+        // apply gagal fail-closed dan baris tetap matched + belum
+        // diterapkan. Bila baca-ulang menunjukkan proforma lain atau
+        // proforma sudah PAID, itu kekalahan sungguhan — berhenti seperti
+        // sebelumnya.
+        $ditangani = false;
+        try {
+            $chk = $db->prepare("SELECT match_status, matched_id_proforma, applied_at FROM qris_notif_log WHERE id = ?");
+            $chk->bind_param('i', $logId);
+            $chk->execute();
+            $seg = $chk->get_result()->fetch_assoc();
+            $chk->close();
+            $profIdSeg = isset($match['proforma']) ? (int)$match['proforma'] : 0;
+            $targetSama = $seg && $seg['match_status'] === 'matched' && $seg['applied_at'] === null
+                && (int)$seg['matched_id_proforma'] === $profIdSeg && $profIdSeg > 0;
+            if ($targetSama) {
+                $chkP = $db->prepare("SELECT status FROM proforma WHERE id = ?");
+                $chkP->bind_param('i', $profIdSeg);
+                $chkP->execute();
+                $profSeg = $chkP->get_result()->fetch_assoc();
+                $chkP->close();
+                if ($profSeg && $profSeg['status'] !== 'PAID') {
+                    require_once __DIR__ . '/qris_apply.php';
+                    $applyRes = qris_apply_payment($db, $logId);
+                    $out['applied'] = !empty($applyRes['applied']);
+                    if ($out['applied']) {
+                        $out['note'] = 'cocok (sudah matched ke tagihan yang sama) + dilunasi';
+                    } else {
+                        $langkah = isset($applyRes['steps']) && is_array($applyRes['steps']) ? implode('; ', $applyRes['steps']) : '';
+                        $out['note'] = 'cocok (sudah matched ke tagihan yang sama), pelunasan dilewati: ' . mb_substr($langkah, 0, 200);
+                    }
+                    $ditangani = true;
+                }
+            }
+        } catch (Throwable $e) {
+            // Baca-ulang gagal = tidak ada retry; perlakukan sebagai kalah.
+        }
+        if (!$ditangani) {
+            $out['note'] = 'transisi kalah oleh aktor lain — baca ulang, berhenti';
+        }
+    } elseif ($after === 'ambiguous') {
+        $out['note'] = 're-match: ' . (int)$match['candidates'] . ' kandidat (ambiguous)';
+    } else {
+        $out['note'] = 'tetap logged — tidak ada kandidat yang cocok';
+    }
+    // C3 bentuk A: bila pelunasan gagal karena kalah klaim (proforma sudah
+    // PAID oleh notifikasi lain), tandai kekalahan di baris ini sebelum
+    // baca ulang — agar respons memuat catatan loser yang segar.
+    if ($after === 'matched' && !$out['applied']) {
+        try { qris_maybe_mark_loser($db, $logId); } catch (Throwable $e) { /* best-effort */ }
+    }
+    // Baca ulang keadaan akhir baris untuk tampilan admin.
+    try {
+        $sel2 = $db->prepare("SELECT match_status, applied_at, apply_note, rematch_count, last_rematch_at, rematched_by FROM qris_notif_log WHERE id = ?");
+        $sel2->bind_param('i', $logId);
+        $sel2->execute();
+        $akhir = $sel2->get_result()->fetch_assoc();
+        $sel2->close();
+        if ($akhir) {
+            $out['after'] = $akhir['match_status'];
+            $out['applied_at'] = $akhir['applied_at'];
+            $out['apply_note'] = $akhir['apply_note'];
+            $out['rematch_count'] = (int)$akhir['rematch_count'];
+            $out['last_rematch_at'] = $akhir['last_rematch_at'];
+            $out['rematched_by'] = $akhir['rematched_by'];
+        }
+    } catch (Throwable $e) { /* baca ulang gagal tidak membatalkan hasil */ }
+    $out['ok'] = true;
+    return $out;
+}
+
+// Audit34 (11 Des 2026, staging deV2): lapisan klaim-resi dipulihkan
+// selektif dari qris_match.php.bak-20261205-fenceentry (verbatim, kecuali
+// tanpa perubahan lain) — evidence/watch/bind/klaim/resolve/force-match.
+function qris_evidence_runs($buktiRef) {
+    preg_match_all('/\d{12,}/', (string)$buktiRef, $mm);
+    return array_values(array_unique($mm[0]));
+}
+
+function qris_evidence_ambiguous($buktiRef) {
+    return count(qris_evidence_runs($buktiRef)) >= 2;
+}
+
+function qris_evidence_provider_ok($provider) {
+    return in_array((string)$provider, ['shopeepay', 'gopay', 'lainnya'], true);
+}
+
+function qris_evidence_account() {
+    return 'netter-shopeepay';
+}
+
+// Watch permanen digit bukti (provenans A+): digit yang pernah
+// dilunasi manual dengan provider non-ShopeePay dicatat tanpa
+// masa berlaku; jalur otomatis menahan struk berdigit sama
+// sebagai dugaan bayar ganda. Jendela sidik 72 jam tidak lagi
+// memikul keamanan lintas-jalur untuk struk bereferensi.
+function qris_evidence_watch_add(mysqli $db, $digits, $provider, $logId, $targetId) {
+    // INSERT polos (bukan IGNORE): PK (digits, account) adalah
+    // jangkar serialisasi lintas jalur (audit 7416938417).
+    // Kembali: [true, null] tertanam (atau sudah milik log ini);
+    // [false, barisPemilik] digit dipegang log lain.
+    $ins = $db->prepare("INSERT INTO qris_evidence_watch (digits, account, provider, log_id, target_id) VALUES (?, ?, ?, ?, ?)");
+    $acc = qris_evidence_account();
+    $ins->bind_param('sssii', $digits, $acc, $provider, $logId, $targetId);
+    $ok = false; $errno = 0;
+    try {
+        $ok = $ins->execute();
+        if (!$ok) $errno = (int)$ins->errno;
+    } catch (Throwable $e) {
+        if ((int)$e->getCode() === 1062 || (int)$db->errno === 1062) $errno = 1062;
+        else throw $e;
+    }
+    $ins->close();
+    if ($ok) return [true, null];
+    if ($errno === 1062) {
+        $owner = qris_evidence_watch_find($db, $digits);
+        if ($owner && (int)$owner['log_id'] === (int)$logId) return [true, null];
+        return [false, $owner];
+    }
+    return [false, null];
+}
+
+function qris_evidence_watch_find(mysqli $db, $digits) {
+    $sel = $db->prepare("SELECT digits, account, provider, log_id, target_id FROM qris_evidence_watch WHERE digits = ? AND account = ? LIMIT 1");
+    $acc = qris_evidence_account();
+    $sel->bind_param('ss', $digits, $acc);
+    $sel->execute();
+    $row = $sel->get_result()->fetch_assoc();
+    $sel->close();
+    return $row ?: null;
+}
+
+function qris_evidence_fragmented($buktiRef) {
+    // K3 diperluas (audit 7427573597): urutan kelompok digit
+    // (panjang berapa pun) yang hanya dipisahkan pemisah
+    // [spasi/tab/titik/strip/miring/koma] beruntun, tanpa huruf
+    // di antaranya; total >= 12 digit dan tidak ada kelompok
+    // >= 12 (kelompok sebesar itu = deretan utuh, bukan
+    // terpencar) = referensi ditulis terpencar.
+    if (!preg_match_all('/\d+(?:[\s.,\/-]+\d+)+/', (string)$buktiRef, $mm)) return null;
+    foreach ($mm[0] as $seq) {
+        preg_match_all('/\d+/', $seq, $gm);
+        $skip = false;
+        foreach ($gm[0] as $g) {
+            if (strlen($g) >= 12) { $skip = true; break; }
+        }
+        if ($skip) continue;
+        $digits = preg_replace('/\D/', '', $seq);
+        if (strlen($digits) >= 12) return $digits;
+    }
+    return null;
+}
+
+function qris_evidence_key($buktiRef, $provider = '') {
+    // Kanonisasi (audit 7324097013 + provenans v2 Opsi A): kunci
+    // kanonis 'shopee:<digit>' — bentuk yang sama dengan
+    // receipt_ref jalur otomatis — hanya lahir dari pilihan
+    // provider eksplisit 'shopeepay' atas bukti berderetan
+    // tunggal. Pilihan lain / tanpa pilihan -> normalisasi
+    // strip (ikatan non-kanonis, tanpa klaim struk).
+    // >= 2 deretan berbeda -> '' (ambigu; ditolak penjaga).
+    $runs = qris_evidence_runs($buktiRef);
+    if (qris_evidence_fragmented($buktiRef) !== null) {
+        return ''; // K3: digit terpencar = ambigu, ditolak
+    }
+    if (count($runs) >= 2) {
+        return '';
+    }
+    if (count($runs) === 1 && $provider === 'shopeepay') {
+        return 'shopee:' . $runs[0];
+    }
+    $k = mb_strtolower(trim((string)$buktiRef));
+    $k = preg_replace('/[^a-z0-9]+/', '', (string)$k);
+    return $k === null ? '' : $k;
+}
+
+// Mengembalikan [bool $ok, string $note]. ok=true bila binding baru
+// dibuat ATAU sudah terikat ke log+target yang sama (idempoten:
+// retry operator / pemulihan crash sesudah binding, sebelum apply).
+// ok=false bila kunci sudah terikat ke log lain.
+// Ekuivalensi kanonik bukti <-> struk (audit 7324097013): bila
+// kunci bukti adalah referensi provider kanonik (bentuk yang sama
+// dengan receipt_ref jalur otomatis), referensi itu WAJIB ikut
+// diklaim di tabel klaim struk, di dalam transaksi pemanggil yang
+// sama. Tanpa ini kedua ruang kunci tidak pernah berpotongan:
+// struk yang sama dapat melunasi sekali lewat notifikasi otomatis
+// dan sekali lagi lewat bukti operator. Klaim milik log lain ->
+// ikatan ditolak; rollback pemanggil melepaskan ikatan + klaim
+// bersama-sama.
+function qris__bind_claim_provider(mysqli $db, $key, $logId) {
+    if (strpos((string)$key, 'shopee:') !== 0) {
+        return [true, ''];
+    }
+    [$ok, $err] = qris_claim_receipt_ref($db, $key, $logId);
+    if (!$ok) {
+        return [false, (string)$err];
+    }
+    return [true, ''];
+}
+
+function qris_bind_evidence(mysqli $db, $buktiRef, $logId, $targetId, $action, $oleh, $provider = '') {
+    if (count(qris_evidence_runs($buktiRef)) === 1 && !qris_evidence_provider_ok($provider)) {
+        return [false, 'bukti memuat nomor panjang — provider wajib dipilih (shopeepay/gopay/lainnya) — ikatan ditolak'];
+    }
+    $runsF1 = qris_evidence_runs($buktiRef);
+    if (count($runsF1) === 1) {
+        $dgF1 = $runsF1[0];
+        $cqF1 = $db->prepare("SELECT log_id FROM qris_receipt_claims WHERE receipt_ref = ? AND log_id <> ? LIMIT 1");
+        $refF1 = 'shopee:' . $dgF1;
+        $cqF1->bind_param('si', $refF1, $logId);
+        $cqF1->execute();
+        $crF1 = $cqF1->get_result()->fetch_assoc();
+        $cqF1->close();
+        if ($crF1) {
+            return [false, 'digit bukti sudah ter-klaim kanonis oleh log #' . (int)$crF1['log_id'] . ' — ditolak'];
+        }
+        $wF1 = qris_evidence_watch_find($db, $dgF1);
+        if ($wF1 && (int)$wF1['log_id'] !== $logId) {
+            return [false, 'digit bukti sudah ter-watch oleh pelunasan manual log #' . (int)$wF1['log_id'] . ' — ditolak'];
+        }
+    }
+    $key = qris_evidence_key($buktiRef, $provider);
+    if ($key === '') {
+        return [false, qris_evidence_ambiguous($buktiRef)
+            ? 'referensi bukti memuat lebih dari satu nomor panjang berbeda — ambigu — ditolak'
+            : 'referensi bukti tidak punya bentuk ternormalisasi — ditolak'];
+    }
+    $ins = $db->prepare("INSERT INTO qris_evidence_bindings (evidence_key, log_id, target_id, action, bound_by) VALUES (?, ?, ?, ?, ?)");
+    $ins->bind_param('siiss', $key, $logId, $targetId, $action, $oleh);
+    $execOk = false;
+    $dup = false;
+    try {
+        $execOk = $ins->execute();
+    } catch (mysqli_sql_exception $e) {
+        if ((int)$e->getCode() !== 1062) {
+            $ins->close();
+            throw $e;
+        }
+        $dup = true;
+    }
+    if (!$execOk && !$dup) {
+        // Mode senyap mysqli: kegagalan tidak melempar; errno menentukan.
+        $dup = (int)$ins->errno === 1062;
+        if (!$dup) {
+            $errNo = (int)$ins->errno;
+            $ins->close();
+            return [false, 'gagal mengikat referensi bukti (errno ' . $errNo . ') — ditolak'];
+        }
+    }
+    $ins->close();
+    if ($execOk) {
+        $runsW = qris_evidence_runs($buktiRef);
+        if (count($runsW) === 1 && $provider !== '') {
+            [$wOk, $wOwner] = qris_evidence_watch_add($db, $runsW[0], $provider, $logId, $targetId);
+            if (!$wOk && (int)($wOwner['log_id'] ?? 0) !== (int)$logId) {
+                return [false, 'digit bukti ' . $runsW[0] . ' terkonsumsi log #' . (int)($wOwner['log_id'] ?? 0) . ' dalam transaksi bersamaan — ditolak (serialisasi watch)'];
+            }
+        }
+        return qris__bind_claim_provider($db, $key, $logId);
+    }
+    $sel = $db->prepare("SELECT log_id, target_id FROM qris_evidence_bindings WHERE evidence_key = ?");
+    $sel->bind_param('s', $key);
+    $sel->execute();
+    $row = $sel->get_result()->fetch_assoc();
+    $sel->close();
+    if ($row && (int)$row['log_id'] === (int)$logId && (int)$row['target_id'] === (int)$targetId) {
+        $runsW = qris_evidence_runs($buktiRef);
+        if (count($runsW) === 1 && $provider !== '') {
+            [$wOk, $wOwner] = qris_evidence_watch_add($db, $runsW[0], $provider, $logId, $targetId);
+            if (!$wOk && (int)($wOwner['log_id'] ?? 0) !== (int)$logId) {
+                return [false, 'digit bukti ' . $runsW[0] . ' terkonsumsi log #' . (int)($wOwner['log_id'] ?? 0) . ' dalam transaksi bersamaan — ditolak (serialisasi watch)'];
+            }
+        }
+        return qris__bind_claim_provider($db, $key, $logId);
+    }
+    return [false, 'referensi bukti sudah terikat ke log #' . (int)($row['log_id'] ?? 0) . ' — ditolak'];
+}
+
+// Klaim atomik referensi struk otoritatif (audit 7309698701 P1).
+// Lookup referensi di matcher (qris_touch_receipt_ref + pencarian
+// baris ter-apply) adalah jalur cepat yang menahan repost SEBELUM
+// kandidat dicari — tetapi tidak atomik terhadap pelunasan: dua log
+// berbeda ber-referensi sama yang tiba bersamaan bisa sama-sama
+// matched sebelum satu pun ter-apply. Klaim ini adalah penegaknya:
+// dipanggil qris_apply_payment DI DALAM transaksi pelunasan; baris
+// tabel qris_receipt_claims (PK receipt_ref) hanya bisa dimiliki
+// satu log. Mengembalikan [true, null] bila referensi bebas atau
+// sudah milik log ini (idempoten — apply ulang baris yang sama),
+// [false, pesan] bila milik log lain. WAJIB dipanggil di dalam
+// transaksi pemanggil: rollback pelunasan melepaskan klaim.
+// Penanganan duplikat sadar dua mode mysqli (silent: periksa
+// hasil execute() + errno; exception: tangkap kode 1062) —
+// pelajaran harness b13.
+function qris_claim_receipt_ref(mysqli $db, $receiptRef, $logId) {
+    $receiptRef = (string)$receiptRef;
+    $logId = (int)$logId;
+    if ($receiptRef === '') return [true, null];
+    $ins = $db->prepare("INSERT INTO qris_receipt_claims (receipt_ref, log_id, account) VALUES (?, ?, ?)");
+    $accClaim = qris_evidence_account();
+    $ins->bind_param('sis', $receiptRef, $logId, $accClaim);
+    $ok = false; $errno = 0;
+    try {
+        $ok = $ins->execute();
+        if (!$ok) $errno = (int)$ins->errno;
+    } catch (Throwable $e) {
+        if ((int)$e->getCode() === 1062 || (int)$db->errno === 1062) $errno = 1062;
+        else throw $e;
+    }
+    $ins->close();
+    if ($ok) return [true, null];
+    if ($errno === 1062) {
+        $sel = $db->prepare("SELECT log_id FROM qris_receipt_claims WHERE receipt_ref = ?");
+        $sel->bind_param('s', $receiptRef);
+        $sel->execute();
+        $row = $sel->get_result()->fetch_assoc();
+        $sel->close();
+        if ($row && (int)$row['log_id'] === $logId) return [true, null];
+        $owner = $row ? (int)$row['log_id'] : 0;
+        return [false, 'referensi struk ' . $receiptRef . ' sudah diklaim log #' . $owner . ' — pelunasan ditahan, periksa manual'];
+    }
+    return [false, 'klaim referensi struk gagal (errno ' . $errno . ')'];
+}
+
+// Resolve tertaut untuk baris bertanda spent (§13.13 butir 6, keputusan
+// owner 1 Des 2026). Satu-satunya jalan melunasi baris yang struknya
+// tertahan penjaga repost: operator menunjuk proforma tujuannya dan
+// WAJIB menyertakan referensi bukti independen (id transaksi
+// merchant/bank). Berbeda dari re-match biasa:
+//  - hanya untuk baris spent_of_log_id NOT NULL + belum diterapkan;
+//    baris lain diarahkan ke re-match biasa;
+//  - nominal log harus sama persis dengan nominal harapan proforma
+//    tujuan (rumus matcher yang sama) dan proforma harus UNPAID;
+//  - transisi + stempel audit (rematch_count, last_rematch_at,
+//    rematched_by) ditulis di dalam transaksi berkunci FOR UPDATE;
+//  - pelunasan lewat qris_apply_payment yang sama (klaim atomik) —
+//    tidak ada jalur tulis uang baru, jadi gerbang anti-ganda apply
+//    tetap satu-satunya;
+//  - referensi bukti masuk ke apply_note akhir (apply menimpa
+//    apply_note dengan catatan 'ok: ...', jadi catatan akhir disusun
+//    ulang memuat bukti + catatan apply);
+//  - idempoten: baris yang sudah diterapkan (termasuk hasil resolve
+//    sebelumnya) ditolak di pemeriksaan applied_at, tanpa stempel
+//    baru dan tanpa efek uang. Percobaan yang kalah di apply tetap
+//    tercatat sebagai percobaan (pola audit re-match yang sama).
+function qris_resolve_spent(mysqli $db, $logId, $oleh, $buktiRef, $proformaId, $provider = '') {
+    $logId = (int)$logId;
+    $proformaId = (int)$proformaId;
+    $oleh = mb_substr((string)$oleh, 0, 64);
+    $buktiFull = trim((string)$buktiRef);
+    $buktiRef = $buktiFull;
+    $provider = qris_evidence_provider_ok($provider) ? (string)$provider : '';
+    $out = ['ok' => false, 'log_id' => $logId, 'mode' => 'resolve', 'before' => null, 'after' => null, 'applied' => false, 'note' => ''];
+
+    if ($buktiFull === '') {
+        $out['note'] = 'referensi bukti wajib diisi — resolve ditolak';
+        return $out;
+    }
+    if (qris_evidence_fragmented($buktiFull) !== null) {
+        $out['note'] = 'digit bukti terpencar (terpotong spasi/tanda pisah) — tulis ulang nomor referensi sebagai satu deretan angka utuh — resolve ditolak';
+        return $out;
+    }
+    if (qris_evidence_key($buktiFull, $provider) === '') {
+        $out['note'] = qris_evidence_ambiguous($buktiFull)
+            ? 'referensi bukti memuat lebih dari satu nomor panjang berbeda — ambigu — resolve ditolak'
+            : 'referensi bukti tidak punya bentuk ternormalisasi — resolve ditolak';
+        return $out;
+    }
+    if (count(qris_evidence_runs($buktiFull)) === 1 && $provider === '') {
+        $out['note'] = 'bukti memuat nomor panjang — provider wajib dipilih (shopeepay/gopay/lainnya) — resolve ditolak';
+        return $out;
+    }
+    $buktiRef = trim(mb_substr($buktiFull, 0, 128));
+    if ($proformaId <= 0) {
+        $out['note'] = 'proforma tujuan wajib dipilih — resolve ditolak';
+        return $out;
+    }
+
+    $cid = 0;
+    $db->begin_transaction();
+    c2_fence_check_commit();
+    try {
+        $sel = $db->prepare("SELECT id, amount, match_status, matched_id_pelanggan, matched_id_proforma, applied_at, spent_of_log_id FROM qris_notif_log WHERE id = ? FOR UPDATE");
+        $sel->bind_param('i', $logId);
+        $sel->execute();
+        $log = $sel->get_result()->fetch_assoc();
+        $sel->close();
+        if (!$log) {
+            $db->rollback();
+            $out['note'] = 'log tidak ditemukan';
+            return $out;
+        }
+        $out['before'] = $log['match_status'];
+        $out['after'] = $log['match_status'];
+        if ($log['applied_at'] !== null) {
+            $db->rollback();
+            $out['note'] = 'sudah diterapkan — resolve tidak berlaku';
+            return $out;
+        }
+        if (empty($log['spent_of_log_id'])) {
+            $db->rollback();
+            $out['note'] = 'baris tidak bertanda spent — gunakan re-match biasa';
+            return $out;
+        }
+        $pf = $db->prepare("SELECT id, id_pelanggan, tagihan, addon, biaya_instalasi, pajak, diskon, total_tagihan, kode_unik, status FROM proforma WHERE id = ? FOR UPDATE");
+        $pf->bind_param('i', $proformaId);
+        $pf->execute();
+        $prof = $pf->get_result()->fetch_assoc();
+        $pf->close();
+        if (!$prof) {
+            $db->rollback();
+            $out['note'] = 'proforma tujuan tidak ditemukan';
+            return $out;
+        }
+        if ($prof['status'] !== 'UNPAID') {
+            $db->rollback();
+            $out['note'] = 'proforma tujuan berstatus ' . $prof['status'] . ' — resolve ditolak';
+            return $out;
+        }
+        if ($prof['kode_unik'] === null) {
+            $db->rollback();
+            $out['note'] = 'proforma tujuan belum berkode unik — resolve ditolak';
+            return $out;
+        }
+        $expected = qris_expected_nominal(qris_base_from_proforma_row($prof), (int)$prof['kode_unik']);
+        if ($expected !== (int)$log['amount']) {
+            $db->rollback();
+            $out['note'] = 'nominal log ' . (int)$log['amount'] . ' != nominal harapan proforma ' . $expected . ' — resolve ditolak';
+            return $out;
+        }
+        $cid = (int)$prof['id_pelanggan'];
+        $upd = $db->prepare("UPDATE qris_notif_log SET match_status = 'matched', matched_id_pelanggan = ?, matched_id_proforma = ?, rematch_count = rematch_count + 1, last_rematch_at = NOW(), rematched_by = ? WHERE id = ?");
+        $upd->bind_param('iisi', $cid, $proformaId, $oleh, $logId);
+        $upd->execute();
+        $upd->close();
+                [$bindOk, $bindNote] = qris_bind_evidence($db, $buktiFull, $logId, $proformaId, 'resolve', $oleh, $provider);
+        if (!$bindOk) {
+            $db->rollback();
+            $out['note'] = $bindNote;
+            return $out;
+        }
+        c2_fence_check_commit();
+        $db->commit();
+    } catch (Throwable $e) {
+        try { $db->rollback(); } catch (Throwable $e2) { /* abaikan */ }
+        $out['note'] = 'gagal: ' . $e->getMessage();
+        return $out;
+    }
+
+    $out['after'] = 'matched';
+    $out['id_pelanggan'] = $cid;
+    $out['proforma'] = $proformaId;
+    try {
+        require_once __DIR__ . '/qris_apply.php';
+        // Audit37: bukti independen operator adalah dasar pelepasan
+        // klaim spent (pembayaran asli di dalam jendela 72 jam yang
+        // tertahan sebagai spent tetap dapat dipulihkan, tanpa
+        // membuka replay tanpa bukti).
+        $applyRes = qris_apply_payment($db, $logId, qris_evidence_key($buktiFull, $provider));
+        $out['applied'] = !empty($applyRes['applied']);
+        if ($out['applied']) {
+            // Susun ulang catatan akhir: bukti + operator di depan,
+            // catatan 'ok: ...' dari apply dipertahankan sesudahnya.
+            $cur = $db->prepare("SELECT apply_note FROM qris_notif_log WHERE id = ?");
+            $cur->bind_param('i', $logId);
+            $cur->execute();
+            $crow = $cur->get_result()->fetch_assoc();
+            $cur->close();
+            $noteFinal = mb_substr('resolve: bukti ' . $buktiRef . '; provider ' . ($provider === '' ? 'tidak-dipilih' : $provider) . '; oleh ' . $oleh . ' — ' . (string)($crow['apply_note'] ?? ''), 0, 255);
+            $un = $db->prepare("UPDATE qris_notif_log SET apply_note = ? WHERE id = ?");
+            $un->bind_param('si', $noteFinal, $logId);
+            $un->execute();
+            $un->close();
+            $out['note'] = 'resolve + dilunasi';
+        } else {
+            $langkah = isset($applyRes['steps']) && is_array($applyRes['steps']) ? implode('; ', $applyRes['steps']) : '';
+            $out['note'] = 'resolve cocok, pelunasan dilewati: ' . mb_substr($langkah, 0, 200);
+            try { qris_maybe_mark_loser($db, $logId); } catch (Throwable $e) { /* best-effort */ }
+        }
+    } catch (Throwable $e) {
+        $out['note'] = 'resolve cocok, pelunasan error: ' . $e->getMessage();
+    }
+    // Baca ulang keadaan akhir baris (pola re-match).
+    try {
+        $sel2 = $db->prepare("SELECT match_status, applied_at, apply_note, rematch_count, last_rematch_at, rematched_by FROM qris_notif_log WHERE id = ?");
+        $sel2->bind_param('i', $logId);
+        $sel2->execute();
+        $akhir = $sel2->get_result()->fetch_assoc();
+        $sel2->close();
+        if ($akhir) {
+            $out['after'] = $akhir['match_status'];
+            $out['applied_at'] = $akhir['applied_at'];
+            $out['apply_note'] = $akhir['apply_note'];
+            $out['rematch_count'] = (int)$akhir['rematch_count'];
+            $out['last_rematch_at'] = $akhir['last_rematch_at'];
+            $out['rematched_by'] = $akhir['rematched_by'];
+        }
+    } catch (Throwable $e) { /* baca ulang gagal tidak membatalkan hasil */ }
+    $out['ok'] = true;
+    return $out;
+}
+
+/**
+ * Force-match / link-and-close VERSI SEMPIT (keputusan owner 30 Nov 2026
+ * butir (d)) untuk baris `ambiguous` atau `logged`: operator menunjuk
+ * SATU proforma dari himpunan kandidat nominal saat ini, dengan
+ * referensi bukti (konfirmasi pembayar / id transaksi merchant-bank)
+ * WAJIB tercatat. Nominal saja bukan identitas — bukti + pilihan
+ * operator + audit kandidat yang membuat penautan ini sah.
+ *
+ * Penolakan (baris tidak berubah): bukti kosong; proforma tidak
+ * dipilih; baris tidak ditemukan / sudah diterapkan / bertanda spent
+ * (jalurnya resolve tertaut) / sudah matched; proforma tujuan bukan
+ * kandidat nominal ini; proforma tujuan tidak lagi UNPAID/berkode.
+ *
+ * Sukses: baris menjadi matched ke proforma pilihan, daftar kandidat
+ * lengkap + bukti + operator tertulis di apply_note, kolom audit
+ * re-match terstempel, lalu pelunasan lewat qris_apply_payment yang
+ * sama. Kandidat lain TIDAK disentuh. Idempoten: panggilan kedua
+ * ditolak oleh cek applied_at.
+ */
+function qris_force_match(mysqli $db, $logId, $oleh, $buktiRef, $proformaId, $provider = '') {
+    $logId = (int)$logId;
+    $proformaId = (int)$proformaId;
+    $oleh = mb_substr((string)$oleh, 0, 64);
+    $buktiFull = trim((string)$buktiRef);
+    $buktiRef = $buktiFull;
+    $provider = qris_evidence_provider_ok($provider) ? (string)$provider : '';
+    $out = ['ok' => false, 'log_id' => $logId, 'mode' => 'forcematch', 'before' => null, 'after' => null, 'applied' => false, 'note' => ''];
+
+    if ($buktiFull === '') {
+        $out['note'] = 'referensi bukti wajib diisi — force-match ditolak';
+        return $out;
+    }
+    if (qris_evidence_fragmented($buktiFull) !== null) {
+        $out['note'] = 'digit bukti terpencar (terpotong spasi/tanda pisah) — tulis ulang nomor referensi sebagai satu deretan angka utuh — force-match ditolak';
+        return $out;
+    }
+    if (qris_evidence_key($buktiFull, $provider) === '') {
+        $out['note'] = qris_evidence_ambiguous($buktiFull)
+            ? 'referensi bukti memuat lebih dari satu nomor panjang berbeda — ambigu — force-match ditolak'
+            : 'referensi bukti tidak punya bentuk ternormalisasi — force-match ditolak';
+        return $out;
+    }
+    if (count(qris_evidence_runs($buktiFull)) === 1 && $provider === '') {
+        $out['note'] = 'bukti memuat nomor panjang — provider wajib dipilih (shopeepay/gopay/lainnya) — force-match ditolak';
+        return $out;
+    }
+    $buktiRef = trim(mb_substr($buktiFull, 0, 128));
+    if ($proformaId <= 0) {
+        $out['note'] = 'proforma tujuan wajib dipilih — force-match ditolak';
+        return $out;
+    }
+
+    $cid = 0;
+    $kandidatIds = [];
+    $ntLepas = '';
+    $db->begin_transaction();
+    c2_fence_check_commit();
+    try {
+        $sel = $db->prepare("SELECT id, amount, match_status, matched_id_pelanggan, matched_id_proforma, applied_at, spent_of_log_id FROM qris_notif_log WHERE id = ? FOR UPDATE");
+        $sel->bind_param('i', $logId);
+        $sel->execute();
+        $log = $sel->get_result()->fetch_assoc();
+        $sel->close();
+        if (!$log) {
+            $db->rollback();
+            $out['note'] = 'log tidak ditemukan';
+            return $out;
+        }
+        $out['before'] = $log['match_status'];
+        $out['after'] = $log['match_status'];
+        if ($log['applied_at'] !== null) {
+            $db->rollback();
+            $out['note'] = 'sudah diterapkan — force-match tidak berlaku';
+            return $out;
+        }
+        if (!empty($log['spent_of_log_id'])) {
+            $db->rollback();
+            $out['note'] = 'baris spent — gunakan resolve tertaut, bukan force-match';
+            return $out;
+        }
+        if ($log['match_status'] !== 'ambiguous' && $log['match_status'] !== 'logged') {
+            $db->rollback();
+            $out['note'] = 'force-match hanya untuk baris ambiguous/logged — status kini ' . $log['match_status'];
+            return $out;
+        }
+        $hits = qris_find_candidates($db, (int)$log['amount']);
+        foreach ($hits as $h) $kandidatIds[] = (int)$h['id'];
+        if (!in_array($proformaId, $kandidatIds, true)) {
+            $db->rollback();
+            $out['note'] = 'proforma tujuan bukan kandidat nominal ini (kandidat: ' . implode(',', $kandidatIds) . ') — force-match ditolak';
+            return $out;
+        }
+        $sp = $db->prepare("SELECT id, id_pelanggan, status, kode_unik FROM proforma WHERE id = ? FOR UPDATE");
+        $sp->bind_param('i', $proformaId);
+        $sp->execute();
+        $prof = $sp->get_result()->fetch_assoc();
+        $sp->close();
+        if (!$prof) {
+            $db->rollback();
+            $out['note'] = 'proforma tujuan tidak ditemukan — force-match ditolak';
+            return $out;
+        }
+        if ($prof['status'] !== 'UNPAID' || $prof['kode_unik'] === null) {
+            $db->rollback();
+            $out['note'] = 'proforma tujuan berstatus ' . $prof['status'] . ($prof['kode_unik'] === null ? ' dan belum berkode unik' : '') . ' — force-match ditolak';
+            return $out;
+        }
+        // Audit35-x4c: bila baris ini sedang ditahan sebagai dugaan
+        // repost notif-time, force-match adalah SATU-SATUNYA jalan lepas
+        // — dan hanya sebagai tindakan operator terverifikasi (bukti
+        // wajib di atas) dengan jejak eksplisit di catatan audit.
+        // Bukan jalan pintas diam-diam: tanpa jejak ini operator
+        // berikutnya tidak tahu pelepasan itu menimpa dugaan repost.
+        $ntLepas = '';
+        $frow = null;
+        $fs = $db->prepare("SELECT id, amount, raw_title, raw_text, notif_time, received_at, receipt_ref FROM qris_notif_log WHERE id = ?");
+        $fs->bind_param('i', $logId);
+        $fs->execute();
+        $frow = $fs->get_result()->fetch_assoc();
+        $fs->close();
+        if ($frow && ($frow['receipt_ref'] ?? null) === null && ($frow['notif_time'] ?? '') !== '') {
+            $ntW = qris_notiftime_repost_source($db, $frow);
+            if ($ntW !== null) {
+                $ntLepas = '; lepas-tahan-notif-time: diduga repost log #' . $ntW . ' (notif_time sama) — dilepas manual operator dengan bukti';
+            }
+        }
+        // D20: bila baris ini ditahan klaim durable (sidik sama dengan
+        // pembayaran lama yang sudah diterapkan; notif_time berbeda atau
+        // kosong — penjaga x4c di atas tidak menangkapnya), force-match
+        // tetap SATU-SATUNYA jalan lepas, dengan jejak eksplisit yang
+        // sama. Tanpa jejak ini pelepasan atas dugaan D20 tidak terlacak.
+        if ($frow && ($frow['receipt_ref'] ?? null) === null && $ntLepas === '') {
+            $d20W = qris_durable_spent_source($db, $frow);
+            if ($d20W !== null) {
+                $ntLepas = '; lepas-tahan-d20: diduga pembayaran ganda log #' . $d20W . ' (sidik sama, di luar jendela 72 jam) — dilepas manual operator dengan bukti';
+            }
+        }
+        // Audit38: pelepasan atas tahan ledger manual wajib berjejak.
+        if ($frow && $ntLepas === '') {
+            try { $mhW = qris_manual_ledger_hold($db, (int)$frow['amount']); } catch (Throwable $e) { $mhW = null; }
+            if ($mhW !== null) {
+                $ntLepas = '; lepas-tahan-manual-ledger: cocok ledger manual ' . $mhW['idtrx'] . ' (' . $mhW['match_kind'] . ') — dilepas manual operator dengan bukti';
+            }
+        }
+        // Audit37: pelepasan atas klaim spent durable (judul/teks
+        // berubah, referensi muncul/hilang, log pemenang terhapus)
+        // juga wajib berjejak eksplisit.
+        if ($frow && $ntLepas === '') {
+            try {
+                $scW = qris_spent_claim_lookup($db, qris_spent_account(), (int)$frow['amount']);
+            } catch (Throwable $e) { $scW = null; }
+            if ($scW && (int)$scW['log_id'] !== $logId) {
+                $ntLepas = '; lepas-tahan-spent-claim: diduga pembayaran ganda log #' . (int)$scW['log_id'] . ' (klaim spent durable) — dilepas manual operator dengan bukti';
+            }
+        }
+        $cid = (int)$prof['id_pelanggan'];
+        $noteAudit = mb_substr('force-match: bukti ' . $buktiRef . '; provider ' . ($provider === '' ? 'tidak-dipilih' : $provider) . '; oleh ' . $oleh . '; kandidat [' . implode(',', $kandidatIds) . ']' . $ntLepas, 0, 255);
+        $upd = $db->prepare("UPDATE qris_notif_log SET match_status = 'matched', matched_id_pelanggan = ?, matched_id_proforma = ?, rematch_count = rematch_count + 1, last_rematch_at = NOW(), rematched_by = ?, apply_note = ? WHERE id = ?");
+        $upd->bind_param('iissi', $cid, $proformaId, $oleh, $noteAudit, $logId);
+        $upd->execute();
+        $upd->close();
+                [$bindOk, $bindNote] = qris_bind_evidence($db, $buktiFull, $logId, $proformaId, 'forcematch', $oleh, $provider);
+        if (!$bindOk) {
+            $db->rollback();
+            $out['note'] = $bindNote;
+            return $out;
+        }
+        c2_fence_check_commit();
+        $db->commit();
+    } catch (Throwable $e) {
+        try { $db->rollback(); } catch (Throwable $e2) { /* abaikan */ }
+        $out['note'] = 'gagal: ' . $e->getMessage();
+        return $out;
+    }
+
+    $out['after'] = 'matched';
+    $out['id_pelanggan'] = $cid;
+    $out['proforma'] = $proformaId;
+    $out['candidates'] = $kandidatIds;
+    try {
+        require_once __DIR__ . '/qris_apply.php';
+        // Audit37: bukti operator = dasar pelepasan klaim spent.
+        $applyRes = qris_apply_payment($db, $logId, qris_evidence_key($buktiFull, $provider));
+        $out['applied'] = !empty($applyRes['applied']);
+        if ($out['applied']) {
+            $cur = $db->prepare("SELECT apply_note FROM qris_notif_log WHERE id = ?");
+            $cur->bind_param('i', $logId);
+            $cur->execute();
+            $crow = $cur->get_result()->fetch_assoc();
+            $cur->close();
+            $noteFinal = mb_substr('force-match: bukti ' . $buktiRef . '; provider ' . ($provider === '' ? 'tidak-dipilih' : $provider) . '; oleh ' . $oleh . '; kandidat [' . implode(',', $kandidatIds) . ']' . $ntLepas . ' — ' . (string)($crow['apply_note'] ?? ''), 0, 255);
+            $un = $db->prepare("UPDATE qris_notif_log SET apply_note = ? WHERE id = ?");
+            $un->bind_param('si', $noteFinal, $logId);
+            $un->execute();
+            $un->close();
+            $out['note'] = 'force-match + dilunasi';
+        } else {
+            $langkah = isset($applyRes['steps']) && is_array($applyRes['steps']) ? implode('; ', $applyRes['steps']) : '';
+            $out['note'] = 'force-match cocok, pelunasan dilewati: ' . mb_substr($langkah, 0, 200);
+            try { qris_maybe_mark_loser($db, $logId); } catch (Throwable $e) { /* best-effort */ }
+        }
+    } catch (Throwable $e) {
+        $out['note'] = 'force-match cocok, pelunasan error: ' . $e->getMessage();
+    }
+    try {
+        $sel2 = $db->prepare("SELECT match_status, applied_at, apply_note, rematch_count, last_rematch_at, rematched_by FROM qris_notif_log WHERE id = ?");
+        $sel2->bind_param('i', $logId);
+        $sel2->execute();
+        $akhir = $sel2->get_result()->fetch_assoc();
+        $sel2->close();
+        if ($akhir) {
+            $out['after'] = $akhir['match_status'];
+            $out['applied_at'] = $akhir['applied_at'];
+            $out['apply_note'] = $akhir['apply_note'];
+            $out['rematch_count'] = (int)$akhir['rematch_count'];
+            $out['last_rematch_at'] = $akhir['last_rematch_at'];
+            $out['rematched_by'] = $akhir['rematched_by'];
+        }
+    } catch (Throwable $e) { /* baca ulang gagal tidak membatalkan hasil */ }
+    $out['ok'] = true;
+    return $out;
+}
+
+// Hook kode-birth (§4c): dipanggil dari member/payment.php TEPAT sesudah
+// kode_unik berhasil diklaim untuk proforma ini (dan hanya bila klaim itu
+// terjadi di request ini). Mencari baris `logged` yang nominalnya sama
+// dengan nominal baru proforma (satu lookup berindeks idx_amount; kasus
+// umum tidak ada baris menunggu) lalu me-re-match tiap baris itu dengan
+// rematched_by = 'kode-birth'. Mengembalikan ringkasan; tidak pernah
+// melempar — pemanggil membungkusnya try/catch agar render QR tak terganggu.
+function qris_kode_birth_rematch(mysqli $db, $proformaId, $kodeUnik) {
+    $proformaId = (int)$proformaId;
+    $kodeUnik = (int)$kodeUnik;
+    $out = ['proforma' => $proformaId, 'kode_unik' => $kodeUnik, 'expected' => null, 'checked' => 0, 'applied' => 0];
+    $sel = $db->prepare("SELECT id, tagihan, addon, biaya_instalasi, pajak, diskon, total_tagihan FROM proforma WHERE id = ?");
+    $sel->bind_param('i', $proformaId);
+    $sel->execute();
+    $prof = $sel->get_result()->fetch_assoc();
+    $sel->close();
+    if (!$prof) { return $out; }
+    $expected = qris_expected_nominal(qris_base_from_proforma_row($prof), $kodeUnik);
+    $out['expected'] = $expected;
+    $q = $db->prepare("SELECT id FROM qris_notif_log WHERE amount = ? AND match_status = 'logged' AND applied_at IS NULL AND spent_of_log_id IS NULL ORDER BY id");
+    $q->bind_param('i', $expected);
+    $q->execute();
+    $res = $q->get_result();
+    $ids = [];
+    while ($r = $res->fetch_assoc()) { $ids[] = (int)$r['id']; }
+    $q->close();
+    foreach ($ids as $id) {
+        $out['checked']++;
+        try {
+            $rm = qris_rematch_log($db, $id, 'kode-birth');
+            if (!empty($rm['applied'])) { $out['applied']++; }
+        } catch (Throwable $e) {
+            error_log('C2 kode-birth rematch gagal (log ' . $id . '): ' . $e->getMessage());
+        }
+    }
+    return $out;
+}
+
+// Alokator kode unik terpusat (perbaikan alokasi kode unik opsi D —
+// desain kode-unik-allocation/DESIGN.md, disetujui user 29 Nov 2026).
+// Satu-satunya logika keputusan kode unik v2New; dipanggil oleh:
+//   - titik penerbitan proforma (cron/cronetter.php, cust/add_cust.php,
+//     regist/index.php, regist/proses_registrasi.php) — kode lahir saat
+//     tagihan terbit, bukan lagi menunggu halaman bayar dibuka;
+//   - halaman bayar (member/payment.php, bayar.php) sebagai jaring
+//     pengaman untuk proforma lama yang masih NULL, sekaligus tempat
+//     regenerasi legacy duplikat.
+// Perilaku yang dipertahankan dari birth-fix 24 Nov 2026:
+//   - himpunan terpakai = SEMUA proforma UNPAID yang sudah berkode
+//     (cakupan yang sama dengan kandidat matcher C6);
+//   - kandidat juga ditolak bila nominal akhirnya (rumus
+//     qris_expected_nominal) sama dengan nominal tagihan UNPAID lain
+//     yang sudah berkode — total berbeda + kode berbeda bisa berjumlah
+//     sama;
+//   - klaim atomik UPDATE ... WHERE kode_unik IS NULL + baca ulang;
+//     loop percobaan ulang maks 5 kali.
+// Aturan opsi D:
+//   - kode menempel selama proforma UNPAID (termasuk saat pelanggan
+//     SUSPEND/UNSUBSCRIBE — status proforma tidak berubah); baris PAID
+//     berhenti dihitung dari himpunan terpakai tanpa menghapus nilai
+//     historisnya (lepas otomatis, tanpa masa tahan);
+//   - legacy duplikat: bila kode proforma ini juga dipegang proforma
+//     UNPAID lain yang terbit LEBIH DULU (tanggal_terbit lebih awal;
+//     seri -> id lebih kecil yang menang), proforma ini yang melepas
+//     kode lalu dialokasi ulang. Yang lebih tua tidak diubah di sini.
+// Mengembalikan ['kode' => ?int, 'lahir' => bool, 'regenerasi' => bool,
+// 'kode_lama' => ?int]. 'lahir' benar hanya bila klaim terjadi pada
+// panggilan ini — pemanggil memakainya untuk memicu hook kode-birth
+// (§4c), sama seperti perilaku sebelumnya. Himpunan penuh -> 'kode'
+// null dan peristiwa dicatat error_log (gagal eksplisit; proforma
+// tetap terbit tanpa kode).
+// Legacy fail-closed staging (10 Des 2026): deny-list total eligible kelas
+// lawan lintas billing, di-seed manual ke tabel staging
+// paylist_legacy_deny_total (staging TIDAK terhubung DB produksi; sinkronisasi
+// produksi butuh keputusan owner terpisah). Kandidat yang totalnya ada di
+// deny-list dilewati; bila semua kandidat terlarang/terpakai, alokasi null
+// (fail-closed). Tabel tidak terbaca = exception -> wrapper null, bukan
+// alokasi tanpa pemeriksaan.
+// Kontrak freshness/version deny-list (Audit30, staging 11 Des 2026):
+// tabel paylist_legacy_deny_meta baris id=1 adalah satu-satunya sumber
+// kebenaran kesegaran snapshot deny-list. Alokator menolak (exception ->
+// wrapper null, fail-closed) bila: meta tidak terbaca, baris meta hilang,
+// version < 1, umur snapshot > 24 jam (86400 detik, dihitung per-DB dari
+// TIMESTAMPDIFF agar konsisten dengan zona waktu sesi DB itu), synced_at
+// di masa depan (umur negatif), atau jumlah baris deny-list tidak sama
+// dengan meta.total_count (sinkronisasi parsial / baris deny berubah
+// tanpa pembaruan meta). Perubahan deny-list WAJIB dalam satu transaksi
+// bersama pembaruan meta (total_count + version + synced_at).
+// Sinkronisasi berkelanjutan + TTL produksi diputuskan owner terpisah.
+// Audit31 (staging 11 Des 2026) — TTL 24 jam BUKAN invarian keamanan:
+// perubahan di DALAM jendela TTL tetap bisa bertabrakan, count tidak bisa
+// mendeteksi swap sama-jumlah, dan version >= 1 tidak mencegah rollback
+// ke snapshot lama. Karena itu kontrak ditambah tiga lapis:
+//  (a) digest kanonik isi (SHA-256 atas total terurut naik, koma, tanpa
+//      spasi) yang disimpan di meta.digest dan diverifikasi pembaca;
+//  (b) generation monotonik berjangkar tabel append-only
+//      paylist_legacy_deny_sync_log: setiap sync memakai generation =
+//      MAX(log)+1 dan version = meta.version+1; pembaca menolak bila
+//      meta.generation != MAX(log) atau baris log generasi itu tidak sama
+//      persis dengan meta (version/digest/count) — snapshot lama yang
+//      dipulihkan (deny + meta) tetap ditolak walau count/digest-nya
+//      kembali sama dengan seed;
+//  (c) tulis atomik konsisten: satu-satunya jalur tulis sah adalah
+//      qris_legacy_deny_sync() di bawah, yang menahan GET_LOCK alokator
+//      yang sama selama satu transaksi (deny + meta + baris log) —
+//      alokator/guard tidak pernah membaca himpunan separuh tertulis.
+//      yang dibandingkan adalah keadaan terbaru, bukan snapshot
+//      pemanggil sebelum lock. Bila generasi bergerak, sync GAGAL
+//      tanpa menulis apa pun (return di dalam try -> finally
+//      rollback + lepas lock); pemanggil wajib baca ulang + coba lagi.
+//  (e) epoch sumber (Audit33, 11 Des 2026): generasi adalah urutan
+//      LOKAL, jadi replay snapshot sumber yang basi tetap melahirkan
+//      generasi lokal baru yang tampak segar. Karena itu setiap sync
+//      membawa $sourceEpoch (urutan/stempel snapshot SUMBER, monotonik);
+//      sync dari sumber yang epoch-nya LEBIH LAMA dari yang tersimpan
+//      ditolak tanpa tulis walau generasi lokal segar; epoch sama
+//      (sinkron ulang snapshot yang sama) atau lebih baru diterima.
+//      Meta + log menyimpan source_epoch; pembaca menolak snapshot
+//      tanpa epoch (migrasi belum jalan) dan log yang epoch-nya tidak
+//      sama dengan meta.
+//  (f) tombstone total pensiun (Audit33): total yang dipensiunkan guard
+//      reaktivasi late QR dicatat di paylist_legacy_tombstone_total
+//      (total eksak + mod + asal + waktu). Matcher TIDAK mencocokkan
+//      total bertombstone ke invoice baru; alokator TIDAK mengalokasikan
+//      total bertombstone. Tabel append-only menurut konvensi; baca
+//      gagal = fail-closed.
+// Residual yang diakui: edit DB manual di luar fungsi ini (termasuk
+// penghapusan baris log) tetap di luar jangkauan mekanisme ini; log
+// adalah append-only menurut konvensi — tidak ada jalur kode DELETE/
+// UPDATE ke tabel itu.
+// Tombstone total pensiun (Audit33, staging 11 Des 2026): total yang
+// dipensiunkan guard reaktivasi late QR. Dibaca sebagai himpunan
+// total=>true; tabel hilang/rusak = exception (fail-closed) agar tidak
+// ada pencocokan/alokasi tanpa pemeriksaan tombstone.
+function qris_tombstone_totals(mysqli $db) {
+    $res = $db->query("SELECT total FROM paylist_legacy_tombstone_total");
+    if ($res === false) { throw new RuntimeException('tombstone total tidak terbaca'); }
+    $tomb = [];
+    while ($r = $res->fetch_assoc()) { $tomb[(int)$r['total']] = true; }
+    $res->free();
+    return $tomb;
+}
+
+// Tulis tombstone untuk satu total pensiun. Dipanggil DI DALAM transaksi
+// + GET_LOCK pemanggil (guard reaktivasi); gagal = exception = rollback
+// pemanggil. Idempoten: pensiun ulang total yang sama mempertahankan
+// waktu pensiun pertama (ON DUPLICATE KEY UPDATE retired_at = retired_at).
+function qris_tombstone_retire(mysqli $db, $total, $origin, $note) {
+    $total = (int)$total;
+    if ($total <= 0) { throw new RuntimeException('tombstone total tidak valid'); }
+    $mod = $total % 1000;
+    $ins = $db->prepare("INSERT INTO paylist_legacy_tombstone_total (total, `mod`, origin, retired_at, note) VALUES (?, ?, ?, NOW(), ?) ON DUPLICATE KEY UPDATE retired_at = retired_at");
+    if ($ins === false) { throw new RuntimeException('tombstone prepare gagal'); }
+    $ins->bind_param('iiss', $total, $mod, $origin, $note);
+    if (!$ins->execute()) { throw new RuntimeException('tombstone tulis gagal'); }
+    $ins->close();
+}
+
+// Digest kanonik deny-list (Audit31): SHA-256 atas total terurut naik,
+// digabung koma tanpa spasi. Himpunan kosong -> sha256('') (terdefinisi).
+// Isi sama -> digest sama apa pun urutan baca; isi berbeda (termasuk
+// swap sama-jumlah) -> digest berbeda.
+function qris_legacy_deny_digest(array $totals) {
+    $t = array_map('intval', $totals);
+    sort($t, SORT_NUMERIC);
+    return hash('sha256', implode(',', array_map('strval', $t)));
+}
+
+// Sinkronisasi deny-list (Audit31, staging): SATU-SATUNYA jalur tulis
+// deny-list + meta yang sah. Menahan GET_LOCK alokator yang sama selama
+// transaksi, jadi alokator/guard tidak pernah membaca himpunan separuh
+// tertulis: pembaca melihat seluruh himpunan lama ATAU seluruh himpunan
+// baru. Generation dan version HANYA naik (generation = MAX(log)+1,
+// version = meta.version+1); penulisan dengan generation <= MAX(log)
+// ditolak sebelum ada tulis (UNIQUE uq_generation menjadi jaring kedua).
+// Perubahan deny + meta + baris log terjadi dalam satu transaksi: gagal
+// di tengah = rollback penuh, keadaan lama utuh.
+// Kembalikan ['ok'=>bool,'generation'=>?int,'version'=>?int,
+// 'digest'=>?string,'error'=>?string,'expected_generation'=>?int,
+// 'current_generation'=>?int]. $source/$note dicatat di meta+log.
+// Fix3: $expectedGeneration WAJIB (null = ditolak fail-closed);
+// bila generasi sudah bergerak sejak pemanggil membaca, sync
+// mengembalikan ok=false + error 'generation berubah' TANPA menulis.
+// Audit33: $sourceEpoch JUGA WAJIB (null = ditolak fail-closed); epoch
+// sumber yang lebih lama dari yang tersimpan ditolak TANPA menulis
+// walau generasi lokal segar.
+function qris_legacy_deny_sync(mysqli $db, array $newTotals, $source, $note, $expectedGeneration = null, $sourceEpoch = null) {
+    $res = ['ok' => false, 'generation' => null, 'version' => null, 'digest' => null, 'error' => null, 'expected_generation' => null, 'current_generation' => null, 'source_epoch' => null, 'current_source_epoch' => null];
+    $clean = [];
+    foreach ($newTotals as $t) {
+        $t = (int)$t;
+        if ($t <= 0) { $res['error'] = 'total deny tidak valid'; return $res; }
+        $clean[$t] = true;
+    }
+    $totals = array_keys($clean);
+    $digest = qris_legacy_deny_digest($totals);
+    // Audit31 fix3 — optimistic concurrency: generasi yang diharapkan
+    // pemanggil WAJIB diisi (dibaca bersama himpunan yang dibawa).
+    // Tanpa ini sync tidak bisa tahu himpunannya sudah basi.
+    if ($expectedGeneration === null) { $res['error'] = 'expected generation wajib diisi'; return $res; }
+    $expectedGeneration = (int)$expectedGeneration;
+    $res['expected_generation'] = $expectedGeneration;
+    // Audit33 — epoch sumber WAJIB diisi (dibaca bersama himpunan yang
+    // dibawa). Tanpa ini sync tidak bisa tahu snapshot sumbernya basi.
+    if ($sourceEpoch === null) { $res['error'] = 'source epoch wajib diisi'; return $res; }
+    $sourceEpoch = (int)$sourceEpoch;
+    $res['source_epoch'] = $sourceEpoch;
+    if ($sourceEpoch < 1) { $res['error'] = 'source epoch tidak valid'; return $res; }
+    $tx = $db->query("SELECT @@in_transaction AS it");
+    $txRow = $tx ? $tx->fetch_assoc() : null;
+    if ($txRow && (int)$txRow['it'] === 1) { $res['error'] = 'transaksi luar aktif'; return $res; }
+    $lockRes = $db->query("SELECT GET_LOCK('paylist_kode_unik_v2new', 10) AS l");
+    $lockRow = $lockRes ? $lockRes->fetch_assoc() : null;
+    if (!$lockRow || (int)$lockRow['l'] !== 1) { $res['error'] = 'GET_LOCK tidak didapat'; return $res; }
+    $acquired = true;
+    $ownTx = false;
+    try {
+        $db->begin_transaction();
+        $ownTx = true;
+        $nowRow = $db->query("SELECT NOW() AS n")->fetch_assoc();
+        $now = $nowRow['n'];
+        $metaRes = $db->query("SELECT version, generation, source_epoch FROM paylist_legacy_deny_meta WHERE id = 1 FOR UPDATE");
+        if ($metaRes === false) { throw new RuntimeException('deny-list meta tidak terbaca'); }
+        $m = $metaRes->fetch_assoc();
+        $metaRes->free();
+        if (!$m) { throw new RuntimeException('deny-list meta hilang'); }
+        // Audit31 fix3 — baca-ulang DI DALAM lock: generasi + isi
+        // deny-list dibaca ulang sesudah FOR UPDATE atas meta, jadi
+        // yang dibandingkan adalah keadaan terbaru, bukan snapshot
+        // pemanggil sebelum lock. Bila generasi bergerak, sync GAGAL
+        // tanpa menulis apa pun (return di dalam try -> finally
+        // rollback + lepas lock); pemanggil wajib baca ulang + coba lagi.
+        $curRes = $db->query("SELECT total FROM paylist_legacy_deny_total ORDER BY total ASC");
+        if ($curRes === false) { throw new RuntimeException('deny-list tidak terbaca ulang'); }
+        $currentTotals = [];
+        while ($cr = $curRes->fetch_assoc()) { $currentTotals[] = (int)$cr['total']; }
+        $curRes->free();
+        $currentGen = (int)$m['generation'];
+        $res['current_generation'] = $currentGen;
+        if ($expectedGeneration !== $currentGen) {
+            $res['error'] = 'generation berubah (harap ' . $expectedGeneration . ', saat ini ' . $currentGen . ') — baca ulang deny-list lalu coba lagi';
+            $res['current_count'] = count($currentTotals);
+            return $res;
+        }
+        // Audit33 — epoch sumber DI DALAM lock: tolak snapshot sumber
+        // yang lebih lama dari yang tersimpan, TANPA menulis apa pun
+        // (return di dalam try -> finally rollback + lepas lock).
+        // Epoch tersimpan < 1 / NULL = migrasi Audit33 belum jalan.
+        $currentEpoch = ($m['source_epoch'] === null) ? null : (int)$m['source_epoch'];
+        $res['current_source_epoch'] = $currentEpoch;
+        if ($currentEpoch === null || $currentEpoch < 1) {
+            $res['error'] = 'source epoch tersimpan belum diinisialisasi — migrasi Audit33 belum jalan';
+            return $res;
+        }
+        if ($sourceEpoch < $currentEpoch) {
+            $res['error'] = 'source epoch lebih lama (sumber ' . $sourceEpoch . ', tersimpan ' . $currentEpoch . ') — snapshot basi ditolak tanpa tulis';
+            $res['current_count'] = count($currentTotals);
+            return $res;
+        }
+        $maxRes = $db->query("SELECT MAX(generation) AS mx FROM paylist_legacy_deny_sync_log");
+        if ($maxRes === false) { throw new RuntimeException('deny-list log tidak terbaca'); }
+        $maxRow = $maxRes->fetch_assoc();
+        $maxRes->free();
+        $newGen = ($maxRow['mx'] === null) ? 1 : ((int)$maxRow['mx'] + 1);
+        $newVer = (int)$m['version'] + 1;
+        if ($db->query("DELETE FROM paylist_legacy_deny_total") === false) { throw new RuntimeException('deny-list hapus gagal'); }
+        $denyNote = 'sync-a31-gen' . $newGen;
+        $ins = $db->prepare("INSERT INTO paylist_legacy_deny_total (total, note) VALUES (?, ?)");
+        foreach ($totals as $t) {
+            $ins->bind_param('is', $t, $denyNote);
+            if (!$ins->execute()) { throw new RuntimeException('deny-list tulis gagal'); }
+        }
+        $ins->close();
+        $tc = count($totals);
+        $upd = $db->prepare("UPDATE paylist_legacy_deny_meta SET version = ?, generation = ?, digest = ?, total_count = ?, synced_at = ?, source = ?, note = ?, source_epoch = ? WHERE id = 1");
+        $upd->bind_param('iisisssi', $newVer, $newGen, $digest, $tc, $now, $source, $note, $sourceEpoch);
+        if (!$upd->execute() || $upd->affected_rows !== 1) { throw new RuntimeException('deny-list meta tulis gagal'); }
+        $upd->close();
+        $log = $db->prepare("INSERT INTO paylist_legacy_deny_sync_log (generation, version, digest, total_count, synced_at, source, note, source_epoch) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+        $log->bind_param('iisisssi', $newGen, $newVer, $digest, $tc, $now, $source, $note, $sourceEpoch);
+        if (!$log->execute()) { throw new RuntimeException('deny-list log tulis gagal'); }
+        $log->close();
+        $db->commit();
+        $ownTx = false;
+        $res['ok'] = true; $res['generation'] = $newGen; $res['version'] = $newVer; $res['digest'] = $digest;
+        return $res;
+    } catch (Throwable $e) {
+        error_log('Deny-list sync GAGAL: ' . get_class($e) . ' code=' . (int)$e->getCode());
+        $res['error'] = 'sync deny-list gagal';
+        return $res;
+    } finally {
+        if ($ownTx) { try { $db->rollback(); } catch (Throwable $ignored) {} }
+        if ($acquired) { try { $db->query("SELECT RELEASE_LOCK('paylist_kode_unik_v2new')"); } catch (Throwable $ignored) {} }
+    }
+}
+
+function qris_legacy_deny_totals(mysqli $db) {
+    $meta = $db->query("SELECT version, generation, digest, total_count, source_epoch, TIMESTAMPDIFF(SECOND, synced_at, NOW()) AS age_s FROM paylist_legacy_deny_meta WHERE id = 1");
+    if ($meta === false) {
+        throw new RuntimeException('deny-list meta tidak terbaca');
+    }
+    $m = $meta->fetch_assoc();
+    $meta->free();
+    if (!$m) {
+        throw new RuntimeException('deny-list meta hilang');
+    }
+    if ((int)$m['version'] < 1) {
+        throw new RuntimeException('deny-list meta versi tidak valid');
+    }
+    if ((int)$m['generation'] < 1) {
+        throw new RuntimeException('deny-list generation tidak valid');
+    }
+    // Audit33 — epoch sumber: snapshot tanpa epoch (migrasi belum jalan
+    // / meta rusak) ditolak fail-closed; alokator mengembalikan null.
+    if ($m['source_epoch'] === null || (int)$m['source_epoch'] < 1) {
+        throw new RuntimeException('deny-list source epoch hilang');
+    }
+    $age = $m['age_s'] === null ? null : (int)$m['age_s'];
+    if ($age === null || $age < 0 || $age > 86400) {
+        throw new RuntimeException('deny-list snapshot basi');
+    }
+    $res = $db->query("SELECT total FROM paylist_legacy_deny_total");
+    if ($res === false) {
+        throw new RuntimeException('deny-list legacy tidak terbaca');
+    }
+    $deny = [];
+    while ($r = $res->fetch_assoc()) { $deny[(int)$r['total']] = true; }
+    $res->free();
+    if (count($deny) !== (int)$m['total_count']) {
+        throw new RuntimeException('deny-list jumlah tidak cocok meta');
+    }
+    // Audit31: digest kanonik isi — swap sama-jumlah (count + version
+    // tidak berubah) tetap terdeteksi karena digest isi berbeda.
+    $computed = qris_legacy_deny_digest(array_keys($deny));
+    if (!hash_equals($computed, (string)$m['digest'])) {
+        throw new RuntimeException('deny-list digest tidak cocok meta');
+    }
+    // Audit31: generation monotonik berjangkar log append-only — meta
+    // yang dipulihkan ke snapshot lama (generation lebih kecil) ditolak
+    // karena MAX(log) sudah lebih besar; baris log generasi itu harus
+    // sama persis dengan meta (version/digest/count).
+    $logRes = $db->query("SELECT generation, version, digest, total_count, source_epoch FROM paylist_legacy_deny_sync_log WHERE generation = " . (int)$m['generation']);
+    if ($logRes === false) {
+        throw new RuntimeException('deny-list log sinkronisasi tidak terbaca');
+    }
+    $logRow = $logRes->fetch_assoc();
+    $logRes->free();
+    if (!$logRow) {
+        throw new RuntimeException('deny-list generation tidak ada di log');
+    }
+    if ((int)$logRow['version'] !== (int)$m['version'] || (int)$logRow['total_count'] !== (int)$m['total_count'] || !hash_equals((string)$logRow['digest'], (string)$m['digest']) || (int)$logRow['source_epoch'] !== (int)$m['source_epoch']) {
+        throw new RuntimeException('deny-list log generasi tidak cocok meta');
+    }
+    $maxRes = $db->query("SELECT MAX(generation) AS mx FROM paylist_legacy_deny_sync_log");
+    if ($maxRes === false) {
+        throw new RuntimeException('deny-list log sinkronisasi tidak terbaca');
+    }
+    $maxRow = $maxRes->fetch_assoc();
+    $maxRes->free();
+    if ($maxRow['mx'] === null || (int)$maxRow['mx'] !== (int)$m['generation']) {
+        throw new RuntimeException('deny-list generation bukan yang terbaru');
+    }
+    return $deny;
+}
+
+
+function qris_alokasi_kode_unik_inner(mysqli $db, $proformaId, &$acquired, &$ownTx) {
+    $proformaId = (int)$proformaId;
+    $out = ['kode' => null, 'lahir' => false, 'regenerasi' => false, 'kode_lama' => null];
+
+    // Audit27/29 staging: GET_LOCK dulu, lalu transaksi milik alokator.
+    // Snapshot REPEATABLE READ transaksi ini lahir pada SELECT pertama
+    // sesudah lock, jadi himpunan terpakai tidak basi oleh snapshot caller.
+    // Wrapper menolak panggilan dalam transaksi luar sesi yang sama dan
+    // hanya melepas lock yang benar-benar diperoleh panggilan ini
+    // ($acquired); commit di bawah selalu mendahului release di finally.
+    $lockRes = $db->query("SELECT GET_LOCK('paylist_kode_unik_v2new', 10) AS l"); $lockRow = $lockRes ? $lockRes->fetch_assoc() : null; $gotLock = $lockRow && (int)$lockRow['l'] === 1;
+    if (!$gotLock) { error_log('Alokasi kode unik GAGAL: GET_LOCK tidak didapat — proforma ' . $proformaId . ' tanpa kode unik'); return $out; }
+    $acquired = true;
+    $db->begin_transaction();
+    $ownTx = true;
+
+    $sel = $db->prepare("SELECT id, tagihan, addon, biaya_instalasi, pajak, diskon, total_tagihan, kode_unik, status, tanggal_terbit FROM proforma WHERE id = ?");
+    $sel->bind_param('i', $proformaId);
+    $sel->execute();
+    $prof = $sel->get_result()->fetch_assoc();
+    $sel->close();
+    if (!$prof) {
+        $db->commit(); $ownTx = false;
+        return $out;
+    }
+    $kodeTersimpan = ($prof['kode_unik'] === null) ? 0 : (int)$prof['kode_unik'];
+    if ($prof['status'] === 'PAID') {
+        // Sudah lunas: kode historis tidak disentuh dan tidak dialokasi.
+        $out['kode'] = $kodeTersimpan > 0 ? $kodeTersimpan : null;
+        $db->commit(); $ownTx = false;
+        return $out;
+    }
+
+    if ($kodeTersimpan > 0) {
+        // Legacy duplikat: ada pemegang UNPAID lain yang LEBIH TUA?
+        $dup = $db->prepare("SELECT id FROM proforma WHERE status = 'UNPAID' AND kode_unik = ? AND id <> ? AND (tanggal_terbit < ? OR (tanggal_terbit = ? AND id < ?)) LIMIT 1");
+        $dup->bind_param('iissi', $kodeTersimpan, $proformaId, $prof['tanggal_terbit'], $prof['tanggal_terbit'], $proformaId);
+        $dup->execute();
+        $adaPemegangTua = $dup->get_result()->num_rows > 0;
+        $dup->close();
+        if (!$adaPemegangTua) {
+            $out['kode'] = $kodeTersimpan;
+            $db->commit(); $ownTx = false;
+            return $out;
+        }
+        // Proforma ini yang lebih muda: lepas kodenya, alokasi ulang.
+        $rel = $db->prepare("UPDATE proforma SET kode_unik = NULL WHERE id = ? AND kode_unik = ?");
+        $rel->bind_param('ii', $proformaId, $kodeTersimpan);
+        $rel->execute();
+        $terlepas = $rel->affected_rows;
+        $rel->close();
+        if ($terlepas !== 1) {
+            // Aktor lain mengubah baris ini lebih dulu — baca ulang dan
+            // pakai nilai tersimpan apa adanya.
+            $cekLagi = $db->prepare("SELECT kode_unik FROM proforma WHERE id = ?");
+            $cekLagi->bind_param('i', $proformaId);
+            $cekLagi->execute();
+            $rowLagi = $cekLagi->get_result()->fetch_assoc();
+            $cekLagi->close();
+            $out['kode'] = ($rowLagi && !empty($rowLagi['kode_unik'])) ? (int)$rowLagi['kode_unik'] : null;
+            $db->commit(); $ownTx = false;
+            return $out;
+        }
+        $out['regenerasi'] = true;
+        $out['kode_lama'] = $kodeTersimpan;
+        error_log('Kode unik regenerasi: proforma ' . $proformaId . ' melepas kode ' . $kodeTersimpan . ' (duplikat dengan proforma UNPAID yang terbit lebih dulu)');
+        $prof['kode_unik'] = null;
+    }
+
+    // Alokasi: kandidat terkecil 200-999 (rentang v2New, keputusan owner 9 Des 2026; warganet 059-199) di luar himpunan kode terpakai
+    // dan himpunan nominal terpakai (satu snapshot konsisten per
+    // percobaan, pola birth-fix).
+    $dasarInt = (int)ceil(qris_base_from_proforma_row($prof));
+    $feeInt = (int)ceil($dasarInt * 0.007);
+    for ($percobaan = 0; $percobaan < 5; $percobaan++) {
+        $terpakai = [];
+        $nominalTerpakai = [];
+        $qUsed = $db->query("SELECT tagihan, addon, biaya_instalasi, pajak, diskon, total_tagihan, kode_unik FROM proforma WHERE status = 'UNPAID' AND kode_unik IS NOT NULL");
+        if ($qUsed) {
+            while ($rUsed = $qUsed->fetch_assoc()) {
+                $terpakai[(int)$rUsed['kode_unik']] = true;
+                $nominalTerpakai[qris_expected_nominal(qris_base_from_proforma_row($rUsed), (int)$rUsed['kode_unik'])] = true;
+            }
+            $qUsed->free();
+        }
+        $denyTotals = qris_legacy_deny_totals($db);
+        // Audit33 — tombstone: total pensiun tidak boleh diterbitkan lagi.
+        // Baca gagal = exception -> wrapper null (fail-closed).
+        $tombTotals = qris_tombstone_totals($db);
+        $calon = 0;
+        // Rentang v2New 200-999; kode lama < 200 yang sudah
+        // tersimpan TIDAK diubah oleh alokasi ini.
+        for ($k = 1; $k <= 999; $k++) {
+            $modTotal = ($dasarInt + $feeInt + $k) % 1000;
+            if ($modTotal >= 200 && !isset($terpakai[$k]) && !isset($nominalTerpakai[$dasarInt + $feeInt + $k]) && !isset($denyTotals[$dasarInt + $feeInt + $k]) && !isset($tombTotals[$dasarInt + $feeInt + $k])) {
+                $calon = $k;
+                break;
+            }
+        }
+        if ($calon === 0) {
+            // Gagal eksplisit dan tercatat: proforma tetap terbit
+            // tanpa kode unik (tidak menggagalkan penerbitan).
+            error_log('Alokasi kode unik GAGAL: himpunan penuh (seluruh kode terpegang) — proforma ' . $proformaId . ' tanpa kode unik');
+            $db->commit(); $ownTx = false;
+            return $out;
+        }
+        $updKode = $db->prepare("UPDATE proforma SET kode_unik = ? WHERE id = ? AND kode_unik IS NULL");
+        $updKode->bind_param('ii', $calon, $proformaId);
+        $updKode->execute();
+        $klaim = $updKode->affected_rows;
+        $updKode->close();
+        if ($klaim > 0) {
+            $out['kode'] = $calon;
+            $out['lahir'] = true;
+            // Commit SEBELUM release: finally wrapper melepas lock sesudah ini.
+            $db->commit(); $ownTx = false;
+            return $out;
+        }
+        // Kalah klaim dari request lain: baca ulang nilai tersimpan.
+        $cekKode = $db->prepare("SELECT kode_unik FROM proforma WHERE id = ?");
+        $cekKode->bind_param('i', $proformaId);
+        $cekKode->execute();
+        $rowKode = $cekKode->get_result()->fetch_assoc();
+        $cekKode->close();
+        if ($rowKode && !empty($rowKode['kode_unik'])) {
+            $out['kode'] = (int)$rowKode['kode_unik'];
+            $db->commit(); $ownTx = false;
+            return $out;
+        }
+        // Masih NULL (mis. baru dilepas aktor lain) — coba lagi.
+    }
+    $db->commit(); $ownTx = false;
+    return $out;
+}
+
+// Penanganan exception alokator (staging, 10 Des 2026): fail-closed.
+// Audit27/29: kepemilikan ketat — rollback hanya transaksi milik alokator
+// ($ownTx) dan RELEASE_LOCK hanya bila panggilan ini memperoleh lock
+// ($acquired), keduanya di finally sesudah commit inner. Exception sebelum
+// GET_LOCK berhasil tidak melepas lock caller; reentrant (caller sudah
+// memegang lock sesi sama) release sekali mengembalikan hitungan caller.
+// Transaksi luar aktif pada sesi fisik yang sama ditolak fail-closed:
+// snapshot REPEATABLE READ caller bisa basi dan UPDATE alokasi tidak bisa
+// di-commit sebelum release tanpa men-commit pekerjaan caller. Exception
+// dicatat tanpa pesan/secret (kelas + kode saja); bila koneksi mati, lock
+// lepas sendiri di server. Kode ter-commit sebelum exception tetap utuh.
+function qris_alokasi_kode_unik(mysqli $db, $proformaId) {
+    $acquired = false;
+    $ownTx = false;
+    try {
+        $txRes = $db->query("SELECT @@in_transaction AS it");
+        $txRow = $txRes ? $txRes->fetch_assoc() : null;
+        if ($txRow && (int)$txRow['it'] === 1) {
+            error_log('Alokasi kode unik DITOLAK: transaksi luar aktif pada sesi yang sama — proforma ' . (int)$proformaId . ' tanpa kode unik');
+            return ['kode' => null, 'lahir' => false, 'regenerasi' => false, 'kode_lama' => null];
+        }
+        return qris_alokasi_kode_unik_inner($db, $proformaId, $acquired, $ownTx);
+    } catch (Throwable $e) {
+        error_log('Alokasi kode unik GAGAL exception: proforma ' . (int)$proformaId . ' ' . get_class($e) . ' code=' . (int)$e->getCode());
+        return ['kode' => null, 'lahir' => false, 'regenerasi' => false, 'kode_lama' => null];
+    } finally {
+        if ($ownTx) {
+            try { $db->rollback(); } catch (Throwable $ignored) {}
+        }
+        if ($acquired) {
+            try { $db->query("SELECT RELEASE_LOCK('paylist_kode_unik_v2new')"); } catch (Throwable $ignored) {}
+        }
+    }
+}

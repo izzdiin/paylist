@@ -1,0 +1,6 @@
+== audit37 manifest vs berkas lokal ==
+DRIFT-LOKAL audit37.md c0c8461b046fd5bbc520ca65dd636925db53e4e0e286ae1fe9c8cb678a77cdb3 84a79ff7b9020b9e23c5aa3806fd650d3b43c3595234ea72e965bd0783f5262a
+DRIFT-LOKAL a37-dev2/drive-a37-p1-dev2.sh 986ea9f124fc5e92d2fa60f1836fa20fe0695bd87b838b6822a992c3a503ef58 828f59f161bfd6daa3dbb08a4ee76867d81c1b82a6bb1b54e457d9f09ea995e2
+audit37 lokal cocok=48 drift=2 missing=0
+== a38-d21 MANIFEST vs berkas lokal ==
+a38-d21 lokal cocok=25 drift=0 missing=0

@@ -1,0 +1,19 @@
+No syntax errors detected in /tmp/a38-lint-fence.php
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 184086, host warganet, mode deploy)
+FENCE-ACQUIRED token=<redacted> label=deploy
+FENCE-OK: fence host+container dipegang deploy
+SPEC: 1 berkas (mode deploy)
+[A] bayarQR/paylist_fence.php: sha live cocok basis 8645faf63265…
+[B] bayarQR/paylist_fence.php
+  [B1] nama .bak sudah ada milik lain — pakai /usr/local/app/deV2/backup-a38d21-20261212/paylist_fence.php.bak-20261212-a38d21-184086
+  [B1] backup /usr/local/app/deV2/backup-a38d21-20261212/paylist_fence.php.bak-20261212-a38d21-184086 sha cocok live
+  [B2] stage /var/www/html/bayarQR/.paylist_fence.php.a35tmp sha cocok patch d71cad928921… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=d71cad928921… 644 www-data:www-data
+[C] smoke DILEWATI (--no-smoke, simulasi lokal)
+DEPLOY-OK: 1 berkas diubah, 0 sudah patch (idempotent)
+FENCE-CLEARED quiescence terverifikasi label=deploy
+FENCE-CLEARED deploy quiescence terverifikasi
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+d71cad928921a1e1805d44f5bfca4d9fd6012854254e67cde7bd213d128e3b32  /var/www/html/bayarQR/paylist_fence.php

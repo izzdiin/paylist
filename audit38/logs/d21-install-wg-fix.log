@@ -1,0 +1,32 @@
+CRON-WG-MIGRATED
+/etc/cron.d/wg-staging-a34-watchdog:*/1 * * * * root sleep 30; /usr/local/bin/paylist-wg-cron.sh watchdog >> /var/log/wg-staging-a34-watchdog.log 2>&1
+/etc/cron.d/wg-staging-alert-worker:*/5 * * * * root sleep 45; /usr/local/bin/paylist-wg-cron.sh alert >> /var/log/wg-staging-alert-worker.log 2>&1
+/etc/cron.d/wg-staging-effect-worker:*/1 * * * * root /usr/local/bin/paylist-wg-cron.sh worker >> /var/log/wg-staging-effect-worker.log 2>&1
+a7d651c9f0de9990d17cd811d205db4f1f114e6fafa419de60d8cbabd49c2a91  /var/www/html/paylist/paylist_fence.php
+6107fbe92fed973e8e70a92189e176871ff634052b4436100375ceea45152d82  /var/www/html/paylist/worker_supervisor.php
+17619aeaac7492950e31699acc80e53dce54e197c99dd3dd8199728f6ab2ecd3  /var/www/html/paylist/effect_worker.php
+bdee908e8ee576f80aaad24573da09306fdafb991c931b1fc956c92999e5634b  /var/www/html/paylist/mikrotik_watchdog.php
+08b8ffa93f80528013dc0b4553d82dda0f645501b62b35ea0f83fd4b14ee940e  /var/www/html/paylist/alert_worker.php
+6f4b696ca9e5c2191a5dac4cf456b2b22965d30bed4601b0a04c7f2097e36f49  /var/www/html/paylist/mikrotik_requeue.php
+0be730fd1114394b10fc9791d84cafa74d235c39d3988bdefd0f092da6723bf3  /usr/local/bin/paylist-wg-cron.sh
+sha256sum: /usr/local/bin/paylist-staging-fence.sh: No such file or directory
+sha256sum: /usr/local/bin/paylist-staging-requeue.sh: No such file or directory
+sha256sum: /usr/local/bin/paylist-staging-deploy.sh: No such file or directory
+-rwxr-xr-x 1 root root 4302 Dec 12 14:20 /usr/local/bin/paylist-wg-cron.sh
+HOST-WRAPPERS-INSTALLED
+0be730fd1114394b10fc9791d84cafa74d235c39d3988bdefd0f092da6723bf3  /usr/local/bin/paylist-wg-cron.sh
+e1b3de7e7def2572a890c01d3b2166ab653813c0ce03614094d32a528096eaa8  /usr/local/bin/paylist-staging-fence.sh
+5d351b6b9c03d8b2d12d4139de7e2ad28193496baa5277317b8f7edd1f665a2a  /usr/local/bin/paylist-staging-requeue.sh
+2c3bb26d1bfae0fb1df613ab9bccca340618d9840570ec14e808c7fab8366a03  /usr/local/bin/paylist-staging-deploy.sh
+No syntax errors detected in /var/www/html/paylist/paylist_fence.php
+No syntax errors detected in /var/www/html/paylist/worker_supervisor.php
+No syntax errors detected in /var/www/html/paylist/effect_worker.php
+No syntax errors detected in /var/www/html/paylist/mikrotik_watchdog.php
+No syntax errors detected in /var/www/html/paylist/alert_worker.php
+No syntax errors detected in /var/www/html/paylist/mikrotik_requeue.php
+FENCE-ABSENT
+FENCE-ABSENT host
+fence via web (403): 403
+supervisor via web (403): 403
+notify POST kosong (401): 401
+INSTALL-OK wg (fix2 wrappers)

@@ -1,0 +1,14 @@
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 179073, host warganet, mode deploy)
+SPEC: 1 berkas (mode deploy)
+[A] bayarQR/qris_match.php: sha live cocok basis 1428ab9183d9…
+[B] bayarQR/qris_match.php
+  [B1] backup /usr/local/app/deV2/backup-audit38-20261212/qris_match.php.bak-20261211-audit38v2 sha cocok live
+  [B2] stage /var/www/html/bayarQR/.qris_match.php.a35tmp sha cocok patch 2aa1d8028c3d… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r + include
+  [B5] rename atomik OK: live=2aa1d8028c3d… 644 www-data:www-data
+[C] smoke http://127.0.0.1:4600/bayar.php -> 200 OK
+[C] auth probe http://127.0.0.1:4600/bayarQR/notify.php POST {} -> 401 OK
+DEPLOY-OK: 1 berkas diubah, 0 sudah patch (idempotent)
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+2aa1d8028c3dab6515d4fc134b93d344fac5f6911c79194c83825e9a0daa7e6d  /var/www/html/bayarQR/qris_match.php
+No syntax errors detected in /var/www/html/bayarQR/qris_match.php

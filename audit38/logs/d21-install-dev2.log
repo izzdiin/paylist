@@ -1,0 +1,106 @@
+=== backup .bak luar webroot: /usr/local/app/deV2/backup-a38d21-20261212 ===
+total 48
+drwxr-xr-x  2 root root 4096 Dec 12 14:18 .
+drwxr-xr-x 26 root root 4096 Dec 12 14:18 ..
+-rw-r--r--  1 root root 1233 Dec 12 11:10 alert_worker.php.bak-a38d21-pre
+-rw-r--r--  1 root root 1439 Dec 12 14:18 crontab-root.bak-a38d21-pre
+-rw-r--r--  1 root root  111 Dec 12 11:10 dev2-a34-watchdog.cron.bak-a38d21-pre
+-rw-r--r--  1 root root  100 Dec 12 11:10 dev2-effect-worker.cron.bak-a38d21-pre
+-rw-r--r--  1 root root 1819 Dec 12 11:10 effect_worker.php.bak-a38d21-pre
+-rw-r--r--  1 root root 2859 Dec 11 18:28 mikrotik_requeue.php.bak-a38d21-pre
+-rw-r--r--  1 root root 3302 Dec 11 17:18 mikrotik_watchdog.php.bak-a38d21-pre
+-rwxr-xr-x  1 root root 2928 Dec 12 11:10 paylist-dev2-cron.sh.bak-a38d21-pre
+-rw-r--r--  1 root root 4430 Dec 12 11:10 run_bounded.php.bak-a38d21-pre
+=== php -l semua patch di container ===
+No syntax errors detected in /tmp/a38-lint/paylist_fence.php
+No syntax errors detected in /tmp/a38-lint/alert_worker.php
+No syntax errors detected in /tmp/a38-lint/effect_worker.php
+No syntax errors detected in /tmp/a38-lint/mikrotik_requeue.php
+No syntax errors detected in /tmp/a38-lint/mikrotik_watchdog.php
+No syntax errors detected in /tmp/a38-lint/run_bounded.php
+No syntax errors detected in /tmp/a38-lint/a38-stub-backlog.php
+No syntax errors detected in /tmp/a38-lint/a38-stub-leader-child.php
+No syntax errors detected in /tmp/a38-lint/a38-stub-nested.php
+No syntax errors detected in /tmp/a38-lint/a38-stub-ok.php
+No syntax errors detected in /tmp/a38-lint/a38-stub-sleep.php
+No syntax errors detected in /tmp/a38-lint/a38-stub-watchdog.php
+=== install-new paylist_fence.php (bootstrap skrip lama) ===
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 173032, host warganet, mode install-new)
+SPEC: 1 berkas (mode install-new)
+[A] bayarQR/paylist_fence.php: live BELUM ADA (berkas baru, akan dipasang)
+[B] bayarQR/paylist_fence.php
+  [B1] install-new: tanpa .bak (tidak ada live sebelumnya; rollback = hapus berkas)
+  [B2] stage /var/www/html/bayarQR/.paylist_fence.php.a35tmp sha cocok patch a7d651c9f0de… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=a7d651c9f0de… 644 www-data:www-data
+[C] smoke DILEWATI (--no-smoke, simulasi lokal)
+DEPLOY-OK: 1 berkas diubah, 0 sudah patch (idempotent)
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+=== deploy supervisor + gate (skrip fence-aware) ===
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 173311, host warganet, mode deploy)
+FENCE-ACQUIRED token=<redacted> label=deploy
+FENCE-OK: fence host+container dipegang deploy
+SPEC: 5 berkas (mode deploy)
+[A] bayarQR/run_bounded.php: sha live cocok basis 21cdb12a76d5…
+[A] bayarQR/effect_worker.php: sha live cocok basis af62d95b011b…
+[A] bayarQR/mikrotik_watchdog.php: sha live cocok basis c2f94f01d404…
+[A] bayarQR/alert_worker.php: sha live cocok basis 6dbdc656500b…
+[A] bayarQR/mikrotik_requeue.php: sha live cocok basis 849d0bfafd73…
+[B] bayarQR/run_bounded.php
+  [B1] backup /usr/local/app/deV2/backup-a38d21-20261212/run_bounded.php.bak-20261212-a38d21 sha cocok live
+  [B2] stage /var/www/html/bayarQR/.run_bounded.php.a35tmp sha cocok patch d52fcd0f5b89… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=d52fcd0f5b89… 644 www-data:www-data
+[B] bayarQR/effect_worker.php
+  [B1] backup /usr/local/app/deV2/backup-a38d21-20261212/effect_worker.php.bak-20261212-a38d21 sha cocok live
+  [B2] stage /var/www/html/bayarQR/.effect_worker.php.a35tmp sha cocok patch 82f8fee7c5ed… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=82f8fee7c5ed… 644 www-data:www-data
+[B] bayarQR/mikrotik_watchdog.php
+  [B1] backup /usr/local/app/deV2/backup-a38d21-20261212/mikrotik_watchdog.php.bak-20261212-a38d21 sha cocok live
+  [B2] stage /var/www/html/bayarQR/.mikrotik_watchdog.php.a35tmp sha cocok patch 91dd3cfc8df1… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=91dd3cfc8df1… 644 www-data:www-data
+[B] bayarQR/alert_worker.php
+  [B1] backup /usr/local/app/deV2/backup-a38d21-20261212/alert_worker.php.bak-20261212-a38d21 sha cocok live
+  [B2] stage /var/www/html/bayarQR/.alert_worker.php.a35tmp sha cocok patch 00131207d239… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=00131207d239… 644 www-data:www-data
+[B] bayarQR/mikrotik_requeue.php
+  [B1] backup /usr/local/app/deV2/backup-a38d21-20261212/mikrotik_requeue.php.bak-20261212-a38d21 sha cocok live
+  [B2] stage /var/www/html/bayarQR/.mikrotik_requeue.php.a35tmp sha cocok patch 7ac2d3b12700… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=7ac2d3b12700… 644 www-data:www-data
+[C] smoke DILEWATI (--no-smoke, simulasi lokal)
+DEPLOY-OK: 5 berkas diubah, 0 sudah patch (idempotent)
+FENCE-CLEARED quiescence terverifikasi label=deploy
+FENCE-CLEARED deploy quiescence terverifikasi
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+=== wrapper host + migrasi cron di bawah flock ===
+=== verifikasi ===
+a7d651c9f0de9990d17cd811d205db4f1f114e6fafa419de60d8cbabd49c2a91  /var/www/html/bayarQR/paylist_fence.php
+d52fcd0f5b8908f86c790257a7f3c49c5e7015c25e768893d60a30f42985e438  /var/www/html/bayarQR/run_bounded.php
+82f8fee7c5ed373ee5af47b84b379c9688b814ac30b468b8575effca4e32e519  /var/www/html/bayarQR/effect_worker.php
+91dd3cfc8df1f72421efbb8bc6dab9c9853c20cc83e88d574edba35c0b4aee7a  /var/www/html/bayarQR/mikrotik_watchdog.php
+00131207d23997e9b7538f2bde5d8c621e217a5290de91499ed36bed9fbe7881  /var/www/html/bayarQR/alert_worker.php
+7ac2d3b1270085e0216a99f23b18d2393dfa0f13fa677d2ec8ab944a47130e63  /var/www/html/bayarQR/mikrotik_requeue.php
+2fb5ba601e2efaf1467234da8b371f7bf37ea7195b6dbd7cf0486584df2bf916  /usr/local/bin/paylist-dev2-cron.sh
+e1b3de7e7def2572a890c01d3b2166ab653813c0ce03614094d32a528096eaa8  /usr/local/bin/paylist-staging-fence.sh
+5d351b6b9c03d8b2d12d4139de7e2ad28193496baa5277317b8f7edd1f665a2a  /usr/local/bin/paylist-staging-requeue.sh
+2c3bb26d1bfae0fb1df613ab9bccca340618d9840570ec14e808c7fab8366a03  /usr/local/bin/paylist-staging-deploy.sh
+No syntax errors detected in /var/www/html/bayarQR/paylist_fence.php
+No syntax errors detected in /var/www/html/bayarQR/run_bounded.php
+No syntax errors detected in /var/www/html/bayarQR/effect_worker.php
+No syntax errors detected in /var/www/html/bayarQR/mikrotik_watchdog.php
+No syntax errors detected in /var/www/html/bayarQR/alert_worker.php
+No syntax errors detected in /var/www/html/bayarQR/mikrotik_requeue.php
+FENCE-ABSENT
+FENCE-ABSENT host
+/etc/cron.d/dev2-a34-watchdog:*/1 * * * * root sleep 30; /usr/local/bin/paylist-dev2-cron.sh watchdog >> /var/log/dev2-a34-watchdog.log 2>&1
+/etc/cron.d/dev2-effect-worker:*/1 * * * * root /usr/local/bin/paylist-dev2-cron.sh worker >> /var/log/dev2-effect-worker.log 2>&1
+*/5 * * * * sleep 45; /usr/local/bin/paylist-dev2-cron.sh alert >> /var/log/dev2-alert-worker.log 2>&1
+fence via web (harus 403): 403
+supervisor via web (harus 403): 403
+notify POST kosong (harus 401): 401
+INSTALL-OK dev2
