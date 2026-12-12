@@ -1,0 +1,144 @@
+lock bersama dipegang inode=6
+No syntax errors detected in /tmp/a37-harness-wg.php
+No syntax errors detected in /tmp/a37-apply-runner.php
+=== SHA LIVE ===
+433fd38b616926a029097c3c1e440ce7a6bc2f75f3de5b4bf09acfde2471b783  /var/www/html/paylist/paylist_match.php
+26a9282692a04a8b22947dc23d0eb2c026ded4c30f2605d3c80c3d0e4a8892eb  /var/www/html/paylist/paylist_apply.php
+436b9bb3b01a40f73bef401d7ac502724ffbeb6b9729baf6513d7a53465012f1  /var/www/html/paylist/paylist_rematch.php
+0e75fe9950937aa9f22eb9afd2f4392203e983ecf1c4315d95a8095d0e0231f5  /var/www/html/payment/index.php
+061ad979e6e544a39958a724d5eef1db5c84e91eec3868581266674539af9fad  /var/www/html/paylist/effect_outbox.php
+4853542c42710e8081772c42a612df1624bc2c3ef30c0ef9e51880835d6f211f  /var/www/html/paylist/worker_supervisor.php
+=== setup ===
+PASS setup log 918/919/920 logged=3
+PASS setup tabel klaim ada
+HASIL SETUP: 2 PASS, 0 FAIL
+=== p0-race-prep ===
+fixture RACE1 pel=999999910 payment=2466 log=4300 amount=916481
+fixture RACE2 pel=999999909 payment=2467 log=4301 amount=916481
+RACE-LOG1=4300 RACE-LOG2=4301 RACE-PAY1=2466 RACE-PAY2=2467 RACE-AMOUNT=916481
+HASIL P0-RACE-PREP: 0 PASS, 0 FAIL
+APPLY log=4300 {"applied":false,"note":"gagal: klaim spent: nominal ini sudah diklaim log #4301 pada akun yang sama \u2014 diduga pembayaran ganda\/replay, pelunasan ditahan; lepas manual berbukti bila memang pembayaran berbeda"}
+APPLY log=4301 {"applied":true,"note":"lunas via Paylist (payment 2467, idtrx A37-RACE2)"}
+=== p0-race-check 4300 4301 ===
+PASS race tepat satu log ter-apply
+PASS race tepat satu payment PAID
+PASS race pemasukan tepat 1
+PASS race klaim spent tepat 1 (noref)
+PASS race loser belum ter-apply + catatan klaim spent
+PASS race masa aktif total tepat 30 (sekali)
+PASS race outbox hanya milik pemenang
+HASIL P0-RACE-CHECK: 7 PASS, 0 FAIL
+=== p0-variants ===
+fixture VAR1 pel=999999908 payment=2468 log=4302 amount=926552
+PASS var settle pertama applied
+fixture VAR2 pel=999999907 payment=2469 log=4303 amount=926552
+PASS var judul/teks berubah matcher menahan a37
+PASS var judul/teks berubah apply ditolak klaim spent
+PASS var invoice2 tetap UNPAID pemasukan tetap 1
+fixture VAR3 pel=999999907 payment=2470 log=4304 amount=926552
+PASS var referensi muncul matcher menahan
+PASS var referensi muncul apply ditolak
+fixture VAR4 pel=999999906 payment=2471 log=4305 amount=936623
+PASS var settle bereferensi applied
+fixture VAR5 pel=999999905 payment=2472 log=4306 amount=936623
+PASS var referensi hilang matcher menahan a37
+PASS var referensi hilang apply ditolak
+fixture VAR6 pel=999999905 payment=2473 log=4307 amount=936623
+PASS var referensi berbeda matcher matched
+PASS var referensi berbeda apply lunas
+PASS var klaim ref tepat 2 untuk nominal itu
+fixture VAR7 pel=999999905 payment=2474 log=4308 amount=936623
+PASS var referensi sama replay tertahan
+PASS var pemasukan VAR tepat 3 (VAR1,VAR4,VAR6)
+HASIL P0-VARIANTS: 14 PASS, 0 FAIL
+=== p0-retention ===
+fixture RET1 pel=999999904 payment=2475 log=4309 amount=946694
+PASS ret settle applied
+PASS ret log pemenang terhapus, klaim tetap 1
+fixture RET2 pel=999999903 payment=2476 log=4310 amount=946694
+PASS ret replay sesudah log dihapus tertahan a37
+PASS ret replay apply ditolak
+fixture RET3 pel=999999904 payment=2477 log=4311 amount=956765
+PASS ret settle2 applied
+fixture RET4 pel=999999903 payment=2478 log=4312 amount=956765
+PASS ret replay sesudah log dibalik tertahan
+PASS ret replay2 apply ditolak
+PASS ret pemasukan tepat 2
+HASIL P0-RETENTION: 8 PASS, 0 FAIL
+=== p0-namespace ===
+fixture NS1 pel=999999902 payment=2479 log=4313 amount=966836
+PASS ns klaim akun lain tidak menahan akun ini
+PASS ns konflik akun lain terdeteksi di namespace-nya
+PASS ns klaim dua akun berdampingan
+fixture NS2 pel=999999901 payment=2480 log=4314 amount=966836
+PASS ns replay akun sama tetap tertahan
+HASIL P0-NAMESPACE: 4 PASS, 0 FAIL
+=== p0-legit ===
+fixture LEG1 pel=999999910 payment=2481 log=4315 amount=976907
+PASS leg-dalam settle1 applied
+fixture LEG2 pel=999999910 payment=2482 log=4316 amount=976907
+PASS leg-dalam legit kedua tertahan (bukti terjaga, tidak hilang)
+PASS leg-dalam resolve berbukti lunas
+PASS leg-dalam pemasukan 2, payment2 PAID
+PASS leg-dalam rematch sesudah lunas tidak ganda
+fixture LEG3 pel=999999909 payment=2483 log=4317 amount=986978
+PASS leg-luar settle1 applied
+fixture LEG4 pel=999999909 payment=2484 log=4318 amount=986978
+PASS leg-luar legit kedua tertahan dugaan
+PASS leg-luar lepas manual lunas
+PASS leg-luar pemasukan LEG3+LEG4 = 2
+fixture LEG5 pel=999999909 payment=2485 log=4319 amount=986978
+PASS leg bukti pakai-ulang ditolak
+PASS leg klaim manual tepat 2
+HASIL P0-LEGIT: 11 PASS, 0 FAIL
+=== p0-manual-prep ===
+fixture MAN1 pel=999999908 payment=2486 log=4320 amount=997049
+PASS man settle1 applied
+fixture MAN2 pel=999999908 payment=2487 log=4321 amount=997049
+PASS man log kedua tertahan dugaan
+fixture MAN3 pel=999999908 payment=2488 log=4322 amount=997049
+MAN-LOG2=4321 MAN-PAY2=2487 MAN-LOG3=4322 MAN-PAY3=2488 MAN-AMOUNT=997049
+HASIL P0-MANUAL-PREP: 2 PASS, 0 FAIL
+=== HTTP login a37-admin (fixture staging) ===
+login http=302 (302=berhasil redirect)
+PASS http login redirect 302
+csrf=4c4bdaf6... tombol-lepas-manual=3
+PASS http payment/index memuat CSRF + tombol Lepas manual
+=== HTTP manual-release log=4321 payment=2487 ===
+respons: {"ok":true,"log_id":4321,"mode":"manual-release","before":"logged","after":"matched","applied":true,"note":"lepas-manual + dilunasi","id_pelanggan":"999999908","payment":2487,"applied_at":"2026-12-12 11:33:17","apply_note":"lepas-manual-a37: bukti BUKTI-A37-MANUAL-HTTP-003; provider gopay; oleh a37-admin \u2014 lunas via Paylist (payment 2487, idtrx A37-MAN2)","rematch_count":1,"last_rematch_at":"2026-12-12 11:33:17","rematched_by":"a37-admin"}
+PASS http manual-release ok+applied
+=== HTTP rematch sesudah lunas (harus tidak ganda) ===
+respons: {"ok":false,"log_id":4321,"before":"matched","after":"matched","applied":false,"note":"sudah diterapkan \u2014 tidak ada yang dicocokkan ulang"}
+PASS http rematch sesudah lunas applied=false
+=== HTTP bukti sama untuk log lain (harus ditolak) ===
+respons: {"ok":false,"log_id":4322,"mode":"manual-release","before":"logged","after":"logged","applied":false,"note":"referensi bukti sudah terikat ke log #4321 \u2014 ditolak"}
+PASS http bukti pakai-ulang ditolak
+=== HTTP tanpa sesi (harus 401) ===
+tanpa-sesi http=401
+PASS http tanpa sesi 401
+=== p0-manual-check 4321 2487 ===
+PASS man-http log ter-apply
+PASS man-http payment PAID pemasukan tepat 1 untuk MAN2
+PASS man-http ikatan rilis terkonsumsi ke ledger A37-MAN2
+PASS man-http aktor tercatat a37-admin
+PASS man-http bukti tercatat di ikatan
+PASS man-http apply_note memuat lepas-manual+bukti+aktor
+PASS man-http klaim spent manual ada
+PASS man-http evidence binding ada
+HASIL P0-MANUAL-CHECK: 8 PASS, 0 FAIL
+=== p2-scan ===
+SCAN total~10000 tanpa-indeks type=ALL key=NULL rows=10001 avg_ms=6.07
+SCAN total~100000 tanpa-indeks type=ALL key=NULL rows=100001 avg_ms=51.68
+SCAN total~300000 tanpa-indeks type=ALL key=NULL rows=300001 avg_ms=143.72
+SCAN total~300000 berindeks type=range key=idx_scan rows=1 avg_ms=1.059
+PASS p2 EXPLAIN berindeks memakai idx_scan
+SCAN paylist_log-live type=range key=idx_a37_amount_status_applied rows=1 total_log=3110
+PASS p2 paylist_log live memakai idx_a37
+SCAN klaim-spent type=ref key=PRIMARY rows=1
+PASS p2 klaim spent lookup PK
+HASIL P2-SCAN: 3 PASS, 0 FAIL
+=== state ===
+P997=ISOLIR/0/0 log918/919/920=3 outbox=26 prov=13
+klaim_spent=56 rilis_manual=5
+lock dilepas
+DRIVE-A37-P0: SEMUA LULUS
