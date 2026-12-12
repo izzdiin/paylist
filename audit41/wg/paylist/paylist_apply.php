@@ -1,0 +1,485 @@
+<?php
+require_once __DIR__ . '/c2_fence.php';
+require_once __DIR__ . '/effect_outbox.php';
+// Pelunasan otomatis Paylist untuk warganet (Fase B).
+//
+// Meniru cabang TAGIHAN pada payment/status-handler.php (mesin pelunasan
+// notifikasi Midtrans), dengan penyesuaian yang disengaja:
+//  - Pemicunya baris paylist_log yang 'matched', bukan notifikasi Midtrans.
+//  - Baris payment yang dilunasi adalah baris yang ditunjuk matcher
+//    (berdasarkan nominal tagihan + fee 0,7% + kode unik), dan metode
+//    dicatat sebagai 'qris' dengan tipe_payment pemasukan 'qris'.
+//  - Penulisan DB (klaim payment + pelanggan + pemasukan + penanda log)
+//    dibungkus SATU transaksi; status-handler asli tidak memakainya.
+//  - Efek luar (WhatsApp + MikroTik) diantrikan ke paylist_effect_outbox
+//    di dalam transaksi yang sama (D16); worker yang mengeksekusi.
+//
+// Gerbang rollout: selama PAYLIST_APPLY_TEST_ONLY true, hanya pelanggan
+// dalam PAYLIST_APPLY_TEST_CUSTOMERS yang dilunasi. Aktivasi umum =
+// ubah konstanta itu menjadi false.
+
+define('PAYLIST_APPLY_TEST_ONLY', false);
+define('PAYLIST_APPLY_TEST_CUSTOMERS', array(999999997));
+
+// Audit39 P0 (audit 7648648274): deadlock 1213/lock-wait 1205
+// (terbukti Audit38 saat baris kunci nominal pertama lahir
+// bersamaan) tidak boleh menjadi pembayaran hilang. Apply diulang
+// sebagai TRANSAKSI UTUH maks 3 percobaan dengan jeda+jitter;
+// idempoten karena percobaan gagal rollback penuh dan penjaga
+// klaim spent/payment/applied_at yang sama menilai ulang. Bila
+// tetap gagal: baris ditahan durable+terlihat (match_status
+// 'logged' + apply_note tertahan, masuk antrean Perlu Tindakan,
+// tombol Re-match memulihkan) — tidak ada settlement/outbox.
+function paylist_apply_payment(mysqli $db, $logId) {
+    $percobaan = 0;
+    while (true) {
+        $percobaan++;
+        $hasil = paylist_apply_payment_once($db, $logId);
+        $note = (string)($hasil['note'] ?? '');
+        $deadlock = !empty($hasil['applied']) === false
+            && (strpos($note, 'deadlock-1213') !== false
+                || strpos($note, 'deadlock-1205') !== false
+                || strpos($note, 'deadlock-1020') !== false
+                || stripos($note, 'Deadlock found') !== false
+                || stripos($note, 'Lock wait timeout') !== false);
+        if (!$deadlock) {
+            $hasil['attempts'] = $percobaan;
+            return $hasil;
+        }
+        if ($percobaan >= 3) {
+            try {
+                $noteHold = mb_substr('tertahan deadlock: ' . $percobaan
+                    . ' percobaan apply gagal (1213/1205/1020), pembayaran TIDAK hilang — '
+                    . 'tekan Re-match untuk memulihkan; ' . $note, 0, 255);
+                $updHold = $db->prepare("UPDATE paylist_log SET match_status = 'logged', apply_note = ? WHERE id = ? AND applied_at IS NULL");
+                $lidHold = (int)$logId;
+                $updHold->bind_param('si', $noteHold, $lidHold);
+                $updHold->execute();
+                $updHold->close();
+                $hasil['note'] = $noteHold;
+            } catch (Throwable $ignored) { /* catatan best-effort; note asal tetap dikembalikan */ }
+            $hasil['attempts'] = $percobaan;
+            $hasil['held'] = true;
+            return $hasil;
+        }
+        usleep((int)(50000 * $percobaan + random_int(0, 50000)));
+    }
+}
+function paylist_apply_payment_once(mysqli $db, $logId) {
+    $out = array('applied' => false, 'note' => '');
+
+    $stmt = $db->prepare("SELECT matched_id_payment, matched_id_pelanggan, match_status, applied_at, receipt_ref, source_pkg, raw_title, raw_text, amount FROM paylist_log WHERE id = ?");
+    $stmt->bind_param('i', $logId);
+    $stmt->execute();
+    $log = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+
+    if (!$log) { $out['note'] = 'log tidak ditemukan'; return $out; }
+    if ($log['match_status'] !== 'matched' || empty($log['matched_id_payment'])) {
+        $out['note'] = 'bukan matched tunggal'; return $out;
+    }
+    if (!empty($log['applied_at'])) { $out['note'] = 'sudah pernah diterapkan'; return $out; }
+
+    $payId = (int)$log['matched_id_payment'];
+    $stmt = $db->prepare("SELECT id, idtrx, id_pelanggan, nama_pelanggan, layanan, tagihan, nama_mitra, status FROM payment WHERE id = ?");
+    $stmt->bind_param('i', $payId);
+    $stmt->execute();
+    $pay = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+
+    if (!$pay) { $out['note'] = 'baris payment tidak ditemukan'; return $out; }
+    $idPelanggan = $pay['id_pelanggan'];
+
+    // G0: gerbang uji (satu-satunya gerbang yang dilepas saat aktivasi)
+    if (PAYLIST_APPLY_TEST_ONLY && !in_array($idPelanggan, PAYLIST_APPLY_TEST_CUSTOMERS)) {
+        $out['note'] = 'gerbang uji: pelanggan di luar daftar tes';
+        return $out;
+    }
+    // Audit35-butir6 (x1a/x1b): lapisan klaim-resi WAJIB tersedia.
+    // Sebelumnya, bila paylist_match.php belum dimuat pemanggil,
+    // function_exists() di bawah bernilai false dan klaim atomik
+    // dilewati DIAM-DIAM (fail-open): dua apply konkuren ber-resi
+    // sama sama-sama lunas tanpa satu pun baris klaim (terbukti
+    // staging: x1a 0/8, x1b 0/6). Pemanggil produksi (notify.php,
+    // rematch) memang memuat match.php dulu, tapi apply tidak boleh
+    // bergantung pada itu — muat sendiri seperti deV2 (qris_apply
+    // require_once qris_match.php + tolak bila tetap hilang).
+    // Bila berkas tetap tidak dapat dimuat, tolak tanpa efek.
+    if (!function_exists('paylist_receipt_ref') || !function_exists('paylist_claim_receipt_ref') || !function_exists('paylist_claim_spent')) {
+        require_once __DIR__ . '/paylist_match.php';
+    }
+    if (!function_exists('paylist_receipt_ref') || !function_exists('paylist_claim_receipt_ref') || !function_exists('paylist_claim_spent')) {
+        $out['note'] = 'ditolak (lapisan klaim-resi tidak tersedia): fungsi klaim hilang, pelunasan ditahan, periksa manual';
+        return $out;
+    }
+    // Referensi struk otoritatif baris ini (untuk klaim atomik di
+    // dalam transaksi cabang terkait; audit 7309698701 P1).
+    $refKlaim = $log['receipt_ref'] ?? null;
+    if (($refKlaim === null || $refKlaim === '') && function_exists('paylist_receipt_ref')) {
+        $refKlaim = paylist_receipt_ref((string)($log['source_pkg'] ?? ''), (string)($log['raw_title'] ?? ''), (string)($log['raw_text'] ?? ''));
+    }
+    if ($pay['layanan'] === 'TopUp-Saldo') {
+        return paylist_apply_topup($db, $logId, $pay, $refKlaim, (int)($log['amount'] ?? 0), (string)($log['raw_title'] ?? ''), (string)($log['raw_text'] ?? ''));
+    }
+
+    $idtrx = $pay['idtrx'];
+    $namaPelanggan = $pay['nama_pelanggan'];
+    $layanan = $pay['layanan'];
+    $tagihan = $pay['tagihan'];
+    $namaMitra = $pay['nama_mitra'];
+    $tanggalBayar = date('Y-m-d H:i:s');
+
+    // Nilai turunan (sama seperti status-handler): masa aktif dari
+    // tabel pppoe menurut layanan. Poin TIDAK dibaca di sini lagi:
+    // dibaca di dalam transaksi dengan kunci baris (Audit31-poin,
+    // lihat di bawah) agar dua apply konkuren tidak sama-sama
+    // mengkredit poin dari status pra-transaksi yang sama.
+    $masaPppoe = 30;
+    $stmt = $db->prepare("SELECT masa_aktif FROM pppoe WHERE name = ?");
+    $stmt->bind_param('s', $layanan);
+    $stmt->execute();
+    $mr = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    if ($mr) $masaPppoe = (int)$mr['masa_aktif'];
+
+    // ---- Transaksi DB tunggal ----
+    $db->begin_transaction();
+    c2_fence_check_commit();
+    try {
+        // A37 P0: klaim spent durable ATOMIK di dalam transaksi apply
+        // (baris kunci nominal FOR UPDATE + klaim unik + konsumsi
+        // pelepasan manual). Dua log berbeda bernominal sama yang
+        // bersamaan matched ke dua invoice: tepat satu yang commit;
+        // yang lain rollback tanpa efek dan tercatat di apply_note.
+        [$spentOk, $spentErr] = paylist_claim_spent($db, $logId, (int)($log['amount'] ?? 0), $refKlaim, $payId, $idtrx, (string)($log['raw_title'] ?? ''), (string)($log['raw_text'] ?? ''));
+        if (!$spentOk) { throw new Exception($spentErr); }
+        // Audit40: penegak ledger manual di apply (lomba matcher vs
+        // settlement manual), SESUDAH klaim spent memegang baris
+        // kunci nominal (lihat catatan fix1020 tahap 2: pindai
+        // sebelum klaim membuka snapshot yang membuat INSERT kunci
+        // berakhir errno 1020 sesudah pemegang lain commit).
+        // Pelepasan manual berbukti untuk log+payment ini melewati
+        // penjaga (klaim di atas sudah mengonsumsinya untuk idtrx
+        // ini); selain itu throw -> rollback tanpa efek + catatan.
+        if (!function_exists('paylist_manual_ledger_hold')) {
+            require_once __DIR__ . '/paylist_match.php';
+        }
+        $relA40 = function_exists('paylist_manual_release_row') ? paylist_manual_release_row($db, $logId) : null;
+        $relA40Ok = $relA40 && (int)$relA40['payment_id'] === $payId
+            && (int)$relA40['amount'] === (int)($log['amount'] ?? 0)
+            && ($relA40['consumed_at'] === null || (string)($relA40['idtrx'] ?? '') === (string)$idtrx);
+        if (!$relA40Ok) {
+            $manualHoldA = paylist_manual_ledger_hold($db, (int)($log['amount'] ?? 0), (int)$idPelanggan, paylist_base_from_payment_row($pay), (string)$idtrx, (int)$logId);
+            if ($manualHoldA !== null) {
+                throw new Exception('klaim spent: ledger manual ' . $manualHoldA['idtrx'] . ' (' . $manualHoldA['match_kind'] . ') — pelunasan otomatis ditahan, lepas manual berbukti bila memang pembayaran berbeda');
+            }
+        }
+        // Audit31-poin: baca pelanggan + poin DI DALAM transaksi,
+        // dengan kunci baris (FOR UPDATE). Sebelumnya keduanya dibaca
+        // pra-transaksi: dua apply konkuren sama-sama membaca status
+        // ISOLIR lalu masing-masing +5 (poin akhir 10), sedangkan
+        // sekuensial / menang+rematch memberi 5 (5+0) — hasil yang
+        // sama bergantung pada urutan baca. Kunci baris menyerikan
+        // urutan apply: apply kedua menunggu commit pertama, lalu
+        // membaca PAID -> poin 0. Hasil konkuren = hasil sekuensial
+        // (5 dari ISOLIR), dan perilaku apply tunggal tidak berubah
+        // (UNPAID 10 / ISOLIR 5 / SUSPEND 1, sama seperti
+        // status-handler). Update poin sendiri sudah relatif
+        // (poin = poin + ?); yang diperbaiki adalah NILAI poinnya.
+        $stmt = $db->prepare("SELECT status_pembayaran, no_hp, router, masa_aktif FROM pelanggan WHERE id_pelanggan = ? FOR UPDATE");
+        $stmt->bind_param('s', $idPelanggan);
+        $stmt->execute();
+        $pel = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        if (!$pel) { throw new Exception('pelanggan tidak ditemukan'); }
+        // Audit41 urutan lock seragam: nominal (klaim spent di atas)
+        // -> pelanggan -> payment. Baris payment dikunci eksplisit dan
+        // divalidasi ulang dari keadaan terkunci (status/dasar/kode):
+        // nominal event harus tetap nominal harapan baris terkunci;
+        // kode/dasar berubah sejak matcher = target basi, rollback
+        // tanpa settlement (bukan retarget ke invoice lain).
+        $stmt = $db->prepare("SELECT id, idtrx, id_pelanggan, tagihan, kode_unik, status FROM payment WHERE id = ? FOR UPDATE");
+        $stmt->bind_param('i', $payId);
+        $stmt->execute();
+        $payLocked = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        if (!$payLocked || (string)$payLocked['status'] === 'PAID') { throw new Exception('baris payment sudah diproses pihak lain'); }
+        if ($payLocked['kode_unik'] === null
+            || paylist_expected_nominal(paylist_base_from_payment_row($payLocked), (int)$payLocked['kode_unik']) !== (int)($log['amount'] ?? 0)) {
+            throw new Exception('klaim spent: target basi — kode/dasar payment berubah sejak matcher, pelunasan ditahan untuk tinjauan operator');
+        }
+
+        $poin = 0;
+        $stmt = $db->prepare("SELECT poin FROM poin_status WHERE status_pembayaran = ?");
+        $stmt->bind_param('s', $pel['status_pembayaran']);
+        $stmt->execute();
+        $pr = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        if ($pr) $poin = (int)$pr['poin'];
+
+        // Klaim atomik referensi struk: satu referensi hanya boleh
+        // melunasi satu baris payment, di semua jalur (klaim log
+        // lain -> Exception -> rollback tanpa efek).
+        if ($refKlaim !== null && $refKlaim !== '' && function_exists('paylist_claim_receipt_ref')) {
+            if (($log['receipt_ref'] ?? null) === null) {
+                $stmt = $db->prepare("UPDATE paylist_log SET receipt_ref = ? WHERE id = ? AND receipt_ref IS NULL");
+                $stmt->bind_param('si', $refKlaim, $logId);
+                $stmt->execute(); $stmt->close();
+            }
+            [$refOk, $refErr] = paylist_claim_receipt_ref($db, (string)$refKlaim, $logId);
+            if (!$refOk) { throw new Exception($refErr); }
+        }
+
+        // G4: cegah pemasukan ganda untuk idtrx yang sama
+        $stmt = $db->prepare("SELECT COUNT(*) AS n FROM pemasukan WHERE idtrx = ?");
+        $stmt->bind_param('s', $idtrx);
+        $stmt->execute();
+        $n = (int)$stmt->get_result()->fetch_assoc()['n'];
+        $stmt->close();
+        if ($n > 0) { throw new Exception('pemasukan untuk idtrx ini sudah ada'); }
+
+        // G3 + klaim atomik: baris payment harus masih belum PAID
+        $metode = 'qris';
+        $stmt = $db->prepare("UPDATE payment SET status = 'PAID', metode = ? WHERE id = ? AND status <> 'PAID'");
+        $stmt->bind_param('si', $metode, $payId);
+        $stmt->execute();
+        $claimed = $stmt->affected_rows;
+        $stmt->close();
+        if ($claimed !== 1) { throw new Exception('baris payment sudah diproses pihak lain'); }
+
+        $stmt = $db->prepare("UPDATE pelanggan SET status_pembayaran = 'PAID', masa_aktif = masa_aktif + ?, poin = poin + ? WHERE id_pelanggan = ?");
+        $stmt->bind_param('iis', $masaPppoe, $poin, $idPelanggan);
+        $stmt->execute();
+        $stmt->close();
+
+        $tipe = 'qris';
+        $stmt = $db->prepare("INSERT INTO pemasukan (idtrx, id_pelanggan, nama_pelanggan, layanan, tagihan, tanggal_pembayaran, tipe_payment) VALUES (?, ?, ?, ?, ?, ?, ?)");
+        $stmt->bind_param('sssssss', $idtrx, $idPelanggan, $namaPelanggan, $layanan, $tagihan, $tanggalBayar, $tipe);
+        $stmt->execute();
+        $stmt->close();
+
+        // Bonus mitra (sama seperti status-handler): hanya bila transaksi
+        // ini diarahkan mitra yang terdaftar di saldo_mitra.
+        if ($namaMitra !== null && $namaMitra !== '') {
+            $stmt = $db->prepare("SELECT saldo_tambahan FROM saldo_mitra WHERE nama_mitra = ?");
+            $stmt->bind_param('s', $namaMitra);
+            $stmt->execute();
+            $sr = $stmt->get_result()->fetch_assoc();
+            $stmt->close();
+            if ($sr && $sr['saldo_tambahan'] !== null) {
+                $tambahan = (int)$sr['saldo_tambahan'];
+                $stmt = $db->prepare("SELECT saldo FROM mitra WHERE nama_mitra = ? FOR UPDATE");
+                $stmt->bind_param('s', $namaMitra);
+                $stmt->execute();
+                $mrow = $stmt->get_result()->fetch_assoc();
+                $stmt->close();
+                if ($mrow) {
+                    $before = (int)$mrow['saldo'];
+                    $stmt = $db->prepare("UPDATE mitra SET saldo = saldo + ? WHERE nama_mitra = ?");
+                    $stmt->bind_param('is', $tambahan, $namaMitra);
+                    $stmt->execute();
+                    $stmt->close();
+                    $noteBonus = 'Bonus saldo';
+                    $after = $before + $tambahan;
+                    $stmt = $db->prepare("INSERT INTO saldo_history (username, saldo_before, saldo_after, transaction_amount, transaction_date, note) VALUES (?, ?, ?, ?, ?, ?)");
+                    $stmt->bind_param('siisss', $namaMitra, $before, $after, $tambahan, $tanggalBayar, $noteBonus);
+                    $stmt->execute();
+                    $stmt->close();
+                }
+            }
+        }
+
+        $note = 'lunas via Paylist (payment ' . $payId . ', idtrx ' . $idtrx . ')';
+        $stmt = $db->prepare("UPDATE paylist_log SET applied_at = NOW(), apply_note = ? WHERE id = ?");
+        $stmt->bind_param('si', $note, $logId);
+        $stmt->execute();
+        $stmt->close();
+
+        // D16 outbox transaksional: INSERT efek di transaksi yang sama
+        // dengan pelunasan + applied_at. Duplikat kunci
+        // unik (log_id, kind) = no-op; error insert lain melempar -> rollback.
+        // Payload tanpa password router/gateway.
+        // Audit31-fix-wa-basi: payload WA struk TIDAK lagi memanggang
+        // 'Masa Aktif' saat apply. Dua apply konkuren yang sama-sama
+        // lolos membaca masa pra-transaksi yang sama, sehingga satu
+        // payload bisa bermasa 30 padahal masa akhir 60. Payload kini
+        // hanya membawa identitas + templat; 'Masa Aktif' di-render
+        // worker dari baca-ulang pelanggan yang segar pada saat kirim
+        // (paylist_wa_render_receipt di effect_outbox.php). Nomor HP
+        // tetap snapshot saat apply (routing), bukan di-render ulang.
+        if (!empty($pel['no_hp'])) {
+            paylist_effect_enqueue($db, $logId, 'wa', array(
+                'phone' => $pel['no_hp'],
+                'template' => 'receipt',
+                'id_pelanggan' => (string)$idPelanggan,
+                'nama_pelanggan' => $namaPelanggan,
+                'layanan' => $layanan,
+            ));
+        }
+        if (!empty($pel['router'])) {
+            // A34-MT: provisioning (desired state + generation) dibuat
+            // DALAM transaksi yang sama, SEBELUM enqueue — generation
+            // dihitung di bawah kunci baris pelanggan (FOR UPDATE) yang
+            // sudah dipegang transaksi ini. Secret PPPoE warganet
+            // bernama id_pelanggan, jadi username = id_pelanggan.
+            // A35-2: status PRA-BAYAR ($pel dibaca FOR UPDATE sebelum
+            // UPDATE status ke PAID) diteruskan sebagai expected-prior:
+            // pelanggan ISOLIR berarti live='ISOLIR' (isolasi
+            // administratif, bukan override manual). Tanpa ini,
+            // prov_create hanya melihat status sesudah UPDATE (PAID).
+            [$provIdA34, $provGenA34] = paylist_mikrotik_prov_create($db, $logId, (int)$idPelanggan, (string)$idPelanggan, $layanan, $pel['router'], (string)$pel['status_pembayaran']);
+            paylist_effect_enqueue($db, $logId, 'mikrotik', array(
+                'id_pelanggan' => (string)$idPelanggan,
+                'nama_pelanggan' => $namaPelanggan,
+                'layanan' => $layanan,
+                'router' => $pel['router'],
+                'provisioning_id' => $provIdA34,
+                'generation' => $provGenA34,
+            ));
+        }
+
+        c2_fence_check_commit();
+        $db->commit();
+    } catch (Throwable $e) {
+        // Audit41: rollback eksplisit SEBELUM retry transaksi utuh
+        // (1213/1205/1020) — snapshot/kunci percobaan gagal tidak
+        // boleh terbawa; retry menilai ulang dari keadaan segar.
+        try { $db->rollback(); } catch (Throwable $ignored) {}
+        $errnoA41 = (int)$e->getCode();
+        $out['note'] = 'gagal: ' . $e->getMessage()
+            . (in_array($errnoA41, [1213, 1205, 1020], true) ? ' deadlock-' . $errnoA41 : '');
+        // Audit41 P0: karantina legacy yang terdeteksi di dalam
+        // transaksi ikut rollback; catat ulang durable sesudah
+        // rollback (autocommit) agar bukti karantina tidak hilang.
+        if (strpos($e->getMessage(), 'ledger manual') !== false && function_exists('paylist_manual_ledger_hold')) {
+            try { paylist_manual_ledger_hold($db, (int)($log['amount'] ?? 0), (int)$idPelanggan, paylist_base_from_payment_row($pay), (string)$idtrx, (int)$logId); }
+            catch (Throwable $ignored) { /* apply_note di bawah tetap mencatat */ }
+        }
+        if (strpos($e->getMessage(), 'sudah diklaim') !== false || strpos($e->getMessage(), 'klaim spent') !== false) {
+            try {
+                $noteTolak = mb_substr($out['note'], 0, 255);
+                $updN = $db->prepare("UPDATE paylist_log SET apply_note = ? WHERE id = ? AND applied_at IS NULL");
+                $updN->bind_param('si', $noteTolak, $logId);
+                $updN->execute();
+                $updN->close();
+            } catch (Throwable $ignored) { /* catatan best-effort */ }
+        }
+        return $out;
+    }
+
+    // Efek luar sudah diantrikan di dalam transaksi; tidak ada I/O
+    // luar di jalur notify (D16). Worker: paylist/effect_worker.php.
+
+    $out['applied'] = true;
+    $out['note'] = $note;
+    return $out;
+}
+
+// Cabang top-up saldo mitra: meniru cabang TopUp-Saldo pada
+// payment/status-handler.php (klaim baris payment, kredit saldo mitra,
+// saldo_history, pemasukan_hotspot). Tanpa WhatsApp dan tanpa MikroTik,
+// sama seperti aslinya. Penulisan DB dibungkus satu transaksi.
+function paylist_apply_topup(mysqli $db, $logId, $pay, $refKlaim = null, $amountLog = 0, $titleLog = '', $textLog = '') {
+    $out = array('applied' => false, 'note' => '');
+    $payId = (int)$pay['id'];
+    $idtrx = $pay['idtrx'];
+    $noHp = $pay['id_pelanggan']; // pada baris top-up, id_pelanggan = no_hp mitra
+    $namaPelanggan = $pay['nama_pelanggan'];
+    $tagihan = (int)$pay['tagihan'];
+    $tanggalBayar = date('Y-m-d H:i:s');
+
+    $db->begin_transaction();
+    c2_fence_check_commit();
+    try {
+        // A37 P0 + Audit41: klaim spent atomik juga di cabang top-up.
+        // Nominal/judul/teks dibaca PRA-transaksi oleh pemanggil:
+        // plain SELECT di dalam transaksi sebelum kunci nominal
+        // membuka snapshot basi (errno 1020, fix1020) — dilarang.
+        // Urutan lock: nominal -> mitra (saldo FOR UPDATE) -> payment.
+        [$spentOk, $spentErr] = paylist_claim_spent($db, $logId, (int)$amountLog, $refKlaim, $payId, $idtrx, (string)$titleLog, (string)$textLog);
+        if (!$spentOk) { throw new Exception($spentErr); }
+        // Klaim atomik referensi struk (cabang top-up; sama seperti
+        // cabang reguler — satu referensi satu pelunasan).
+        if ($refKlaim !== null && $refKlaim !== '' && function_exists('paylist_claim_receipt_ref')) {
+            [$refOk, $refErr] = paylist_claim_receipt_ref($db, (string)$refKlaim, $logId);
+            if (!$refOk) { throw new Exception($refErr); }
+        }
+        // Audit41 P1 riwayat topup: saldo mitra dikunci FOR UPDATE
+        // SEBELUM kredit; saldo_before/after riwayat dibaca dari
+        // baris terkunci sehingga dua topup konkuren berbeda nominal
+        // menghasilkan riwayat sekuensial persis (before/after
+        // berantai), bukan dua before yang sama.
+        $stmt = $db->prepare("SELECT id_mitra, nama_mitra, saldo FROM mitra WHERE no_hp = ? FOR UPDATE");
+        $stmt->bind_param('s', $noHp);
+        $stmt->execute();
+        $mitra = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        if (!$mitra) { throw new Exception('mitra tidak ditemukan'); }
+        $stmt = $db->prepare("SELECT id, status FROM payment WHERE id = ? FOR UPDATE");
+        $stmt->bind_param('i', $payId);
+        $stmt->execute();
+        $payLockedT = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        if (!$payLockedT || (string)$payLockedT['status'] === 'PAID') { throw new Exception('baris payment sudah diproses pihak lain'); }
+        $metode = 'qris';
+        $stmt = $db->prepare("UPDATE payment SET status = 'PAID', metode = ? WHERE id = ? AND status <> 'PAID'");
+        $stmt->bind_param('si', $metode, $payId);
+        $stmt->execute();
+        $claimed = $stmt->affected_rows;
+        $stmt->close();
+        if ($claimed !== 1) { throw new Exception('baris payment sudah diproses pihak lain'); }
+
+        $before = (int)$mitra['saldo'];
+        $stmt = $db->prepare("UPDATE mitra SET saldo = saldo + ? WHERE no_hp = ?");
+        $stmt->bind_param('is', $tagihan, $noHp);
+        $stmt->execute();
+        $stmt->close();
+        $after = $before + $tagihan;
+
+        $noteHist = 'Topup saldo';
+        $stmt = $db->prepare("INSERT INTO saldo_history (username, saldo_before, saldo_after, transaction_amount, transaction_date, note) VALUES (?, ?, ?, ?, ?, ?)");
+        $stmt->bind_param('siisss', $namaPelanggan, $before, $after, $tagihan, $tanggalBayar, $noteHist);
+        $stmt->execute();
+        $stmt->close();
+
+        $tipe = 'qris';
+        $stmt = $db->prepare("INSERT INTO pemasukan_hotspot (idtrx, id_mitra, nama_mitra, nominal, tanggal_pembayaran, tipe_payment) VALUES (?, ?, ?, ?, ?, ?)");
+        $stmt->bind_param('sissss', $idtrx, $mitra['id_mitra'], $mitra['nama_mitra'], $tagihan, $tanggalBayar, $tipe);
+        $stmt->execute();
+        $stmt->close();
+
+        $note = 'topup via Paylist (payment ' . $payId . ', idtrx ' . $idtrx . ')';
+        $stmt = $db->prepare("UPDATE paylist_log SET applied_at = NOW(), apply_note = ? WHERE id = ?");
+        $stmt->bind_param('si', $note, $logId);
+        $stmt->execute();
+        $stmt->close();
+
+        c2_fence_check_commit();
+        $db->commit();
+    } catch (Throwable $e) {
+        try { $db->rollback(); } catch (Throwable $ignored) {}
+        $errnoA41 = (int)$e->getCode();
+        $out['note'] = 'gagal: ' . $e->getMessage()
+            . (in_array($errnoA41, [1213, 1205, 1020], true) ? ' deadlock-' . $errnoA41 : '');
+        // Audit35-butir6 (x1a/x1b): penolakan karena klaim-resi WAJIB
+        // tercatat di baris log (apply_note) lewat commit khusus —
+        // seperti deV2 — supaya operator tahu alasan penolakan dari
+        // baris itu sendiri, bukan hanya dari JSON balasan yang
+        // sementara. Hanya untuk konflik klaim; dijaga applied_at IS
+        // NULL agar tidak pernah menimpa catatan apply sukses.
+        if (strpos($e->getMessage(), 'sudah diklaim') !== false || strpos($e->getMessage(), 'klaim spent') !== false) {
+            try {
+                $noteTolak = mb_substr($out['note'], 0, 255);
+                $updN = $db->prepare("UPDATE paylist_log SET apply_note = ? WHERE id = ? AND applied_at IS NULL");
+                $updN->bind_param('si', $noteTolak, $logId);
+                $updN->execute();
+                $updN->close();
+            } catch (Throwable $ignored) { /* catatan best-effort */ }
+        }
+        return $out;
+    }
+
+    $out['applied'] = true;
+    $out['note'] = $note;
+    return $out;
+}
