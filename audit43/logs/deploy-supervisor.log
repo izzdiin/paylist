@@ -1,0 +1,24 @@
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 313403, host laptopgrt2, mode deploy)
+FENCE-ACQUIRED label=deploy generation=780 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=780
+SPEC: 1 berkas (mode deploy)
+[A] paylist/worker_supervisor.php: sha live cocok basis 3a9ad89281eb…
+[B] paylist/worker_supervisor.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit43-20261213/worker_supervisor.php.bak-20261213-audit43 sha cocok live
+  [B2] stage /var/www/html/paylist/.worker_supervisor.php.a35tmp sha cocok patch 23c1555d107c… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=23c1555d107c… 644 www-data:www-data
+DEPLOY-OK: 1 berkas diubah, 0 sudah patch (idempotent)
+FENCE-CLEARED clear-host ack terverifikasi generation=780
+FENCE-CLEARED deploy ack terverifikasi generation=780 exit=0
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+deploy_rc=0
+23c1555d107c3d9686c68afdc88313b82039d0d71934f260f42f81ac1b7caf94  /var/www/html/paylist/worker_supervisor.php
+FENCE-ABSENT
+fence_rc=0
+ls: cannot access '/var/lock/paylist-staging-fence.host': No such file or directory
+ls: cannot access '/var/lock/paylist-staging-deploy-intent': No such file or directory
+total 16
+-rw-r--r-- 1 root root 15940 Dec 12 16:20 worker_supervisor.php.bak-20261213-audit43
+root_http=302
