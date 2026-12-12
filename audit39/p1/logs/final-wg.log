@@ -1,0 +1,40 @@
+host=laptopgrt2 2026-12-12T16:25:29+07:00 ctr=warganet-staging id=41d6fc896001a90adf06ce50c76013b884622039efff3f8424d73f9bf3352009
+ls: cannot access '/var/lock/paylist-staging-fence.host': No such file or directory
+ls: cannot access '/var/lock/paylist-staging-deploy-intent': No such file or directory
+generation=37
+FENCE-ABSENT
+fence_rc=0
+0f817d2d1c39babad9622e09a9ba7397131d755d31cb2f5b8be0a22449aefbb9  /var/www/html/paylist/paylist_fence.php
+3a9ad89281eb750c68dfae9e012da484304c3c611ff0db88e5a1e3c6a4b91ece  /var/www/html/paylist/worker_supervisor.php
+84a916fc5f22fa1bae1e44e118730aa55db0b26dfc3ad37e844106afb44354d5  /usr/local/bin/paylist-wg-cron.sh
+d71fe7f1bd5833077413090248a21f7a3f3d479d877916556d410809c96af445  /usr/local/bin/paylist-run-lib.sh
+6532918561f88e38105d6c284e91734afbfe4712513802d3d73841422c898bdc  /usr/local/bin/paylist-staging-fence.sh
+3edfa9b1f4224fe5c468f9c8efbd0bad65b2383b963f6ac90cfdf817899eae5c  /usr/local/bin/paylist-staging-requeue.sh
+c41966a73cedcb10dd2ed895c8b9829a72118cc18b05d2a02b2d193b6c6bc578  /usr/local/bin/paylist-staging-deploy.sh
+ls: cannot access '/tmp/a39-stubs': No such file or directory
+ls: cannot access '/tmp/a39-fakeproc': No such file or directory
+ls: cannot access '/tmp/a39-spec.txt': No such file or directory
+--- cron log tail /var/log/wg-staging-effect-worker.log
+2026-12-12T16:22:03+07:00 RUN label=effect generation=13 job=paylist-job-13-0850d6 container=warganet-staging start_by=1797067342
+2026-12-12T16:22:04+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":0,"skipped":0,"cancelled":0,"by_kind":{"mikrotik":0,"wa":0,"email":0}} failed_total=0 pending_total=0
+2026-12-12T09:22:04+00:00 supervisor label=effect script=effect_worker.php leader_pid=7 leader_pgid=7 observed_pids=1 observed_pgids=1 observed_sids=2 deadline_s=50 dur_s=0.203 timed_out=0 child_exit=0 fencing_event=- generation=13 verified_quiescence=1
+2026-12-12T09:22:04+00:00 ACK label=effect generation=13 exit=0 verified_quiescence=1 job=paylist-job-13-0850d6
+FENCE-CLEARED clear-host ack terverifikasi generation=13
+2026-12-12T16:22:06+07:00 ACK-OK label=effect generation=13 exit=0 fence dibersihkan sesudah ack cocok
+2026-12-12T16:23:01+07:00 worker dilewati: intent deploy aktif
+2026-12-12T16:24:01+07:00 worker dilewati: intent deploy aktif
+FENCE-ACQUIRED label=effect generation=37 (hash token host)
+2026-12-12T16:25:03+07:00 RUN label=effect generation=37 job=paylist-job-37-7ea965 container=warganet-staging start_by=1797067521
+2026-12-12T16:25:04+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":0,"skipped":0,"cancelled":0,"by_kind":{"mikrotik":0,"wa":0,"email":0}} failed_total=0 pending_total=0
+2026-12-12T09:25:04+00:00 supervisor label=effect script=effect_worker.php leader_pid=7 leader_pgid=7 observed_pids=1 observed_pgids=1 observed_sids=2 deadline_s=50 dur_s=0.201 timed_out=0 child_exit=0 fencing_event=- generation=37 verified_quiescence=1
+2026-12-12T09:25:04+00:00 ACK label=effect generation=37 exit=0 verified_quiescence=1 job=paylist-job-37-7ea965
+FENCE-CLEARED clear-host ack terverifikasi generation=37
+2026-12-12T16:25:05+07:00 ACK-OK label=effect generation=37 exit=0 fence dibersihkan sesudah ack cocok
+--- ack log tail
+{"v":39,"token_hash":"597b4283768b78eb45022ed226cd193a5057645afe4b9ce0fc1030968837f36e","generation":35,"label":"test-a39","exit":0,"container_id":"41d6fc896001a90adf06ce50c76013b884622039efff3f8424d73f9bf3352009","job_n
+{"v":39,"token_hash":"6ab1c5d3982e39037007baf1961e9b271a241a4de2efd9280caa41d626092dda","generation":36,"label":"watchdog","exit":0,"container_id":"41d6fc896001a90adf06ce50c76013b884622039efff3f8424d73f9bf3352009","job_n
+{"v":39,"token_hash":"33e1c3d55088d3a96116b3e34c48c9c509496dd9e259c82ad49f9efed5a9b593","generation":37,"label":"effect","exit":0,"container_id":"41d6fc896001a90adf06ce50c76013b884622039efff3f8424d73f9bf3352009","job_nam
+--- clear log tail
+2026-12-12T16:24:08+07:00 clear-verify mode=isolasi+rekonsiliasi container=warganet-staging container_id=41d6fc896001a90adf06ce50c76013b884622039efff3f8424d73f9bf3352009 generation=30 reconcile=stub tidak start karena bukti proc parsial sintetis
+2026-12-12T16:24:19+07:00 clear-verify mode=ack-recovery container=warganet-staging container_id=41d6fc896001a90adf06ce50c76013b884622039efff3f8424d73f9bf3352009 generation=31 reconcile=
+2026-12-12T16:24:26+07:00 clear-verify mode=isolasi+rekonsiliasi container=warganet-staging container_id=41d6fc896001a90adf06ce50c76013b884622039efff3f8424d73f9bf3352009 generation=32 reconcile=stub sleep sintetis dibunuh timeout, tanpa efek DB

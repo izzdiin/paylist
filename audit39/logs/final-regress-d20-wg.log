@@ -1,0 +1,334 @@
+lock singlewriter+worker+watchdog dipegang; cron dilewati selama uji
+=== SHA LIVE (match=D20, apply/outbox/requeue=P1) ===
+0f08675fb4c30e68ae88471cbc77f080f7fa9f71d8538588585bcdba59512daf  /var/www/html/paylist/paylist_match.php
+a77e730cafcc402b785d93280bc9afa20d151e75c88c678543ffbdb29fdb9a99  /var/www/html/paylist/paylist_apply.php
+061ad979e6e544a39958a724d5eef1db5c84e91eec3868581266674539af9fad  /var/www/html/paylist/effect_outbox.php
+6f4b696ca9e5c2191a5dac4cf456b2b22965d30bed4601b0a04c7f2097e36f49  /var/www/html/paylist/mikrotik_requeue.php
+SHA-COCOK (D20 + P1 utuh)
+=== SMOKE ===
+bayar.php: 302
+notify POST {}: 401
+No syntax errors detected in /tmp/a36d20-harness-wg.php
+No syntax errors detected in /tmp/a36d20-apply-wg.php
+=== setup ===
+outbox=0 (harap 0)
+log918/919/920 logged=3 (harap 3)
+HASIL SETUP: 0 PASS, 0 FAIL
+=== d20-replay ===
+fixture R731: pel=999999940 payment=2653 log=4498 amount=111081
+fixture R732: pel=999999939 payment=2654 log=0 amount=111081
+log-only R733: pel=999999940 log=4499 amount=111081 notif_time=2026-12-11 09:00:01
+PASS d20-replay-R73 apply pemenang berhasil
+PASS d20-replay-R73 invoice baru nominal sama (111081), UNPAID
+d20-replay-R73 match repost: {"status":"logged","candidates":0,"suspected":true,"via":"d20-durable","suspected_of":4498,"loser_noted":true}
+PASS d20-replay-R73 matcher logged + suspected via d20-durable
+PASS d20-replay-R73 baris tetap logged + belum diterapkan
+PASS d20-replay-R73 BUKAN spent (spent_of NULL, bisa diputuskan operator)
+PASS d20-replay-R73 kecocokan dilepas (matched_* NULL)
+d20-replay-R73 catatan: diduga pembayaran ganda (D20): sidik sama dengan pembayaran log #4498 yang sudah diterapkan di luar jendela 72 jam (notif_time berbeda) — ditahan untuk tinjauan operator; lunasi manual di finance bila memang pembayaran berbeda
+PASS d20-replay-R73 catatan menyebut log pemenang + notif_time berbeda
+PASS d20-replay-R73 apply repost ditolak (bukan matched)
+PASS d20-replay-R73 invoice baru tetap UNPAID
+PASS d20-replay-R73 pemasukan tetap 1 (hanya pemenang)
+PASS d20-replay-R73 pelanggan baru tanpa efek (UNPAID/0/0)
+fixture R7D1: pel=999999938 payment=2655 log=4500 amount=121152
+fixture R7D2: pel=999999937 payment=2656 log=0 amount=121152
+log-only R7D3: pel=999999938 log=4501 amount=121152 notif_time=2026-12-11 09:00:02
+PASS d20-replay-R7D apply pemenang berhasil
+PASS d20-replay-R7D invoice baru nominal sama (121152), UNPAID
+d20-replay-R7D match repost: {"status":"logged","candidates":0,"suspected":true,"via":"d20-durable","suspected_of":4500,"loser_noted":true}
+PASS d20-replay-R7D matcher logged + suspected via d20-durable
+PASS d20-replay-R7D baris tetap logged + belum diterapkan
+PASS d20-replay-R7D BUKAN spent (spent_of NULL, bisa diputuskan operator)
+PASS d20-replay-R7D kecocokan dilepas (matched_* NULL)
+d20-replay-R7D catatan: diduga pembayaran ganda (D20): sidik sama dengan pembayaran log #4500 yang sudah diterapkan di luar jendela 72 jam (notif_time berbeda) — ditahan untuk tinjauan operator; lunasi manual di finance bila memang pembayaran berbeda
+PASS d20-replay-R7D catatan menyebut log pemenang + notif_time berbeda
+PASS d20-replay-R7D apply repost ditolak (bukan matched)
+PASS d20-replay-R7D invoice baru tetap UNPAID
+PASS d20-replay-R7D pemasukan tetap 1 (hanya pemenang)
+PASS d20-replay-R7D pelanggan baru tanpa efek (UNPAID/0/0)
+fixture R301: pel=999999936 payment=2657 log=4502 amount=131223
+fixture R302: pel=999999935 payment=2658 log=0 amount=131223
+log-only R303: pel=999999936 log=4503 amount=131223 notif_time=2026-12-11 09:00:03
+PASS d20-replay-R30 apply pemenang berhasil
+PASS d20-replay-R30 invoice baru nominal sama (131223), UNPAID
+d20-replay-R30 match repost: {"status":"logged","candidates":0,"suspected":true,"via":"d20-durable","suspected_of":4502,"loser_noted":true}
+PASS d20-replay-R30 matcher logged + suspected via d20-durable
+PASS d20-replay-R30 baris tetap logged + belum diterapkan
+PASS d20-replay-R30 BUKAN spent (spent_of NULL, bisa diputuskan operator)
+PASS d20-replay-R30 kecocokan dilepas (matched_* NULL)
+d20-replay-R30 catatan: diduga pembayaran ganda (D20): sidik sama dengan pembayaran log #4502 yang sudah diterapkan di luar jendela 72 jam (notif_time berbeda) — ditahan untuk tinjauan operator; lunasi manual di finance bila memang pembayaran berbeda
+PASS d20-replay-R30 catatan menyebut log pemenang + notif_time berbeda
+PASS d20-replay-R30 apply repost ditolak (bukan matched)
+PASS d20-replay-R30 invoice baru tetap UNPAID
+PASS d20-replay-R30 pemasukan tetap 1 (hanya pemenang)
+PASS d20-replay-R30 pelanggan baru tanpa efek (UNPAID/0/0)
+fixture RNT1: pel=999999934 payment=2659 log=4504 amount=141294
+fixture RNT2: pel=999999933 payment=2660 log=0 amount=141294
+log-only RNT3: pel=999999934 log=4505 amount=141294 notif_time=2026-12-07 10:00:04
+PASS d20-replay-RNT apply pemenang berhasil
+PASS d20-replay-RNT invoice baru nominal sama (141294), UNPAID
+d20-replay-RNT match repost: {"status":"logged","candidates":0,"suspected":true,"via":"x4c-notiftime"}
+PASS d20-replay-RNT matcher logged + suspected via x4c-notiftime (x4c utuh)
+PASS d20-replay-RNT catatan menyebut log pemenang + notif_time
+PASS d20-replay-RNT baris tetap logged + belum diterapkan + bukan spent
+PASS d20-replay-RNT apply repost ditolak (bukan matched)
+PASS d20-replay-RNT invoice baru tetap UNPAID
+PASS d20-replay-RNT pemasukan tetap 1 (hanya pemenang)
+PASS d20-replay-RNT pelanggan baru tanpa efek (UNPAID/0/0)
+fixture RKO1: pel=999999932 payment=2661 log=4506 amount=151365
+fixture RKO2: pel=999999931 payment=2662 log=0 amount=151365
+log-only RKO3: pel=999999932 log=4507 amount=151365 notif_time=
+PASS d20-replay-RKO apply pemenang berhasil
+PASS d20-replay-RKO invoice baru nominal sama (151365), UNPAID
+d20-replay-RKO match repost: {"status":"logged","candidates":0,"suspected":true,"via":"d20-durable","suspected_of":4506,"loser_noted":true}
+PASS d20-replay-RKO matcher logged + suspected via d20-durable
+PASS d20-replay-RKO baris tetap logged + belum diterapkan
+PASS d20-replay-RKO BUKAN spent (spent_of NULL, bisa diputuskan operator)
+PASS d20-replay-RKO kecocokan dilepas (matched_* NULL)
+d20-replay-RKO catatan: diduga pembayaran ganda (D20): sidik sama dengan pembayaran log #4506 yang sudah diterapkan di luar jendela 72 jam (notif_time kosong) — ditahan untuk tinjauan operator; lunasi manual di finance bila memang pembayaran berbeda
+PASS d20-replay-RKO catatan menyebut log pemenang + notif_time kosong
+PASS d20-replay-RKO apply repost ditolak (bukan matched)
+PASS d20-replay-RKO invoice baru tetap UNPAID
+PASS d20-replay-RKO pemasukan tetap 1 (hanya pemenang)
+PASS d20-replay-RKO pelanggan baru tanpa efek (UNPAID/0/0)
+PASS d20-replay 5/5 repost tertahan sebagai dugaan
+HASIL D20-REPLAY: 54 PASS, 0 FAIL (tertahan 5/5)
+=== d20-ref ===
+PASS d20-ref-a satu deretan -> shopee:digit
+fixture F11: pel=999999940 payment=2663 log=4508 amount=109065
+PASS d20-ref-a apply pemenang berhasil
+PASS d20-ref-a receipt_ref pemenang tersimpan kanonis
+log-only F13: pel=999999940 log=4509 amount=109065 notif_time=2026-12-07 10:00:00
+d20-ref-a match repost: {"status":"logged","candidates":0,"spent":true,"spent_of":4508,"via":"receipt_ref"}
+PASS d20-ref-a repost spent via receipt_ref
+PASS d20-ref-b dua deretan berbeda -> null
+fixture F21: pel=999999939 payment=2664 log=4510 amount=209765
+PASS d20-ref-b apply pemenang (tanpa ref) berhasil
+PASS d20-ref-b receipt_ref pemenang tetap NULL
+fixture F22: pel=999999938 payment=2665 log=0 amount=209765
+log-only F23: pel=999999939 log=4511 amount=209765 notif_time=2026-12-11 09:00:00
+d20-ref-b match repost dua-deretan: {"status":"logged","candidates":0,"suspected":true,"via":"d20-durable","suspected_of":4510,"loser_noted":true}
+PASS d20-ref-b matcher logged + suspected via d20-durable
+PASS d20-ref-b baris tetap logged + belum diterapkan
+PASS d20-ref-b BUKAN spent (spent_of NULL, bisa diputuskan operator)
+PASS d20-ref-b kecocokan dilepas (matched_* NULL)
+d20-ref-b catatan: diduga pembayaran ganda (D20): sidik sama dengan pembayaran log #4510 yang sudah diterapkan di luar jendela 72 jam (notif_time berbeda) — ditahan untuk tinjauan operator; lunasi manual di finance bila memang pembayaran berbeda
+PASS d20-ref-b catatan menyebut log pemenang + notif_time berbeda
+PASS d20-ref-b invoice baru tetap UNPAID
+PASS d20-ref-c deretan sama di judul+teks -> shopee:digit
+PASS d20-ref-d paket GoPay + transaksi digit -> null
+PASS d20-ref-e paket kosong -> null
+HASIL D20-REF: 16 PASS, 0 FAIL
+=== d20-ambig ===
+fixture A11: pel=999999940 payment=2666 log=4512 amount=110073
+fixture A12: pel=999999939 payment=2667 log=0 amount=111081
+log-only A13: pel=999999940 log=4513 amount=110073 notif_time=2026-12-11 09:00:00
+d20-ambig-a match (0 kandidat): {"status":"logged","candidates":0,"suspected":true,"via":"d20-durable","suspected_of":4512,"loser_noted":true}
+PASS d20-ambig-a matcher logged + suspected via d20-durable
+PASS d20-ambig-a baris tetap logged + belum diterapkan
+PASS d20-ambig-a BUKAN spent (spent_of NULL, bisa diputuskan operator)
+PASS d20-ambig-a kecocokan dilepas (matched_* NULL)
+d20-ambig-a catatan: diduga pembayaran ganda (D20): sidik sama dengan pembayaran log #4512 yang sudah diterapkan di luar jendela 72 jam (notif_time berbeda) — ditahan untuk tinjauan operator; lunasi manual di finance bila memang pembayaran berbeda
+PASS d20-ambig-a catatan menyebut log pemenang + notif_time berbeda
+PASS d20-ambig-a pemasukan tetap 1
+fixture A21: pel=999999938 payment=2668 log=4514 amount=211781
+PASS d20-ambig-b apply pemenang berhasil
+fixture A22: pel=999999937 payment=2669 log=0 amount=211781
+fixture A23: pel=999999936 payment=2670 log=0 amount=211781
+log-only A24: pel=999999938 log=4515 amount=211781 notif_time=2026-12-11 09:00:00
+d20-ambig-b match (2 kandidat): {"status":"logged","candidates":0,"suspected":true,"via":"d20-durable","suspected_of":4514,"loser_noted":true}
+PASS d20-ambig-b matcher logged + suspected via d20-durable
+PASS d20-ambig-b baris tetap logged + belum diterapkan
+PASS d20-ambig-b BUKAN spent (spent_of NULL, bisa diputuskan operator)
+PASS d20-ambig-b kecocokan dilepas (matched_* NULL)
+d20-ambig-b catatan: diduga pembayaran ganda (D20): sidik sama dengan pembayaran log #4514 yang sudah diterapkan di luar jendela 72 jam (notif_time berbeda) — ditahan untuk tinjauan operator; lunasi manual di finance bila memang pembayaran berbeda
+PASS d20-ambig-b catatan menyebut log pemenang + notif_time berbeda
+PASS d20-ambig-b kedua invoice tetap UNPAID
+fixture A31: pel=999999935 payment=2671 log=4516 amount=112088
+fixture A32: pel=999999934 payment=2672 log=0 amount=112088
+log-only A33: pel=999999935 log=4517 amount=112088 notif_time=2026-12-11 09:00:00
+d20-ambig-c match ke-1: {"status":"logged","candidates":0,"suspected":true,"via":"d20-durable","suspected_of":4516,"loser_noted":true} ke-2: {"status":"logged","candidates":0,"suspected":true,"via":"d20-durable","suspected_of":4516,"loser_noted":true}
+PASS d20-ambig-c matcher ke-2 tetap tertahan d20-durable
+PASS d20-ambig-c catatan pemenang utuh sesudah match ke-2
+HASIL D20-AMBIG: 15 PASS, 0 FAIL
+=== d20-release ===
+fixture L11: pel=999999940 payment=2673 log=4518 amount=312481
+fixture L12: pel=999999939 payment=2674 log=0 amount=312481
+log-only L13: pel=999999940 log=4519 amount=312481 notif_time=2026-12-11 09:00:01
+PASS d20-release awal matcher logged + suspected via d20-durable
+PASS d20-release awal baris tetap logged + belum diterapkan
+PASS d20-release awal BUKAN spent (spent_of NULL, bisa diputuskan operator)
+PASS d20-release awal kecocokan dilepas (matched_* NULL)
+d20-release awal catatan: diduga pembayaran ganda (D20): sidik sama dengan pembayaran log #4518 yang sudah diterapkan di luar jendela 72 jam (notif_time berbeda) — ditahan untuk tinjauan operator; lunasi manual di finance bila memang pembayaran berbeda
+PASS d20-release awal catatan menyebut log pemenang + notif_time berbeda
+d20-release rematch: {"ok":true,"log_id":4519,"before":"logged","after":"logged","applied":false,"note":"tetap logged \u2014 tidak ada kandidat yang cocok","candidates":0,"applied_at":null,"apply_note":"diduga pembayaran ganda (D20): sidik sama dengan pembayaran log #4518 yang sudah diterapkan di luar jendela 72 jam (notif_time berbeda) \u2014 ditahan untuk tinjauan operator; lunasi manual di finance bila memang pembayaran berbeda","rematch_count":1,"last_rematch_at":"2026-12-12 16:33:21","rematched_by":"A36D20-uji"}
+PASS d20-release re-match tetap logged + tidak lunas
+PASS d20-release baris tetap logged + belum diterapkan
+d20-release kode-birth: {"payment":2674,"kode_unik":411,"expected":312481,"checked":1,"applied":0}
+PASS d20-release kode-birth 0 lunas
+PASS d20-release kode-birth baris tetap tertahan
+d20-release resolve: {"ok":false,"log_id":4519,"mode":"resolve","before":"logged","after":"logged","applied":false,"note":"baris tidak bertanda spent \u2014 gunakan re-match biasa"}
+PASS d20-release resolve ditolak (bukan baris spent)
+PASS d20-release force-match tanpa bukti ditolak
+PASS d20-release baris tetap tertahan sesudah tolak tanpa bukti
+d20-release force-match berbukti: {"ok":false,"log_id":4519,"mode":"forcematch","before":"logged","after":"logged","applied":false,"note":"diduga pembayaran ganda (D20): sidik sama dengan pembayaran log #4518 yang sudah diterapkan di luar jendela 72 jam \u2014 force-match ditolak; lunasi manual di finance atau lepas-manual berbukti bila memang pembayaran berbeda"}
+PASS d20-release force-match berbukti DITOLAK (baris D20)
+PASS d20-release invoice baru tetap UNPAID sesudah tolak force-match
+PASS d20-release baris tetap tertahan sesudah tolak force-match berbukti
+PASS d20-release pelunasan manual finance: invoice baru PAID
+PASS d20-release pemasukan kini 2 (pemenang + manual finance)
+PASS d20-release pelanggan baru PAID/30/10 sesudah manual finance
+d20-release catatan akhir: diduga pembayaran ganda (D20): sidik sama dengan pembayaran log #4518 yang sudah diterapkan di luar jendela 72 jam (notif_time berbeda) — ditahan untuk tinjauan operator; lunasi manual di finance bila memang pembayaran berbeda
+PASS d20-release baris tetap menunjukkan identitas pemenang (bukan silent)
+PASS d20-release baris tetap logged + belum diterapkan (bukan spent)
+HASIL D20-RELEASE: 20 PASS, 0 FAIL
+=== d20-legit ===
+fixture G11: pel=999999940 payment=2675 log=4520 amount=413181
+PASS d20-legit apply pemenang (bulan lalu) berhasil
+fixture G12: pel=999999939 payment=2676 log=0 amount=413181
+log-only G13: pel=999999939 log=4521 amount=413181 notif_time=2026-12-07 10:00:00
+d20-legit match pembayaran baru: {"status":"logged","candidates":0,"suspected":true,"via":"d20-durable","suspected_of":4520,"loser_noted":true}
+PASS d20-legit tahan matcher logged + suspected via d20-durable
+PASS d20-legit tahan baris tetap logged + belum diterapkan
+PASS d20-legit tahan BUKAN spent (spent_of NULL, bisa diputuskan operator)
+PASS d20-legit tahan kecocokan dilepas (matched_* NULL)
+d20-legit tahan catatan: diduga pembayaran ganda (D20): sidik sama dengan pembayaran log #4520 yang sudah diterapkan di luar jendela 72 jam (notif_time berbeda) — ditahan untuk tinjauan operator; lunasi manual di finance bila memang pembayaran berbeda
+PASS d20-legit tahan catatan menyebut log pemenang + notif_time berbeda
+PASS d20-legit pembayaran baru BELUM lunas sebelum pelepasan
+d20-legit force-match berbukti: {"ok":false,"log_id":4521,"mode":"forcematch","before":"logged","after":"logged","applied":false,"note":"diduga pembayaran ganda (D20): sidik sama dengan pembayaran log #4520 yang sudah diterapkan di luar jendela 72 jam \u2014 force-match ditolak; lunasi manual di finance atau lepas-manual berbukti bila memang pembayaran berbeda"}
+PASS d20-legit force-match DITOLAK (baris D20, warganet)
+PASS d20-legit pelepasan manual finance berhasil + lunas
+PASS d20-legit kedua invoice PAID (2 pembayaran sah)
+PASS d20-legit pemasukan 2 (satu per pembayaran)
+PASS d20-legit pelanggan baru PAID/30/10 sesudah pelepasan
+PASS d20-legit baris tetap menunjukkan identitas pemenang
+HASIL D20-LEGIT: 13 PASS, 0 FAIL
+=== d20-concurrent ===
+fixture C11: pel=999999940 payment=2677 log=0 amount=513881
+fixture C12: pel=999999939 payment=2678 log=0 amount=513881
+log-only C13: pel=999999940 log=4522 amount=513881 notif_time=2026-12-11 09:00:00
+d20-conc-A match (2 invoice, 1 bayar): {"status":"ambiguous","candidates":2}
+PASS d20-conc-A ambiguous 2 kandidat, 0 settlement
+PASS d20-conc-A kedua invoice tetap UNPAID
+PASS d20-conc-A force-match ke invoice-1 berhasil + lunas
+PASS d20-conc-A tepat satu PAID (invoice-1), invoice-2 UNPAID
+PASS d20-conc-A pemasukan tepat 1
+fixture C21: pel=999999938 payment=2679 log=0 amount=624652
+fixture C22: pel=999999937 payment=2680 log=0 amount=624652
+log-only C23: pel=999999938 log=4523 amount=624652 notif_time=2026-12-11 09:00:01
+d20-conc-B match bayar-1: {"status":"ambiguous","candidates":2}
+PASS d20-conc-B bayar-1 ambiguous 2 kandidat
+PASS d20-conc-B bayar-1 force-match invoice-1 lunas
+log-only C24: pel=999999937 log=4524 amount=624652 notif_time=2026-12-11 09:00:02
+d20-conc-B match bayar-2: {"status":"logged","candidates":0,"suspected":true,"via":"d20-durable","suspected_of":4523,"loser_noted":true}
+PASS d20-conc-B bayar-2 tahan D20 matcher logged + suspected via d20-durable
+PASS d20-conc-B bayar-2 tahan D20 baris tetap logged + belum diterapkan
+PASS d20-conc-B bayar-2 tahan D20 BUKAN spent (spent_of NULL, bisa diputuskan operator)
+PASS d20-conc-B bayar-2 tahan D20 kecocokan dilepas (matched_* NULL)
+d20-conc-B bayar-2 tahan D20 catatan: diduga pembayaran ganda (D20): sidik sama dengan pembayaran log #4523 yang sudah diterapkan di luar jendela 72 jam (notif_time berbeda) — ditahan untuk tinjauan operator; lunasi manual di finance bila memang pembayaran berbeda
+PASS d20-conc-B bayar-2 tahan D20 catatan menyebut log pemenang + notif_time berbeda
+d20-conc-B force-match bayar-2 berbukti: {"ok":false,"log_id":4524,"mode":"forcematch","before":"logged","after":"logged","applied":false,"note":"diduga pembayaran ganda (D20): sidik sama dengan pembayaran log #4523 yang sudah diterapkan di luar jendela 72 jam \u2014 force-match ditolak; lunasi manual di finance atau lepas-manual berbukti bila memang pembayaran berbeda"}
+PASS d20-conc-B force-match bayar-2 DITOLAK (baris D20, warganet)
+PASS d20-conc-B invoice-2 tetap UNPAID sesudah tolak
+PASS d20-conc-B bayar-2 lunas lewat manual finance
+PASS d20-conc-B kedua invoice PAID (satu bayar satu invoice)
+PASS d20-conc-B pemasukan tepat 2
+PASS d20-conc-B baris bayar-2 tetap menunjukkan identitas pemenang
+HASIL D20-CONCURRENT: 18 PASS, 0 FAIL
+=== d20-apply ===
+fixture K11: pel=999999940 payment=2681 log=4525 amount=109065
+d20-apply konflik: {"applied":false,"note":"gagal: referensi struk shopee:1021571685500777 sudah diklaim log #999999998 \u2014 pelunasan ditahan, periksa manual","attempts":1}
+PASS d20-apply-a klaim konflik ditolak tanpa lunas
+PASS d20-apply-a balasan penolakan menyebut sudah diklaim
+d20-apply-a catatan: gagal: referensi struk shopee:1021571685500777 sudah diklaim log #999999998 — pelunasan ditahan, periksa manual
+PASS d20-apply-a catatan penolakan menyebut sudah diklaim
+PASS d20-apply-a payment tetap UNPAID + pemasukan 0 + pelanggan utuh
+PASS d20-apply-a TIDAK ada klaim untuk log ini (hanya klaim penghalang)
+PASS d20-apply-a retry sesudah penghalang dihapus -> lunas
+PASS d20-apply-a klaim kini milik log ini
+PASS d20-apply-a pemasukan tepat 1
+fixture K21: pel=999999939 payment=2682 log=4526 amount=109065
+d20-apply rollback: {"applied":false,"note":"gagal: pemasukan untuk idtrx ini sudah ada","attempts":1}
+PASS d20-apply-b apply gagal (pemasukan sudah ada)
+PASS d20-apply-b balasan gagal menyebut sudah ada
+PASS d20-apply-b payment tetap UNPAID
+PASS d20-apply-b pelanggan utuh (UNPAID/0/0)
+PASS d20-apply-b klaim parsial ikut rollback (0 klaim untuk ref ini)
+PASS d20-apply-b outbox 0 untuk log ini
+PASS d20-apply-b pemasukan tetap 1 (hanya yang ditanam)
+PASS d20-apply-b retry sesudah penghalang dihapus -> lunas
+PASS d20-apply-b pemasukan tepat 1 sesudah retry
+HASIL D20-APPLY: 17 PASS, 0 FAIL
+=== d20-race ===
+fixture R11: pel=999999940 payment=2683 log=4527 amount=161436
+fixture R21: pel=999999939 payment=2684 log=4528 amount=162444
+RACE-LOG-SHOPEE=4527 RACE-PROF-SHOPEE=2683 RACE-LOG-GOPAY=4528 RACE-PROF-GOPAY=2684
+HASIL D20-RACE-PREP: 0 PASS, 0 FAIL
+--- race ShopeePay (2x paralel):
+{"applied":true,"note":"lunas via Paylist (payment 2683, idtrx A36D20-R11)","attempts":1}
+{"applied":false,"note":"gagal: pemasukan untuk idtrx ini sudah ada","attempts":1}
+--- race GoPay (2x paralel):
+{"applied":true,"note":"lunas via Paylist (payment 2684, idtrx A36D20-R21)","attempts":1}
+{"applied":false,"note":"gagal: pemasukan untuk idtrx ini sudah ada","attempts":1}
+=== d20-race-check ===
+PASS d20-race ShopeePay payment PAID tepat sekali
+PASS d20-race ShopeePay pemasukan tepat 1
+PASS d20-race ShopeePay klaim tepat 1 milik log ini
+PASS d20-race ShopeePay pelanggan PAID/30/10 (sekali, bukan ganda)
+PASS d20-race GoPay payment PAID tepat sekali
+PASS d20-race GoPay pemasukan tepat 1
+PASS d20-race GoPay pelanggan PAID/30/10 (sekali, bukan ganda)
+PASS d20-race GoPay log applied_at terisi sekali
+HASIL D20-RACE-CHECK: 8 PASS, 0 FAIL
+=== d20-restart ===
+=== d20-restart ===
+fixture K11: pel=999999940 payment=2685 log=4529 amount=614581
+fixture K12: pel=999999939 payment=2686 log=0 amount=614581
+log-only K13: pel=999999940 log=4530 amount=614581 notif_time=2026-12-11 09:00:00
+PASS d20-restart tahan awal matcher logged + suspected via d20-durable
+PASS d20-restart tahan awal baris tetap logged + belum diterapkan
+PASS d20-restart tahan awal BUKAN spent (spent_of NULL, bisa diputuskan operator)
+PASS d20-restart tahan awal kecocokan dilepas (matched_* NULL)
+d20-restart tahan awal catatan: diduga pembayaran ganda (D20): sidik sama dengan pembayaran log #4529 yang sudah diterapkan di luar jendela 72 jam (notif_time berbeda) — ditahan untuk tinjauan operator; lunasi manual di finance bila memang pembayaran berbeda
+PASS d20-restart tahan awal catatan menyebut log pemenang + notif_time berbeda
+RESTART-STATE logW=4529 logR=4530 profW=2685 profN=2686 pemasukan=1 outbox=2
+HASIL D20-RESTART: 5 PASS, 0 FAIL
+--- restart container warganet-staging ---
+warganet-staging
+--- tunggu sehat (/ 200/302, maks 90 dtk) ---
+sehat sesudah 1x3 dtk (/ 302)
+notify POST {} sesudah restart: 401
+--- satu tick worker job kanonis Audit39-P1 --mt=2 --wa=0 --email=0 sesudah restart ---
+FENCE-ACQUIRED label=effect generation=56 (hash token host)
+2026-12-12T16:33:29+07:00 RUN label=effect generation=56 job=paylist-job-56-37d159 container=warganet-staging start_by=1797068028
+2026-12-12T16:33:30+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":1,"skipped":1,"cancelled":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}} failed_total=0 pending_total=2
+2026-12-12T09:33:30+00:00 supervisor label=effect script=effect_worker.php leader_pid=7 leader_pgid=7 observed_pids=1 observed_pgids=1 observed_sids=1 deadline_s=50 dur_s=0.189 timed_out=0 child_exit=0 fencing_event=- generation=56 verified_quiescence=1
+2026-12-12T09:33:30+00:00 ACK label=effect generation=56 exit=0 verified_quiescence=1 job=paylist-job-56-37d159
+FENCE-CLEARED clear-host ack terverifikasi generation=56
+2026-12-12T16:33:31+07:00 ACK-OK label=effect generation=56 exit=0 fence dibersihkan sesudah ack cocok
+=== d20-restart-check ===
+PASS d20-restart-check pemenang tetap PAID
+PASS d20-restart-check invoice baru tetap UNPAID
+PASS d20-restart-check pemasukan tetap 1
+PASS d20-restart-check baris tertahan bertahan (logged + belum diterapkan)
+PASS d20-restart-check catatan pemenang bertahan
+d20-restart-check rematch sesudah restart: {"ok":true,"log_id":4530,"before":"logged","after":"logged","applied":false,"note":"tetap logged \u2014 tidak ada kandidat yang cocok","candidates":0,"applied_at":null,"apply_note":"diduga pembayaran ganda (D20): sidik sama dengan pembayaran log #4529 yang sudah diterapkan di luar jendela 72 jam (notif_time berbeda) \u2014 ditahan untuk tinjauan operator; lunasi manual di finance bila memang pembayaran berbeda","rematch_count":1,"last_rematch_at":"2026-12-12 16:33:31","rematched_by":"A36D20-uji-restart"}
+PASS d20-restart-check re-match sesudah restart tetap tertahan
+PASS d20-restart-check pemasukan tetap 1 sesudah re-match + tick worker
+HASIL D20-RESTART-CHECK: 7 PASS, 0 FAIL
+=== cleanup ===
+PASS cleanup fixture payment 0
+PASS cleanup fixture log 0
+PASS cleanup fixture pemasukan 0
+PASS cleanup fixture pelanggan 0
+PASS cleanup P997 utuh (ISOLIR/0/0)
+PASS cleanup log 918/919/920 tetap logged
+HASIL CLEANUP: 6 PASS, 0 FAIL
+=== STATE AKHIR ===
+P997={"id_pelanggan":"999999997","status_pembayaran":"ISOLIR","masa_aktif":"0","poin":"0","router":"WARGANET","layanan":"Family 7Mbps","username":"stg999999997"} (harus ISOLIR/0/0)
+outbox total=0 prov total=0
+log918/919/920 logged=3
+fixture A36D20 payment=0 log=0
+DRIVE-A36D20-WG: SEMUA LULUS
+DRIVE_RC=0
