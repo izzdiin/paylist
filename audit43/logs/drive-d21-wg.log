@@ -1,0 +1,147 @@
+=== A38-D21 drive warganet 2026-12-13T03:37:18+07:00 ===
+intent drive terpasang (cron nyata dilewati selama fase stub)
+FENCE-ABSENT
+PASS: fence awal absen
+PASS: fence host awal absen
+--- 1 gate langsung tanpa supervisor ditolak 126 ---
+PASS: effect_worker langsung 126
+PASS: watchdog langsung 126
+PASS: alert langsung 126
+--- 2 stub normal ---
+stub-ok
+2026-12-12T20:37:19+00:00 supervisor label=a38 script=a38-stub-ok.php leader_pid=20028 leader_pgid=20028 observed_pids=1 observed_pgids=1 observed_sids=1 deadline_s=10 dur_s=0.113 timed_out=0 child_exit=0 fencing_event=- generation=0 verified_quiescence=1
+PASS: stub ok rc0
+PASS: fence dibersihkan sesudah stub ok
+--- 3 leader exit normal, child hidup ---
+leader-exit child-spawned marker=/tmp/a38-marker-leader
+2026-12-12T20:37:20+00:00 supervisor label=a38 leader exit normal tetapi descendant masih hidup — TERM descendant/pgid teramati
+2026-12-12T20:37:20+00:00 supervisor label=a38 script=a38-stub-leader-child.php leader_pid=20043 leader_pgid=20043 observed_pids=3 observed_pgids=1 observed_sids=1 deadline_s=20 dur_s=0.175 timed_out=0 child_exit=0 fencing_event=descendant-sesudah-leader-exit generation=0 verified_quiescence=1
+2026-12-12T20:37:20+00:00 FENCING-EVENT label=a38 descendant-sesudah-leader-exit terkandung, quiescence terverifikasi, fence container dibersihkan
+leader-child rc=125 dur=0dtk
+PASS: leader-child exit125 fencing event
+PASS: supervisor tidak menunggu child 30dtk
+PASS: marker child tidak tertulis
+PASS: tidak ada child tersisa
+PASS: fence container dibersihkan sesudah quiescence terverifikasi
+--- 4 nested process group + GNU timeout pg sendiri ---
+nested-spawned marker=/tmp/a38-marker-nested
+2026-12-12T20:37:27+00:00 supervisor label=a38 deadline 3dtk tercapai — TERM descendant/pgid teramati
+2026-12-12T20:37:27+00:00 supervisor label=a38 script=a38-stub-nested.php leader_pid=20074 leader_pgid=20074 observed_pids=4 observed_pgids=2 observed_sids=2 deadline_s=3 dur_s=3.244 timed_out=1 child_exit=? fencing_event=- generation=0 verified_quiescence=1
+PASS: nested deadline rc124
+PASS: snapshot mencatat >1 pgid (nested/GNU timeout)
+PASS: marker nested tidak tertulis
+PASS: tidak ada survivor nested
+PASS: fence bersih sesudah nested
+--- 5 bukti proc hilang: fail-closed 125, berikutnya ditolak ---
+PASS: proc hilang exit125 anak tidak dimulai
+FENCE-ACTIVE {"v":39,"token_hash":"aa820e3d5154\u2026","label":"a38","owner_pid":20098,"started_at":"2026-12-12T20:37:29+00:00","state":"dirty-no-evidence","observed":[],"pgids":[],"sids":[],"script":"a38-stub-ok.php"}
+PASS: fence kotor ditinggalkan
+PASS: writer berikutnya ditolak 126
+PASS: requeue berikutnya ditolak 126
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 316240, host laptopgrt2, mode deploy)
+FENCE-REFUSED deploy: fence container aktif/rusak/tidak terbukti absen — tidak ada yang ditulis; clear-verify dulu
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: deploy berikutnya ditolak FENCE-REFUSED rc6
+PASS: deploy ditolak tanpa tulis (SHA tetap)
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=aaf9737e9842
+PASS: clear-verify sesudah quiescence
+PASS: writer jalan lagi sesudah clear-verify
+--- 6 supervisor dibunuh SIGKILL ---
+stub-sleep 30 mulai
+PASS: fence aktif selagi supervisor jalan
+20164
+20178
+supervisor job rc=137
+PASS: writer ditolak sesudah supervisor mati (fence persisten)
+PASS: anak yatim dibatasi GNU timeout, tidak ada survivor
+PASS: marker anak yatim tidak tertulis
+PASS: fence tetap kotor sesudah supervisor mati
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=aaf9737e9842
+PASS: clear-verify supervisor-death
+PASS: writer jalan lagi sesudah clear supervisor-death
+--- 7 host client + wrapper SIGKILL sebelum deadline ---
+PASS: fence container aktif sebelum host kill
+host client docker pid=316799 SIGKILL
+host client docker pid=316800 SIGKILL
+PASS: flock host bebas sesudah wrapper/client SIGKILL
+2026-12-13T03:37:49+07:00 worker dilewati: FENCE-ACTIVE host state=legacy generation= label= — clear-verify operator diperlukan
+PASS: tick cron berikutnya dilewati fence (bukan flock)
+PASS: writer ditolak fence sesudah host kill
+PASS: requeue wrapper ditolak fence sesudah host kill
+PASS: deploy ditolak fence sesudah host kill
+PASS: supervisor membersihkan fence container sesudah deadline
+PASS: marker host-kill tidak tertulis
+PASS: fence host tetap kotor sampai clear-verify
+2026-12-13T03:37:53+07:00 worker dilewati: FENCE-ACTIVE host state=legacy generation= label= — clear-verify operator diperlukan
+PASS: tick tetap dilewati fence host kotor
+FENCE-ABSENT scan lengkap, tidak ada writer hidup
+FENCE-CLEARED host(legacy)+container isolasi+rekonsiliasi terverifikasi
+PASS: clear-verify host-kill
+PASS: fence host bersih sesudah clear-verify
+--- 8 deploy fence sukses (idempotent) ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 317169, host laptopgrt2, mode deploy)
+FENCE-ACQUIRED label=deploy generation=783 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=783
+SPEC: 1 berkas (mode deploy)
+[A] paylist/worker_supervisor.php: live SUDAH patch 23c1555d107c… (idempotent, dilewati)
+[C] smoke DILEWATI (--no-smoke, simulasi lokal)
+DEPLOY-OK: 0 berkas diubah, 1 sudah patch (idempotent)
+FENCE-CLEARED clear-host ack terverifikasi generation=783
+FENCE-CLEARED deploy ack terverifikasi generation=783 exit=0
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: deploy idempotent fence rc0
+PASS: fence bersih sesudah deploy
+PASS: fence host + intent bersih sesudah deploy
+--- 9 backlog berkelanjutan + progres watchdog terbatas ---
+backlog progress 2
+2026-12-12T20:38:01+00:00 supervisor label=a38 script=a38-stub-backlog.php leader_pid=20388 leader_pgid=20388 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=10 dur_s=6.168 timed_out=0 child_exit=0 fencing_event=- generation=0 verified_quiescence=1
+watchdog heartbeat
+2026-12-12T20:38:02+00:00 supervisor label=a38 script=a38-stub-watchdog.php leader_pid=20403 leader_pgid=20403 observed_pids=1 observed_pgids=1 observed_sids=1 deadline_s=10 dur_s=0.114 timed_out=0 child_exit=0 fencing_event=- generation=0 verified_quiescence=1
+backlog progress 4
+2026-12-12T20:38:08+00:00 supervisor label=a38 script=a38-stub-backlog.php leader_pid=20417 leader_pgid=20417 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=10 dur_s=6.169 timed_out=0 child_exit=0 fencing_event=- generation=0 verified_quiescence=1
+watchdog heartbeat
+2026-12-12T20:38:08+00:00 supervisor label=a38 script=a38-stub-watchdog.php leader_pid=20425 leader_pgid=20425 observed_pids=1 observed_pgids=1 observed_sids=1 deadline_s=10 dur_s=0.113 timed_out=0 child_exit=0 fencing_event=- generation=0 verified_quiescence=1
+backlog progress 6
+2026-12-12T20:38:15+00:00 supervisor label=a38 script=a38-stub-backlog.php leader_pid=20439 leader_pgid=20439 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=10 dur_s=6.223 timed_out=0 child_exit=0 fencing_event=- generation=0 verified_quiescence=1
+watchdog heartbeat
+2026-12-12T20:38:15+00:00 supervisor label=a38 script=a38-stub-watchdog.php leader_pid=20447 leader_pgid=20447 observed_pids=1 observed_pgids=1 observed_sids=1 deadline_s=10 dur_s=0.121 timed_out=0 child_exit=0 fencing_event=- generation=0 verified_quiescence=1
+backlog progress 8
+2026-12-12T20:38:22+00:00 supervisor label=a38 script=a38-stub-backlog.php leader_pid=20462 leader_pgid=20462 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=10 dur_s=6.224 timed_out=0 child_exit=0 fencing_event=- generation=0 verified_quiescence=1
+watchdog heartbeat
+2026-12-12T20:38:22+00:00 supervisor label=a38 script=a38-stub-watchdog.php leader_pid=20469 leader_pgid=20469 observed_pids=1 observed_pgids=1 observed_sids=1 deadline_s=10 dur_s=0.114 timed_out=0 child_exit=0 fencing_event=- generation=0 verified_quiescence=1
+backlog counter=8 heartbeat=4
+PASS: backlog progres terbatas tepat 2/tick x4
+PASS: watchdog progres tiap sela backlog (4/4)
+--- 10 intent deploy contention ---
+PASS: intent deploy terpasang selagi menunggu flock
+2026-12-13T03:38:26+07:00 worker dilewati: intent deploy aktif
+PASS: tick cron dilewati intent (tidak menyalip deploy)
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 317852, host laptopgrt2, mode deploy)
+FENCE-ACQUIRED label=deploy generation=784 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=784
+SPEC: 1 berkas (mode deploy)
+[A] paylist/worker_supervisor.php: live SUDAH patch 23c1555d107c… (idempotent, dilewati)
+[C] smoke DILEWATI (--no-smoke, simulasi lokal)
+DEPLOY-OK: 0 berkas diubah, 1 sudah patch (idempotent)
+FENCE-CLEARED clear-host ack terverifikasi generation=784
+FENCE-CLEARED deploy ack terverifikasi generation=784 exit=0
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: deploy memperoleh lock sesudah holder, rc0
+PASS: intent bersih sesudah deploy
+FENCE-ACQUIRED label=watchdog generation=785 (hash token host)
+2026-12-13T03:38:38+07:00 RUN label=watchdog generation=785 job=paylist-job-785-bf98cf container=warganet-staging start_by=1797107937
+2026-12-13T03:38:39+07:00 a34_watchdog {"reaped":0,"reaped_skipped_alive":0,"outbox_cancelled_mikrotik":0,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-13 03:37:03","heartbeat_stale":false,"anomaly":[]}
+2026-12-12T20:38:39+00:00 supervisor label=watchdog script=mikrotik_watchdog.php leader_pid=8 leader_pgid=8 observed_pids=1 observed_pgids=1 observed_sids=1 deadline_s=25 dur_s=0.134 timed_out=0 child_exit=0 fencing_event=- generation=785 verified_quiescence=1
+2026-12-12T20:38:39+00:00 ACK label=watchdog generation=785 exit=0 verified_quiescence=1 job=paylist-job-785-bf98cf
+FENCE-CLEARED clear-host ack terverifikasi generation=785
+2026-12-13T03:38:40+07:00 ACK-OK label=watchdog generation=785 exit=0 fence dibersihkan sesudah ack cocok
+PASS: tick watchdog nyata jalan lagi sesudah deploy
+PASS: fence bersih akhir intent test
+PASS: fence host bersih akhir
+--- cleanup stub ---
+PASS: tidak ada proses stub tersisa
+HASIL warganet: PASS=57 FAIL=0
+drive_rc=0
