@@ -1,0 +1,17 @@
+laptopgrt2
+2026-12-13T03:31:59+07:00
+41d6fc896001a90adf06ce50c76013b884622039efff3f8424d73f9bf3352009 /warganet-staging running 2026-12-12T14:42:29.715721898Z restart=0
+ls: cannot access '/var/lock/paylist-staging-fence.host': No such file or directory
+ls: cannot access '/var/lock/paylist-staging-deploy-intent': No such file or directory
+FENCE-ABSENT
+fence_rc=0
+716ff7172fb6a78c33f2cee3b949a9e4a7415f391b0ba3557c1c20385589d4de  /var/www/html/paylist/paylist_match.php
+286b8d4a65b208850c54088d4e9924da86f2451527cbb8e7705b81d327ab5168  /var/www/html/paylist/paylist_apply.php
+2699a7ea5b673a2bd712cf62dc23865bbbddf8e4ed5587f9e8684e28d41ab8bd  /var/www/html/paylist/effect_outbox.php
+6f4b696ca9e5c2191a5dac4cf456b2b22965d30bed4601b0a04c7f2097e36f49  /var/www/html/paylist/mikrotik_requeue.php
+bdee908e8ee576f80aaad24573da09306fdafb991c931b1fc956c92999e5634b  /var/www/html/paylist/mikrotik_watchdog.php
+3a9ad89281eb750c68dfae9e012da484304c3c611ff0db88e5a1e3c6a4b91ece  /var/www/html/paylist/worker_supervisor.php
+0f817d2d1c39babad9622e09a9ba7397131d755d31cb2f5b8be0a22449aefbb9  /var/www/html/paylist/paylist_fence.php
+0a9990b7fd945abde994c84fc37e3f55cfd4e25eec60e67de4a63c73cdac8b52  /var/www/html/finance/manual_in.php
+c7881ba1da5cd9f811b7720b15dd4368f1e5c2ea4bd9f23902800eaf6545f2bc  /var/www/html/finance/history_proforma.php
+root_http=302
