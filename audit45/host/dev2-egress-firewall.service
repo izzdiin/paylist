@@ -1,0 +1,12 @@
+[Unit]
+Description=Audit45 deny-default egress deV2 staging (DOCKER-USER)
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/dev2-egress-firewall.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
