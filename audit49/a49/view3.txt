@@ -1,0 +1,563 @@
+== WG status-handler WA block ==
+303-        // namun tetap membatasi gantungan. Perilaku sukses tidak berubah.
+304-        $curl = curl_init();
+305-        curl_setopt_array($curl, array(
+306:            CURLOPT_URL => 'https://wawarga.netter.my.id/send/message',
+307-            CURLOPT_RETURNTRANSFER => true,
+308-            CURLOPT_CONNECTTIMEOUT => 5,
+309-            CURLOPT_TIMEOUT => 10,
+310-            CURLOPT_HTTPHEADER => array(
+311-                'Content-Type: application/json'
+312-            ),
+313-            CURLOPT_POSTFIELDS => json_encode(array(
+314-                'phone' => $noHp,
+315-                'message' => $message
+316-            ))
+317-        ));
+318-
+319-        $response = curl_exec($curl);
+320-        $curlErr = curl_error($curl);
+321-        $httpCode = (int)curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+322-        curl_close($curl);
+323-
+324-        // Decode response JSON
+325-        $res = json_decode($response, true);
+326-
+327-        // Mengecek apakah response berhasil
+328-        if ($res && $res['code'] === 'SUCCESS') {
+329-            $message_id = $res['results']['message_id'];
+330-            $statusWa = (string)$res['results']['status'];
+331-            // Audit31-fix-sekunder (1): status sukses juga ditulis ke
+== WG mitra tarik_saldo OTP block ==
+32-    mysqli_free_result($result);
+33-}
+34-
+35:if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['send-otp'])) {
+36-    $customerQuery = "SELECT * FROM mitra WHERE no_hp = '$no_hp'";
+37-    $customerResult = mysqli_query($conn, $customerQuery);
+38-
+39-    if (mysqli_num_rows($customerResult) > 0) {
+40:        mysqli_query($conn, "DELETE FROM otp WHERE nomor = '$no_hp'");
+41-        
+42:        $otp = rand(10000, 99999);
+43-        $waktu = time();
+44-        
+45:        if (mysqli_query($conn, "INSERT INTO otp (nomor, otp, waktu) VALUES ('$no_hp', '$otp', '$waktu')")) {
+46:            $message = "Your OTP: " . $otp;
+47-
+48-            // Use cURL to send message via localhost
+49-            $curl = curl_init();
+50-            $data = json_encode([
+51-                'phone' => $no_hp,
+52-                'message' => $message
+53-            ]);
+54-
+55:            curl_setopt($curl, CURLOPT_URL, "https://wawarga.netter.my.id/send/message");
+56-            curl_setopt($curl, CURLOPT_POST, true);
+57-            curl_setopt($curl, CURLOPT_HTTPHEADER, array("Content-Type: application/json"));
+58-            curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
+59-            curl_setopt($curl, CURLOPT_POSTFIELDS, $data);
+60-            $result = curl_exec($curl);
+61-            curl_close($curl);
+62-
+63-            if ($result) {
+64-                echo "<script>alert('Berhasil mengirim kode OTP.');</script>";
+65-            } else {
+66-                echo "<script>alert('Gagal mengirim OTP.');</script>";
+67-            }
+68-        } else {
+69-            echo "Error: " . mysqli_error($conn);
+70-        }
+71-    } else {
+72-        echo "<script>alert('Nomor HP tidak terdaftar sebagai mitra.');</script>";
+73-    }
+74:} elseif ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['submit-otp'])) {
+75:    $otp = mysqli_real_escape_string($conn, $_POST['otp']);
+76-    
+77:    $query = "SELECT * FROM otp WHERE nomor = '$no_hp' AND otp = '$otp'";
+78-    $result = mysqli_query($conn, $query);
+79-    
+80-    if (mysqli_num_rows($result) > 0) {
+81-        $row = mysqli_fetch_assoc($result);
+82-        if (time() - $row['waktu'] <= 300) {
+83-            $_SESSION['verified'] = true;
+84-        } else {
+85-            echo "<script>alert('OTP Expired.');</script>";
+86-        }
+87-    } else {
+88-        echo "<script>alert('OTP salah.');</script>";
+89-    }
+90-}
+91-
+92-if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['tarik-saldo'])) {
+93-    if (isset($_SESSION['verified']) && $_SESSION['verified'] === true && $saldo >= $minimalSaldoTarik) {
+94-        // Ambil nomor telepon berdasarkan tipe withdraw
+95-        $queryNoHp = "SELECT noHp FROM penerimawa WHERE type = 'withdraw'";
+96-        $resultNoHp = mysqli_query($conn, $queryNoHp);
+97-        if ($resultNoHp && mysqli_num_rows($resultNoHp) > 0) {
+98-            $row = mysqli_fetch_assoc($resultNoHp);
+99-            $noHp = $row['noHp'];
+100-
+101-            // Insert into saldo_history
+102-            $transaction_amount = $saldo;
+--
+131-                    'message' => $message
+132-                ]);
+133-
+134:                curl_setopt($curl, CURLOPT_URL, "https://wawarga.netter.my.id/send/message");
+135-                curl_setopt($curl, CURLOPT_POST, true);
+136-                curl_setopt($curl, CURLOPT_HTTPHEADER, array("Content-Type: application/json"));
+137-                curl_setopt($curl, CURLOPT_POSTFIELDS, $data);
+138-                curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
+== WG Tripay 68-320 ==
+    }
+
+    public function callBack() {
+        $this->checkKey();
+        header('Content-Type: application/json');
+        $result = array();
+        $json = file_get_contents("php://input");
+        $callbackSignature = isset($_SERVER['HTTP_X_CALLBACK_SIGNATURE']) ? $_SERVER['HTTP_X_CALLBACK_SIGNATURE'] : '';
+        $signature = hash_hmac('sha256', $json, $this->api_PKey);
+        if ($callbackSignature != $signature) {
+            exit('Signature tidak valid');
+        } else {
+            $data = json_decode($json);
+            $event = $_SERVER['HTTP_X_CALLBACK_EVENT'];
+            if ($event == 'payment_status') {
+                if ($data->status == 'UNPAID') {
+                    $merchantRef = $this->dbH->escape_string(addslashes($data->merchant_ref));
+                    $queryUNPAID = $this->dQuery($merchantRef, $data->status);
+                    $updateUNPAID = $this->dbH->query($queryUNPAID);
+                    if ($updateUNPAID) {
+                        $result['success'] = true;
+                    } else {
+                        $result['success'] = false;
+                    }
+                    
+                } elseif ($data->status == 'PAID') {
+                    $merchantRef = $this->dbH->escape_string(addslashes($data->merchant_ref));
+                    $queryPAID = $this->dQuery($merchantRef, $data->status);
+                    $updatePAID = $this->dbH->query($queryPAID);
+                    if ($updatePAID) {
+                        // Ambil data dari tabel payment
+                        $queryPayment = "SELECT id_pelanggan, nama_pelanggan, layanan, tagihan, waktu, nama_mitra FROM " . addslashes($this->tabel_trans) . " WHERE " . addslashes($this->field_kodetrans) . " = '" . addslashes($merchantRef) .
+                        $resultPayment = $this->dbH->query($queryPayment);
+                        if ($resultPayment->num_rows > 0) {
+                            $rowPayment = $resultPayment->fetch_assoc();
+                            $idPelanggan = $rowPayment['id_pelanggan'];
+                            $namaPelanggan = $rowPayment['nama_pelanggan'];
+                            $layanan = $rowPayment['layanan'];
+                            $tagihan = $rowPayment['tagihan'];
+                            $waktu = $rowPayment['waktu'];
+                            $namaMitra = $rowPayment['nama_mitra'];
+                
+                            if ($layanan == 'TopUp-Saldo') {
+                                $queryUserSaldo = "SELECT saldo FROM mitra WHERE no_hp = '" . addslashes($idPelanggan) . "'";
+                                $resultUserSaldo = $this->dbH->query($queryUserSaldo);
+                                if ($resultUserSaldo->num_rows > 0) {
+                                    $rowUserSaldo = $resultUserSaldo->fetch_assoc();
+                                    $currentSaldo = $rowUserSaldo['saldo'];
+                                    $newSaldo = $currentSaldo + $tagihan;
+                
+                                    $queryUpdateSaldo = "UPDATE mitra SET saldo = '" . addslashes($newSaldo) . "' WHERE no_hp = '" . addslashes($idPelanggan) . "'";
+                                    $updateSaldo = $this->dbH->query($queryUpdateSaldo);
+                
+                                    if (!$updateSaldo) {
+                                        $result['success'] = false;
+                                        return json_encode($result, JSON_PRETTY_PRINT);
+                                    }
+                                    $queryInsertSaldoHistory = "INSERT INTO saldo_history (username, saldo_before, saldo_after, transaction_amount, transaction_date) VALUES ('" . addslashes($namaPelanggan) . "', '" . addslashes($currentSald
+                                    $insertSaldoHistory = $this->dbH->query($queryInsertSaldoHistory);
+                
+                                    if (!$insertSaldoHistory) {
+                                        $result['success'] = false;
+                                        return json_encode($result, JSON_PRETTY_PRINT);
+                                    }
+                                } else {
+                                    $result['success'] = false;
+                                    return json_encode($result, JSON_PRETTY_PRINT);
+                                }
+                            }
+
+                            if (!empty($namaMitra)) {
+                                // Ambil saldo dari tabel mitra
+                                $queryUserMitraSaldo = "SELECT saldo FROM mitra WHERE nama_mitra = '" . addslashes($namaMitra) . "'";
+                                $resultUserMitraSaldo = $this->dbH->query($queryUserMitraSaldo);
+                                
+                                if ($resultUserMitraSaldo->num_rows > 0) {
+                                    $rowUserMitraSaldo = $resultUserMitraSaldo->fetch_assoc();
+                                    $currentMitraSaldo = $rowUserMitraSaldo['saldo'];
+                            
+                                    // Ambil saldo_tambahan dari tabel saldo_mitra berdasarkan nama_mitra
+                                    $querySaldoTambahan = "SELECT saldo_tambahan FROM saldo_mitra WHERE nama_mitra = '" . addslashes($namaMitra) . "'";
+                                    $resultSaldoTambahan = $this->dbH->query($querySaldoTambahan);
+                                    
+                                    if ($resultSaldoTambahan->num_rows > 0) {
+                                        $rowSaldoTambahan = $resultSaldoTambahan->fetch_assoc();
+                                        $saldoTambahan = $rowSaldoTambahan['saldo_tambahan'];
+                                        
+                                        // Hitung saldo baru dengan tambahan saldo_tambahan
+                                        $newMitraSaldo = $currentMitraSaldo + $saldoTambahan;
+                                        
+                                        // Update saldo mitra
+                                        $queryUpdateMitraSaldo = "UPDATE mitra SET saldo = '" . addslashes($newMitraSaldo) . "' WHERE nama_mitra = '" . addslashes($namaMitra) . "'";
+                                        $updateMitraSaldo = $this->dbH->query($queryUpdateMitraSaldo);
+                                        
+                                        if (!$updateMitraSaldo) {
+                                            $result['success'] = false;
+                                            return json_encode($result, JSON_PRETTY_PRINT);
+                                        }
+                                        
+                                        // Masukkan data ke saldo_history
+                                        $queryInsertMitraSaldoHistory = "INSERT INTO saldo_history (username, saldo_before, saldo_after, transaction_amount, transaction_date) VALUES ('" . addslashes($namaMitra) . "', '" . addslashes($curren
+                                        $insertMitraSaldoHistory = $this->dbH->query($queryInsertMitraSaldoHistory);
+                                        
+                                        if (!$insertMitraSaldoHistory) {
+                                            $result['success'] = false;
+                                            return json_encode($result, JSON_PRETTY_PRINT);
+                                        }
+                                    } else {
+                                        $result['success'] = false; // Jika saldo_tambahan tidak ditemukan
+                                        return json_encode($result, JSON_PRETTY_PRINT);
+                                    }
+                                } else {
+                                    $result['success'] = false; // Jika saldo mitra tidak ditemukan
+                                    return json_encode($result, JSON_PRETTY_PRINT);
+                                }
+                            }
+
+                            // Ambil data masa_aktif dari tabel pppoe berdasarkan $layanan
+                            $queryMasaAktifPPPoE = "SELECT masa_aktif FROM pppoe WHERE name = '" . addslashes($layanan) . "'";
+                            $resultMasaAktifPPPoE = $this->dbH->query($queryMasaAktifPPPoE);
+                            
+                            if ($resultMasaAktifPPPoE->num_rows > 0) {
+                                // Dapatkan nilai masa_aktif dari hasil query
+                                $rowMasaAktifPPPoE = $resultMasaAktifPPPoE->fetch_assoc();
+                                $masaAktifFromPPPoE = $rowMasaAktifPPPoE['masa_aktif'];
+                            
+                                // Cek status pembayaran sebelumnya
+                                $queryStatusPembayaran = "SELECT status_pembayaran, poin FROM pelanggan WHERE id_pelanggan = '" . addslashes($idPelanggan) . "'";
+                                $resultStatusPembayaran = $this->dbH->query($queryStatusPembayaran);
+                            
+                                if ($resultStatusPembayaran->num_rows > 0) {
+                                    $rowStatusPembayaran = $resultStatusPembayaran->fetch_assoc();
+                                    $statusPembayaranSebelumnya = $rowStatusPembayaran['status_pembayaran'];
+                                    $currentPoin = $rowStatusPembayaran['poin'];
+                            
+                                    // Tentukan tambahan poin berdasarkan status sebelumnya
+                                    $additionalPoin = 0;
+                                    if ($statusPembayaranSebelumnya == 'SUSPEND') {
+                                        $additionalPoin = 1;
+                                    } elseif ($statusPembayaranSebelumnya == 'ISOLIR') {
+                                        $additionalPoin = 5;
+                                    } elseif ($statusPembayaranSebelumnya == 'UNPAID') {
+                                        $additionalPoin = 10;
+                                    }
+                            
+                                    // Update status pembayaran, masa_aktif, dan poin pelanggan
+                                    $queryUpdatePelanggan = "UPDATE pelanggan SET status_pembayaran = 'PAID', masa_aktif = masa_aktif + " . addslashes($masaAktifFromPPPoE) . ", poin = poin + " . addslashes($additionalPoin) . " WHERE id_pela
+                                    $updatePelanggan = $this->dbH->query($queryUpdatePelanggan);
+                            
+                                    if (!$updatePelanggan) {
+                                        $result['success'] = false;
+                                        return json_encode($result, JSON_PRETTY_PRINT);
+                                    }
+                                } else {
+                                    $result['success'] = false;
+                                    return json_encode($result, JSON_PRETTY_PRINT);
+                                }
+                            } else {
+                                $result['success'] = false;
+                                return json_encode($result, JSON_PRETTY_PRINT);
+                            }
+
+                            
+                            $tipePayment = isset($data->payment_method) && $data->payment_method !== '' ? "'" . addslashes($data->payment_method) . "'" : "NULL";
+                            $queryInsertPemasukan = "INSERT INTO pemasukan (idtrx, id_pelanggan, nama_pelanggan, layanan, tagihan, tanggal_pembayaran, tipe_payment) VALUES ('" . addslashes($merchantRef) . "', '" . addslashes($idPelanggan) .
+                            $insertPemasukan = $this->dbH->query($queryInsertPemasukan);
+
+                            date_default_timezone_set('Asia/Jakarta');                            
+
+                            $queryPelanggan = "SELECT username, password, no_hp, masa_aktif, router FROM pelanggan WHERE id_pelanggan = '"<redacted>"'";
+                            $resultPelanggan = $this->dbH->query($queryPelanggan);
+                            
+                            if ($resultPelanggan->num_rows > 0) {
+                                $rowPelanggan = $resultPelanggan->fetch_assoc();
+                                $usernameppp = $rowPelanggan['username'];
+                                $noHp = $rowPelanggan['no_hp'];
+                                $passwordppp = $rowPelanggan['<redacted>'];
+                                $masaAktif = $rowPelanggan['masa_aktif'];
+                                $routerName = $rowPelanggan['router'];
+                            
+                                $sqlToken = "<redacted>";
+                                $resultToken = $this->dbH->query($sqlToken);
+                                if ($resultToken->num_rows > 0) {
+                                    $rowToken = $resultToken->fetch_assoc();
+                                    $token = $rowToken['<redacted>'];
+                                    
+                                    $message = "*Halo $namaPelanggan*,\n\nPembayaran tagihanmu sudah kami terima, berikut detail layanan kamu saat ini:\r\n\r\n*ID Pelanggan: $idPelanggan*\r\n*Nama Pelanggan: $namaPelanggan*\r\n*Layanan: $la
+                            
+                                    $curl = curl_init();
+                                    curl_setopt_array($curl, array(
+                                        CURLOPT_URL => 'https://wa.netter.my.id/send/message',
+                                        CURLOPT_RETURNTRANSFER => true,
+                                        CURLOPT_ENCODING => '',
+                                        CURLOPT_MAXREDIRS => 10,
+                                        CURLOPT_TIMEOUT => 0,
+                                        CURLOPT_FOLLOWLOCATION => true,
+                                        CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
+                                        CURLOPT_CUSTOMREQUEST => 'POST',
+                                        CURLOPT_HTTPHEADER => array(
+                                            'Content-Type: application/json'
+                                        ),
+                                        CURLOPT_POSTFIELDS => json_encode(array(
+                                            'phone' => $noHp,
+                                            'message' => $message
+                                        ))
+                                    ));
+                            
+                                    // Execute the CURL request
+                                    $response = curl_exec($curl);
+                                    curl_close($curl);
+                            
+                                    // Decode the JSON response
+                                    $res = json_decode($response, true);
+                            
+                                    // Check if the response was successful
+                                    if ($res['code'] === 'SUCCESS') {
+                                        // Capture the message_id and status
+                                        $message_id = $res['results']['message_id'];
+                                        $status = $res['results']['status'];
+                            
+                                        // Prepare the insert query for the report table
+                                        $currentTimestamp = date("Y-m-d H:i:s");
+                                        $insertQuery = "INSERT INTO report (message_id, target, message, status, timestamp) 
+                                                        VALUES ('$message_id', '$noHp', '$message', '$status', '$currentTimestamp')";
+                                        mysqli_query($this->dbH, $insertQuery);
+                                    }
+                                }
+                            }
+                                                        
+                            require_once('../router/routeros_api.class.php');
+
+                            $sqlRouter = '<redacted>';
+                            $resultRouter = $this->dbH->query($sqlRouter);
+
+                            if ($resultRouter->num_rows > 0) {
+                                $rowRouter = $resultRouter->fetch_assoc();
+                                $host = $rowRouter['host'];
+                                $user = $rowRouter['user'];
+                                $pass = $rowRouter['<redacted>'];
+                            }
+
+                            $API = new RouterosAPI();
+
+                            if ($API->connect($host, $user, $pass)) {
+                                if (!$API->comm("<redacted>", ["<redacted>" => $username])) {
+                                    $comment = 'PAID';
+                                    $API->write('<redacted>', false);
+                                    $API->write('=name=' . $usernameppp, false);
+                                    $API->write('<redacted>' . $passwordppp, false);
+                                    $API->write('=service=pppoe', false);
+                                    $API->write('=profile=' . $layanan, false);
+                                    $API->write('=comment=' . $comment);
+                                    $API->read();
+== WG effect_outbox fonnte ctx ==
+318-
+319-// Profil live yang dikenal sistem sebagai hasil tindakan ADMINISTRATIF
+320:// (bukan override manual): cron/status.php + cron/status-fonnte.php +
+321-// status.php menaruh profile 'ISOLIR' saat pelanggan diisolir, sampai
+322-// pembayaran berikutnya mengembalikan profile = layanan
+== deV2 otp_auth ==
+<?php
+// Helper auth member: rate limit + kirim OTP via gateway WA internal.
+// Dipakai member/login.php (minta OTP) dan member/login_otp.php (verifikasi).
+// Dibuat 19 Nov 2026 sebagai penutup K-1 (login member wajib OTP WA).
+
+// Batas percobaan (pola admin login, tabel login_attempts, jendela 15 menit):
+// - verifikasi OTP gagal: maks 5 per nomor/IP
+// - pengiriman OTP: maks 3 per nomor/IP + jeda 60 detik antar kirim
+define('MEMBER_OTP_MAX_VERIFY_FAILS', 5);
+define('MEMBER_OTP_MAX_SENDS', 3);
+define('MEMBER_OTP_RESEND_COOLDOWN', 60);
+define('MEMBER_OTP_TTL_SECONDS', 300);
+
+// Normalisasi nomor HP ke format 62xxxxxxxxxx (angka saja).
+function member_normalize_phone($input) {
+    $nomor = preg_replace('/[^0-9]/', '', trim((string)$input));
+    if (strpos($nomor, '0') === 0) {
+        $nomor = '62' . substr($nomor, 1);
+    }
+    return $nomor;
+}
+
+// Samarkan nomor untuk ditampilkan (62838****0001).
+function member_mask_phone($nomor) {
+    $len = strlen($nomor);
+    if ($len <= 7) return $nomor;
+    return substr($nomor, 0, 5) . str_repeat('*', $len - 7) . substr($nomor, -2);
+}
+
+// IP klien sebenarnya. Di balik Cloudflare Tunnel, REMOTE_ADDR selalu
+// gateway Docker (172.20.0.1) — bukan IP klien — sehingga rate limit per IP
+// akan berlaku global bila memakai REMOTE_ADDR. Cloudflare menetapkan
+// CF-Connecting-IP secara otoritatif (nilai dari klien ditimpa di edge),
+// dan container ini hanya bisa dijangkau publik lewat tunnel.
+function member_client_ip() {
+    if (!empty($_SERVER['HTTP_CF_CONNECTING_IP'])
+        && filter_var($_SERVER['HTTP_CF_CONNECTING_IP'], FILTER_VALIDATE_IP)) {
+        return $_SERVER['HTTP_CF_CONNECTING_IP'];
+    }
+    return $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+}
+
+// Fase 2: kejadian login member tercatat terstruktur di audit_log
+// (titik panggil di member/login.php + member/logout.php);
+// activity_log.txt tidak lagi ditulis. Fungsi dipertahankan sebagai
+// no-op agar pemanggil lama tidak berubah perilaku.
+function member_log($message) {
+    // Sengaja kosong.
+}
+
+// Hitung percobaan dalam 15 menit terakhir (pola admin login:
+// username ATAU IP — kunci $key bisa nomor HP atau 'otp_req:<nomor>').
+function member_count_attempts($conn, $key, $ip) {
+    $stmt = $conn->prepare("SELECT COUNT(*) AS c FROM login_attempts WHERE (username = ? OR ip = ?) AND attempted_at > (NOW() - INTERVAL 15 MINUTE)");
+    $stmt->bind_param("ss", $key, $ip);
+    $stmt->execute();
+    $count = (int)$stmt->get_result()->fetch_assoc()['c'];
+    $stmt->close();
+    return $count;
+}
+
+function member_record_attempt($conn, $key, $ip) {
+    $stmt = $conn->prepare("INSERT INTO login_attempts (username, ip) VALUES (?, ?)");
+    $stmt->bind_param("ss", $key, $ip);
+    $stmt->execute();
+    $stmt->close();
+}
+
+// Hapus semua catatan percobaan nomor ini (verifikasi + kirim) sesudah login sukses.
+function member_clear_attempts($conn, $nomor, $ip) {
+    $sendKey = 'otp_req:' . $nomor;
+    $stmt = $conn->prepare("DELETE FROM login_attempts WHERE username = ? OR username = ? OR ip = ?");
+    $stmt->bind_param("sss", $nomor, $sendKey, $ip);
+    $stmt->execute();
+    $stmt->close();
+}
+
+// Kirim OTP lewat gateway WA internal (GOWA wa.netter.my.id) dengan auth
+// dari wa_config.php — pola yang sama dengan pengirim notifikasi billing.
+// Mengembalikan [bool $ok, string $error]; $error hanya untuk log.
+function member_send_otp_wa($nomor, $otp) {
+    require_once(__DIR__ . '/../wa/wa_config.php');
+    $pesan = "Kode OTP login Member Anda: $otp. Berlaku 5 menit. Jangan berikan kode ini kepada siapa pun.";
+    $curl = curl_init(WA_BASE_URL . '/send/message');
+    curl_setopt_array($curl, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_POST           => true,
+        CURLOPT_TIMEOUT        => 30,
+        CURLOPT_HTTPHEADER     => array_merge(getWaHeaders(), ['Content-Type: application/json']),
+        CURLOPT_POSTFIELDS     => json_encode(['phone' => $nomor, 'message' => $pesan]),
+    ]);
+    $response = curl_exec($curl);
+    if ($response === false) {
+        $err = curl_error($curl);
+        curl_close($curl);
+        return [false, 'curl: ' . $err];
+    }
+    $httpCode = (int)curl_getinfo($curl, CURLINFO_HTTP_CODE);
+    curl_close($curl);
+    $res = json_decode($response, true);
+    if ($httpCode === 200 && is_array($res) && ($res['code'] ?? '') === 'SUCCESS') {
+        return [true, ''];
+    }
+    $detail = is_array($res) ? ($res['message'] ?? $res['error'] ?? json_encode($res)) : substr((string)$response, 0, 200);
+    return [false, 'http ' . $httpCode . ': ' . substr((string)$detail, 0, 200)];
+}
+== deV2 finance/in markers ==
+3:session_start();
+8:require_once(__DIR__ . "/../bayarQR/effect_outbox.php"); // A34-MT: enqueue outbox
+14:require_once(__DIR__ . "/../csrf.php"); // Audit39 P0: CSRF wajib
+19:// sesi + CSRF + izin finance eksplisit + scope router/tenant.
+20:// Sesi username dan cek akses pelanggan saja BUKAN izin finance.
+32:if (!csrf_token_valid()) {
+34:    echo json_encode(['success' => false, 'message' => 'csrf_invalid']);
+51:// klien WAJIB menunjuk invoice immutable eksplisit (proforma_id)
+53:// memilih proforma UNPAID tertua per pelanggan di tiap percobaan,
+56://  - operation_key diikat SEKALI ke (proforma_id, pelanggan, user)
+67://  - settlement mengunci operation -> proforma -> klaim -> pelanggan
+68://    (urutan sama dengan apply otomatis: log -> proforma -> klaim
+76://    terkunci; field klien selain id/proforma_id/operation_key/
+77://    csrf diabaikan. Tidak ada override/force.
+79:$proformaIdRaw  = $_POST['proforma_id'] ?? null;
+84:    || (!is_string($proformaIdRaw) && !is_int($proformaIdRaw))
+85:    || !preg_match('/^\d+$/', (string)$proformaIdRaw)
+86:    || (int)$proformaIdRaw <= 0
+90:    echo json_encode(['success' => false, 'message' => 'Data tidak lengkap: id, proforma_id, dan operation_key wajib.']);
+94:$proformaIdTarget  = (int)$proformaIdRaw;
+105:// diizinkan bagi user ini; lintas router = 404.
+116:    $payload['proforma_id'] = (int)($op['proforma_id'] ?? 0);
+121:    $stmt = $conn->prepare("SELECT operation_key_hash, account, proforma_id, id_pelanggan, username, status, http_code, result_json, idtrx FROM qris_manual_operations WHERE operation_key_hash = ? LIMIT 1");
+129:// Penolakan deterministik: rollback settlement, lalu catat rejected
+132:function a41_manual_reject(mysqli $conn, string $hash, int $proformaId, int $code, string $msg): array {
+133:    try { $conn->rollback(); } catch (Throwable $e) { /* abaikan */ }
+134:    $payload = ['success' => false, 'message' => $msg, 'proforma_id' => $proformaId];
+136:        $conn->begin_transaction();
+137:        $stmt = $conn->prepare("SELECT account, status, http_code, result_json, idtrx, proforma_id FROM qris_manual_operations WHERE operation_key_hash = ? FOR UPDATE");
+143:            $conn->rollback();
+147:            $conn->rollback();
+157:        $conn->commit();
+159:        try { $conn->rollback(); } catch (Throwable $e2) { /* abaikan */ }
+181:        || (int)$opAda['proforma_id'] !== $proformaIdTarget
+197:    $stmtCek = $conn->prepare("SELECT id, id_pelanggan FROM proforma WHERE id = ? LIMIT 1");
+198:    $stmtCek->bind_param('i', $proformaIdTarget);
+209:        $insOp = $conn->prepare("INSERT INTO qris_manual_operations (operation_key_hash, account, proforma_id, id_pelanggan, username, status) VALUES (?, ?, ?, ?, ?, 'bound')");
+211:        $insOp->bind_param('ssiis', $operationKeyHash, $accountOp, $proformaIdTarget, $idPelanggan, $user);
+227:            || (int)$opAda['proforma_id'] !== $proformaIdTarget
+244:// Audit41 P1 lock order + fix1020: kunci operation -> proforma ->
+246:// proforma -> klaim -> pelanggan). Deadlock/lock-wait/1020 =
+247:// rollback eksplisit lalu retry transaksi utuh maks 3; ikatan
+255:    $proformaIdTarget = $ctx['proforma_id'];
+261:    $conn->begin_transaction();
+263:        $stmtOp = $conn->prepare("SELECT account, proforma_id, id_pelanggan, username, status, http_code, result_json, idtrx FROM qris_manual_operations WHERE operation_key_hash = ? FOR UPDATE");
+269:            || (int)$op['proforma_id'] !== $proformaIdTarget
+272:            $conn->rollback();
+276:            $conn->rollback();
+285:            FROM proforma
+289:        $stmtProforma->bind_param("ii", $proformaIdTarget, $idPelanggan);
+294:            return a41_manual_reject($conn, $operationKeyHash, $proformaIdTarget, 404, 'Pelanggan tidak ditemukan');
+297:            return a41_manual_reject($conn, $operationKeyHash, $proformaIdTarget, 404, 'Pelanggan tidak ditemukan');
+300:            return a41_manual_reject($conn, $operationKeyHash, $proformaIdTarget, 409, 'Tagihan target sudah ' . (string)$dataProforma['status'] . ' (target basi) — pencatatan manual ditolak, tidak berpindah ke invoice lain.');
+303:            return a41_manual_reject($conn, $operationKeyHash, $proformaIdTarget, 404, 'Tidak ditemukan tagihan (proforma UNPAID) untuk pelanggan ini.');
+305:        $proformaIdMan   = (int)$dataProforma['id'];
+312:        $tagihanInput    = (string)(int)ceil(qris_base_from_proforma_row($dataProforma));
+316:$stmtUpdateProforma = $conn->prepare("UPDATE proforma SET status = 'PAID', tanggal_bayar = NOW() WHERE id = ? AND status = 'UNPAID'");
+317:$stmtUpdateProforma->bind_param("i", $proformaIdMan);
+321:    throw new RuntimeException('Gagal update proforma: ' . $errUpd);
+325:// proforma yang sama dua kali.
+328:    return a41_manual_reject($conn, $operationKeyHash, $proformaIdTarget, 409, 'Tagihan sudah diproses (kemungkinan pembayaran ganda).');
+335:    INSERT INTO pemasukan 
+343:    throw new RuntimeException('Gagal mencatat pemasukan: ' . $errPemasukan);
+359:    $expectedManual = qris_expected_nominal(qris_base_from_proforma_row($dataProforma), (int)$dataProforma['kode_unik']);
+360:    [$manualClaimStatus, $manualClaimInfo] = qris_manual_claim_plant($conn, $expectedManual, $proformaIdMan);
+362:        return a41_manual_reject($conn, $operationKeyHash, $proformaIdTarget, 409,
+366:    $baseIntMan = (int)ceil(qris_base_from_proforma_row($dataProforma));
+369:    $stmtRecent = $conn->prepare("SELECT c.amount, c.claim_kind, TIMESTAMPDIFF(SECOND, c.created_at, NOW()) AS age_seconds FROM qris_spent_claims c JOIN proforma p ON p.id = c.proforma_id WHERE p.id_pelanggan = ? AND c.amount BETWEEN ? 
+370:    $stmtRecent->bind_param('iiii', $idPelanggan, $loMan, $hiMan, $proformaIdMan);
+375:        return a41_manual_reject($conn, $operationKeyHash, $proformaIdTarget, 409,
+388:    return a41_manual_reject($conn, $operationKeyHash, $proformaIdTarget, 404, 'Pelanggan tidak ditemukan.');
+435:// Struk (pemasukan INV-...) tercatat saat commit; klaim "layanan aktif"
+438:// memakai source='manual', log_id = proforma.id (kunci unik
+449:        [$provIdMan, $provGenMan] = qris_mikrotik_prov_create($conn, $proformaIdMan, (int)$idPelanggan, (string)$usernameppoe, $layanan, (string)$routerPelanggan, 'manual');
+450:        qris_effect_enqueue($conn, $proformaIdMan, 'mikrotik', [
+461:    foreach (kontak_daftar_email($dataPelanggan) as $penerimaEmail) {
+462:        qris_effect_enqueue($conn, $proformaIdMan, 'email', [
+472:    if (!empty(kontak_daftar_wa($dataPelanggan))) {
+481:        foreach (kontak_daftar_wa($dataPelanggan) as $penerimaWa) {
+482:            qris_effect_enqueue($conn, $proformaIdMan, 'wa', [
+499:    'proforma_id' => $proformaIdMan,
+515:$conn->commit();
+520:        try { $conn->rollback(); } catch (Throwable $e2) { /* abaikan */ }
+532:    'proforma_id' => $proformaIdTarget,

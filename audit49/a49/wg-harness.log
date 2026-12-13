@@ -1,0 +1,107 @@
+
+
+
+
+
+
+
+--- htaccess sebelum:
+<Files "robots.txt">
+    Require all granted
+</Files>
+# Blokir file konfigurasi & cadangan di docroot (samakan deV2/v2New, hardening 25 Nov 2026)
+<FilesMatch "(?i)^(docker-compose.*\.ya?ml|dockerfile.*|composer\.(json|lock)|.*\.bak.*)$">
+    Require all denied
+</FilesMatch>
+No syntax errors detected in /tmp/a49-stub.php
+No syntax errors detected in /tmp/a49-harness.php
+stub probe 200
+PASS fixture pelanggan dibuat
+
+Warning: session_id(): Session ID cannot be changed after headers have already been sent in /tmp/a49-harness.php on line 26
+
+Warning: session_start(): Session cannot be started after headers have already been sent in /tmp/a49-harness.php on line 26
+PASS servicechange tanpa sesi redirect login + state utuh
+FAIL servicechange gateway 500: layanan tercommit
+FAIL servicechange gateway 500: task Approved + redirect sukses
+FAIL servicechange gateway 500: report FAILED tercatat
+FAIL servicechange gateway 500: stub kena 1x
+FAIL servicechange retry Approved: state tidak berubah + tanpa kirim ulang
+FAIL servicechange malformed: commit tetap + report FAILED malformed
+FAIL servicechange timeout: commit tetap, durasi terbatas (0s)
+FAIL servicechange timeout: report FAILED curl
+FAIL servicechange layanan tidak ada: state utuh + tanpa kirim
+FAIL endpoint terhapus /cron/status-fonnte.php => 404
+FAIL endpoint terhapus /cron/wa_isolir.php => 404
+FAIL endpoint terhapus /cron/wa-paid.php => 404
+FAIL endpoint terhapus /cron/wa-unpaid.php => 404
+PASS endpoint terhapus /cust/save.php => 404
+PASS endpoint terhapus /finance/bill_wa.php => 404
+PASS endpoint terhapus /finance/bill_addproforma+wa.php => 404
+PASS endpoint terhapus /hotspot-review.rsc => 404
+PASS cust/in.php staging tetap 410 (Audit39)
+PASS finance/in.php staging tetap 410 (Audit39)
+
+Warning: session_id(): Session ID cannot be changed after headers have already been sent in /tmp/a49-harness.php on line 26
+
+Warning: session_start(): Session cannot be started after headers have already been sent in /tmp/a49-harness.php on line 26
+PASS OTP minta: baris otp ada
+PASS OTP minta: kode tidak ada di respons
+PASS OTP minta: kode tidak ada di report
+PASS OTP 5x salah: OTP dibatalkan (rate limit)
+
+Warning: session_id(): Session ID cannot be changed after headers have already been sent in /tmp/a49-harness.php on line 26
+
+Warning: session_start(): Session cannot be started after headers have already been sent in /tmp/a49-harness.php on line 26
+
+Warning: session_id(): Session ID cannot be changed after headers have already been sent in /tmp/a49-harness.php on line 26
+
+Warning: session_start(): Session cannot be started after headers have already been sent in /tmp/a49-harness.php on line 26
+PASS OTP binding penerima: kode nomor lain ditolak
+PASS OTP kedaluwarsa >300s ditolak + baris dihapus
+
+Warning: session_id(): Session ID cannot be changed after headers have already been sent in /tmp/a49-harness.php on line 26
+
+Warning: session_start(): Session cannot be started after headers have already been sent in /tmp/a49-harness.php on line 26
+PASS OTP benar: redirect index
+PASS OTP sekali pakai: baris terhapus sesudah sukses
+
+Warning: session_id(): Session ID cannot be changed after headers have already been sent in /tmp/a49-harness.php on line 26
+
+Warning: session_start(): Session cannot be started after headers have already been sent in /tmp/a49-harness.php on line 26
+PASS OTP pakai ulang ditolak
+
+Warning: session_id(): Session ID cannot be changed after headers have already been sent in /tmp/a49-harness.php on line 26
+
+Warning: session_start(): Session cannot be started after headers have already been sent in /tmp/a49-harness.php on line 26
+PASS OTP jeda 60s: kirim kedua ditolak, kode sama, tanpa hit stub
+FAIL Tripay kunci merchant terbaca dari DB (nilai tidak dicetak)
+payment cols: id,nama_pelanggan,idtrx,status,id_pelanggan,layanan,tagihan,waktu,processed,nama_mitra,metode,kode_unik
+PASS fixture payment Tripay dibuat
+
+Deprecated: hash_hmac(): Passing null to parameter #3 ($key) of type string is deprecated in /tmp/a49-harness.php on line 185
+PASS Tripay signature salah: ditolak, status utuh
+FAIL Tripay PAID gateway malformed: settlement tercommit
+FAIL Tripay PAID: masa_aktif +30, poin +10, pemasukan 1
+FAIL Tripay PAID: struk ke stub 1x (host wawarga dialihkan ke stub)
+FAIL Tripay callback ganda: tidak digandakan
+FAIL Tripay callback ganda: respons duplicate + tanpa kirim ulang
+
+Deprecated: hash_hmac(): Passing null to parameter #3 ($key) of type string is deprecated in /tmp/a49-harness.php on line 211
+FAIL Tripay EXPIRED sesudah PAID: status tetap PAID
+PASS 918/919/920 logged + applied_at NULL 3/3
+PASS cleanup fixture bersih
+HASIL WG: 22 PASS, 20 FAIL
+harness rc=1
+hits=5
+stub sesudah mati: 000
+stub sesudah mati: koneksi ditolak
+--- htaccess sesudah pulih:
+<Files "robots.txt">
+    Require all granted
+</Files>
+# Blokir file konfigurasi & cadangan di docroot (samakan deV2/v2New, hardening 25 Nov 2026)
+<FilesMatch "(?i)^(docker-compose.*\.ya?ml|dockerfile.*|composer\.(json|lock)|.*\.bak.*)$">
+    Require all denied
+</FilesMatch>
+

@@ -1,0 +1,272 @@
+    if (mysqli_num_rows($result) > 0) {
+        $row = mysqli_fetch_assoc($result);
+        if (time() - $row['waktu'] <= 300) { // OTP berlaku selama 300 detik (5 menit)
+            // Lakukan tindakan sesuai dengan login berhasil
+            header("Location: index.php");
+            exit; // Pastikan untuk menggunakan exit setelah header redirect
+        } else {
+            echo "<script>
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Oops...',
+                        text: 'OTP Expired.'
+                    });
+                </script>";
+        }
+    } else {
+        echo "<script>
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Oops...',
+                    text: 'OTP salah.'
+                });
+            </script>";
+    }
+}
+
+$time_remaining = 0;
+
+mysqli_close($conn);
+?>
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Login | WARGANET</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f2f2f2;
+            text-align: center;
+            margin: 0;
+            padding: 0;
+        }
+
+        /* Logo Styles */
+        .logo img {
+            max-width: 100%;
+            height: auto;
+        }
+
+        form {
+            max-width: 400px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #fff;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+        }
+
+        label {
+            display: block;
+            margin-bottom: 10px;
+        }
+
+        input[type="text"] {
+            width: calc(100% - 21px);
+            padding: 10px;
+            margin-bottom: 0; /* Hapus margin-bottom pada input */
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+
+        button[type="submit"] {
+            display: block;
+            width: 100%;
+            padding: 10px;
+            background-color: black;
+            color: #fff;
+            border: none;
+            border-radius: 4px; /* Hapus border-radius pada tombol */
+            cursor: pointer;
+        }
+
+        button[type="submit"]:hover {
+            background-color: grey;
+        }
+
+        button[name="submit-login"] {
+            margin-top: 10px;
+        }
+
+        @media (max-width: 480px) {
+            form {
+                padding: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="logo">
+            <img src="/img/logo.png" alt="Logo">
+        </div>
+
+    <form method="post" action="">
+        <label for="nomor"></label>
+        <div style="display: flex;">
+            <input type="text" name="nomor" id="nomor" required placeholder="Phone" value="<?php echo (isset($_SESSION['nomor_whatsapp'])) ? $_SESSION['nomor_whatsapp'] : ''; ?>" onblur="validatePhoneNumber()">
+            <button type="submit" name="submit-otp" style="margin-left: 10px;">Request OTP</button>
+        </div>
+        <label for="otp"></label>
+        <input type="text" name="otp" id="otp" placeholder="Kode OTP">
+        <button type="submit" name="submit-login">Login</button>
+    </form>
+
+     <script>
+        function validatePhoneNumber() {
+            var nomorInput = document.getElementById("nomor");
+            var nomorValue = nomorInput.value;
+
+            if (nomorValue.startsWith("0")) {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Format nomor hp salah!',
+                    text: 'Contoh: 628123456789'
+                });
+                nomorInput.value = "";
+                nomorInput.focus();
+            }
+        }
+    </script>
+</body>
+</html>
+== Tripay head/checkKey/callers ==
+<?php
+class Tripay {
+    protected $api_PKey;
+    protected $api_Key;
+    protected $dbH;
+    protected $field_status = 'status';
+    protected $field_kodetrans = 'idtrx';
+    protected $tabel_trans = 'payment';
+
+    public $URL_channelPs = 'https://tripay.co.id/api-sandbox/payment/channel';
+    public $URL_channelPp = 'https://tripay.co.id/api/payment/channel';
+    public $URL_channelMs = 'https://tripay.co.id/api-sandbox/merchant/payment-channel';
+    public $URL_channelMp = 'https://tripay.co.id/api/merchant/payment-channel';
+    public $URL_calcMs = 'https://tripay.co.id/api-sandbox/merchant/fee-calculator';
+    public $URL_calcMp = 'https://tripay.co.id/api/merchant/fee-calculator';
+    public $URL_transMs = 'https://tripay.co.id/api/transaction/create';
+    public $URL_transMp = 'https://tripay.co.id/api/transaction/create';
+    public $URL_transOpenMs = '';
+    public $URL_transOpenMp = 'https://tripay.co.id/api/transaction/open-payment/create';
+    public $URL_transDetailMs = 'https://tripay.co.id/api-sandbox/transaction/detail';
+    public $URL_transDetailMp = 'https://tripay.co.id/api/transaction/detail';
+    public $URL_transDetailOpenMs = '';
+    public $URL_transDetailOpenMp = 'https://tripay.co.id/api/transaction/open-payment/';
+    public $URL_transPembOpenMs = '';
+    public $URL_transPembOpenMp = 'https://tripay.co.id/api/transaction/open-payment/';
+
+    public function __construct() {
+        include '../db_config.php'; // Sertakan file db_config.php
+        $this->dbH = $conn; // Gunakan variabel koneksi dari db_config.php
+        
+        $query = "<redacted>";
+        $result = $this->dbH->query($query);
+        
+        if ($result->num_rows > 0) {
+            $row = $result->fetch_assoc();
+            $this->api_PKey = $row['<redacted>'];
+            $this->api_Key = $row['<redacted>'];
+        } else {
+            exit('Kunci API tidak ditemukan dalam database.');
+        }
+    }
+
+    private function checkKey() {
+        if ($this->api_PKey === null || $this->api_PKey === ''<redacted>'') {
+            exit('<redacted>');
+        } else {
+            return true;
+        }
+    }
+
+    private function dQuery($merchantH = null, $statusH = null) {
+        $this->checkKey();
+        if ($merchantH === null || $merchantH === '' || $statusH === null || $statusH === '' || $this->field_status === null || $this->field_status === '' || $this->field_kodetrans === null || $this->field_kodetrans === '' || $this->tabel_t
+            return false;
+        } else {
+            if ($statusH === 'UNPAID') {
+                return "UPDATE " . addslashes($this->tabel_trans) . " SET " . addslashes($this->field_status) . " = 'UNPAID' WHERE " . addslashes($this->field_kodetrans) . " = '" . addslashes($merchantH) . "'";
+            } elseif ($statusH === 'PAID') {
+                return "UPDATE " . addslashes($this->tabel_trans) . " SET " . addslashes($this->field_status) . " = 'PAID' WHERE " . addslashes($this->field_kodetrans) . " = '" . addslashes($merchantH) . "'";
+            } elseif ($statusH === 'EXPIRED') {
+                return "UPDATE " . addslashes($this->tabel_trans) . " SET " . addslashes($this->field_status) . " = 'EXPIRED' WHERE " . addslashes($this->field_kodetrans) . " = '" . addslashes($merchantH) . "'";
+            } elseif ($statusH === 'FAILED') {
+                return "UPDATE " . addslashes($this->tabel_trans) . " SET " . addslashes($this->field_status) . " = 'FAILED' WHERE " . addslashes($this->field_kodetrans) . " = '" . addslashes($merchantH) . "'";
+            } elseif ($statusH === 'REFUND') {
+                return "UPDATE " . addslashes($this->tabel_trans) . " SET " . addslashes($this->field_status) . " = 'REFUND' WHERE " . addslashes($this->field_kodetrans) . " = '" . addslashes($merchantH) . "'";
+            }
+        }
+    }
+
+    public function callBack() {
+/var/www/html/tripay/example/callback.php:2:require 'Tripay.php';
+/var/www/html/tripay/example/callback.php:6:$tripay = new Tripay($privatekey,$apikey);
+/var/www/html/tripay/example/channelMerchant_filter.php:2:require 'lib/Tripay.php';
+/var/www/html/tripay/example/channelMerchant_filter.php:6:$tripay = new Tripay($privatekey,$apikey);
+/var/www/html/tripay/example/channelMerchant_filter.php:19:* Example Response (Default Tripay)
+/var/www/html/tripay/example/transaksi.php:2:require 'Tripay.php';
+/var/www/html/tripay/example/channelMerchant_semua.php:4:require 'lib/Tripay.php';
+/var/www/html/tripay/example/channelMerchant_semua.php:32:$tripay = new Tripay($privatekey,$apikey);
+/var/www/html/tripay/example/Tripay.php:3: * Tripay Library
+/var/www/html/tripay/example/Tripay.php:7:class Tripay {
+/var/www/html/tripay/lib/Tripay.php:3: * Tripay Library
+/var/www/html/tripay/lib/Tripay.php:7:class Tripay {
+/var/www/html/payment/index.php:10:// Fetch Tripay data
+/var/www/html/payment/index.php:420:            <button class="tab-buttons border-b-2 border-gray-500 text-gray-700 px-4 py-2 mx-2 transition-colors duration-300" onclick="showTab('tripay')">Tripay</b
+/var/www/html/payment/index.php:428:                    <span>Tripay key added successfully!</span>
+/var/www/html/payment/index.php:657:                <label for="toggleTripay" class="inline-flex items-center cursor-pointer">
+/var/www/html/payment/index.php:658:                    <input type="radio" id="toggleTripay" name="paymentGateway" value="tripay" <?php echo ($paymentGWData['tripay'] === 'aktif') ? 'checked' : ''; ?
+/var/www/html/payment/index.php:659:                    <span class="ml-2 text-gray-700">Tripay</span>
+/var/www/html/payment/callback.php:3:require 'Tripay.php';
+/var/www/html/payment/callback.php:15:    // Buat objek Tripay dengan privateKey dan apiKey dari database
+/var/www/html/payment/callback.php:16:    $tripay = new Tripay($privatekey, $apikey);
+/var/www/html/payment/callback.php:18:    // Handling callback dari Tripay
+/var/www/html/payment/transaksi_dana.php:4:require 'Tripay.php';
+/var/www/html/payment/transaksi_dana.php:37:    $tripay = new Tripay($privatekey, $apikey);
+/var/www/html/payment/transaksi.php:2:require 'Tripay.php';
+/var/www/html/payment/transaksi.php:6:$tripay = new Tripay($privatekey,$apikey);
+/var/www/html/mitra/index.php:214:                        <!-- Topup via Tripay -->
+/var/www/html/payment/Tripay.php:12:    public $URL_channelMs = 'https://tripay.co.id/api-sandbox/merchant/payment-channel';
+/var/www/html/payment/Tripay.php:13:    public $URL_channelMp = 'https://tripay.co.id/api/merchant/payment-channel';
+/var/www/html/payment/Tripay.php:14:    public $URL_calcMs = 'https://tripay.co.id/api-sandbox/merchant/fee-calculator';
+/var/www/html/payment/Tripay.php:15:    public $URL_calcMp = 'https://tripay.co.id/api/merchant/fee-calculator';
+/var/www/html/payment/Tripay.php:31:        $query = "<redacted>";
+/var/www/html/payment/Tripay.php:36:            $this->api_PKey = $row['<redacted>'];
+/var/www/html/payment/Tripay.php:37:            $this->api_Key = $row['<redacted>'];
+/var/www/html/payment/Tripay.php:51:    private function dQuery($merchantH = null, $statusH = null) {
+/var/www/html/payment/Tripay.php:53:        if ($merchantH === null || $merchantH === '' || $statusH === null || $statusH === '' || $this->field_status === null || $this->field_status === '' || $this-
+/var/www/html/payment/Tripay.php:57:                return "UPDATE " . addslashes($this->tabel_trans) . " SET " . addslashes($this->field_status) . " = 'UNPAID' WHERE " . addslashes($this->field_kodet
+/var/www/html/payment/Tripay.php:59:                return "UPDATE " . addslashes($this->tabel_trans) . " SET " . addslashes($this->field_status) . " = 'PAID' WHERE " . addslashes($this->field_kodetra
+/var/www/html/payment/Tripay.php:61:                return "UPDATE " . addslashes($this->tabel_trans) . " SET " . addslashes($this->field_status) . " = 'EXPIRED' WHERE " . addslashes($this->field_kode
+/var/www/html/payment/Tripay.php:63:                return "UPDATE " . addslashes($this->tabel_trans) . " SET " . addslashes($this->field_status) . " = 'FAILED' WHERE " . addslashes($this->field_kodet
+/var/www/html/payment/Tripay.php:65:                return "UPDATE " . addslashes($this->tabel_trans) . " SET " . addslashes($this->field_status) . " = 'REFUND' WHERE " . addslashes($this->field_kodet
+/var/www/html/payment/Tripay.php:84:                    $merchantRef = $this->dbH->escape_string(addslashes($data->merchant_ref));
+/var/www/html/payment/Tripay.php:85:                    $queryUNPAID = $this->dQuery($merchantRef, $data->status);
+/var/www/html/payment/Tripay.php:94:                    $merchantRef = $this->dbH->escape_string(addslashes($data->merchant_ref));
+/var/www/html/payment/Tripay.php:95:                    $queryPAID = $this->dQuery($merchantRef, $data->status);
+/var/www/html/payment/Tripay.php:99:                        $queryPayment = "SELECT id_pelanggan, nama_pelanggan, layanan, tagihan, waktu, nama_mitra FROM " . addslashes($this->tabel_trans) . " WHERE 
+/var/www/html/payment/Tripay.php:232:                            $queryInsertPemasukan = "INSERT INTO pemasukan (idtrx, id_pelanggan, nama_pelanggan, layanan, tagihan, tanggal_pembayaran, tipe_payment
+/var/www/html/payment/Tripay.php:362:                    $merchantRef = $this->dbH->escape_string(addslashes($data->merchant_ref));
+/var/www/html/payment/Tripay.php:363:                    $queryEXPIRED = $this->dQuery($merchantRef, $data->status);
+/var/www/html/payment/Tripay.php:371:                    $merchantRef = $this->dbH->escape_string(addslashes($data->merchant_ref));
+/var/www/html/payment/Tripay.php:372:                    $queryFAILED = $this->dQuery($merchantRef, $data->status);
+/var/www/html/payment/alfa.php:151:    $merchantRef    = $_GET['idtrx'];
+/var/www/html/payment/alfa.php:160:    $sql = "<redacted>";
+/var/www/html/payment/alfa.php:168:        $apiKey = $row["<redacted>"];
+/var/www/html/payment/alfa.php:169:        $privateKey = $row["<redacted>"];
+/var/www/html/payment/alfa.php:170:        $merchantCode = $row["merchantCode"];
+/var/www/html/payment/alfa.php:177:        'merchant_ref'   => $merchantRef,
+/var/www/html/payment/alfa.php:191:        '<redacted>'    => hash_hmac('<redacted>', $merchantCode.$merchantRef.$amount, $privateKey)
+/var/www/html/payment/alfa.php:201:        CURLOPT_HTTPHEADER     => ['<redacted>'.$apiKey],
+/var/www/html/payment/bca.php:149:    $merchantRef    = $_GET['idtrx'];
+/var/www/html/payment/bca.php:158:    $sql = "<redacted>";
+/var/www/html/payment/bca.php:166:        $apiKey = $row["<redacted>"];
+/var/www/html/payment/bca.php:167:        $privateKey = $row["<redacted>"];
+/var/www/html/payment/bca.php:168:        $merchantCode = $row["merchantCode"];
+/var/www/html/payment/bca.php:175:        'merchant_ref'   => $merchantRef,
+/var/www/html/payment/bca.php:190:        '<redacted>'    => hash_hmac('<redacted>', $merchantCode.$merchantRef.$amount, $privateKey)
+/var/www/html/payment/bca.php:200:        CURLOPT_HTTPHEADER     => ['<redacted>'.$apiKey],

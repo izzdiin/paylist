@@ -1,0 +1,6 @@
+FENCE-CLEARED clear-verify mode=ack-recovery scan lengkap, tidak ada writer/survivor
+FENCE-CLEARED ack-recovery generation=2869 label=watchdog job isolasi terverifikasi
+rc=0
+ls: cannot access '/var/lock/paylist-staging-fence.host': No such file or directory
+2026-12-13T11:41:48+07:00 clear-verify mode=isolasi+rekonsiliasi container=warganet-staging container_id=694a33fd370d3d6d48816e2e8b20126bfa84afd6f1bb7ffe093c944d25af6caa generation=1914 reconcile=audit46 rollback fixture sintetis a46rb: hash berkas terverifikasi persis pra-deploy, tanpa efek uang/WA/email/router, antrean tidak disentuh
+2026-12-13T18:58:09+07:00 clear-verify mode=ack-recovery container=warganet-staging container_id=042a49af4abfe4de2b6a2f926d5b52f3ec745881ce1f8bd4c84e555f4198c050 generation=2869 reconcile=

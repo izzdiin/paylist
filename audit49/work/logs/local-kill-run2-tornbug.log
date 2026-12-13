@@ -1,0 +1,286 @@
+=== KILL phasea ===
+[A] paylist/a49rb/f3.php: sha live cocok basis ab2a4e8d1cf7…
+[A] paylist/a49rb/f4.php: sha live cocok basis 4733b2f7afb1…
+[A] paylist/a49rb/config.php: sha live cocok basis bdb6634a0559…
+[A] paylist/a49rb/sub/config.php: sha live cocok basis 1eef972d9b0a…
+INJEKSI-KILL: SIGKILL diri di tahap phasea indeks  (uji crash audit49)
+/home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/local-kill-test.sh: line 26:  4333 Killed                  "$TOOL" --lock /tmp/a49-local.lock --local-root "$ROOT/root" --backup-dir "$ROOT/backup" --journal-dir "$ROOT/journal" --bak-tag audit49 --owner "$OWNER" --allow-no-php --no-smoke "$@"
+PASS SIGKILL rc=137 tahap phasea
+PASS hash v1 utuh kill phasea (belum ada tulisan)
+LOCK-OK: /tmp/a49-local.lock dipegang (pid 4405, host htch-runtime, mode deploy)
+RECOVERY: journal=/tmp/a49-local/journal/journal-local.jsonl state=ABSENT
+RECOVERY-GAGAL: journal absen/kosong — tidak ada yang dipulihkan, fence dipertahankan, periksa manual/clear-verify
+LOCK-LEPAS: /tmp/a49-local.lock
+PASS recovery journal absen ditolak jujur rc=1
+=== KILL begin ===
+[A] paylist/a49rb/f4.php: sha live cocok basis 4733b2f7afb1…
+[A] paylist/a49rb/config.php: sha live cocok basis bdb6634a0559…
+[A] paylist/a49rb/sub/config.php: sha live cocok basis 1eef972d9b0a…
+JOURNAL-OK: /tmp/a49-local/journal/journal-local.jsonl BEGIN fsync (6 berkas, mode deploy)
+INJEKSI-KILL: SIGKILL diri di tahap begin indeks  (uji crash audit49)
+/home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/local-kill-test.sh: line 26:  4419 Killed                  "$TOOL" --lock /tmp/a49-local.lock --local-root "$ROOT/root" --backup-dir "$ROOT/backup" --journal-dir "$ROOT/journal" --bak-tag audit49 --owner "$OWNER" --allow-no-php --no-smoke "$@"
+PASS SIGKILL rc=137 tahap begin
+PASS deploy baru ditolak RECOVERY-REQUIRED rc=7
+LOCK-OK: /tmp/a49-local.lock dipegang (pid 4467, host htch-runtime, mode deploy)
+RECOVERY: journal=/tmp/a49-local/journal/journal-local.jsonl state=NONTERMINAL:BEGIN
+  recovery paylist/a49rb/sub/config.php: sha sudah basis persis mode/owner 644 root:root
+  recovery paylist/a49rb/config.php: sha sudah basis persis mode/owner 644 root:root
+  recovery paylist/a49rb/f4.php: sha sudah basis persis mode/owner 644 root:root
+  recovery paylist/a49rb/f3.php: sha sudah basis persis mode/owner 644 root:root
+  recovery paylist/a49rb/f2.php: sha sudah basis persis mode/owner 644 root:root
+  recovery paylist/a49rb/f1.php: sha sudah basis persis mode/owner 644 root:root
+RECOVERY-OK: rollback dari journal persis basis; fence DIPERTAHANKAN sampai clear-verify
+LOCK-LEPAS: /tmp/a49-local.lock
+PASS recovery rc0 tahap begin
+PASS hash persis v1 sesudah recovery begin
+PASS recovery ulang idempoten rc0 begin
+=== KILL backup:3 ===
+  [B3] preflight DILEWATI (simulasi tanpa php — lihat PERINGATAN-SIMULASI di atas)
+  [B5] rename atomik OK: live=641a84488249… 644 root:root
+[B] paylist/a49rb/f3.php
+  [B1] backup /tmp/a49-local/backup/f3.php.bak-20261213-audit49 sha cocok live
+INJEKSI-KILL: SIGKILL diri di tahap backup indeks 2 (uji crash audit49)
+/home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/local-kill-test.sh: line 26:  4655 Killed                  "$TOOL" --lock /tmp/a49-local.lock --local-root "$ROOT/root" --backup-dir "$ROOT/backup" --journal-dir "$ROOT/journal" --bak-tag audit49 --owner "$OWNER" --allow-no-php --no-smoke "$@"
+PASS SIGKILL rc=137 tahap backup:3
+PASS deploy baru ditolak RECOVERY-REQUIRED rc=7
+LOCK-OK: /tmp/a49-local.lock dipegang (pid 4772, host htch-runtime, mode deploy)
+RECOVERY: journal=/tmp/a49-local/journal/journal-local.jsonl state=NONTERMINAL:BACKUP_DONE
+  recovery paylist/a49rb/sub/config.php: sha sudah basis persis mode/owner 644 root:root
+  recovery paylist/a49rb/config.php: sha sudah basis persis mode/owner 644 root:root
+  recovery paylist/a49rb/f4.php: sha sudah basis persis mode/owner 644 root:root
+  recovery paylist/a49rb/f3.php: sha sudah basis persis mode/owner 644 root:root
+  recovery paylist/a49rb/f2.php: sha kembali basis = ya mode/owner 644 root:root
+  recovery paylist/a49rb/f1.php: sha kembali basis = ya mode/owner 644 root:root
+RECOVERY-OK: rollback dari journal persis basis; fence DIPERTAHANKAN sampai clear-verify
+LOCK-LEPAS: /tmp/a49-local.lock
+PASS recovery rc0 tahap backup:3
+PASS hash persis v1 sesudah recovery backup:3
+PASS recovery ulang idempoten rc0 backup:3
+=== KILL stage:3 ===
+  [B5] rename atomik OK: live=641a84488249… 644 root:root
+[B] paylist/a49rb/f3.php
+  [B1] backup /tmp/a49-local/backup/f3.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /tmp/a49-local/root/paylist/a49rb/.f3.php.a35tmp sha cocok patch 10e832b86480… 644 root:root
+INJEKSI-KILL: SIGKILL diri di tahap stage indeks 2 (uji crash audit49)
+/home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/local-kill-test.sh: line 26:  4979 Killed                  "$TOOL" --lock /tmp/a49-local.lock --local-root "$ROOT/root" --backup-dir "$ROOT/backup" --journal-dir "$ROOT/journal" --bak-tag audit49 --owner "$OWNER" --allow-no-php --no-smoke "$@"
+PASS SIGKILL rc=137 tahap stage:3
+PASS deploy baru ditolak RECOVERY-REQUIRED rc=7
+LOCK-OK: /tmp/a49-local.lock dipegang (pid 5109, host htch-runtime, mode deploy)
+RECOVERY: journal=/tmp/a49-local/journal/journal-local.jsonl state=NONTERMINAL:STAGED
+  recovery paylist/a49rb/sub/config.php: sha sudah basis persis mode/owner 644 root:root
+  recovery paylist/a49rb/config.php: sha sudah basis persis mode/owner 644 root:root
+  recovery paylist/a49rb/f4.php: sha sudah basis persis mode/owner 644 root:root
+  recovery paylist/a49rb/f3.php: sha sudah basis persis mode/owner 644 root:root
+  recovery paylist/a49rb/f2.php: sha kembali basis = ya mode/owner 644 root:root
+  recovery paylist/a49rb/f1.php: sha kembali basis = ya mode/owner 644 root:root
+RECOVERY-OK: rollback dari journal persis basis; fence DIPERTAHANKAN sampai clear-verify
+LOCK-LEPAS: /tmp/a49-local.lock
+PASS recovery rc0 tahap stage:3
+PASS hash persis v1 sesudah recovery stage:3
+PASS recovery ulang idempoten rc0 stage:3
+=== KILL preflight:3 ===
+[B] paylist/a49rb/f3.php
+  [B1] backup /tmp/a49-local/backup/f3.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /tmp/a49-local/root/paylist/a49rb/.f3.php.a35tmp sha cocok patch 10e832b86480… 644 root:root
+  [B3] preflight DILEWATI (simulasi tanpa php — lihat PERINGATAN-SIMULASI di atas)
+INJEKSI-KILL: SIGKILL diri di tahap preflight indeks 2 (uji crash audit49)
+/home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/local-kill-test.sh: line 26:  5332 Killed                  "$TOOL" --lock /tmp/a49-local.lock --local-root "$ROOT/root" --backup-dir "$ROOT/backup" --journal-dir "$ROOT/journal" --bak-tag audit49 --owner "$OWNER" --allow-no-php --no-smoke "$@"
+PASS SIGKILL rc=137 tahap preflight:3
+PASS deploy baru ditolak RECOVERY-REQUIRED rc=7
+LOCK-OK: /tmp/a49-local.lock dipegang (pid 5463, host htch-runtime, mode deploy)
+RECOVERY: journal=/tmp/a49-local/journal/journal-local.jsonl state=NONTERMINAL:PREFLIGHT_OK
+  recovery paylist/a49rb/sub/config.php: sha sudah basis persis mode/owner 644 root:root
+  recovery paylist/a49rb/config.php: sha sudah basis persis mode/owner 644 root:root
+  recovery paylist/a49rb/f4.php: sha sudah basis persis mode/owner 644 root:root
+  recovery paylist/a49rb/f3.php: sha sudah basis persis mode/owner 644 root:root
+  recovery paylist/a49rb/f2.php: sha kembali basis = ya mode/owner 644 root:root
+  recovery paylist/a49rb/f1.php: sha kembali basis = ya mode/owner 644 root:root
+RECOVERY-OK: rollback dari journal persis basis; fence DIPERTAHANKAN sampai clear-verify
+LOCK-LEPAS: /tmp/a49-local.lock
+PASS recovery rc0 tahap preflight:3
+PASS hash persis v1 sesudah recovery preflight:3
+PASS recovery ulang idempoten rc0 preflight:3
+=== KILL prerename:3 ===
+[B] paylist/a49rb/f3.php
+  [B1] backup /tmp/a49-local/backup/f3.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /tmp/a49-local/root/paylist/a49rb/.f3.php.a35tmp sha cocok patch 10e832b86480… 644 root:root
+  [B3] preflight DILEWATI (simulasi tanpa php — lihat PERINGATAN-SIMULASI di atas)
+INJEKSI-KILL: SIGKILL diri di tahap prerename indeks 2 (uji crash audit49)
+/home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/local-kill-test.sh: line 26:  5670 Killed                  "$TOOL" --lock /tmp/a49-local.lock --local-root "$ROOT/root" --backup-dir "$ROOT/backup" --journal-dir "$ROOT/journal" --bak-tag audit49 --owner "$OWNER" --allow-no-php --no-smoke "$@"
+PASS SIGKILL rc=137 tahap prerename:3
+PASS deploy baru ditolak RECOVERY-REQUIRED rc=7
+LOCK-OK: /tmp/a49-local.lock dipegang (pid 5809, host htch-runtime, mode deploy)
+RECOVERY: journal=/tmp/a49-local/journal/journal-local.jsonl state=NONTERMINAL:PRE_RENAME
+  recovery paylist/a49rb/sub/config.php: sha sudah basis persis mode/owner 644 root:root
+  recovery paylist/a49rb/config.php: sha sudah basis persis mode/owner 644 root:root
+  recovery paylist/a49rb/f4.php: sha sudah basis persis mode/owner 644 root:root
+  recovery paylist/a49rb/f3.php: sha sudah basis persis mode/owner 644 root:root
+  recovery paylist/a49rb/f2.php: sha kembali basis = ya mode/owner 644 root:root
+  recovery paylist/a49rb/f1.php: sha kembali basis = ya mode/owner 644 root:root
+RECOVERY-OK: rollback dari journal persis basis; fence DIPERTAHANKAN sampai clear-verify
+LOCK-LEPAS: /tmp/a49-local.lock
+PASS recovery rc0 tahap prerename:3
+PASS hash persis v1 sesudah recovery prerename:3
+PASS recovery ulang idempoten rc0 prerename:3
+=== KILL postrename:3 ===
+[B] paylist/a49rb/f3.php
+  [B1] backup /tmp/a49-local/backup/f3.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /tmp/a49-local/root/paylist/a49rb/.f3.php.a35tmp sha cocok patch 10e832b86480… 644 root:root
+  [B3] preflight DILEWATI (simulasi tanpa php — lihat PERINGATAN-SIMULASI di atas)
+INJEKSI-KILL: SIGKILL diri di tahap postrename indeks 2 (uji crash audit49)
+/home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/local-kill-test.sh: line 26:  6021 Killed                  "$TOOL" --lock /tmp/a49-local.lock --local-root "$ROOT/root" --backup-dir "$ROOT/backup" --journal-dir "$ROOT/journal" --bak-tag audit49 --owner "$OWNER" --allow-no-php --no-smoke "$@"
+PASS SIGKILL rc=137 tahap postrename:3
+PASS deploy baru ditolak RECOVERY-REQUIRED rc=7
+LOCK-OK: /tmp/a49-local.lock dipegang (pid 6196, host htch-runtime, mode deploy)
+RECOVERY: journal=/tmp/a49-local/journal/journal-local.jsonl state=NONTERMINAL:RENAMED
+  recovery paylist/a49rb/sub/config.php: sha sudah basis persis mode/owner 644 root:root
+  recovery paylist/a49rb/config.php: sha sudah basis persis mode/owner 644 root:root
+  recovery paylist/a49rb/f4.php: sha sudah basis persis mode/owner 644 root:root
+  recovery paylist/a49rb/f3.php: sha kembali basis = ya mode/owner 644 root:root
+  recovery paylist/a49rb/f2.php: sha kembali basis = ya mode/owner 644 root:root
+  recovery paylist/a49rb/f1.php: sha kembali basis = ya mode/owner 644 root:root
+RECOVERY-OK: rollback dari journal persis basis; fence DIPERTAHANKAN sampai clear-verify
+LOCK-LEPAS: /tmp/a49-local.lock
+PASS recovery rc0 tahap postrename:3
+PASS hash persis v1 sesudah recovery postrename:3
+PASS recovery ulang idempoten rc0 postrename:3
+=== KILL smoke ===
+  [B1] backup /tmp/a49-local/backup/config.php.bak-20261213-audit49-6416-5-1 sha cocok live
+  [B2] stage /tmp/a49-local/root/paylist/a49rb/sub/.config.php.a35tmp sha cocok patch fe4f3d1521e7… 644 root:root
+  [B3] preflight DILEWATI (simulasi tanpa php — lihat PERINGATAN-SIMULASI di atas)
+  [B5] rename atomik OK: live=fe4f3d1521e7… 644 root:root
+INJEKSI-KILL: SIGKILL diri di tahap smoke indeks  (uji crash audit49)
+/home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/local-kill-test.sh: line 26:  6416 Killed                  "$TOOL" --lock /tmp/a49-local.lock --local-root "$ROOT/root" --backup-dir "$ROOT/backup" --journal-dir "$ROOT/journal" --bak-tag audit49 --owner "$OWNER" --allow-no-php --no-smoke "$@"
+PASS SIGKILL rc=137 tahap smoke
+PASS deploy baru ditolak RECOVERY-REQUIRED rc=7
+LOCK-OK: /tmp/a49-local.lock dipegang (pid 6667, host htch-runtime, mode deploy)
+RECOVERY: journal=/tmp/a49-local/journal/journal-local.jsonl state=NONTERMINAL:VERIFIED_FILE
+  recovery paylist/a49rb/sub/config.php: sha kembali basis = ya mode/owner 644 root:root
+  recovery paylist/a49rb/config.php: sha kembali basis = ya mode/owner 644 root:root
+  recovery paylist/a49rb/f4.php: sha kembali basis = ya mode/owner 644 root:root
+  recovery paylist/a49rb/f3.php: sha kembali basis = ya mode/owner 644 root:root
+  recovery paylist/a49rb/f2.php: sha kembali basis = ya mode/owner 644 root:root
+  recovery paylist/a49rb/f1.php: sha kembali basis = ya mode/owner 644 root:root
+RECOVERY-OK: rollback dari journal persis basis; fence DIPERTAHANKAN sampai clear-verify
+LOCK-LEPAS: /tmp/a49-local.lock
+PASS recovery rc0 tahap smoke
+PASS hash persis v1 sesudah recovery smoke
+PASS recovery ulang idempoten rc0 smoke
+=== KILL rollback-begin ===
+  [B3] preflight DILEWATI (simulasi tanpa php — lihat PERINGATAN-SIMULASI di atas)
+  [B5] rename atomik OK: live=fe4f3d1521e7… 644 root:root
+GAGAL: injeksi-kegagalan di smoke Fase C (uji rollback)
+== ROLLBACK (6 berkas) ==
+INJEKSI-KILL: SIGKILL diri di tahap rollback-begin indeks  (uji crash audit49)
+/home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/local-kill-test.sh: line 26:  6922 Killed                  "$TOOL" --lock /tmp/a49-local.lock --local-root "$ROOT/root" --backup-dir "$ROOT/backup" --journal-dir "$ROOT/journal" --bak-tag audit49 --owner "$OWNER" --allow-no-php --no-smoke "$@"
+PASS SIGKILL rc=137 tahap rollback-begin
+PASS deploy baru ditolak RECOVERY-REQUIRED rc=7
+LOCK-OK: /tmp/a49-local.lock dipegang (pid 7162, host htch-runtime, mode deploy)
+RECOVERY: journal=/tmp/a49-local/journal/journal-local.jsonl state=NONTERMINAL:ROLLBACK_BEGIN
+  recovery paylist/a49rb/sub/config.php: sha kembali basis = ya mode/owner 644 root:root
+  recovery paylist/a49rb/config.php: sha kembali basis = ya mode/owner 644 root:root
+  recovery paylist/a49rb/f4.php: sha kembali basis = ya mode/owner 644 root:root
+  recovery paylist/a49rb/f3.php: sha kembali basis = ya mode/owner 644 root:root
+  recovery paylist/a49rb/f2.php: sha kembali basis = ya mode/owner 644 root:root
+  recovery paylist/a49rb/f1.php: sha kembali basis = ya mode/owner 644 root:root
+RECOVERY-OK: rollback dari journal persis basis; fence DIPERTAHANKAN sampai clear-verify
+LOCK-LEPAS: /tmp/a49-local.lock
+PASS recovery rc0 tahap rollback-begin
+PASS hash persis v1 sesudah recovery rollback-begin
+PASS recovery ulang idempoten rc0 rollback-begin
+=== KILL rollback-file:6 ===
+  [B5] rename atomik OK: live=fe4f3d1521e7… 644 root:root
+GAGAL: injeksi-kegagalan di smoke Fase C (uji rollback)
+== ROLLBACK (6 berkas) ==
+  rollback paylist/a49rb/sub/config.php: sha kembali basis = ya mode/owner 644 root:root
+INJEKSI-KILL: SIGKILL diri di tahap rollback-file indeks 5 (uji crash audit49)
+/home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/local-kill-test.sh: line 26:  7422 Killed                  "$TOOL" --lock /tmp/a49-local.lock --local-root "$ROOT/root" --backup-dir "$ROOT/backup" --journal-dir "$ROOT/journal" --bak-tag audit49 --owner "$OWNER" --allow-no-php --no-smoke "$@"
+PASS SIGKILL rc=137 tahap rollback-file:6
+PASS deploy baru ditolak RECOVERY-REQUIRED rc=7
+LOCK-OK: /tmp/a49-local.lock dipegang (pid 7689, host htch-runtime, mode deploy)
+RECOVERY: journal=/tmp/a49-local/journal/journal-local.jsonl state=NONTERMINAL:ROLLBACK_FILE_DONE
+  recovery paylist/a49rb/sub/config.php: sha sudah basis persis mode/owner 644 root:root
+  recovery paylist/a49rb/config.php: sha kembali basis = ya mode/owner 644 root:root
+  recovery paylist/a49rb/f4.php: sha kembali basis = ya mode/owner 644 root:root
+  recovery paylist/a49rb/f3.php: sha kembali basis = ya mode/owner 644 root:root
+  recovery paylist/a49rb/f2.php: sha kembali basis = ya mode/owner 644 root:root
+  recovery paylist/a49rb/f1.php: sha kembali basis = ya mode/owner 644 root:root
+RECOVERY-OK: rollback dari journal persis basis; fence DIPERTAHANKAN sampai clear-verify
+LOCK-LEPAS: /tmp/a49-local.lock
+PASS recovery rc0 tahap rollback-file:6
+PASS hash persis v1 sesudah recovery rollback-file:6
+PASS recovery ulang idempoten rc0 rollback-file:6
+=== KILL rollback-file:1 ===
+  rollback paylist/a49rb/f4.php: sha kembali basis = ya mode/owner 644 root:root
+  rollback paylist/a49rb/f3.php: sha kembali basis = ya mode/owner 644 root:root
+  rollback paylist/a49rb/f2.php: sha kembali basis = ya mode/owner 644 root:root
+  rollback paylist/a49rb/f1.php: sha kembali basis = ya mode/owner 644 root:root
+INJEKSI-KILL: SIGKILL diri di tahap rollback-file indeks 0 (uji crash audit49)
+/home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/local-kill-test.sh: line 26:  7940 Killed                  "$TOOL" --lock /tmp/a49-local.lock --local-root "$ROOT/root" --backup-dir "$ROOT/backup" --journal-dir "$ROOT/journal" --bak-tag audit49 --owner "$OWNER" --allow-no-php --no-smoke "$@"
+PASS SIGKILL rc=137 tahap rollback-file:1
+PASS deploy baru ditolak RECOVERY-REQUIRED rc=7
+LOCK-OK: /tmp/a49-local.lock dipegang (pid 8287, host htch-runtime, mode deploy)
+RECOVERY: journal=/tmp/a49-local/journal/journal-local.jsonl state=NONTERMINAL:ROLLBACK_FILE_DONE
+  recovery paylist/a49rb/sub/config.php: sha sudah basis persis mode/owner 644 root:root
+  recovery paylist/a49rb/config.php: sha sudah basis persis mode/owner 644 root:root
+  recovery paylist/a49rb/f4.php: sha sudah basis persis mode/owner 644 root:root
+  recovery paylist/a49rb/f3.php: sha sudah basis persis mode/owner 644 root:root
+  recovery paylist/a49rb/f2.php: sha sudah basis persis mode/owner 644 root:root
+  recovery paylist/a49rb/f1.php: sha sudah basis persis mode/owner 644 root:root
+RECOVERY-OK: rollback dari journal persis basis; fence DIPERTAHANKAN sampai clear-verify
+LOCK-LEPAS: /tmp/a49-local.lock
+PASS recovery rc0 tahap rollback-file:1
+PASS hash persis v1 sesudah recovery rollback-file:1
+PASS recovery ulang idempoten rc0 rollback-file:1
+=== KILL deploy-ok ===
+  [B2] stage /tmp/a49-local/root/paylist/a49rb/sub/.config.php.a35tmp sha cocok patch fe4f3d1521e7… 644 root:root
+  [B3] preflight DILEWATI (simulasi tanpa php — lihat PERINGATAN-SIMULASI di atas)
+  [B5] rename atomik OK: live=fe4f3d1521e7… 644 root:root
+[C] smoke DILEWATI (--no-smoke, simulasi lokal)
+INJEKSI-KILL: SIGKILL diri di tahap deploy-ok indeks  (uji crash audit49)
+/home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/local-kill-test.sh: line 26:  8470 Killed                  "$TOOL" --lock /tmp/a49-local.lock --local-root "$ROOT/root" --backup-dir "$ROOT/backup" --journal-dir "$ROOT/journal" --bak-tag audit49 --owner "$OWNER" --allow-no-php --no-smoke "$@"
+PASS SIGKILL rc=137 tahap deploy-ok
+LOCK-OK: /tmp/a49-local.lock dipegang (pid 8705, host htch-runtime, mode deploy)
+RECOVERY: journal=/tmp/a49-local/journal/journal-local.jsonl state=TERMINAL:DEPLOY_OK
+  recovery-verify paylist/a49rb/f1.php: sha patch persis mode/owner 644 root:root
+  recovery-verify paylist/a49rb/f2.php: sha patch persis mode/owner 644 root:root
+  recovery-verify paylist/a49rb/f3.php: sha patch persis mode/owner 644 root:root
+  recovery-verify paylist/a49rb/f4.php: sha patch persis mode/owner 644 root:root
+  recovery-verify paylist/a49rb/config.php: sha patch persis mode/owner 644 root:root
+  recovery-verify paylist/a49rb/sub/config.php: sha patch persis mode/owner 644 root:root
+RECOVERY-OK: deploy terbukti utuh dari journal; fence DIPERTAHANKAN sampai clear-verify
+LOCK-LEPAS: /tmp/a49-local.lock
+PASS recovery rc0 tahap deploy-ok
+PASS hash v2 utuh recovery deploy-ok
+PASS kembali v1 rc0
+PASS recovery ulang idempoten rc0 deploy-ok
+=== torn journal line ===
+PASS kill smoke untuk torn rc=137
+LOCK-OK: /tmp/a49-local.lock dipegang (pid 9335, host htch-runtime, mode deploy)
+RECOVERY: journal=/tmp/a49-local/journal/journal-local.jsonl state=NONTERMINAL:VERIFIED_FILE
+  recovery paylist/a49rb/sub/config.php: sha kembali basis = ya mode/owner 644 root:root
+  recovery paylist/a49rb/config.php: sha kembali basis = ya mode/owner 644 root:root
+  recovery paylist/a49rb/f4.php: sha kembali basis = ya mode/owner 644 root:root
+  recovery paylist/a49rb/f3.php: sha kembali basis = ya mode/owner 644 root:root
+  recovery paylist/a49rb/f2.php: sha kembali basis = ya mode/owner 644 root:root
+  recovery paylist/a49rb/f1.php: sha kembali basis = ya mode/owner 644 root:root
+RECOVERY-OK: rollback dari journal persis basis; fence DIPERTAHANKAN sampai clear-verify
+LOCK-LEPAS: /tmp/a49-local.lock
+PASS recovery abaikan baris robek terakhir rc0
+PASS hash v1 sesudah torn recovery
+=== sukses normal + journal terminal ===
+LOCK-OK: /tmp/a49-local.lock dipegang (pid 9517, host htch-runtime, mode deploy)
+RECOVERY-REQUIRED: journal /tmp/a49-local/journal/journal-local.jsonl state=CORRUPT — deploy ditolak, jalankan --recover-rollback dulu (fence/aset dipertahankan)
+LOCK-LEPAS: /tmp/a49-local.lock
+FAIL deploy sukses rc0
+  hash beda f1.php
+  hash beda f2.php
+  hash beda f3.php
+  hash beda f4.php
+  hash beda config.php
+  hash beda sub/config.php
+FAIL hash v2 deploy sukses
+FAIL journal DEPLOY_OK
+FAIL deploy kembali v1 rc0 (journal terminal diarsipkan)
+12
+LOCAL-PASS=61 LOCAL-FAIL=4

@@ -1,0 +1,7 @@
+lock singlewriter A37 dipegang; cron dilewati selama uji
+=== SHA LIVE (match=x4c, apply/outbox/requeue=P1) ===
+ceedfaf6d8cb306163999a169e3dde3c447189395c63e9b907e350090447c56a  /var/www/html/bayarQR/qris_match.php
+2786a2a9eb47130a74d5a717fd97e1171d653ad6df1507d89f0270a2fd7ec834  /var/www/html/bayarQR/qris_apply.php
+c20dcb0108e95f0f5fdef1de0a014621ca28b7ce1ee871870dd6971268d0d79d  /var/www/html/bayarQR/effect_outbox.php
+7ac2d3b1270085e0216a99f23b18d2393dfa0f13fa677d2ec8ab944a47130e63  /var/www/html/bayarQR/mikrotik_requeue.php
+SHA-TIDAK-COCOK — BERHENTI
