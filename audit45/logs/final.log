@@ -1,0 +1,65 @@
+waktu 2026-12-13T09:56:22+07:00
+deV2 927b24aa931b Up 3 minutes
+deV2-db-iso 0d16dfd89ef7 Up 32 hours
+staging-sink 8885337261e1 Up 5 minutes
+v2New 5a5dbd0c5dc3 Up 32 hours
+shnetNew 6eceeb042797 Up 32 hours
+rt12 060e1edf783a Up 32 hours
+iqra 5994c69e1ed3 Up 32 hours
+== diff ringkas vs backup ==
+-- regist/send_grup.php
+7
+18
+-- regist/grup_list.php
+7
+17
+-- regist/grup.php
+7
+17
+-- task/servicechange.php
+4
+44
+-- member/index_promonotif.php
+1
+1
+-- member/index_trafik.php
+1
+1
+-- member/login.php
+1
+1
+-- wa/import_session.php
+79
+89
+== SHA host config ==
+ca705c3e2c762be3ba60e01723acfcde005c2c0884353fb3ee54160b916ff801  /usr/local/app/deV2/compose.egress.yml
+a26453daa148e4caebf16a209cddd35fb7e54dc182cb71d7c1095db819fff812  /usr/local/sbin/dev2-egress-firewall.sh
+d63b864b0417db097440c8d4bedfb1d345202add00c39ede14b8e130343c3294  /etc/systemd/system/dev2-egress-firewall.service
+7b69ddff902fa67f2abe0642fd06de2593e870cfa1aa69f805a8e2c7891ee85d  /root/staging-sink/sink.py
+640 root:root /usr/local/app/deV2/compose.egress.yml
+750 root:root /usr/local/sbin/dev2-egress-firewall.sh
+644 root:root /etc/systemd/system/dev2-egress-firewall.service
+640 root:root /root/staging-sink/sink.py
+enabled
+active
+== compose ps ==
+NAME      IMAGE                                                                     COMMAND                  SERVICE   CREATED         STATUS         PORTS
+deV2      sha256:5670c236aa853639ff994fc3ba5a06149f435b2d99d4e8bda62df7a9eab28988   "docker-php-entrypoi…"   deV2      5 minutes ago   Up 3 minutes   0.0.0.0:4600->80/tcp
+== fence/intent ==
+ls: cannot access '/var/lock/paylist-staging-deploy-intent': No such file or directory
+ls: cannot access '/var/lock/paylist-staging-fence.host': No such file or directory
+== backup ls ==
+/usr/local/app/deV2/backup-audit45-20261213/host/dev2-egress-firewall.sh.v1.bak
+/usr/local/app/deV2/backup-audit45-20261213/host/deV2-inspect-before.json
+/usr/local/app/deV2/backup-audit45-20261213/host/iptables-DOCKER-USER-before.txt
+/usr/local/app/deV2/backup-audit45-20261213/host/sink.py.bak
+/usr/local/app/deV2/backup-audit45-20261213/host/staging-sink-inspect-before.json
+/usr/local/app/deV2/backup-audit45-20261213/html/member/index_promonotif.php.bak
+/usr/local/app/deV2/backup-audit45-20261213/html/member/index_trafik.php.bak
+/usr/local/app/deV2/backup-audit45-20261213/html/member/login.php.bak
+/usr/local/app/deV2/backup-audit45-20261213/html/regist/grup_list.php.bak
+/usr/local/app/deV2/backup-audit45-20261213/html/regist/grup.php.bak
+/usr/local/app/deV2/backup-audit45-20261213/html/regist/send_grup.php.bak
+/usr/local/app/deV2/backup-audit45-20261213/html/task/servicechange.php.bak
+/usr/local/app/deV2/backup-audit45-20261213/html/wa/import_session.php.bak
+700 /usr/local/app/deV2/backup-audit45-20261213
