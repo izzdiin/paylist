@@ -1,0 +1,11 @@
+[Unit]
+Description=Audit46 timer rekonsiliasi egress deV2 tiap menit
+
+[Timer]
+OnBootSec=45s
+OnUnitActiveSec=60s
+AccuracySec=5s
+Unit=dev2-egress-reconcile.service
+
+[Install]
+WantedBy=timers.target

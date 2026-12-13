@@ -1,0 +1,142 @@
+== cron.d ==
+*/1 * * * * root /usr/local/bin/paylist-dev2-cron.sh worker >> /var/log/dev2-effect-worker.log 2>&1
+*/1 * * * * root sleep 30; /usr/local/bin/paylist-dev2-cron.sh watchdog >> /var/log/dev2-a34-watchdog.log 2>&1
+# Edit this file to introduce tasks to be run by cron.
+# 
+# Each task to run has to be defined through a single line
+# indicating with different fields when the task will be run
+# and what command to run for the task
+# 
+# To define the time you can provide concrete values for
+# minute (m), hour (h), day of month (dom), month (mon),
+# and day of week (dow) or use '*' in these fields (for 'any').
+# 
+# Notice that tasks will be started based on the cron's system
+# daemon's notion of time and timezones.
+# 
+# Output of the crontab jobs (including errors) is sent through
+# email to the user the crontab file belongs to (unless redirected).
+# 
+# For example, you can run a backup of all your user accounts
+# at 5 a.m every week with:
+# 0 5 * * 1 tar -zcf /var/backups/home.tgz /home/
+# 
+# For more information see the manual pages of crontab(5) and cron(8)
+# 
+# m h  dom mon dow   command
+
+
+
+
+*/5 * * * * flock -n /var/lock/trafik.lock /usr/bin/php /usr/local/app/v2New/html/cron/trafik.php
+
+1 0 * * * /usr/bin/php /usr/local/app/v2New/html/cron/cronetter.php
+
+
+0 10 * * * /var/www/cek_storage.sh
+
+0 2 * * * /usr/local/bin/backup-to-drive.sh >> /var/log/backup-to-drive.log 2>&1
+0 4 1 * * /usr/local/bin/trim-wa-media.sh >> /var/log/trim-wa-media.log 2>&1
+15 3 * * * /usr/bin/php /usr/local/app/v2New/html/cron/cleanup_traffic_logs.php
+*/5 * * * * sleep 45; /usr/local/bin/paylist-dev2-cron.sh alert >> /var/log/dev2-alert-worker.log 2>&1
+== paylist-dev2-cron.sh ==
+#!/bin/bash
+# Wrapper cron deV2 staging Audit39-P1 D21 — job terkelola host + ack.
+# Host membangkitkan token+generasi monotonik, supervisor berjalan
+# di job container efemeral (boundary PID/cgroup), fence dibersihkan
+# HANYA bila ack positif cocok persis + exit normal. Exit abnormal/
+# timeout/client mati = fence kotor, tick berikutnya dilewati
+# FENCE-ACTIVE sampai clear-verify operator. Intent deploy dihormati.
+#   paylist-dev2-cron.sh worker|watchdog|alert
+set -u
+LOCK=/var/lock/paylist-staging-singlewriter.lock
+INTENT=/var/lock/paylist-staging-deploy-intent
+# shellcheck source=/usr/local/bin/paylist-run-lib.sh
+. /usr/local/bin/paylist-run-lib.sh || { echo "FENCING-GAGAL paylist-run-lib.sh tidak terbaca"; exit 125; }
+export PRL_CTR=deV2
+export PRL_DIR=/var/www/html/bayarQR
+export PRL_HTML_SRC=/usr/local/app/deV2/html
+export PRL_EXTRA_MOUNT="/usr/local/app/deV2/.env:/var/www/.env"
+export PRL_SUPERVISOR=/var/www/html/bayarQR/run_bounded.php
+role="${1:-}"
+intent_active() {
+  [ -f "$INTENT" ] || return 1
+  local now mtime age
+  now=$(date +%s); mtime=$(stat -c %Y "$INTENT" 2>/dev/null || echo 0)
+  age=$((now - mtime)); [ "$age" -lt 180 ]
+}
+case "$role" in
+  worker)   WAIT_ARGS="-n";    export PRL_LABEL=effect;   export PRL_HOST_TIMEOUT=58; SUP_ARGS="--deadline=45 --grace=5 -- php effect_worker.php --deadline-seconds=40" ;;
+  watchdog) WAIT_ARGS="-w 25"; export PRL_LABEL=watchdog; export PRL_HOST_TIMEOUT=38; SUP_ARGS="--deadline=25 --grace=5 -- php mikrotik_watchdog.php" ;;
+  alert)    WAIT_ARGS="-w 10"; export PRL_LABEL=alert;    export PRL_HOST_TIMEOUT=58; SUP_ARGS="--deadline=45 --grace=5 -- php alert_worker.php" ;;
+  *) echo "pakai: $0 worker|watchdog|alert" >&2; exit 2 ;;
+esac
+if intent_active; then echo "$(date -Is) $role dilewati: intent deploy aktif"; exit 0; fi
+exec 9>"$LOCK"
+# shellcheck disable=SC2086
+if ! flock $WAIT_ARGS 9; then echo "$(date -Is) $role dilewati: lock sibuk (tick terlewat)"; exit 0; fi
+if intent_active; then echo "$(date -Is) $role dilewati: intent deploy aktif (sesudah lock)"; exit 0; fi
+state=$(prl_host_fence_state)
+if [ "$state" != "absent" ]; then
+  echo "$(date -Is) $role dilewati: FENCE-ACTIVE host state=$state generation=$(prl_host_fence_get generation) label=$(prl_host_fence_get label) — clear-verify operator diperlukan"
+  exit 0
+fi
+if ! docker exec "$PRL_CTR" php "$PRL_DIR/paylist_fence.php" status >/dev/null 2>&1; then
+  echo "$(date -Is) $role dilewati: FENCE-ACTIVE container/rusak/tidak terbukti absen — clear-verify operator diperlukan"
+  exit 0
+fi
+# shellcheck disable=SC2086
+prl_run_job $SUP_ARGS
+exit $?
+== docker.service ==
+# /lib/systemd/system/docker.service
+[Unit]
+Description=Docker Application Container Engine
+Documentation=https://docs.docker.com
+After=network-online.target docker.socket firewalld.service containerd.service
+Wants=network-online.target containerd.service
+Requires=docker.socket
+
+[Service]
+Type=notify
+# the default is not to use systemd for cgroups because the delegate issues still
+# exists and systemd currently does not support the cgroup feature set required
+# for containers run by docker
+EnvironmentFile=-/etc/default/docker
+ExecStart=/usr/sbin/dockerd -H fd:// --containerd=/run/containerd/containerd.sock $DOCKER_OPTS
+ExecReload=/bin/kill -s HUP $MAINPID
+LimitNOFILE=1048576
+# Having non-zero Limit*s causes performance problems due to accounting overhead
+# in the kernel. We recommend using cgroups to do container-local accounting.
+LimitNPROC=infinity
+LimitCORE=infinity
+# Uncomment TasksMax if your systemd version supports it.
+# Only systemd 226 and above support this version.
+TasksMax=infinity
+TimeoutStartSec=0
+# set delegate yes so that systemd does not reset the cgroups of docker containers
+Delegate=yes
+# kill only the docker process, not all processes in the cgroup
+KillMode=process
+# restart the docker process if it exits prematurely
+Restart=on-failure
+StartLimitBurst=3
+StartLimitInterval=60s
+
+[Install]
+WantedBy=multi-user.target
+== docker info ringkas ==
+liveRestore=false ipv6=
+template: :1:43: executing "" at <.IPv6>: can't evaluate field IPv6 in type system.info
+{
+  "data-root": "/var/lib/docker",
+  "log-driver": "json-file",
+  "log-opts": {
+    "max-size": "10m",
+    "max-file": "3"
+  }
+}
+== sink inspect ==
+id=8885337261e1402ea6e7262473f587cf14db253972ed7c7f2462e81118caccfc restart=unless-stopped ip=172.20.0.250
+== db-iso inspect ==
+restart=unless-stopped ip=172.20.0.5

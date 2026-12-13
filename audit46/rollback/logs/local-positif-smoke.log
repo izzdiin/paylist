@@ -1,0 +1,80 @@
+== hash pra-deploy (positif-baru) ==
+c71cf3341d0441d5472dbddbcdc821ddbd6b0323dd8944779e2eb90c7660f164  paylist/a46rb/f1.php
+e87daa80dbb6dd8fbaf1fd2b3eccb0a698251923b5c5cf7df108cf0f5fb15d6f  paylist/a46rb/f2.php
+ab2a4e8d1cf74bdd60b48dc6a8b1190cf2c95ccfdc41c486486f15f84bbb30ab  paylist/a46rb/f3.php
+4733b2f7afb19a176198556e86e4a4b75b6ba9d4e32c954817427a76a1f4d98f  paylist/a46rb/f4.php
+bdb6634a0559681520cb698f84299fa7b499687ad8d79632a811630c824b6e88  paylist/a46rb/config.php
+1eef972d9b0ad0252261bd96ff6fff612771243395146f4ef93ef80d124b905f  paylist/a46rb/sub/config.php
+LOCK-OK: /tmp/a46-local-positif-baru.lock dipegang (pid 9780, host htch-runtime, mode deploy)
+PERINGATAN-SIMULASI: php tidak tersedia di VM — gerbang php -l TIDAK DIJALANKAN pada simulasi ini (di staging gerbang ini WAJIB dan gagal tertutup bila php hilang)
+SPEC: 6 berkas (mode deploy)
+[A] paylist/a46rb/f1.php: sha live cocok basis c71cf3341d04…
+[A] paylist/a46rb/f2.php: sha live cocok basis e87daa80dbb6…
+[A] paylist/a46rb/f3.php: sha live cocok basis ab2a4e8d1cf7…
+[A] paylist/a46rb/f4.php: sha live cocok basis 4733b2f7afb1…
+[A] paylist/a46rb/config.php: sha live cocok basis bdb6634a0559…
+[A] paylist/a46rb/sub/config.php: sha live cocok basis 1eef972d9b0a…
+[B] paylist/a46rb/f1.php
+  [B1] backup /home/hatch/workspace/pl28d-work/mvp-p1/audit46-work/rollback/local-sim/positif-baru/backup/f1.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /home/hatch/workspace/pl28d-work/mvp-p1/audit46-work/rollback/local-sim/positif-baru/root/paylist/a46rb/.f1.php.a35tmp sha cocok patch 1c39228dfce0… 644 root:root
+  [B3] preflight DILEWATI (simulasi tanpa php — lihat PERINGATAN-SIMULASI di atas)
+  [B5] rename atomik OK: live=1c39228dfce0… 644 root:root
+[B] paylist/a46rb/f2.php
+  [B1] backup /home/hatch/workspace/pl28d-work/mvp-p1/audit46-work/rollback/local-sim/positif-baru/backup/f2.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /home/hatch/workspace/pl28d-work/mvp-p1/audit46-work/rollback/local-sim/positif-baru/root/paylist/a46rb/.f2.php.a35tmp sha cocok patch 641a84488249… 644 root:root
+  [B3] preflight DILEWATI (simulasi tanpa php — lihat PERINGATAN-SIMULASI di atas)
+  [B5] rename atomik OK: live=641a84488249… 644 root:root
+[B] paylist/a46rb/f3.php
+  [B1] backup /home/hatch/workspace/pl28d-work/mvp-p1/audit46-work/rollback/local-sim/positif-baru/backup/f3.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /home/hatch/workspace/pl28d-work/mvp-p1/audit46-work/rollback/local-sim/positif-baru/root/paylist/a46rb/.f3.php.a35tmp sha cocok patch 10e832b86480… 644 root:root
+  [B3] preflight DILEWATI (simulasi tanpa php — lihat PERINGATAN-SIMULASI di atas)
+  [B5] rename atomik OK: live=10e832b86480… 644 root:root
+[B] paylist/a46rb/f4.php
+  [B1] backup /home/hatch/workspace/pl28d-work/mvp-p1/audit46-work/rollback/local-sim/positif-baru/backup/f4.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /home/hatch/workspace/pl28d-work/mvp-p1/audit46-work/rollback/local-sim/positif-baru/root/paylist/a46rb/.f4.php.a35tmp sha cocok patch 0d8552b9b437… 644 root:root
+  [B3] preflight DILEWATI (simulasi tanpa php — lihat PERINGATAN-SIMULASI di atas)
+  [B5] rename atomik OK: live=0d8552b9b437… 644 root:root
+[B] paylist/a46rb/config.php
+  [B1] backup /home/hatch/workspace/pl28d-work/mvp-p1/audit46-work/rollback/local-sim/positif-baru/backup/config.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /home/hatch/workspace/pl28d-work/mvp-p1/audit46-work/rollback/local-sim/positif-baru/root/paylist/a46rb/.config.php.a35tmp sha cocok patch f7249701018c… 644 root:root
+  [B3] preflight DILEWATI (simulasi tanpa php — lihat PERINGATAN-SIMULASI di atas)
+  [B5] rename atomik OK: live=f7249701018c… 644 root:root
+[B] paylist/a46rb/sub/config.php
+  [B1] nama .bak sudah ada milik lain — pakai /home/hatch/workspace/pl28d-work/mvp-p1/audit46-work/rollback/local-sim/positif-baru/backup/config.php.bak-20261213-audit46-9780-5-1
+  [B1] backup /home/hatch/workspace/pl28d-work/mvp-p1/audit46-work/rollback/local-sim/positif-baru/backup/config.php.bak-20261213-audit46-9780-5-1 sha cocok live
+  [B2] stage /home/hatch/workspace/pl28d-work/mvp-p1/audit46-work/rollback/local-sim/positif-baru/root/paylist/a46rb/sub/.config.php.a35tmp sha cocok patch fe4f3d1521e7… 644 root:root
+  [B3] preflight DILEWATI (simulasi tanpa php — lihat PERINGATAN-SIMULASI di atas)
+  [B5] rename atomik OK: live=fe4f3d1521e7… 644 root:root
+GAGAL: injeksi-kegagalan di smoke Fase C (uji rollback)
+== ROLLBACK (6 berkas) ==
+  rollback paylist/a46rb/sub/config.php: sha kembali basis = ya mode/owner 644 root:root
+  rollback paylist/a46rb/config.php: sha kembali basis = ya mode/owner 644 root:root
+  rollback paylist/a46rb/f4.php: sha kembali basis = ya mode/owner 644 root:root
+  rollback paylist/a46rb/f3.php: sha kembali basis = ya mode/owner 644 root:root
+  rollback paylist/a46rb/f2.php: sha kembali basis = ya mode/owner 644 root:root
+  rollback paylist/a46rb/f1.php: sha kembali basis = ya mode/owner 644 root:root
+ROLLBACK-OK
+LOCK-LEPAS: /tmp/a46-local-positif-baru.lock
+deploy_rc=1
+== hash pasca-rollback (positif-baru) ==
+c71cf3341d0441d5472dbddbcdc821ddbd6b0323dd8944779e2eb90c7660f164  paylist/a46rb/f1.php
+e87daa80dbb6dd8fbaf1fd2b3eccb0a698251923b5c5cf7df108cf0f5fb15d6f  paylist/a46rb/f2.php
+ab2a4e8d1cf74bdd60b48dc6a8b1190cf2c95ccfdc41c486486f15f84bbb30ab  paylist/a46rb/f3.php
+4733b2f7afb19a176198556e86e4a4b75b6ba9d4e32c954817427a76a1f4d98f  paylist/a46rb/f4.php
+bdb6634a0559681520cb698f84299fa7b499687ad8d79632a811630c824b6e88  paylist/a46rb/config.php
+1eef972d9b0ad0252261bd96ff6fff612771243395146f4ef93ef80d124b905f  paylist/a46rb/sub/config.php
+== isi penanda versi pasca-rollback ==
+/home/hatch/workspace/pl28d-work/mvp-p1/audit46-work/rollback/local-sim/positif-baru/root/paylist/a46rb/f1.php:return ["file"=>"f1.php","versi"=>1];
+/home/hatch/workspace/pl28d-work/mvp-p1/audit46-work/rollback/local-sim/positif-baru/root/paylist/a46rb/f2.php:return ["file"=>"f2.php","versi"=>1];
+/home/hatch/workspace/pl28d-work/mvp-p1/audit46-work/rollback/local-sim/positif-baru/root/paylist/a46rb/f3.php:return ["file"=>"f3.php","versi"=>1];
+/home/hatch/workspace/pl28d-work/mvp-p1/audit46-work/rollback/local-sim/positif-baru/root/paylist/a46rb/f4.php:return ["file"=>"f4.php","versi"=>1];
+/home/hatch/workspace/pl28d-work/mvp-p1/audit46-work/rollback/local-sim/positif-baru/root/paylist/a46rb/config.php:return ["file"=>"config.php","versi"=>1];
+/home/hatch/workspace/pl28d-work/mvp-p1/audit46-work/rollback/local-sim/positif-baru/root/paylist/a46rb/sub/config.php:return ["file"=>"sub/config.php","versi"=>1];
+== aset .bak ==
+bdb6634a0559681520cb698f84299fa7b499687ad8d79632a811630c824b6e88  /home/hatch/workspace/pl28d-work/mvp-p1/audit46-work/rollback/local-sim/positif-baru/backup/config.php.bak-20261213-audit46
+1eef972d9b0ad0252261bd96ff6fff612771243395146f4ef93ef80d124b905f  /home/hatch/workspace/pl28d-work/mvp-p1/audit46-work/rollback/local-sim/positif-baru/backup/config.php.bak-20261213-audit46-9780-5-1
+c71cf3341d0441d5472dbddbcdc821ddbd6b0323dd8944779e2eb90c7660f164  /home/hatch/workspace/pl28d-work/mvp-p1/audit46-work/rollback/local-sim/positif-baru/backup/f1.php.bak-20261213-audit46
+e87daa80dbb6dd8fbaf1fd2b3eccb0a698251923b5c5cf7df108cf0f5fb15d6f  /home/hatch/workspace/pl28d-work/mvp-p1/audit46-work/rollback/local-sim/positif-baru/backup/f2.php.bak-20261213-audit46
+ab2a4e8d1cf74bdd60b48dc6a8b1190cf2c95ccfdc41c486486f15f84bbb30ab  /home/hatch/workspace/pl28d-work/mvp-p1/audit46-work/rollback/local-sim/positif-baru/backup/f3.php.bak-20261213-audit46
+4733b2f7afb19a176198556e86e4a4b75b6ba9d4e32c954817427a76a1f4d98f  /home/hatch/workspace/pl28d-work/mvp-p1/audit46-work/rollback/local-sim/positif-baru/backup/f4.php.bak-20261213-audit46
+VONIS-positif-baru: SEMUA-KEMBALI-BASIS

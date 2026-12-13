@@ -1,0 +1,30 @@
+== FORWARD head ==
+-P FORWARD ACCEPT$
+-A FORWARD -j DOCKER-USER$
+-A FORWARD -s 172.20.0.4/32 -m conntrack --ctstate RELATED,ESTABLISHED -m comment --comment dev2-egress-a46 -j ACCEPT$
+-A FORWARD -s 172.20.0.4/32 -d 172.20.0.1/32 -p tcp -m tcp --dport 3307 -m comment --comment dev2-egress-a46 -j ACCEPT$
+-A FORWARD -s 172.20.0.4/32 -d 172.20.0.5/32 -p tcp -m tcp --dport 3306 -m comment --comment dev2-egress-a46 -j ACCEPT$
+-A FORWARD -s 172.20.0.4/32 -d 172.20.0.250/32 -p tcp -m multiport --dports 80,443,465,587,53 -m comment --comment dev2-egress-a46 -j ACCEPT$
+-A FORWARD -s 172.20.0.4/32 -d 172.20.0.250/32 -p udp -m udp --dport 53 -m comment --comment dev2-egress-a46 -j ACCEPT$
+-A FORWARD -s 172.20.0.4/32 -m limit --limit 5/min --limit-burst 10 -m comment --comment dev2-egress-a46 -j LOG --log-prefix "DEV2-EGRESS-DENY:"$
+-A FORWARD -s 172.20.0.4/32 -m comment --comment dev2-egress-a46 -j REJECT --reject-with icmp-port-unreachable$
+-A FORWARD -j DOCKER-INGRESS$
+-A FORWARD -j DOCKER-ISOLATION-STAGE-1$
+-A FORWARD -o docker0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT$
+== INPUT head ==
+-P INPUT ACCEPT
+-A INPUT -p tcp -m tcp --dport 22 -j ACCEPT
+-A INPUT -s 172.20.0.4/32 -m conntrack --ctstate RELATED,ESTABLISHED -m comment --comment dev2-egress-a46 -j ACCEPT
+-A INPUT -s 172.20.0.4/32 -p tcp -m tcp --dport 3307 -m comment --comment dev2-egress-a46 -j ACCEPT
+-A INPUT -s 172.20.0.4/32 -m limit --limit 5/min --limit-burst 10 -m comment --comment dev2-egress-a46 -j LOG --log-prefix "DEV2-EGRESS-DENY-IN:"
+-A INPUT -s 172.20.0.4/32 -m comment --comment dev2-egress-a46 -j REJECT --reject-with icmp-port-unreachable
+== DOCKER-USER head ==
+-N DOCKER-USER
+-A DOCKER-USER -j RETURN
+-A DOCKER-USER -s 172.20.0.4/32 -m conntrack --ctstate RELATED,ESTABLISHED -m comment --comment dev2-egress-a46 -j ACCEPT
+-A DOCKER-USER -s 172.20.0.4/32 -d 172.20.0.1/32 -p tcp -m tcp --dport 3307 -m comment --comment dev2-egress-a46 -j ACCEPT
+-A DOCKER-USER -s 172.20.0.4/32 -d 172.20.0.5/32 -p tcp -m tcp --dport 3306 -m comment --comment dev2-egress-a46 -j ACCEPT
+-A DOCKER-USER -s 172.20.0.4/32 -d 172.20.0.250/32 -p tcp -m multiport --dports 80,443,465,587,53 -m comment --comment dev2-egress-a46 -j ACCEPT
+-A DOCKER-USER -s 172.20.0.4/32 -d 172.20.0.250/32 -p udp -m udp --dport 53 -m comment --comment dev2-egress-a46 -j ACCEPT
+-A DOCKER-USER -s 172.20.0.4/32 -m limit --limit 5/min --limit-burst 10 -m comment --comment dev2-egress-a46 -j LOG --log-prefix "DEV2-EGRESS-DENY:"
+-A DOCKER-USER -s 172.20.0.4/32 -m comment --comment dev2-egress-a46 -j REJECT --reject-with icmp-port-unreachable

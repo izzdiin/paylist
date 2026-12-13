@@ -1,0 +1,44 @@
+== archives content fonnte count (stream, no lines printed) ==
+/usr/local/app/deV2/backup-traffic-logs/traffic_logs_pre_purge_20261119_112625.sql.gz fonnte=0
+/usr/local/app/deV2/backup-traffic-logs/traffic_logs_pre_purge_20261119_112625.sql.gz token_eq_literal=0
+/root/staging-pre-excl2-dev2.sql.gz fonnte=0
+/root/staging-pre-excl2-dev2.sql.gz token_eq_literal=0
+/root/staging-pre-excl3-dev2.sql.gz fonnte=0
+/root/staging-pre-excl3-dev2.sql.gz token_eq_literal=0
+/root/staging-pre-excl4-dev2.sql.gz fonnte=0
+/root/staging-pre-excl4-dev2.sql.gz token_eq_literal=0
+/tmp/a39-dev2-drive.tgz fonnte=0
+/tmp/a39-dev2.tgz fonnte=0
+/tmp/a39-host-dev2.tgz fonnte=0
+/tmp/a39-live-dev2.tgz fonnte=0
+/tmp/a40-dev2.tgz fonnte=0
+/tmp/a42a-dev2.tgz fonnte=0
+/tmp/a42b-dev2.tgz fonnte=0
+/tmp/a42b-dev2b.tgz fonnte=0
+== docker logs fonnte count ==
+deV2 0
+staging-sink 3
+== container deV2 /var/log /tmp fonnte files ==
+done
+== env key names only ==
+DB_HOST
+DB_USERNAME
+DB_PASSWORD
+DB_NAME
+INVOICE_DB_HOST
+INVOICE_DB_NAME
+RECAPTCHA_SECRET
+TRIPAY_API_KEY
+TRIPAY_PRIVATE_KEY
+TRIPAY_MERCHANT_CODE
+SMTP_HOST
+SMTP_PORT
+SMTP_USER
+SMTP_PASS
+WA_BASIC_AUTH_USER
+WA_BASIC_AUTH_PASS
+== deV2 logs dir ==
+total 12
+drwxr-xr-x  2 root root 4096 Nov 19 11:27 .
+drwxr-xr-x 39 root root 4096 Dec 13 09:50 ..
+-rw-r--r--  1 root root   81 Nov 19 11:27 cleanup_traffic_logs.log

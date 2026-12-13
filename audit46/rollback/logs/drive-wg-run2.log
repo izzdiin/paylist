@@ -1,0 +1,882 @@
+=== A46 rollback drive warganet-staging dir=paylist port=3110 2026-12-13T11:32:01+07:00 host=laptopgrt2 ===
+PASS: fence awal absen
+billing=warganet log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+klaim_nonfixture=[61,"115932722886"]
+effect_outbox=0 effect_status=kosong alert_outbox=34 alert_status=pending=2,failed=6,cancelled=26 prov=0 alert_enabled=1
+PASS: log 918/919/920 logged 3/3 awal
+tool_awal=03950b3546984abeeccd251f80e63ac4a357299997596405ba364695f614e477 runlib=83a5990ac80227517e46e5507b0eac66c0c7b81ebef546ca20fd6994dd4d92ab fence_php=c9c8487c397c73a15fdbd584d558c589cf5b51c7f4d5d84e2f3eb9897f6f0339 db_config_prefix=41fa89720b7c
+PASS: fixture a46rb belum ada
+MANUAL-LOCK-OK fence absen
+PASS: manual lock pasang alat
+alat diperbaiki sudah terpasang (run sebelumnya); .bak orig tidak ditimpa
+PASS: backup .bak alat lama run pertama sha persis lama
+PASS: alat terpasang sha persis sumber diperbaiki
+--- alat install-v1 rc=0 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 800209, host laptopgrt2, mode install-new)
+FENCE-ACQUIRED label=deploy generation=1879 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=1879
+SPEC: 6 berkas (mode install-new)
+[A] paylist/a46rb/f1.php: live BELUM ADA (berkas baru, akan dipasang)
+[A] paylist/a46rb/f2.php: live BELUM ADA (berkas baru, akan dipasang)
+[A] paylist/a46rb/f3.php: live BELUM ADA (berkas baru, akan dipasang)
+[A] paylist/a46rb/f4.php: live BELUM ADA (berkas baru, akan dipasang)
+[A] paylist/a46rb/config.php: live BELUM ADA (berkas baru, akan dipasang)
+[A] paylist/a46rb/sub/config.php: live BELUM ADA (berkas baru, akan dipasang)
+[B] paylist/a46rb/f1.php
+  [B1] install-new: tanpa .bak (tidak ada live sebelumnya; rollback = hapus berkas)
+  [B2] stage /var/www/html/paylist/a46rb/.f1.php.a35tmp sha cocok patch c71cf3341d04… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=c71cf3341d04… 644 www-data:www-data
+[B] paylist/a46rb/f2.php
+  [B1] install-new: tanpa .bak (tidak ada live sebelumnya; rollback = hapus berkas)
+  [B2] stage /var/www/html/paylist/a46rb/.f2.php.a35tmp sha cocok patch e87daa80dbb6… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=e87daa80dbb6… 644 www-data:www-data
+[B] paylist/a46rb/f3.php
+  [B1] install-new: tanpa .bak (tidak ada live sebelumnya; rollback = hapus berkas)
+  [B2] stage /var/www/html/paylist/a46rb/.f3.php.a35tmp sha cocok patch ab2a4e8d1cf7… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=ab2a4e8d1cf7… 644 www-data:www-data
+[B] paylist/a46rb/f4.php
+  [B1] install-new: tanpa .bak (tidak ada live sebelumnya; rollback = hapus berkas)
+  [B2] stage /var/www/html/paylist/a46rb/.f4.php.a35tmp sha cocok patch 4733b2f7afb1… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=4733b2f7afb1… 644 www-data:www-data
+[B] paylist/a46rb/config.php
+  [B1] install-new: tanpa .bak (tidak ada live sebelumnya; rollback = hapus berkas)
+  [B2] stage /var/www/html/paylist/a46rb/.config.php.a35tmp sha cocok patch bdb6634a0559… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r + include
+  [B5] rename atomik OK: live=bdb6634a0559… 644 www-data:www-data
+[B] paylist/a46rb/sub/config.php
+  [B1] install-new: tanpa .bak (tidak ada live sebelumnya; rollback = hapus berkas)
+  [B2] stage /var/www/html/paylist/a46rb/sub/.config.php.a35tmp sha cocok patch 1eef972d9b0a… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=1eef972d9b0a… 644 www-data:www-data
+[C] smoke http://127.0.0.1:3110/paylist/a46rb/f1.php -> 200 OK
+DEPLOY-OK: 6 berkas diubah, 0 sudah patch (idempotent)
+FENCE-CLEARED clear-host ack terverifikasi generation=1879
+FENCE-CLEARED deploy ack terverifikasi generation=1879 exit=0
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: install-new fixture v1 rc0
+PASS: hash fixture persis v1 (install-v1)
+PASS: mode/owner fixture 644 www-data (install-v1)
+PASS: temp stage/rollback absen (install-v1) n=0
+PASS: fence absen sesudah install-new sukses (ack)
+PASS: state pembayaran/antrean/log918 identik (install-v1)
+--- alat malformed rc=2 ---
+GAGAL: format --smoke-url/--auth-probe harus url:code (code 3 digit), diberi: http://127.0.0.1:3110
+PASS: smoke-url malformed rc2
+PASS: hash fixture persis v1 (malformed)
+PASS: fence absen sesudah malformed
+--- alat inject-backup rc=1 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 802513, host laptopgrt2, mode deploy)
+FENCE-ACQUIRED label=deploy generation=1880 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=1880
+SPEC: 6 berkas (mode deploy)
+[A] paylist/a46rb/f1.php: sha live cocok basis c71cf3341d04…
+[A] paylist/a46rb/f2.php: sha live cocok basis e87daa80dbb6…
+[A] paylist/a46rb/f3.php: sha live cocok basis ab2a4e8d1cf7…
+[A] paylist/a46rb/f4.php: sha live cocok basis 4733b2f7afb1…
+[A] paylist/a46rb/config.php: sha live cocok basis bdb6634a0559…
+[A] paylist/a46rb/sub/config.php: sha live cocok basis 1eef972d9b0a…
+[B] paylist/a46rb/f1.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f1.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f1.php.a35tmp sha cocok patch 1c39228dfce0… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=1c39228dfce0… 644 www-data:www-data
+[B] paylist/a46rb/f2.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f2.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f2.php.a35tmp sha cocok patch 641a84488249… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=641a84488249… 644 www-data:www-data
+[B] paylist/a46rb/f3.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f3.php.bak-20261213-audit46 sha cocok live
+GAGAL: injeksi-kegagalan sesudah backup B1 (uji rollback)
+== ROLLBACK (2 berkas) ==
+  rollback paylist/a46rb/f2.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  rollback paylist/a46rb/f1.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+ROLLBACK-OK
+FENCING deploy exit=1 abnormal — tanpa ack, fence host+container ditinggalkan kotor sampai clear-verify isolasi+rekonsiliasi
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: injeksi backup:3 rc1
+PASS: ROLLBACK-OK injeksi backup
+PASS: baris rollback unik 2/2 (inject-backup)
+PASS: hash fixture persis v1 (inject-backup)
+PASS: mode/owner fixture 644 www-data (inject-backup)
+PASS: temp stage/rollback absen (inject-backup) n=0
+  aset .bak basis hilang untuk f4.php
+  aset .bak basis hilang untuk config.php
+  aset .bak basis hilang untuk sub/config.php
+FAIL: aset .bak basis v1 dipertahankan di luar webroot (inject-backup)
+PASS: fence kotor dipertahankan sesudah gagal (inject-backup)
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=dba171eafa86
+FENCE-CLEARED generation=1880 label=deploy isolasi/restart+rekonsiliasi terverifikasi
+PASS: clear-verify isolasi+rekonsiliasi (inject-backup)
+PASS: fence absen sesudah clear (inject-backup)
+PASS: state pembayaran/antrean/log918 identik (inject-backup)
+--- alat inject-stage rc=1 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 804119, host laptopgrt2, mode deploy)
+FENCE-ACQUIRED label=deploy generation=1881 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=1881
+SPEC: 6 berkas (mode deploy)
+[A] paylist/a46rb/f1.php: sha live cocok basis c71cf3341d04…
+[A] paylist/a46rb/f2.php: sha live cocok basis e87daa80dbb6…
+[A] paylist/a46rb/f3.php: sha live cocok basis ab2a4e8d1cf7…
+[A] paylist/a46rb/f4.php: sha live cocok basis 4733b2f7afb1…
+[A] paylist/a46rb/config.php: sha live cocok basis bdb6634a0559…
+[A] paylist/a46rb/sub/config.php: sha live cocok basis 1eef972d9b0a…
+[B] paylist/a46rb/f1.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f1.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f1.php.a35tmp sha cocok patch 1c39228dfce0… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=1c39228dfce0… 644 www-data:www-data
+[B] paylist/a46rb/f2.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f2.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f2.php.a35tmp sha cocok patch 641a84488249… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=641a84488249… 644 www-data:www-data
+[B] paylist/a46rb/f3.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f3.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f3.php.a35tmp sha cocok patch 10e832b86480… 644 www-data:www-data
+GAGAL: injeksi-kegagalan sesudah stage B2 (uji rollback)
+== ROLLBACK (2 berkas) ==
+  rollback paylist/a46rb/f2.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  rollback paylist/a46rb/f1.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+ROLLBACK-OK
+FENCING deploy exit=1 abnormal — tanpa ack, fence host+container ditinggalkan kotor sampai clear-verify isolasi+rekonsiliasi
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: injeksi stage:3 rc1
+PASS: ROLLBACK-OK injeksi stage
+PASS: baris rollback unik 2/2 (inject-stage)
+PASS: hash fixture persis v1 (inject-stage)
+PASS: mode/owner fixture 644 www-data (inject-stage)
+FAIL: temp stage/rollback absen (inject-stage) n=1
+  aset .bak basis hilang untuk f4.php
+  aset .bak basis hilang untuk config.php
+  aset .bak basis hilang untuk sub/config.php
+FAIL: aset .bak basis v1 dipertahankan di luar webroot (inject-stage)
+PASS: fence kotor dipertahankan sesudah gagal (inject-stage)
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=dba171eafa86
+FENCE-CLEARED generation=1881 label=deploy isolasi/restart+rekonsiliasi terverifikasi
+PASS: clear-verify isolasi+rekonsiliasi (inject-stage)
+PASS: fence absen sesudah clear (inject-stage)
+PASS: state pembayaran/antrean/log918 identik (inject-stage)
+--- alat inject-preflight rc=1 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 805866, host laptopgrt2, mode deploy)
+FENCE-ACQUIRED label=deploy generation=1882 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=1882
+SPEC: 6 berkas (mode deploy)
+[A] paylist/a46rb/f1.php: sha live cocok basis c71cf3341d04…
+[A] paylist/a46rb/f2.php: sha live cocok basis e87daa80dbb6…
+[A] paylist/a46rb/f3.php: sha live cocok basis ab2a4e8d1cf7…
+[A] paylist/a46rb/f4.php: sha live cocok basis 4733b2f7afb1…
+[A] paylist/a46rb/config.php: sha live cocok basis bdb6634a0559…
+[A] paylist/a46rb/sub/config.php: sha live cocok basis 1eef972d9b0a…
+[B] paylist/a46rb/f1.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f1.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f1.php.a35tmp sha cocok patch 1c39228dfce0… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=1c39228dfce0… 644 www-data:www-data
+[B] paylist/a46rb/f2.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f2.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f2.php.a35tmp sha cocok patch 641a84488249… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=641a84488249… 644 www-data:www-data
+[B] paylist/a46rb/f3.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f3.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f3.php.a35tmp sha cocok patch 10e832b86480… 644 www-data:www-data
+GAGAL: injeksi-kegagalan di preflight (uji rollback)
+== ROLLBACK (2 berkas) ==
+  rollback paylist/a46rb/f2.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  rollback paylist/a46rb/f1.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+ROLLBACK-OK
+FENCING deploy exit=1 abnormal — tanpa ack, fence host+container ditinggalkan kotor sampai clear-verify isolasi+rekonsiliasi
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: injeksi preflight:3 rc1
+PASS: ROLLBACK-OK injeksi preflight
+PASS: baris rollback unik 2/2 (inject-preflight)
+PASS: hash fixture persis v1 (inject-preflight)
+PASS: mode/owner fixture 644 www-data (inject-preflight)
+FAIL: temp stage/rollback absen (inject-preflight) n=1
+  aset .bak basis hilang untuk f4.php
+  aset .bak basis hilang untuk config.php
+  aset .bak basis hilang untuk sub/config.php
+FAIL: aset .bak basis v1 dipertahankan di luar webroot (inject-preflight)
+PASS: fence kotor dipertahankan sesudah gagal (inject-preflight)
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=dba171eafa86
+FENCE-CLEARED generation=1882 label=deploy isolasi/restart+rekonsiliasi terverifikasi
+PASS: clear-verify isolasi+rekonsiliasi (inject-preflight)
+PASS: fence absen sesudah clear (inject-preflight)
+PASS: state pembayaran/antrean/log918 identik (inject-preflight)
+--- alat inject-prerename rc=1 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 807508, host laptopgrt2, mode deploy)
+FENCE-ACQUIRED label=deploy generation=1883 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=1883
+SPEC: 6 berkas (mode deploy)
+[A] paylist/a46rb/f1.php: sha live cocok basis c71cf3341d04…
+[A] paylist/a46rb/f2.php: sha live cocok basis e87daa80dbb6…
+[A] paylist/a46rb/f3.php: sha live cocok basis ab2a4e8d1cf7…
+[A] paylist/a46rb/f4.php: sha live cocok basis 4733b2f7afb1…
+[A] paylist/a46rb/config.php: sha live cocok basis bdb6634a0559…
+[A] paylist/a46rb/sub/config.php: sha live cocok basis 1eef972d9b0a…
+[B] paylist/a46rb/f1.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f1.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f1.php.a35tmp sha cocok patch 1c39228dfce0… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=1c39228dfce0… 644 www-data:www-data
+[B] paylist/a46rb/f2.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f2.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f2.php.a35tmp sha cocok patch 641a84488249… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=641a84488249… 644 www-data:www-data
+[B] paylist/a46rb/f3.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f3.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f3.php.a35tmp sha cocok patch 10e832b86480… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+GAGAL: injeksi-kegagalan sebelum rename (uji rollback)
+== ROLLBACK (2 berkas) ==
+  rollback paylist/a46rb/f2.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  rollback paylist/a46rb/f1.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+ROLLBACK-OK
+FENCING deploy exit=1 abnormal — tanpa ack, fence host+container ditinggalkan kotor sampai clear-verify isolasi+rekonsiliasi
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: injeksi prerename:3 rc1
+PASS: ROLLBACK-OK injeksi prerename
+PASS: baris rollback unik 2/2 (inject-prerename)
+PASS: hash fixture persis v1 (inject-prerename)
+PASS: mode/owner fixture 644 www-data (inject-prerename)
+FAIL: temp stage/rollback absen (inject-prerename) n=1
+  aset .bak basis hilang untuk f4.php
+  aset .bak basis hilang untuk config.php
+  aset .bak basis hilang untuk sub/config.php
+FAIL: aset .bak basis v1 dipertahankan di luar webroot (inject-prerename)
+PASS: fence kotor dipertahankan sesudah gagal (inject-prerename)
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=dba171eafa86
+FENCE-CLEARED generation=1883 label=deploy isolasi/restart+rekonsiliasi terverifikasi
+PASS: clear-verify isolasi+rekonsiliasi (inject-prerename)
+PASS: fence absen sesudah clear (inject-prerename)
+PASS: state pembayaran/antrean/log918 identik (inject-prerename)
+--- alat inject-postrename rc=1 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 809331, host laptopgrt2, mode deploy)
+FENCE-ACQUIRED label=deploy generation=1884 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=1884
+SPEC: 6 berkas (mode deploy)
+[A] paylist/a46rb/f1.php: sha live cocok basis c71cf3341d04…
+[A] paylist/a46rb/f2.php: sha live cocok basis e87daa80dbb6…
+[A] paylist/a46rb/f3.php: sha live cocok basis ab2a4e8d1cf7…
+[A] paylist/a46rb/f4.php: sha live cocok basis 4733b2f7afb1…
+[A] paylist/a46rb/config.php: sha live cocok basis bdb6634a0559…
+[A] paylist/a46rb/sub/config.php: sha live cocok basis 1eef972d9b0a…
+[B] paylist/a46rb/f1.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f1.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f1.php.a35tmp sha cocok patch 1c39228dfce0… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=1c39228dfce0… 644 www-data:www-data
+[B] paylist/a46rb/f2.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f2.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f2.php.a35tmp sha cocok patch 641a84488249… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=641a84488249… 644 www-data:www-data
+[B] paylist/a46rb/f3.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f3.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f3.php.a35tmp sha cocok patch 10e832b86480… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+GAGAL: injeksi-kegagalan sesudah rename sebelum verifikasi (uji rollback)
+== ROLLBACK (3 berkas) ==
+  rollback paylist/a46rb/f3.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  rollback paylist/a46rb/f2.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  rollback paylist/a46rb/f1.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+ROLLBACK-OK
+FENCING deploy exit=1 abnormal — tanpa ack, fence host+container ditinggalkan kotor sampai clear-verify isolasi+rekonsiliasi
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: injeksi postrename:3 rc1
+PASS: ROLLBACK-OK injeksi postrename
+PASS: baris rollback unik 3/3 (inject-postrename)
+PASS: hash fixture persis v1 (inject-postrename)
+PASS: mode/owner fixture 644 www-data (inject-postrename)
+PASS: temp stage/rollback absen (inject-postrename) n=0
+  aset .bak basis hilang untuk f4.php
+  aset .bak basis hilang untuk config.php
+  aset .bak basis hilang untuk sub/config.php
+FAIL: aset .bak basis v1 dipertahankan di luar webroot (inject-postrename)
+PASS: fence kotor dipertahankan sesudah gagal (inject-postrename)
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=dba171eafa86
+FENCE-CLEARED generation=1884 label=deploy isolasi/restart+rekonsiliasi terverifikasi
+PASS: clear-verify isolasi+rekonsiliasi (inject-postrename)
+PASS: fence absen sesudah clear (inject-postrename)
+PASS: state pembayaran/antrean/log918 identik (inject-postrename)
+--- alat inject-smoke rc=1 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 811183, host laptopgrt2, mode deploy)
+FENCE-ACQUIRED label=deploy generation=1885 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=1885
+SPEC: 6 berkas (mode deploy)
+[A] paylist/a46rb/f1.php: sha live cocok basis c71cf3341d04…
+[A] paylist/a46rb/f2.php: sha live cocok basis e87daa80dbb6…
+[A] paylist/a46rb/f3.php: sha live cocok basis ab2a4e8d1cf7…
+[A] paylist/a46rb/f4.php: sha live cocok basis 4733b2f7afb1…
+[A] paylist/a46rb/config.php: sha live cocok basis bdb6634a0559…
+[A] paylist/a46rb/sub/config.php: sha live cocok basis 1eef972d9b0a…
+[B] paylist/a46rb/f1.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f1.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f1.php.a35tmp sha cocok patch 1c39228dfce0… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=1c39228dfce0… 644 www-data:www-data
+[B] paylist/a46rb/f2.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f2.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f2.php.a35tmp sha cocok patch 641a84488249… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=641a84488249… 644 www-data:www-data
+[B] paylist/a46rb/f3.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f3.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f3.php.a35tmp sha cocok patch 10e832b86480… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=10e832b86480… 644 www-data:www-data
+[B] paylist/a46rb/f4.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f4.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f4.php.a35tmp sha cocok patch 0d8552b9b437… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=0d8552b9b437… 644 www-data:www-data
+[B] paylist/a46rb/config.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/config.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.config.php.a35tmp sha cocok patch f7249701018c… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r + include
+  [B5] rename atomik OK: live=f7249701018c… 644 www-data:www-data
+[B] paylist/a46rb/sub/config.php
+  [B1] nama .bak sudah ada milik lain — pakai /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/config.php.bak-20261213-audit46-811183
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/config.php.bak-20261213-audit46-811183 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/sub/.config.php.a35tmp sha cocok patch fe4f3d1521e7… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=fe4f3d1521e7… 644 www-data:www-data
+GAGAL: injeksi-kegagalan di smoke Fase C (uji rollback)
+== ROLLBACK (6 berkas) ==
+  rollback paylist/a46rb/sub/config.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  rollback paylist/a46rb/config.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  rollback paylist/a46rb/f4.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  rollback paylist/a46rb/f3.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  rollback paylist/a46rb/f2.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  rollback paylist/a46rb/f1.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+ROLLBACK-OK
+FENCING deploy exit=1 abnormal — tanpa ack, fence host+container ditinggalkan kotor sampai clear-verify isolasi+rekonsiliasi
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: injeksi smoke rc1
+PASS: baris rollback unik 6/6 (inject-smoke)
+PASS: urutan rollback terbalik persis, f1 terakhir dipulihkan
+PASS: hash fixture persis v1 (inject-smoke)
+PASS: mode/owner fixture 644 www-data (inject-smoke)
+PASS: temp stage/rollback absen (inject-smoke) n=0
+PASS: aset .bak basis v1 dipertahankan di luar webroot (inject-smoke)
+PASS: fence kotor dipertahankan sesudah injeksi smoke
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 814159, host laptopgrt2, mode deploy)
+FENCE-REFUSED deploy: fence host ok generation=1885 label=deploy — tidak ada yang ditulis; clear-verify dulu
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: deploy selagi fence kotor rc6 FENCE-REFUSED
+PASS: hash fixture persis v1 (fence-refused)
+PASS: fence kotor dipertahankan sesudah gagal (inject-smoke)
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=dba171eafa86
+FENCE-CLEARED generation=1885 label=deploy isolasi/restart+rekonsiliasi terverifikasi
+PASS: clear-verify isolasi+rekonsiliasi (inject-smoke)
+PASS: fence absen sesudah clear (inject-smoke)
+PASS: state pembayaran/antrean/log918 identik (inject-smoke)
+--- alat smoke-wrong-code rc=1 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 814477, host laptopgrt2, mode deploy)
+FENCE-ACQUIRED label=deploy generation=1886 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=1886
+SPEC: 6 berkas (mode deploy)
+[A] paylist/a46rb/f1.php: sha live cocok basis c71cf3341d04…
+[A] paylist/a46rb/f2.php: sha live cocok basis e87daa80dbb6…
+[A] paylist/a46rb/f3.php: sha live cocok basis ab2a4e8d1cf7…
+[A] paylist/a46rb/f4.php: sha live cocok basis 4733b2f7afb1…
+[A] paylist/a46rb/config.php: sha live cocok basis bdb6634a0559…
+[A] paylist/a46rb/sub/config.php: sha live cocok basis 1eef972d9b0a…
+[B] paylist/a46rb/f1.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f1.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f1.php.a35tmp sha cocok patch 1c39228dfce0… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=1c39228dfce0… 644 www-data:www-data
+[B] paylist/a46rb/f2.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f2.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f2.php.a35tmp sha cocok patch 641a84488249… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=641a84488249… 644 www-data:www-data
+[B] paylist/a46rb/f3.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f3.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f3.php.a35tmp sha cocok patch 10e832b86480… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=10e832b86480… 644 www-data:www-data
+[B] paylist/a46rb/f4.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f4.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f4.php.a35tmp sha cocok patch 0d8552b9b437… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=0d8552b9b437… 644 www-data:www-data
+[B] paylist/a46rb/config.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/config.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.config.php.a35tmp sha cocok patch f7249701018c… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r + include
+  [B5] rename atomik OK: live=f7249701018c… 644 www-data:www-data
+[B] paylist/a46rb/sub/config.php
+  [B1] nama .bak sudah ada milik lain — pakai /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/config.php.bak-20261213-audit46-814477
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/config.php.bak-20261213-audit46-814477 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/sub/.config.php.a35tmp sha cocok patch fe4f3d1521e7… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=fe4f3d1521e7… 644 www-data:www-data
+GAGAL: smoke http://127.0.0.1:3110/paylist/a46rb/f1.php -> 200 (harap 201)
+== ROLLBACK (6 berkas) ==
+  rollback paylist/a46rb/sub/config.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  rollback paylist/a46rb/config.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  rollback paylist/a46rb/f4.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  rollback paylist/a46rb/f3.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  rollback paylist/a46rb/f2.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  rollback paylist/a46rb/f1.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+ROLLBACK-OK
+FENCING deploy exit=1 abnormal — tanpa ack, fence host+container ditinggalkan kotor sampai clear-verify isolasi+rekonsiliasi
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: smoke kode salah nyata rc1
+PASS: baris rollback unik 6/6 (smoke-wrong-code)
+PASS: hash fixture persis v1 (smoke-wrong-code)
+PASS: fence kotor dipertahankan sesudah gagal (smoke-wrong-code)
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=dba171eafa86
+FENCE-CLEARED generation=1886 label=deploy isolasi/restart+rekonsiliasi terverifikasi
+PASS: clear-verify isolasi+rekonsiliasi (smoke-wrong-code)
+PASS: fence absen sesudah clear (smoke-wrong-code)
+PASS: state pembayaran/antrean/log918 identik (smoke-wrong-code)
+--- alat broken-php rc=1 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 817414, host laptopgrt2, mode deploy)
+FENCE-ACQUIRED label=deploy generation=1887 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=1887
+SPEC: 6 berkas (mode deploy)
+[A] paylist/a46rb/f1.php: sha live cocok basis c71cf3341d04…
+[A] paylist/a46rb/f2.php: sha live cocok basis e87daa80dbb6…
+[A] paylist/a46rb/f3.php: sha live cocok basis ab2a4e8d1cf7…
+[A] paylist/a46rb/f4.php: sha live cocok basis 4733b2f7afb1…
+[A] paylist/a46rb/config.php: sha live cocok basis bdb6634a0559…
+[A] paylist/a46rb/sub/config.php: sha live cocok basis 1eef972d9b0a…
+[B] paylist/a46rb/f1.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f1.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f1.php.a35tmp sha cocok patch 1c39228dfce0… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=1c39228dfce0… 644 www-data:www-data
+[B] paylist/a46rb/f2.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f2.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f2.php.a35tmp sha cocok patch 641a84488249… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=641a84488249… 644 www-data:www-data
+[B] paylist/a46rb/f3.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f3.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f3.php.a35tmp sha cocok patch db7c02577824… 644 www-data:www-data
+GAGAL: php -l www-data GAGAL untuk paylist/a46rb/f3.php: 
+Parse error: syntax error, unexpected token ";" in /var/www/html/paylist/a46rb/.f3.php.a35tmp on line 2
+Errors parsing /var/www/html/paylist/a46rb/.f3.php.a35tmp
+== ROLLBACK (2 berkas) ==
+  rollback paylist/a46rb/f2.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  rollback paylist/a46rb/f1.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+ROLLBACK-OK
+FENCING deploy exit=1 abnormal — tanpa ack, fence host+container ditinggalkan kotor sampai clear-verify isolasi+rekonsiliasi
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: php -l gagal nyata f3 rc1
+PASS: gerbang php -l www-data menangkap sintaks rusak
+PASS: baris rollback unik 2/2 (broken-php)
+PASS: hash fixture persis v1 (broken-php)
+FAIL: temp stage/rollback absen (broken-php) n=1
+PASS: fence kotor dipertahankan sesudah gagal (broken-php)
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=dba171eafa86
+FENCE-CLEARED generation=1887 label=deploy isolasi/restart+rekonsiliasi terverifikasi
+PASS: clear-verify isolasi+rekonsiliasi (broken-php)
+PASS: fence absen sesudah clear (broken-php)
+PASS: state pembayaran/antrean/log918 identik (broken-php)
+--- alat sha-mismatch rc=4 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 818928, host laptopgrt2, mode deploy)
+FENCE-ACQUIRED label=deploy generation=1888 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=1888
+SPEC: 6 berkas (mode deploy)
+[A] paylist/a46rb/f1.php: sha live cocok basis c71cf3341d04…
+SHA-MISMATCH: paylist/a46rb/f2.php sha live e87daa80dbb6dd8fbaf1fd2b3eccb0a698251923b5c5cf7df108cf0f5fb15d6f != basis yang diharapkan 641a844882492f80f88bce83af9aa273adab00cf4641172dfbe9b7f5fad2b2fa (kemungkinan penulis lain sudah mendarat) — ABORT, live tidak tersentuh
+FENCE-CLEARED clear-host ack terverifikasi generation=1888
+FENCE-CLEARED deploy ack terverifikasi generation=1888 exit=4
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: SHA mismatch fase A rc4
+PASS: hash fixture persis v1 (sha-mismatch)
+PASS: fence ack-dibersihkan sesudah SHA mismatch tanpa tulisan
+PASS: state pembayaran/antrean/log918 identik (sha-mismatch)
+PASS: drive memegang flock untuk uji lock-busy
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-BUSY: /var/lock/paylist-staging-singlewriter.lock dipegang penulis lain — ditolak bersih, tidak ada yang ditulis
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: lock busy rc3
+PASS: hash fixture persis v1 (lock-busy)
+PASS: fence absen sesudah lock busy
+--- alat f1-v2 rc=0 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 819490, host laptopgrt2, mode deploy)
+FENCE-ACQUIRED label=deploy generation=1889 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=1889
+SPEC: 1 berkas (mode deploy)
+[A] paylist/a46rb/f1.php: sha live cocok basis c71cf3341d04…
+[B] paylist/a46rb/f1.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f1.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f1.php.a35tmp sha cocok patch 1c39228dfce0… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=1c39228dfce0… 644 www-data:www-data
+[C] smoke http://127.0.0.1:3110/paylist/a46rb/f1.php -> 200 OK
+DEPLOY-OK: 1 berkas diubah, 0 sudah patch (idempotent)
+FENCE-CLEARED clear-host ack terverifikasi generation=1889
+FENCE-CLEARED deploy ack terverifikasi generation=1889 exit=0
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: deploy f1 saja ke v2 rc0
+PASS: hash fixture persis f1v2 (f1-v2)
+--- alat partial-smoke rc=1 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 820112, host laptopgrt2, mode deploy)
+FENCE-ACQUIRED label=deploy generation=1890 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=1890
+SPEC: 6 berkas (mode deploy)
+[A] paylist/a46rb/f1.php: live SUDAH patch 1c39228dfce0… (idempotent, dilewati)
+[A] paylist/a46rb/f2.php: sha live cocok basis e87daa80dbb6…
+[A] paylist/a46rb/f3.php: sha live cocok basis ab2a4e8d1cf7…
+[A] paylist/a46rb/f4.php: sha live cocok basis 4733b2f7afb1…
+[A] paylist/a46rb/config.php: sha live cocok basis bdb6634a0559…
+[A] paylist/a46rb/sub/config.php: sha live cocok basis 1eef972d9b0a…
+[B] paylist/a46rb/f2.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f2.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f2.php.a35tmp sha cocok patch 641a84488249… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=641a84488249… 644 www-data:www-data
+[B] paylist/a46rb/f3.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f3.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f3.php.a35tmp sha cocok patch 10e832b86480… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=10e832b86480… 644 www-data:www-data
+[B] paylist/a46rb/f4.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f4.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f4.php.a35tmp sha cocok patch 0d8552b9b437… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=0d8552b9b437… 644 www-data:www-data
+[B] paylist/a46rb/config.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/config.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.config.php.a35tmp sha cocok patch f7249701018c… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r + include
+  [B5] rename atomik OK: live=f7249701018c… 644 www-data:www-data
+[B] paylist/a46rb/sub/config.php
+  [B1] nama .bak sudah ada milik lain — pakai /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/config.php.bak-20261213-audit46-820112
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/config.php.bak-20261213-audit46-820112 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/sub/.config.php.a35tmp sha cocok patch fe4f3d1521e7… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=fe4f3d1521e7… 644 www-data:www-data
+GAGAL: injeksi-kegagalan di smoke Fase C (uji rollback)
+== ROLLBACK (5 berkas) ==
+  rollback paylist/a46rb/sub/config.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  rollback paylist/a46rb/config.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  rollback paylist/a46rb/f4.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  rollback paylist/a46rb/f3.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  rollback paylist/a46rb/f2.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+ROLLBACK-OK
+FENCING deploy exit=1 abnormal — tanpa ack, fence host+container ditinggalkan kotor sampai clear-verify isolasi+rekonsiliasi
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: injeksi smoke parsial already-patched rc1
+PASS: baris rollback unik 5/5 (partial-smoke)
+PASS: hash fixture persis f1v2 (partial-smoke)
+PASS: fence kotor dipertahankan sesudah gagal (partial-smoke)
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=dba171eafa86
+FENCE-CLEARED generation=1890 label=deploy isolasi/restart+rekonsiliasi terverifikasi
+PASS: clear-verify isolasi+rekonsiliasi (partial-smoke)
+PASS: fence absen sesudah clear (partial-smoke)
+--- alat f1-back rc=0 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 822567, host laptopgrt2, mode deploy)
+FENCE-ACQUIRED label=deploy generation=1891 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=1891
+SPEC: 1 berkas (mode deploy)
+[A] paylist/a46rb/f1.php: sha live cocok basis 1c39228dfce0…
+[B] paylist/a46rb/f1.php
+  [B1] nama .bak sudah ada milik lain — pakai /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f1.php.bak-20261213-audit46-822567
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f1.php.bak-20261213-audit46-822567 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f1.php.a35tmp sha cocok patch c71cf3341d04… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=c71cf3341d04… 644 www-data:www-data
+[C] smoke http://127.0.0.1:3110/paylist/a46rb/f1.php -> 200 OK
+DEPLOY-OK: 1 berkas diubah, 0 sudah patch (idempotent)
+FENCE-CLEARED clear-host ack terverifikasi generation=1891
+FENCE-CLEARED deploy ack terverifikasi generation=1891 exit=0
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: deploy f1 kembali v1 rc0
+PASS: hash fixture persis v1 (f1-back)
+PASS: state pembayaran/antrean/log918 identik (partial)
+--- alat g-smoke-wrong rc=1 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 823127, host laptopgrt2, mode install-new)
+FENCE-ACQUIRED label=deploy generation=1892 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=1892
+SPEC: 3 berkas (mode install-new)
+[A] paylist/a46rb/g1.php: live BELUM ADA (berkas baru, akan dipasang)
+[A] paylist/a46rb/g2.php: live BELUM ADA (berkas baru, akan dipasang)
+[A] paylist/a46rb/g3.php: live BELUM ADA (berkas baru, akan dipasang)
+[B] paylist/a46rb/g1.php
+  [B1] install-new: tanpa .bak (tidak ada live sebelumnya; rollback = hapus berkas)
+  [B2] stage /var/www/html/paylist/a46rb/.g1.php.a35tmp sha cocok patch 19f89fe8b941… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=19f89fe8b941… 644 www-data:www-data
+[B] paylist/a46rb/g2.php
+  [B1] install-new: tanpa .bak (tidak ada live sebelumnya; rollback = hapus berkas)
+  [B2] stage /var/www/html/paylist/a46rb/.g2.php.a35tmp sha cocok patch 8b3e0b655e04… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=8b3e0b655e04… 644 www-data:www-data
+[B] paylist/a46rb/g3.php
+  [B1] install-new: tanpa .bak (tidak ada live sebelumnya; rollback = hapus berkas)
+  [B2] stage /var/www/html/paylist/a46rb/.g3.php.a35tmp sha cocok patch 63d99d46304d… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=63d99d46304d… 644 www-data:www-data
+GAGAL: smoke http://127.0.0.1:3110/paylist/a46rb/f1.php -> 200 (harap 201)
+== ROLLBACK (3 berkas) ==
+  rollback paylist/a46rb/g3.php: berkas baru dihapus (kembali belum ada)
+  rollback paylist/a46rb/g2.php: berkas baru dihapus (kembali belum ada)
+  rollback paylist/a46rb/g1.php: berkas baru dihapus (kembali belum ada)
+ROLLBACK-OK
+FENCING deploy exit=1 abnormal — tanpa ack, fence host+container ditinggalkan kotor sampai clear-verify isolasi+rekonsiliasi
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: install-new smoke salah rc1
+PASS: rollback install-new menghapus 3 berkas baru n=3
+PASS: g1-g3 absen sesudah rollback install-new
+PASS: fence kotor dipertahankan sesudah gagal (g-smoke-wrong)
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=dba171eafa86
+FENCE-CLEARED generation=1892 label=deploy isolasi/restart+rekonsiliasi terverifikasi
+PASS: clear-verify isolasi+rekonsiliasi (g-smoke-wrong)
+PASS: fence absen sesudah clear (g-smoke-wrong)
+--- alat g-postrename rc=1 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 824539, host laptopgrt2, mode install-new)
+FENCE-ACQUIRED label=deploy generation=1893 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=1893
+SPEC: 3 berkas (mode install-new)
+[A] paylist/a46rb/g1.php: live BELUM ADA (berkas baru, akan dipasang)
+[A] paylist/a46rb/g2.php: live BELUM ADA (berkas baru, akan dipasang)
+[A] paylist/a46rb/g3.php: live BELUM ADA (berkas baru, akan dipasang)
+[B] paylist/a46rb/g1.php
+  [B1] install-new: tanpa .bak (tidak ada live sebelumnya; rollback = hapus berkas)
+  [B2] stage /var/www/html/paylist/a46rb/.g1.php.a35tmp sha cocok patch 19f89fe8b941… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=19f89fe8b941… 644 www-data:www-data
+[B] paylist/a46rb/g2.php
+  [B1] install-new: tanpa .bak (tidak ada live sebelumnya; rollback = hapus berkas)
+  [B2] stage /var/www/html/paylist/a46rb/.g2.php.a35tmp sha cocok patch 8b3e0b655e04… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+GAGAL: injeksi-kegagalan sesudah rename sebelum verifikasi (uji rollback)
+== ROLLBACK (2 berkas) ==
+  rollback paylist/a46rb/g2.php: berkas baru dihapus (kembali belum ada)
+  rollback paylist/a46rb/g1.php: berkas baru dihapus (kembali belum ada)
+ROLLBACK-OK
+FENCING deploy exit=1 abnormal — tanpa ack, fence host+container ditinggalkan kotor sampai clear-verify isolasi+rekonsiliasi
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: install-new injeksi postrename:2 rc1
+PASS: g1-g3 absen sesudah rollback postrename install-new
+PASS: fence kotor dipertahankan sesudah gagal (g-postrename)
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=dba171eafa86
+FENCE-CLEARED generation=1893 label=deploy isolasi/restart+rekonsiliasi terverifikasi
+PASS: clear-verify isolasi+rekonsiliasi (g-postrename)
+PASS: fence absen sesudah clear (g-postrename)
+PASS: state pembayaran/antrean/log918 identik (install-new-rollback)
+--- alat rollback-asset rc=1 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 825493, host laptopgrt2, mode deploy)
+FENCE-ACQUIRED label=deploy generation=1894 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=1894
+SPEC: 6 berkas (mode deploy)
+[A] paylist/a46rb/f1.php: sha live cocok basis c71cf3341d04…
+[A] paylist/a46rb/f2.php: sha live cocok basis e87daa80dbb6…
+[A] paylist/a46rb/f3.php: sha live cocok basis ab2a4e8d1cf7…
+[A] paylist/a46rb/f4.php: sha live cocok basis 4733b2f7afb1…
+[A] paylist/a46rb/config.php: sha live cocok basis bdb6634a0559…
+[A] paylist/a46rb/sub/config.php: sha live cocok basis 1eef972d9b0a…
+[B] paylist/a46rb/f1.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f1.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f1.php.a35tmp sha cocok patch 1c39228dfce0… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=1c39228dfce0… 644 www-data:www-data
+[B] paylist/a46rb/f2.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f2.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f2.php.a35tmp sha cocok patch 641a84488249… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=641a84488249… 644 www-data:www-data
+[B] paylist/a46rb/f3.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f3.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f3.php.a35tmp sha cocok patch 10e832b86480… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=10e832b86480… 644 www-data:www-data
+[B] paylist/a46rb/f4.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f4.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f4.php.a35tmp sha cocok patch 0d8552b9b437… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=0d8552b9b437… 644 www-data:www-data
+[B] paylist/a46rb/config.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/config.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.config.php.a35tmp sha cocok patch f7249701018c… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r + include
+  [B5] rename atomik OK: live=f7249701018c… 644 www-data:www-data
+[B] paylist/a46rb/sub/config.php
+  [B1] nama .bak sudah ada milik lain — pakai /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/config.php.bak-20261213-audit46-825493
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/config.php.bak-20261213-audit46-825493 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/sub/.config.php.a35tmp sha cocok patch fe4f3d1521e7… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=fe4f3d1521e7… 644 www-data:www-data
+GAGAL: injeksi-kegagalan di smoke Fase C (uji rollback)
+INJEKSI-UJI: merusak aset rollback /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f3.php.bak-20261213-audit46
+== ROLLBACK (6 berkas) ==
+  rollback paylist/a46rb/sub/config.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  rollback paylist/a46rb/config.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  rollback paylist/a46rb/f4.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  rollback paylist/a46rb/f3.php: aset .bak sha != basis (9a6195f020fbe56c4d77fc73daa420452d52cd9d7c76dc58e4e5dbeaf60a1d0f) — live TIDAK ditimpa, aset dipertahankan, PERLU PENANGANAN MANUAL
+  rollback paylist/a46rb/f2.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  rollback paylist/a46rb/f1.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+ROLLBACK-TIDAK-LENGKAP
+FENCING deploy exit=1 abnormal — tanpa ack, fence host+container ditinggalkan kotor sampai clear-verify isolasi+rekonsiliasi
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: injeksi aset rollback rusak rc1
+PASS: ROLLBACK-TIDAK-LENGKAP dilaporkan jujur
+PASS: aset rusak ditolak sebelum menimpa live
+PASS: f3 live tetap v2 (tidak ditimpa aset rusak, menunggu manual)
+PASS: berkas lain kembali v1 pada rollback tak lengkap
+PASS: fence dipertahankan pada rollback tak lengkap
+PASS: aset rusak dipertahankan untuk forensik
+PASS: flock pemulihan manual f3
+PASS: f3 pulih manual hash persis v1
+PASS: fence masih kotor sebelum clear sesudah pemulihan manual
+PASS: fence kotor dipertahankan sesudah gagal (rollback-asset)
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=dba171eafa86
+FENCE-CLEARED generation=1894 label=deploy isolasi/restart+rekonsiliasi terverifikasi
+PASS: clear-verify isolasi+rekonsiliasi (rollback-asset)
+PASS: fence absen sesudah clear (rollback-asset)
+PASS: hash fixture persis v1 (rollback-asset-pulih)
+PASS: mode/owner fixture 644 www-data (rollback-asset-pulih)
+PASS: state pembayaran/antrean/log918 identik (rollback-asset)
+--- alat sukses-v2 rc=0 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 828686, host laptopgrt2, mode deploy)
+FENCE-ACQUIRED label=deploy generation=1895 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=1895
+SPEC: 6 berkas (mode deploy)
+[A] paylist/a46rb/f1.php: sha live cocok basis c71cf3341d04…
+[A] paylist/a46rb/f2.php: sha live cocok basis e87daa80dbb6…
+[A] paylist/a46rb/f3.php: sha live cocok basis ab2a4e8d1cf7…
+[A] paylist/a46rb/f4.php: sha live cocok basis 4733b2f7afb1…
+[A] paylist/a46rb/config.php: sha live cocok basis bdb6634a0559…
+[A] paylist/a46rb/sub/config.php: sha live cocok basis 1eef972d9b0a…
+[B] paylist/a46rb/f1.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f1.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f1.php.a35tmp sha cocok patch 1c39228dfce0… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=1c39228dfce0… 644 www-data:www-data
+[B] paylist/a46rb/f2.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f2.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f2.php.a35tmp sha cocok patch 641a84488249… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=641a84488249… 644 www-data:www-data
+[B] paylist/a46rb/f3.php
+  [B1] nama .bak sudah ada milik lain — pakai /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f3.php.bak-20261213-audit46-828686
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f3.php.bak-20261213-audit46-828686 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f3.php.a35tmp sha cocok patch 10e832b86480… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=10e832b86480… 644 www-data:www-data
+[B] paylist/a46rb/f4.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f4.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f4.php.a35tmp sha cocok patch 0d8552b9b437… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=0d8552b9b437… 644 www-data:www-data
+[B] paylist/a46rb/config.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/config.php.bak-20261213-audit46 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.config.php.a35tmp sha cocok patch f7249701018c… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r + include
+  [B5] rename atomik OK: live=f7249701018c… 644 www-data:www-data
+[B] paylist/a46rb/sub/config.php
+  [B1] nama .bak sudah ada milik lain — pakai /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/config.php.bak-20261213-audit46-828686
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/config.php.bak-20261213-audit46-828686 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/sub/.config.php.a35tmp sha cocok patch fe4f3d1521e7… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=fe4f3d1521e7… 644 www-data:www-data
+[C] smoke http://127.0.0.1:3110/paylist/a46rb/f1.php -> 200 OK
+DEPLOY-OK: 6 berkas diubah, 0 sudah patch (idempotent)
+FENCE-CLEARED clear-host ack terverifikasi generation=1895
+FENCE-CLEARED deploy ack terverifikasi generation=1895 exit=0
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: deploy sukses v2 rc0
+PASS: hash fixture persis v2 (sukses-v2)
+PASS: mode/owner fixture 644 www-data (sukses-v2)
+PASS: aset .bak basis v1 dipertahankan di luar webroot (sukses-v2)
+PASS: fence ack-dibersihkan sesudah sukses terverifikasi
+--- alat sukses-v1back rc=1 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 830862, host laptopgrt2, mode deploy)
+FENCE-ACQUIRED label=deploy generation=1896 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=1896
+SPEC: 6 berkas (mode deploy)
+[A] paylist/a46rb/f1.php: sha live cocok basis 1c39228dfce0…
+[A] paylist/a46rb/f2.php: sha live cocok basis 641a84488249…
+[A] paylist/a46rb/f3.php: sha live cocok basis 10e832b86480…
+[A] paylist/a46rb/f4.php: sha live cocok basis 0d8552b9b437…
+[A] paylist/a46rb/config.php: sha live cocok basis f7249701018c…
+[A] paylist/a46rb/sub/config.php: sha live cocok basis fe4f3d1521e7…
+[B] paylist/a46rb/f1.php
+  [B1] nama .bak sudah ada milik lain — pakai /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f1.php.bak-20261213-audit46-830862
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f1.php.bak-20261213-audit46-830862 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f1.php.a35tmp sha cocok patch c71cf3341d04… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=c71cf3341d04… 644 www-data:www-data
+[B] paylist/a46rb/f2.php
+  [B1] nama .bak sudah ada milik lain — pakai /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f2.php.bak-20261213-audit46-830862
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f2.php.bak-20261213-audit46-830862 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f2.php.a35tmp sha cocok patch e87daa80dbb6… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=e87daa80dbb6… 644 www-data:www-data
+[B] paylist/a46rb/f3.php
+  [B1] nama .bak sudah ada milik lain — pakai /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f3.php.bak-20261213-audit46-830862
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f3.php.bak-20261213-audit46-830862 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f3.php.a35tmp sha cocok patch ab2a4e8d1cf7… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=ab2a4e8d1cf7… 644 www-data:www-data
+[B] paylist/a46rb/f4.php
+  [B1] nama .bak sudah ada milik lain — pakai /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f4.php.bak-20261213-audit46-830862
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/f4.php.bak-20261213-audit46-830862 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.f4.php.a35tmp sha cocok patch 4733b2f7afb1… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=4733b2f7afb1… 644 www-data:www-data
+[B] paylist/a46rb/config.php
+  [B1] nama .bak sudah ada milik lain — pakai /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/config.php.bak-20261213-audit46-830862
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/config.php.bak-20261213-audit46-830862 sha cocok live
+  [B2] stage /var/www/html/paylist/a46rb/.config.php.a35tmp sha cocok patch bdb6634a0559… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r + include
+  [B5] rename atomik OK: live=bdb6634a0559… 644 www-data:www-data
+[B] paylist/a46rb/sub/config.php
+  [B1] nama .bak sudah ada milik lain — pakai /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/config.php.bak-20261213-audit46-830862
+GAGAL: sha backup /usr/local/app/app-warganet-staging/backup-audit46-rollback-20261213/config.php.bak-20261213-audit46-830862 != sha live untuk paylist/a46rb/sub/config.php
+== ROLLBACK (5 berkas) ==
+  rollback paylist/a46rb/config.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  rollback paylist/a46rb/f4.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  rollback paylist/a46rb/f3.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  rollback paylist/a46rb/f2.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  rollback paylist/a46rb/f1.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+ROLLBACK-OK
+FENCING deploy exit=1 abnormal — tanpa ack, fence host+container ditinggalkan kotor sampai clear-verify isolasi+rekonsiliasi
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+FAIL: deploy kembali v1 rc0
+  hash-beda f1.php got=1c39228dfce015138861476274f3269e9cefe75896b844f5af3f71e7110baea6 want=c71cf3341d0441d5472dbddbcdc821ddbd6b0323dd8944779e2eb90c7660f164
+  hash-beda f2.php got=641a844882492f80f88bce83af9aa273adab00cf4641172dfbe9b7f5fad2b2fa want=e87daa80dbb6dd8fbaf1fd2b3eccb0a698251923b5c5cf7df108cf0f5fb15d6f
+  hash-beda f3.php got=10e832b864807a9ef88e65b7d0cb8cb1cac867d9739be8c15edc420a4e3719b4 want=ab2a4e8d1cf74bdd60b48dc6a8b1190cf2c95ccfdc41c486486f15f84bbb30ab
+  hash-beda f4.php got=0d8552b9b4372a104132844b1c8a24b505dc8a2bd8af1666c64d1c110b950735 want=4733b2f7afb19a176198556e86e4a4b75b6ba9d4e32c954817427a76a1f4d98f
+  hash-beda config.php got=f7249701018cbfc9a63a2d77f3f43369f844d74851a946a6b708edff27d1bcc2 want=bdb6634a0559681520cb698f84299fa7b499687ad8d79632a811630c824b6e88
+  hash-beda sub/config.php got=fe4f3d1521e7969a4d726833dad319299bce559c8aecf80b906a4d6bc7f7b09a want=1eef972d9b0ad0252261bd96ff6fff612771243395146f4ef93ef80d124b905f
+FAIL: hash fixture persis v1 (sukses-v1back)
+PASS: state pembayaran/antrean/log918 identik (sukses)
+PASS: php -l www-data bersih fixture+fence
+PASS: bash -n alat terpasang bersih
+PASS: paylist-run-lib.sh tidak berubah
+PASS: paylist_fence.php tidak berubah
+PASS: db_config.php hash tidak berubah (config persis)
+tool_akhir=03950b3546984abeeccd251f80e63ac4a357299997596405ba364695f614e477

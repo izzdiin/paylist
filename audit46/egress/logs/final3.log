@@ -1,0 +1,27 @@
+PATH cron simulasi:
+EGRESS-VERIFIED 2026-12-13T11:26:14+07:00 rules_sha256=f3b6ea8163d7b06b3f40d7bbb7146ee02c1a5be7f3b59f4183538a023731e00a
+verify-PATH-cron-exit=0
+menunggu tick cron worker+watchdog (130dtk)...
+== worker ==
+2026-12-13T04:28:08+00:00 effect_flush {"reaped":0,"sent":0,"failed":0,"requeued":0,"skipped":0,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":0,"wa":0,"email":0}} failed_total=0 pending_total=0
+2026-12-13T04:28:08+00:00 supervisor label=effect script=effect_worker.php leader_pid=7 leader_pgid=7 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=45 dur_s=0.22 timed_out=0 child_exit=0 fencing_event=- generation=2600 verified_quiescence=1
+2026-12-13T04:28:08+00:00 ACK label=effect generation=2600 exit=0 verified_quiescence=1 job=paylist-job-2600-92d18a
+FENCE-CLEARED clear-host ack terverifikasi generation=2600
+2026-12-13T11:28:11+07:00 ACK-OK label=effect generation=2600 exit=0 fence dibersihkan sesudah ack cocok
+== watchdog ==
+2026-12-13T04:27:36+00:00 a34_watchdog {"reaped":0,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-13 04:27:08","heartbeat_stale":false,"anomaly":[]}
+2026-12-13T04:27:36+00:00 supervisor label=watchdog script=mikrotik_watchdog.php leader_pid=7 leader_pgid=7 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=25 dur_s=0.198 timed_out=0 child_exit=0 fencing_event=- generation=2599 verified_quiescence=1
+2026-12-13T04:27:36+00:00 ACK label=watchdog generation=2599 exit=0 verified_quiescence=1 job=paylist-job-2599-f68b8b
+FENCE-CLEARED clear-host ack terverifikasi generation=2599
+2026-12-13T11:27:38+07:00 ACK-OK label=watchdog generation=2599 exit=0 fence dibersihkan sesudah ack cocok
+== alert ==
+2026-12-13T11:20:46+07:00 alert: EGRESS-NOT-VERIFIED, rekonsiliasi dicoba
+2026-12-13T11:20:46+07:00 alert dilewati: EGRESS-NOT-VERIFIED fail-closed, worker tidak diterima
+2026-12-13T11:25:46+07:00 alert dilewati: intent deploy aktif
+generasi=2600 fence=absent
+NEXT                        LEFT     LAST                        PASSED  UNIT                        ACTIVATES
+Sun 2026-12-13 11:28:56 WIB 31s left Sun 2026-12-13 11:27:56 WIB 28s ago dev2-egress-reconcile.timer dev2-egress-reconcile.service
+
+1 timers listed.
+Pass --all to see loaded but inactive timers, too.
+EGRESS-VERIFIED 2026-12-13T11:28:26+07:00 rules_sha256=f3b6ea8163d7b06b3f40d7bbb7146ee02c1a5be7f3b59f4183538a023731e00a

@@ -1,0 +1,81 @@
+LOCK-OK intent terpasang
+FENCE-ABSENT
+FENCE-ABSENT terverifikasi
+BACKUP-OK /usr/local/app/deV2/backup-audit46-20261213
+SHA sebelum:
+915d010b0d97a76e5beeb9046456c30873e7d86eacb548577907b87a33c59145  /usr/local/sbin/dev2-egress-firewall.sh
+298be785d1477b83f57dc4ac79fe34199f78c8f6b8ba58ea8898edbb7f2a2f35  /etc/systemd/system/dev2-egress-firewall.service
+e648d92e7986c3d0e33870522b90fff63a8bc5527072866e6bbf5156b069d9cd  /usr/local/bin/paylist-dev2-cron.sh
+INSTALL-FILES-OK
+gerbang egress sudah ada, lewati
+755 root:root /usr/local/bin/paylist-dev2-cron.sh
+750 root:root /usr/local/sbin/dev2-egress-firewall.sh
+750 root:root /usr/local/sbin/dev2-egress-verify.sh
+750 root:root /usr/local/sbin/dev2-egress-reconcile.sh
+is-enabled:
+enabled
+enabled
+is-active:
+active
+active
+== systemd-analyze verify ==
+[0;1;38;5;185m/lib/systemd/system/plymouth-start.service:16: Unit configured to use KillMode=none. This is unsafe, as it disables systemd's process lifecycle management for the service. Please update your service to use a safer KillMode=, such as 'mixed' or 'control-group'. Support for KillMode=none is deprecated and will eventually be removed.[0m
+analyze-exit=0
+== binding unit ==
+Requires=docker.service sysinit.target system.slice
+PartOf=docker.service
+WantedBy=multi-user.target
+After=systemd-journald.socket sysinit.target system.slice basic.target network-online.target docker.service
+== dropin docker ==
+# Awalan "-" disengaja: skrip staging tidak boleh menggagalkan
+# start docker.service host yang juga melayani produksi.
+# Batas fail-closed yang sebenarnya adalah gerbang worker cron
+# (paylist-dev2-cron.sh menolak tick sebelum egress terverifikasi)
+# + unit PartOf + timer rekonsiliasi tiap menit.
+[Service]
+ExecStartPre=-/usr/local/sbin/dev2-egress-firewall.sh prearm
+ExecStartPost=-/usr/local/sbin/dev2-egress-reconcile.sh
+== timer ==
+NEXT LEFT LAST                        PASSED UNIT                        ACTIVATES
+n/a  n/a  Sun 2026-12-13 11:21:54 WIB 1s ago dev2-egress-reconcile.timer dev2-egress-reconcile.service
+
+1 timers listed.
+Pass --all to see loaded but inactive timers, too.
+== verify penuh ==
+EGRESS-VERIFIED 2026-12-13T11:22:04+07:00 rules_sha256=f3b6ea8163d7b06b3f40d7bbb7146ee02c1a5be7f3b59f4183538a023731e00a
+== reconcile idempoten (kedua) ==
+
+real	0m8.247s
+user	0m0.556s
+sys	0m0.693s
+EGRESS-VERIFIED 2026-12-13T11:22:08+07:00 rules_sha256=f3b6ea8163d7b06b3f40d7bbb7146ee02c1a5be7f3b59f4183538a023731e00a
+EGRESS-RECONCILE-OK: sudah persis, no-op 2026-12-13T11:22:08+07:00
+== aturan bertanda ==
+-A FORWARD -s 172.20.0.4/32 -m conntrack --ctstate RELATED,ESTABLISHED -m comment --comment dev2-egress-a46 -j ACCEPT
+-A FORWARD -s 172.20.0.4/32 -d 172.20.0.1/32 -p tcp -m tcp --dport 3307 -m comment --comment dev2-egress-a46 -j ACCEPT
+-A FORWARD -s 172.20.0.4/32 -d 172.20.0.5/32 -p tcp -m tcp --dport 3306 -m comment --comment dev2-egress-a46 -j ACCEPT
+-A FORWARD -s 172.20.0.4/32 -d 172.20.0.250/32 -p tcp -m multiport --dports 80,443,465,587,53 -m comment --comment dev2-egress-a46 -j ACCEPT
+-A FORWARD -s 172.20.0.4/32 -d 172.20.0.250/32 -p udp -m udp --dport 53 -m comment --comment dev2-egress-a46 -j ACCEPT
+-A FORWARD -s 172.20.0.4/32 -m limit --limit 5/min --limit-burst 10 -m comment --comment dev2-egress-a46 -j LOG --log-prefix "DEV2-EGRESS-DENY:"
+-A FORWARD -s 172.20.0.4/32 -m comment --comment dev2-egress-a46 -j REJECT --reject-with icmp-port-unreachable
+-A DOCKER-USER -s 172.20.0.4/32 -m conntrack --ctstate RELATED,ESTABLISHED -m comment --comment dev2-egress-a46 -j ACCEPT
+-A DOCKER-USER -s 172.20.0.4/32 -d 172.20.0.1/32 -p tcp -m tcp --dport 3307 -m comment --comment dev2-egress-a46 -j ACCEPT
+-A DOCKER-USER -s 172.20.0.4/32 -d 172.20.0.5/32 -p tcp -m tcp --dport 3306 -m comment --comment dev2-egress-a46 -j ACCEPT
+-A DOCKER-USER -s 172.20.0.4/32 -d 172.20.0.250/32 -p tcp -m multiport --dports 80,443,465,587,53 -m comment --comment dev2-egress-a46 -j ACCEPT
+-A DOCKER-USER -s 172.20.0.4/32 -d 172.20.0.250/32 -p udp -m udp --dport 53 -m comment --comment dev2-egress-a46 -j ACCEPT
+-A DOCKER-USER -s 172.20.0.4/32 -m limit --limit 5/min --limit-burst 10 -m comment --comment dev2-egress-a46 -j LOG --log-prefix "DEV2-EGRESS-DENY:"
+-A DOCKER-USER -s 172.20.0.4/32 -m comment --comment dev2-egress-a46 -j REJECT --reject-with icmp-port-unreachable
+-A INPUT -s 172.20.0.4/32 -m conntrack --ctstate RELATED,ESTABLISHED -m comment --comment dev2-egress-a46 -j ACCEPT
+-A INPUT -s 172.20.0.4/32 -p tcp -m tcp --dport 3307 -m comment --comment dev2-egress-a46 -j ACCEPT
+-A INPUT -s 172.20.0.4/32 -m limit --limit 5/min --limit-burst 10 -m comment --comment dev2-egress-a46 -j LOG --log-prefix "DEV2-EGRESS-DENY-IN:"
+-A INPUT -s 172.20.0.4/32 -m comment --comment dev2-egress-a46 -j REJECT --reject-with icmp-port-unreachable
+SHA sesudah:
+657c9e213922f09569d8724ef392fb04ae78a7ae208af10fcf2dd1262a512d96  /usr/local/sbin/dev2-egress-firewall.sh
+816d1b3dc04eeb13fc0069092440666cdbc2850eb6ba3058b149800d92a8e943  /usr/local/sbin/dev2-egress-verify.sh
+2748d80d2437e440ac56cef4eda562f224270a8eacb3bb144cf1c403300baa98  /usr/local/sbin/dev2-egress-reconcile.sh
+298be785d1477b83f57dc4ac79fe34199f78c8f6b8ba58ea8898edbb7f2a2f35  /etc/systemd/system/dev2-egress-firewall.service
+eda594230575675987960a8de07d60e80d1fd45747b49836ef35631a19628599  /etc/systemd/system/dev2-egress-reconcile.service
+8412b967d2d1740b86c43e240afa07c23c29d0bef7a9d87f36091c9447361d7a  /etc/systemd/system/dev2-egress-reconcile.timer
+17ad2fb809c5e3fd682e55200e66f935619c7a0193734125f5d2119554939920  /etc/systemd/system/docker.service.d/10-dev2-egress.conf
+e648d92e7986c3d0e33870522b90fff63a8bc5527072866e6bbf5156b069d9cd  /usr/local/bin/paylist-dev2-cron.sh
+A46-INSTALL-OK
