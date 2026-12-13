@@ -1,0 +1,28 @@
+a4c57efa8d13b07590657565e9e21edbd95ad322893d05ad737cb7fe9f0ffa5d  /tmp/a52-d33/worker_supervisor.patched.php
+2353edfa73fe037a0a0b48170252b324e3a6bd539e8c0cdf6ae3d94bd694d47c  /usr/local/app/app-warganet-staging/html/paylist/worker_supervisor.php
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1996593, host laptopgrt2, mode deploy)
+FENCE-ACQUIRED label=deploy generation=4425 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=4425
+SPEC: 1 berkas (mode deploy)
+[A] paylist/worker_supervisor.php: sha live cocok basis 2353edfa73fe…
+JOURNAL-OK: /var/lib/paylist-staging-deploy/journal-warganet-staging.jsonl BEGIN fsync (1 berkas, mode deploy)
+[B] paylist/worker_supervisor.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit52-d33v2-20261214/worker_supervisor.php.bak-20261214-audit52d33v2 sha cocok live
+  [B2] stage /var/www/html/paylist/.worker_supervisor.php.a35tmp sha cocok patch a4c57efa8d13… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=a4c57efa8d13… 644 www-data:www-data
+[C] smoke http://127.0.0.1:3110/ -> 200 OK
+[C] auth probe http://127.0.0.1:3110/paylist/notify.php POST {} -> 401 OK
+DEPLOY-OK: 1 berkas diubah, 0 sudah patch (idempotent)
+FENCE-CLEARED clear-host ack terverifikasi generation=4425
+FENCE-CLEARED deploy ack terverifikasi generation=4425 exit=0
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+deploy_rc=0
+a4c57efa8d13b07590657565e9e21edbd95ad322893d05ad737cb7fe9f0ffa5d  /usr/local/app/app-warganet-staging/html/paylist/worker_supervisor.php
+total 28
+drwxr-xr-x  2 root root  4096 Dec 14 06:16 .
+drwxr-xr-x 44 root root  4096 Dec 14 06:16 ..
+-rw-r--r--  1 root root 18505 Dec 14 06:15 worker_supervisor.php.bak-20261214-audit52d33v2
+ls: cannot access '/var/lock/paylist-staging-fence.host': No such file or directory
+ls: cannot access '/var/lock/paylist-staging-deploy-intent': No such file or directory
