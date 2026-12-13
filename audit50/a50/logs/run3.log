@@ -1,0 +1,92 @@
+sha sebelum: d474cfde2b0a9c2a771563014a30dfaa19349ec2ea1451c81e5a72612d97b91f
+backup login_otp sha: ed4107331b4f231b3dc6f61907ce4a322d4e10b41305d3e45c2a3943ddcbbfe0
+backup: /usr/local/app/app-warganet-staging/backup-audit50-20261213 (700) berkas 600
+migrasi member_otp_challenge OK
+sha sesudah: d474cfde2b0a9c2a771563014a30dfaa19349ec2ea1451c81e5a72612d97b91f
+mode 644 warganet:www-data /usr/local/app/app-warganet-staging/html/member/login_otp.php
+No syntax errors detected in /var/www/html/member/login_otp.php
+No syntax errors detected in /tmp/a50-stub.php
+No syntax errors detected in /tmp/a50-harness.php
+PAYLIST-WA-STUB-IDENTITY-v1 <- identitas stub
+=== fase setup ===
+PASS setup fixture 3 pelanggan
+PASS setup 918/919/920 logged applied NULL 3/3
+setup klaim spent=61 receipt=0 otp-legacy=4
+HASIL fase setup: 2 PASS, 0 FAIL
+fase setup rc=0
+=== fase deny tanpa-env-gateway ===
+PASS deny[tanpa-env-gateway]: respons generik
+PASS deny[tanpa-env-gateway]: nol hit stub (tanpa kirim live)
+PASS deny[tanpa-env-gateway]: tidak ada challenge aktif
+HASIL fase deny: 3 PASS, 0 FAIL
+fase deny rc=0
+=== fase deny env-url-live ===
+PASS deny[env-url-live]: respons generik
+PASS deny[env-url-live]: nol hit stub (tanpa kirim live)
+PASS deny[env-url-live]: tidak ada challenge aktif
+HASIL fase deny: 3 PASS, 0 FAIL
+fase deny rc=0
+=== fase main ===
+PASS GET login_otp 200 + form nomor/OTP/2 tombol
+PASS cookie sesi HttpOnly
+PASS nomor tak terdaftar: generik + nol hit + tanpa challenge
+PASS terdaftar di luar allowlist fixture: generik + nol hit + tanpa challenge
+PASS kirim sukses: stub tepat 1x + respons generik identik nomor tak terdaftar
+PASS kirim sukses: sesi diregenerasi saat pending diikat
+PASS challenge aktif: hash 64 hex, bukan kode plaintext, attempts 0, send_count 1
+PASS kode tidak ada di respons
+PASS kode tidak ada di report
+PASS jeda 60s sesi lain: generik + nol hit + hash/count utuh
+PASS salah sesi A: generik gagal
+PASS attempts persisten global: 2 dari dua sesi
+PASS konkuren konsumsi kode sama: tepat satu sukses, satu generik
+PASS konsumsi atomik: status consumed + hash terhapus
+PASS sesi pemenang diregenerasi
+PASS sesi pemenang terautentikasi di index (tanpa redirect login)
+PASS pakai ulang sesudah konsumsi: generik ditolak
+PASS resend sesudah jeda: stub 1x, hash berganti, attempts reset, count 2
+PASS kode lama sesudah resend: generik + attempts 1
+PASS resend vs verify konkuren: resend tepat 1 hit, kode baru beda
+PASS resend vs verify konkuren: state akhir aktif dgn challenge baru
+PASS resend vs verify: kode lama sesudahnya selalu ditolak (sukses maks 1x)
+info resend-vs-verify: verify kalah dari resend
+PASS kedaluwarsa: generik sama + status expired + hash terhapus
+PASS 5x salah lintas sesi: locked + attempts 5 + hash terhapus
+PASS kode benar sesudah locked: tetap generik ditolak
+PASS kuota 3/15m habis: generik + nol hit + hash/count utuh
+PASS jendela kuota lewat: kirim lagi, count reset ke 1
+PASS kirim konkuren dua sesi: tepat 1 hit + send_count 1
+PASS kuota konkuren di batas: tepat 1 hit + count tepat 3
+PASS gateway 500: generik identik + stub 1x + challenge failed/hash kosong
+PASS gateway 500: kode tidak bocor di respons
+PASS kode dari kiriman gagal: tidak bisa dipakai
+PASS retry sesudah gateway gagal: langsung bisa, kuota tetap terhitung (count 2)
+PASS identitas stub salah: generik + nol POST + challenge failed
+PASS binding penerima: kode nomor lain generik ditolak + attempts HP2 naik
+HASIL fase main: 35 PASS, 0 FAIL
+fase main rc=0
+=== fase isolated /tmp/a50-sess-340ab976247c0db7 ===
+PASS direktori sesi terisolasi ada + mode 700
+PASS berkas sesi Apache di direktori terisolasi, mode 600, milik www-data
+PASS sesi preset harness mode 600 (bukan 666) milik www-data
+PASS sesi preset terisolasi terbaca Apache: login sukses redirect
+PASS sesi lama preset terhapus sesudah regenerasi
+PASS berkas sesi hasil regenerasi di direktori terisolasi mode 600 + berisi nomor_whatsapp
+HASIL fase isolated: 6 PASS, 0 FAIL
+fase isolated rc=0
+=== fase cleanup-selftest (rc 1 diharapkan) ===
+selftest berkas sesi dibuat: /tmp/a50-sess-340ab976247c0db7/sess_a50c08cafb4a5dc886e mode 600
+selftest sengaja gagal untuk membuktikan cleanup shutdown
+cleanup-selftest rc=1 (diharapkan 1)
+PASS cleanup saat gagal: berkas sesi selftest terhapus shutdown
+=== fase final ===
+PASS final 918/919/920 logged applied NULL 3/3
+PASS final klaim nonfixture + otp legacy utuh (spent/receipt/otp sama baseline)
+PASS final fixture bersih (pelanggan/challenge/report 0)
+HASIL fase final: 3 PASS, 0 FAIL
+fase final rc=0
+htaccess pulih sha cocok backup: ya
+0
+0 baris A50_ di htaccess pulih
+GET login_otp sesudah pulih: 200
+RUNNER RC=0
