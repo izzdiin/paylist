@@ -1,0 +1,18 @@
+== helper container nyata ==
+url=http://127.0.0.1:18099/send rc=0
+PASS helper loopback
+== PRL_TEST_ENV label nyata (harap 125 sebelum fence) ==
+FENCING-GAGAL label=effect PRL_TEST_ENV ditolak untuk label nyata (stub-only)
+rc=125
+PASS PRL_TEST_ENV label effect ditolak
+PASS fence host absen sesudah tolak
+== dummy container env gateway nyata (tidak pernah start) ==
+helper dummy rc=1 out=[]
+PASS helper env nyata ditolak
+FENCING-GAGAL label=effect PAYLIST_WA_GATEWAY_URL di definisi container a47-dummy-badenv bukan stub loopback terisolasi / tidak terbaca — fail-closed sebelum fence
+rc=125
+PASS job env nyata ditolak sebelum fence
+dummy dihapus
+PASS fence host absen akhir
+PASS tidak ada job container
+HASIL NEGATIF A47: 7 PASS, 0 FAIL

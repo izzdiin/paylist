@@ -1,0 +1,33 @@
+tanggal=2026-12-13T12:49:15+07:00
+warganet-staging 042a49af4abf Up About a minute 0.0.0.0:3110->80/tcp, :::3110->80/tcp
+warganet-staging-pre-a47-20261213 694a33fd370d Exited (0) About a minute ago 
+iqra-staging 1608eeeef3c8 Up 15 hours 0.0.0.0:4701->80/tcp, :::4701->80/tcp
+warganet-staging-predns 54bdeae0bfa3 Exited (0) 8 days ago 
+warganet-staging-prerecreate b853c4a445de Exited (0) 9 days ago 
+warganet-staging-php7 ab694ef72d05 Exited (0) 9 days ago 
+ls: cannot access '/var/lock/paylist-staging-fence.host': No such file or directory
+ls: cannot access '/var/lock/paylist-staging-deploy-intent': No such file or directory
+FENCE-ABSENT
+fence_rc=0
+smoke_root=302
+smoke_notify_get=405
+root         314 37.5  0.0   2672  1784 ?        Ss   05:49   0:00 sh -c ps aux | grep "[1]8099" || echo "stub 18099 tidak jalan"
+billing=warganet log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+klaim_nonfixture=[61,"115932722886"]
+effect_outbox=0 alert_outbox=34 prov=0 alert_enabled=1
+paylist_spent_claims baris=5 sha256=e1014e0e918aec453259cc22b3478a6556adaea0dca0b62de2af0780af75f871
+paylist_spent_claims TOTAL n=61 root_sha256=f8729922390c3a088d69e71c345466ac3057551a810773626f4fe4a9b3306057
+paylist_legacy_quarantine_claims TOTAL n=0 root_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+paylist_legacy_ambiguity TOTAL n=0 root_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+legacy_wg_spent_agregat=[61,"115932722886"] (catatan audit43: [61,"115932722886"])
+paylist_log id=918 match_status=logged applied_at=NULL sha256_semua_kolom=c5a65905017574f0fcb21774ec5d71e6eeb74e8de3b195c58df2ea7ceb89ba16 sha256_subset_lama=a04977cf710268f328211e7d60b1d94b5bef762321a02ff10b1a13ac593a6d9d
+paylist_log legacy_agregat918=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19 (catatan: c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19)
+paylist_log 918-920 logged+applied_null=3/3
+PER-ROW-IDENTIK awal-akhir
+generasi=2063
+ack terakhir:
+{"v":39,"token_hash":"ceb2ba7b4d9cc323b020e1f798b849d2173aca798d6eda1cac94c8d58657ef8d","generation":2061,"label":"watchdog","exit":0,"container_id":"042a49af4abfe4de2b6a2f926d5b52f3ec745881ce1f8bd4c84e555f4198c050","job_name":"paylist-job-2061-3ac640","verified_quiescence":1,"completed_at":"2026-12-13T05:48:34+00:00"}
+{"v":39,"token_hash":"3f9b576e1d103c319e2fab37ab2cac24a76fe6c6d47eca5ffc5b18fc2e193172","generation":2062,"label":"effect","exit":0,"container_id":"042a49af4abfe4de2b6a2f926d5b52f3ec745881ce1f8bd4c84e555f4198c050","job_name":"paylist-job-2062-2883e0","verified_quiescence":1,"completed_at":"2026-12-13T05:48:50+00:00"}
+{"v":39,"token_hash":"3aa0e863b0ce0625d6d6fb402144968d782de6d708ffb67a86ba7dde921242e7","generation":2063,"label":"effect","exit":0,"container_id":"042a49af4abfe4de2b6a2f926d5b52f3ec745881ce1f8bd4c84e555f4198c050","job_name":"paylist-job-2063-57c33b","verified_quiescence":1,"completed_at":"2026-12-13T05:49:04+00:00"}
+runlib_sha=02785f7156e0f64eb516aaa51ad95f39fe226e4f4b499fd3edc869c72cc05ac2
+PAYLIST_WA_GATEWAY_URL=http://127.0.0.1:18099/send
