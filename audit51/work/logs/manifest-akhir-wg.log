@@ -1,0 +1,49 @@
+host	laptopgrt2	waktu	2026-12-13T22:17:56+07:00
+container	/warganet-staging	042a49af4abfe4de2b6a2f926d5b52f3ec745881ce1f8bd4c84e555f4198c050	sha256:faae0a736491f9cb33547d9204632f9b67a903966ceaf3bf2743d7d6c4f3fb96	running
+env	PAYLIST_WA_GATEWAY_URL=http://127.0.0.1:18099/send
+extra_hosts	["wa.netter.my.id:127.0.0.1","wawarga.netter.my.id:127.0.0.1"]
+restart	unless-stopped
+c9c8487c397c73a15fdbd584d558c589cf5b51c7f4d5d84e2f3eb9897f6f0339  /usr/local/app/app-warganet-staging/html/paylist/paylist_fence.php
+da9a808b313ec8c6db82f9a611a98f67d1842d7aff600e77642257b1004f1fcb  /usr/local/app/app-warganet-staging/html/paylist/worker_supervisor.php
+28b3b36fc98e75dff252caf3ae4bccc7d1044b5cfb7187537cb8f71b643d17eb  /usr/local/app/app-warganet-staging/html/paylist/effect_outbox.php
+17619aeaac7492950e31699acc80e53dce54e197c99dd3dd8199728f6ab2ecd3  /usr/local/app/app-warganet-staging/html/paylist/effect_worker.php
+08b8ffa93f80528013dc0b4553d82dda0f645501b62b35ea0f83fd4b14ee940e  /usr/local/app/app-warganet-staging/html/paylist/alert_worker.php
+69c7a42ec0af7b4bd1c973e2e7e28c0b39ed15c8bd24014d81ab4fba7818fb7a  /usr/local/app/app-warganet-staging/html/paylist/paylist_match.php
+286b8d4a65b208850c54088d4e9924da86f2451527cbb8e7705b81d327ab5168  /usr/local/app/app-warganet-staging/html/paylist/paylist_apply.php
+410a4e37193417add95d3799da3c823714b86700a04db20406c500accaa0a6e5  /usr/local/app/app-warganet-staging/html/paylist/notify.php
+875d85fb62d6dfd76ddd43a64e5909388ab838cbfe83f395608f033ba82a9a6a  /usr/local/app/app-warganet-staging/html/paylist/paylist_rematch.php
+bdee908e8ee576f80aaad24573da09306fdafb991c931b1fc956c92999e5634b  /usr/local/app/app-warganet-staging/html/paylist/mikrotik_watchdog.php
+6f4b696ca9e5c2191a5dac4cf456b2b22965d30bed4601b0a04c7f2097e36f49  /usr/local/app/app-warganet-staging/html/paylist/mikrotik_requeue.php
+0a9990b7fd945abde994c84fc37e3f55cfd4e25eec60e67de4a63c73cdac8b52  /usr/local/app/app-warganet-staging/html/finance/manual_in.php
+c7881ba1da5cd9f811b7720b15dd4368f1e5c2ea4bd9f23902800eaf6545f2bc  /usr/local/app/app-warganet-staging/html/finance/history_proforma.php
+4684eca420cb667cd175dadd28c9e9605712438e5da12b03947e52983ddaf885  /usr/local/bin/paylist-run-lib.sh
+84a916fc5f22fa1bae1e44e118730aa55db0b26dfc3ad37e844106afb44354d5  /usr/local/bin/paylist-wg-cron.sh
+6532918561f88e38105d6c284e91734afbfe4712513802d3d73841422c898bdc  /usr/local/bin/paylist-staging-fence.sh
+12d5ea956a484222981a5cd17e1f8d4337553d26eee9bc2115f1c754e8b0ee02  /usr/local/bin/paylist-staging-deploy.sh
+3edfa9b1f4224fe5c468f9c8efbd0bad65b2383b963f6ac90cfdf817899eae5c  /usr/local/bin/paylist-staging-requeue.sh
+mode 755 root:root /usr/local/bin/paylist-run-lib.sh
+mode 644 www-data:www-data /usr/local/app/app-warganet-staging/html/paylist/effect_outbox.php
+ls: cannot access '/var/lock/paylist-staging-fence.host': No such file or directory
+ls: cannot access '/var/lock/paylist-staging-deploy-intent': No such file or directory
+## audit51 OTP warganet
+7fc551d206ed53c525ba349f29d1bd2d9a23e6a44dda8604ba908b6cbce19889  /usr/local/app/app-warganet-staging/html/member/login_otp.php
+6762d3959ea8c8178e36fe296f6fc648fe5fabae5091743c4a7e4b962617597e  /usr/local/app/app-warganet-staging/html/.htaccess
+mode 644 warganet:www-data /usr/local/app/app-warganet-staging/html/member/login_otp.php
+mode 644 warganet:www-data /usr/local/app/app-warganet-staging/html/.htaccess
+htaccess_A5x_baris=0
+otp_col	nomor	varchar(20)
+otp_col	otp_hash	char(64)
+otp_col	status	varchar(16)
+otp_col	created_at	int(11)
+otp_col	expires_at	int(11)
+otp_col	attempts	int(11)
+otp_col	last_sent_at	int(11)
+otp_col	send_window_start	int(11)
+otp_col	send_count	int(11)
+otp_col	generation	bigint(20)
+otp_col	config_epoch	char(64)
+otp_col	reserved_at	int(11)
+otp_col	finalized_at	int(11)
+otp_engine=InnoDB
+rows_member_otp_challenge=0
+rows_otp=4

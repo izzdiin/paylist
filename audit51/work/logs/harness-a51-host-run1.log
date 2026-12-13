@@ -1,0 +1,204 @@
+65851e504226ea3d7377e5ae80ccc05913c72c5a0f1c14af32ba96439217f252  /root/audit51-egress-incoming/harness-a51.py
+08984846f20b5d78ff2760e3e7fb52b0f8fe3bc439ede30d3f149f3658ff8446  /root/audit51-egress-incoming/run-host-a51.sh
+== state nyata sebelum harness ==
+2026-12-13T21:55:28+07:00
+intent tidak-ada
+generation=3872
+deV2 id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc status=running paused=false started=2026-12-13T14:41:34.057081858Z
+v2New id=5a5dbd0c5dc3ef7b8a5cd76fd7cfbff46e3d9929a034ac6962608cd7b5db75cf status=running started=2026-12-11T18:57:20.036971996Z
+2c8e061c95490a49c1225faa7c6e582640c08f4676c05397bf38b5ce6eb18f76  /usr/local/sbin/dev2-egress-common.sh
+562e96d6448928c0a9e55ba7dc394259301d28cc045067aa87f6a805e814ea3d  /usr/local/sbin/dev2-staging-admission.sh
+48f78dc6ae3a4009e4c9ad06b70caaf2c7103cdc33d3990653cea7bce26f78a1  /var/lib/dev2-egress/pinned-identity
+65851e504226ea3d7377e5ae80ccc05913c72c5a0f1c14af32ba96439217f252  /root/audit51-egress-incoming/harness-a51.py
+== harness fixture sintetis (skrip terpasang, stub) ==
+host=warganet waktu=2026-12-13T21:55:29+0700
+skrip=/usr/local/sbin/dev2-egress-common.sh sha256=2c8e061c95490a49c1225faa7c6e582640c08f4676c05397bf38b5ce6eb18f76
+skrip=/usr/local/sbin/dev2-staging-admission.sh sha256=562e96d6448928c0a9e55ba7dc394259301d28cc045067aa87f6a805e814ea3d
+--- P1 pin-current IP salah ---
+ADMISSION-PIN: validasi konfigurasi aktual sebelum pin (tanpa pin lama)
+DEV2-EGRESS-TEST-OVERRIDE aktif (hanya uji stub)
+EGRESS-IDENTITAS: deV2 ditolak sebelum admisi: ip-terkonfigurasi-menyimpang:172.20.0.9 (id=1111111111111111111111111111111111111111111111111111111111111111 status=exited)
+ADMISSION-PIN-GAGAL: identitas aktual tidak persis, pin tidak ditulis
+
+PASS P1 pin-current IP salah exit nonzero
+PASS P1 alasan spesifik ip-terkonfigurasi-menyimpang:172.20.0.9 tercatat
+PASS P1 bukan tertutup alasan endpoint
+PASS P1 marker pin-current-identitas-ditolak terikat ID
+PASS P1 pin tmp tidak berubah
+PASS P1 tanpa start/unpause/pause, tanpa clear-deny/apply
+--- P2 pin-current IPv6 terkonfigurasi ---
+ADMISSION-PIN: validasi konfigurasi aktual sebelum pin (tanpa pin lama)
+DEV2-EGRESS-TEST-OVERRIDE aktif (hanya uji stub)
+EGRESS-IDENTITAS: deV2 ditolak sebelum admisi: ipv6-terkonfigurasi-ditolak (id=1111111111111111111111111111111111111111111111111111111111111111 status=exited)
+ADMISSION-PIN-GAGAL: identitas aktual tidak persis, pin tidak ditulis
+
+PASS P2 pin-current IPv6 terkonfigurasi exit nonzero
+PASS P2 alasan spesifik ipv6-terkonfigurasi-ditolak tercatat
+PASS P2 bukan tertutup alasan endpoint/IP
+PASS P2 marker pin-current-identitas-ditolak terikat ID
+PASS P2 pin tmp tidak berubah
+PASS P2 tanpa start/unpause/pause, tanpa clear-deny/apply
+--- P3 pin-current IPv6 runtime ---
+ADMISSION-PIN: validasi konfigurasi aktual sebelum pin (tanpa pin lama)
+DEV2-EGRESS-TEST-OVERRIDE aktif (hanya uji stub)
+EGRESS-IDENTITAS: deV2 ditolak sebelum admisi: ipv6-runtime-ditolak (id=1111111111111111111111111111111111111111111111111111111111111111 status=exited)
+ADMISSION-PIN-GAGAL: identitas aktual tidak persis, pin tidak ditulis
+
+PASS P3 pin-current IPv6 runtime exit nonzero + alasan ipv6-runtime-ditolak
+PASS P3 pin tmp tidak berubah, tanpa start/unpause
+--- P4 kontrol endpoint kosong ---
+ADMISSION-PIN: validasi konfigurasi aktual sebelum pin (tanpa pin lama)
+DEV2-EGRESS-TEST-OVERRIDE aktif (hanya uji stub)
+EGRESS-IDENTITAS: deV2 ditolak sebelum admisi: endpoint-network-id-menyimpang (id=1111111111111111111111111111111111111111111111111111111111111111 status=exited)
+ADMISSION-PIN-GAGAL: identitas aktual tidak persis, pin tidak ditulis
+
+PASS P4 endpoint kosong tetap ditolak lebih dulu (tidak dilemahkan)
+PASS P4 alasan IP/IPv6 tidak mendahului endpoint
+PASS P4 pin tmp tidak berubah, tanpa start/unpause
+--- P5 kontrol endpoint ID lain ---
+ADMISSION-PIN: validasi konfigurasi aktual sebelum pin (tanpa pin lama)
+DEV2-EGRESS-TEST-OVERRIDE aktif (hanya uji stub)
+EGRESS-IDENTITAS: deV2 ditolak sebelum admisi: endpoint-network-id-menyimpang (id=1111111111111111111111111111111111111111111111111111111111111111 status=exited)
+ADMISSION-PIN-GAGAL: identitas aktual tidak persis, pin tidak ditulis
+
+PASS P5 endpoint ID lain tetap ditolak lebih dulu
+PASS P5 pin tmp tidak berubah, tanpa start/unpause
+--- P6 pin-current valid ---
+ADMISSION-PIN: validasi konfigurasi aktual sebelum pin (tanpa pin lama)
+clear-deny OK
+apply OK
+ADMISSION-PIN-OK: container_id=1111111111111111111111111111111111111111111111111111111111111111 network_id=2222222222222222222222222222222222222222222222222222222222222222 sink_id=3333333333333333333333333333333333333333333333333333333333333333 db_id=4444444444444444444444444444444444444444444444444444444444444444 (deV2 tidak di-start; jalankan admisi normal)
+DEV2-EGRESS-TEST-OVERRIDE aktif (hanya uji stub)
+
+PASS P6 pin-current valid exit0, pin tmp tertulis ID fixture
+PASS P6 pin-current tidak men-start apa pun
+--- A1 admisi IP salah ---
+ADMISSION: validasi identitas terkonfigurasi (ID pin, network, IP, IPv6) sebelum admisi
+EGRESS-FAIL-CLOSED: deV2 id=1111111111111111111111111111111111111111111111111111111111111111 tidak jalan (exited, identitas-ditolak), tidak diterima
+deny OK
+EGRESS-DENY-INDEPENDEN-OK: terbukti check-deny ips=172.20.0.4 172.20.0.9 (identitas-ditolak)
+DEV2-EGRESS-TEST-OVERRIDE aktif (hanya uji stub)
+EGRESS-IDENTITAS: deV2 ditolak sebelum admisi: ip-terkonfigurasi-menyimpang:172.20.0.9 (id=1111111111111111111111111111111111111111111111111111111111111111 status=exited)
+EGRESS-DENY-INDEPENDEN: identitas-ditolak ips=172.20.0.4 172.20.0.9
+ADMISSION-GAGAL: identitas ditolak sebelum admisi (ip-terkonfigurasi-menyimpang:172.20.0.9) id=1111111111111111111111111111111111111111111111111111111111111111 — tidak di-start/di-unpause
+marker:
+container_id=1111111111111111111111111111111111111111111111111111111111111111
+network_id=2222222222222222222222222222222222222222222222222222222222222222
+reason=identitas-ditolak:ip-terkonfigurasi-menyimpang:172.20.0.9
+at=2026-12-13T21:55:40+07:00
+pid=1862602
+contained_rc=0
+deny_rc=0
+
+PASS A1 admisi IP salah exit nonzero
+PASS A1 marker alasan spesifik identitas-ditolak:ip-terkonfigurasi-menyimpang:172.20.0.9
+PASS A1 deny independen .9+.4 terbukti check-deny
+PASS A1 tanpa start/unpause/apply
+--- A2 admisi IPv6 terkonfigurasi ---
+ADMISSION: validasi identitas terkonfigurasi (ID pin, network, IP, IPv6) sebelum admisi
+EGRESS-FAIL-CLOSED: deV2 id=1111111111111111111111111111111111111111111111111111111111111111 tidak jalan (exited, identitas-ditolak), tidak diterima
+deny OK
+EGRESS-DENY-INDEPENDEN-OK: terbukti check-deny ips=172.20.0.4 (identitas-ditolak)
+DEV2-EGRESS-TEST-OVERRIDE aktif (hanya uji stub)
+EGRESS-IDENTITAS: deV2 ditolak sebelum admisi: ipv6-terkonfigurasi-ditolak (id=1111111111111111111111111111111111111111111111111111111111111111 status=exited)
+EGRESS-DENY-INDEPENDEN: identitas-ditolak ips=172.20.0.4
+ADMISSION-GAGAL: identitas ditolak sebelum admisi (ipv6-terkonfigurasi-ditolak) id=1111111111111111111111111111111111111111111111111111111111111111 — tidak di-start/di-unpause
+marker:
+container_id=1111111111111111111111111111111111111111111111111111111111111111
+network_id=2222222222222222222222222222222222222222222222222222222222222222
+reason=identitas-ditolak:ipv6-terkonfigurasi-ditolak
+at=2026-12-13T21:55:42+07:00
+pid=1862647
+contained_rc=0
+deny_rc=0
+
+PASS A2 admisi IPv6 exit nonzero
+PASS A2 marker alasan spesifik identitas-ditolak:ipv6-terkonfigurasi-ditolak
+PASS A2 deny independen .4 terbukti check-deny
+PASS A2 tanpa start/unpause/apply
+--- A3 admisi kontrol endpoint kosong ---
+ADMISSION: validasi identitas terkonfigurasi (ID pin, network, IP, IPv6) sebelum admisi
+EGRESS-FAIL-CLOSED: deV2 id=1111111111111111111111111111111111111111111111111111111111111111 tidak jalan (exited, identitas-ditolak), tidak diterima
+deny OK
+EGRESS-DENY-INDEPENDEN-OK: terbukti check-deny ips=172.20.0.4 172.20.0.9 (identitas-ditolak)
+DEV2-EGRESS-TEST-OVERRIDE aktif (hanya uji stub)
+EGRESS-IDENTITAS: deV2 ditolak sebelum admisi: endpoint-network-id-menyimpang (id=1111111111111111111111111111111111111111111111111111111111111111 status=exited)
+EGRESS-DENY-INDEPENDEN: identitas-ditolak ips=172.20.0.4 172.20.0.9
+ADMISSION-GAGAL: identitas ditolak sebelum admisi (endpoint-network-id-menyimpang) id=1111111111111111111111111111111111111111111111111111111111111111 — tidak di-start/di-unpause
+marker:
+container_id=1111111111111111111111111111111111111111111111111111111111111111
+network_id=2222222222222222222222222222222222222222222222222222222222222222
+reason=identitas-ditolak:endpoint-network-id-menyimpang
+at=2026-12-13T21:55:44+07:00
+pid=1862768
+contained_rc=0
+deny_rc=0
+
+PASS A3 marker endpoint lebih dulu, bukan IP/IPv6
+PASS A3 deny .9+.4, tanpa start/unpause/apply
+--- A4 admisi IP salah jalan ---
+ADMISSION: validasi identitas terkonfigurasi (ID pin, network, IP, IPv6) sebelum admisi
+EGRESS-FAIL-CLOSED: deV2 id=1111111111111111111111111111111111111111111111111111111111111111 di-pause (identitas-ditolak)
+deny OK
+EGRESS-DENY-INDEPENDEN-OK: terbukti check-deny ips=172.20.0.4 172.20.0.9 (identitas-ditolak)
+DEV2-EGRESS-TEST-OVERRIDE aktif (hanya uji stub)
+EGRESS-IDENTITAS: deV2 ditolak sebelum admisi: ip-terkonfigurasi-menyimpang:172.20.0.9 (id=1111111111111111111111111111111111111111111111111111111111111111 status=running)
+EGRESS-DENY-INDEPENDEN: identitas-ditolak ips=172.20.0.4 172.20.0.9
+ADMISSION-GAGAL: identitas ditolak sebelum admisi (ip-terkonfigurasi-menyimpang:172.20.0.9) id=1111111111111111111111111111111111111111111111111111111111111111 — tidak di-start/di-unpause
+marker:
+container_id=1111111111111111111111111111111111111111111111111111111111111111
+network_id=2222222222222222222222222222222222222222222222222222222222222222
+reason=identitas-ditolak:ip-terkonfigurasi-menyimpang:172.20.0.9
+at=2026-12-13T21:55:48+07:00
+pid=1862934
+contained_rc=0
+deny_rc=0
+
+PASS A4 IP salah jalan: exit nonzero + pause by ID + marker spesifik
+PASS A4 deny .9+.4, tanpa unpause/apply/start
+--- A5 admisi IPv6 runtime jalan ---
+ADMISSION: validasi identitas terkonfigurasi (ID pin, network, IP, IPv6) sebelum admisi
+EGRESS-FAIL-CLOSED: deV2 id=1111111111111111111111111111111111111111111111111111111111111111 di-pause (identitas-ditolak)
+deny OK
+EGRESS-DENY-INDEPENDEN-OK: terbukti check-deny ips=172.20.0.4 (identitas-ditolak)
+DEV2-EGRESS-TEST-OVERRIDE aktif (hanya uji stub)
+EGRESS-IDENTITAS: deV2 ditolak sebelum admisi: ipv6-runtime-ditolak (id=1111111111111111111111111111111111111111111111111111111111111111 status=running)
+EGRESS-DENY-INDEPENDEN: identitas-ditolak ips=172.20.0.4
+ADMISSION-GAGAL: identitas ditolak sebelum admisi (ipv6-runtime-ditolak) id=1111111111111111111111111111111111111111111111111111111111111111 — tidak di-start/di-unpause
+marker:
+container_id=1111111111111111111111111111111111111111111111111111111111111111
+network_id=2222222222222222222222222222222222222222222222222222222222222222
+reason=identitas-ditolak:ipv6-runtime-ditolak
+at=2026-12-13T21:55:50+07:00
+pid=1863182
+contained_rc=0
+deny_rc=0
+
+PASS A5 IPv6 runtime jalan: exit nonzero + pause by ID + marker spesifik
+PASS A5 deny .4, tanpa unpause/apply/start
+--- A6 admisi valid ---
+ADMISSION: validasi identitas terkonfigurasi (ID pin, network, IP, IPv6) sebelum admisi
+ADMISSION: identitas persis id=1111111111111111111111111111111111111111111111111111111111111111 network_id=2222222222222222222222222222222222222222222222222222222222222222 ip_terkonfigurasi=172.20.0.4 status=exited paused=false
+clear-deny OK
+ADMISSION: prearm deny persisten FORWARD+INPUT
+prearm OK
+ADMISSION: apply+check aturan penuh
+apply OK
+ADMISSION: start deV2 id=1111111111111111111111111111111111111111111111111111111111111111 (identitas terkonfigurasi persis, aturan persis)
+ADMISSION-OK: deV2 id=1111111111111111111111111111111111111111111111111111111111111111 diterima sesudah identitas+egress terverifikasi 2026-12-13T21:55:56+07:00
+DEV2-EGRESS-TEST-OVERRIDE aktif (hanya uji stub)
+
+PASS A6 admisi valid exit0 ADMISSION-OK
+PASS A6 start by ID tepat sekali
+HARNESS-PASS=37 HARNESS-FAIL=0
+harness rc=0
+== state nyata sesudah harness ==
+2026-12-13T21:55:56+07:00
+deV2 id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc status=running paused=false started=2026-12-13T14:41:34.057081858Z
+v2New id=5a5dbd0c5dc3ef7b8a5cd76fd7cfbff46e3d9929a034ac6962608cd7b5db75cf status=running started=2026-12-11T18:57:20.036971996Z
+PASS deV2 StartedAt tidak berubah selama harness
+PASS produksi v2New StartedAt tidak berubah
+PASS pin nyata tidak berubah
+PASS generasi fence tidak berubah (3872)
+PASS firewall check nyata OK
+PASS deny nyata tidak aktif

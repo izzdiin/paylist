@@ -1,0 +1,7 @@
+RERUN DEV2-MT+CONTAINMENT 2026-12-13T22:17:35+07:00 sesudah fence basi gen3872 dibersihkan clear-verify containment run1
+dev2-mt-rerun rc=0 PASS=100 FAIL=0
+dev2-containment-rerun rc=0 PASS=44 FAIL=0
+billing=deV2 log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+spent_total=73
+effect_outbox=0 alert_outbox=42 alert_pending=0 prov=0 alert_enabled=1
+RERUN SELESAI 2026-12-13T22:23:07+07:00

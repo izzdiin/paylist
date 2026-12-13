@@ -1,0 +1,32 @@
+f2573d455d77c44e30ea99cb9aba140131ebf2acce887997d1f07d2d12548199  /root/audit51-egress-incoming/live-admission-a51.sh
+2026-12-13T21:56:19+07:00
+awal deV2 id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc started=2026-12-13T14:41:34.057081858Z v2New_started=2026-12-11T18:57:20.036971996Z generasi=3872
+ADMISSION: validasi identitas terkonfigurasi (ID pin, network, IP, IPv6) sebelum admisi
+ADMISSION: identitas persis id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc network_id=bc57e8bf14fdbefb4c16e5e1e1bf94d018d0aa18a205fa4ca1d3a9035f12f3e7 ip_terkonfigurasi=172.20.0.4 status=running paused=false
+ADMISSION: prearm deny persisten FORWARD+INPUT
+dev2-egress: sudah persis, tidak ada perubahan (mode=prearm)
+ADMISSION: apply+check aturan penuh
+dev2-egress: sudah persis, tidak ada perubahan (mode=apply)
+ADMISSION: deV2 sudah jalan id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc, verifikasi ulang
+EGRESS-VERIFIED 2026-12-13T21:56:27+07:00 container_id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc network_id=bc57e8bf14fdbefb4c16e5e1e1bf94d018d0aa18a205fa4ca1d3a9035f12f3e7 rules_sha256=3b6777a5cdae851dc22d9b908fa0caad5f7dbabdbb0722c882bf42437d89578a
+ADMISSION-OK: deV2 id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc diterima sesudah identitas+egress terverifikasi 2026-12-13T21:56:28+07:00
+PASS admisi normal live deV2 PASS
+PASS marker verified terikat ID deV2
+PASS firewall check persis sesudah admisi
+PASS deny tidak aktif sesudah admisi
+smoke root4600 302
+PASS smoke root 302
+smoke notify-nosecret 401
+PASS smoke notify tanpa secret 401
+PASS ID deV2 utuh
+PASS deV2 StartedAt tidak berubah (tidak di-restart)
+PASS deV2 running tidak ter-pause (running|false)
+PASS produksi v2New StartedAt tidak berubah
+PASS pin nyata tidak berubah
+PASS generasi fence tidak berubah (3872)
+active
+active
+2026-12-13T21:56:29+07:00
+LIVE-PASS=12 LIVE-FAIL=0
+live-rc=0
+intent-bersih

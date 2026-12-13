@@ -1,0 +1,44 @@
+host	warganet	waktu	2026-12-13T22:23:52+07:00
+container	/deV2	927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc	sha256:5670c236aa853639ff994fc3ba5a06149f435b2d99d4e8bda62df7a9eab28988	running
+extra_hosts	["bill.netterhome.net:172.20.0.250","web.whatsapp.com:172.20.0.250","wa.netter.my.id:172.20.0.250","api.fonnte.com:172.20.0.250","app.sandbox.midtrans.com:172.20.0.250","app.midtrans.com:172.20.0.250","assets.tripay.co.id:172.20.0.250","wawarga.netter.my.id:172.20.0.250","tripay.co.id:172.20.0.250","api.sandbox.midtrans.com:172.20.0.250","nominatim.openstreetmap.org:172.20.0.250","router.project-osrm.org:172.20.0.250","api.midtrans.com:172.20.0.250","www.google.com:172.20.0.250","smtp.zoho.com:172.20.0.250"]
+restart	no
+c9c8487c397c73a15fdbd584d558c589cf5b51c7f4d5d84e2f3eb9897f6f0339  /usr/local/app/deV2/html/bayarQR/paylist_fence.php
+a992300f95aa8785af5de3dc865b63d774c7500d45feda23b9f084cc52f5b4a9  /usr/local/app/deV2/html/bayarQR/run_bounded.php
+c20dcb0108e95f0f5fdef1de0a014621ca28b7ce1ee871870dd6971268d0d79d  /usr/local/app/deV2/html/bayarQR/effect_outbox.php
+82f8fee7c5ed373ee5af47b84b379c9688b814ac30b468b8575effca4e32e519  /usr/local/app/deV2/html/bayarQR/effect_worker.php
+00131207d23997e9b7538f2bde5d8c621e217a5290de91499ed36bed9fbe7881  /usr/local/app/deV2/html/bayarQR/alert_worker.php
+ceedfaf6d8cb306163999a169e3dde3c447189395c63e9b907e350090447c56a  /usr/local/app/deV2/html/bayarQR/qris_match.php
+2786a2a9eb47130a74d5a717fd97e1171d653ad6df1507d89f0270a2fd7ec834  /usr/local/app/deV2/html/bayarQR/qris_apply.php
+6f6fc006320400956258cceb3ad4be3cdf1469dbc64cc62c6edaaa1335b744ce  /usr/local/app/deV2/html/bayarQR/notify.php
+140aca7c279900479cf250b03836788433aac9eebd8a87992182f747748b20c3  /usr/local/app/deV2/html/bayarQR/qris_rematch.php
+91dd3cfc8df1f72421efbb8bc6dab9c9853c20cc83e88d574edba35c0b4aee7a  /usr/local/app/deV2/html/bayarQR/mikrotik_watchdog.php
+7ac2d3b1270085e0216a99f23b18d2393dfa0f13fa677d2ec8ab944a47130e63  /usr/local/app/deV2/html/bayarQR/mikrotik_requeue.php
+93e3966b1de4a5df377ab1463c315f44046d8f59fe5aa248b67116f86af75f2a  /usr/local/app/deV2/html/finance/in.php
+74ac039f02637e0eef4e3e3fcf8272ec089c7e2087a2630cc133f80c785c3f7f  /usr/local/app/deV2/html/functions/kontak.php
+4684eca420cb667cd175dadd28c9e9605712438e5da12b03947e52983ddaf885  /usr/local/bin/paylist-run-lib.sh
+e648d92e7986c3d0e33870522b90fff63a8bc5527072866e6bbf5156b069d9cd  /usr/local/bin/paylist-dev2-cron.sh
+6532918561f88e38105d6c284e91734afbfe4712513802d3d73841422c898bdc  /usr/local/bin/paylist-staging-fence.sh
+12d5ea956a484222981a5cd17e1f8d4337553d26eee9bc2115f1c754e8b0ee02  /usr/local/bin/paylist-staging-deploy.sh
+3edfa9b1f4224fe5c468f9c8efbd0bad65b2383b963f6ac90cfdf817899eae5c  /usr/local/bin/paylist-staging-requeue.sh
+mode 755 root:root /usr/local/bin/paylist-run-lib.sh
+mode 644 www-data:www-data /usr/local/app/deV2/html/bayarQR/effect_outbox.php
+mode 644 root:nogroup /usr/local/app/deV2/html/functions/kontak.php
+mode 644 www-data:www-data /usr/local/app/deV2/html/bayarQR/qris_match.php
+ls: cannot access '/var/lock/paylist-staging-fence.host': No such file or directory
+ls: cannot access '/var/lock/paylist-staging-deploy-intent': No such file or directory
+## audit51 egress deV2 terpasang
+2c8e061c95490a49c1225faa7c6e582640c08f4676c05397bf38b5ce6eb18f76  /usr/local/sbin/dev2-egress-common.sh
+49f7989f27fe18505c13052cc4dab9b7155a3690b9f6c3f14f5a5fd32cd8c332  /usr/local/sbin/dev2-egress-firewall.sh
+9e224d11bcd49e2aa719ef2d01dc9c00546f62e2ff11754b56e2af446af84923  /usr/local/sbin/dev2-egress-verify.sh
+98b1e7909b3aded5af63b5a29ed77c9a17172c8c56956d0769b3997c461d4d66  /usr/local/sbin/dev2-egress-reconcile.sh
+36b0b934a3dd9cf9a203616baf115935e2d9e25acbda130867eeb27b689e9680  /usr/local/sbin/dev2-egress-docker-hook.sh
+562e96d6448928c0a9e55ba7dc394259301d28cc045067aa87f6a805e814ea3d  /usr/local/sbin/dev2-staging-admission.sh
+8ee3947e3b3ddbd22b900f404492b706a9ad965929e1029e0c85abb3259e4488  /etc/systemd/system/dev2-egress-firewall.service
+32a71e40104c7c980820a6dbd86e6048fe0f63c7ed3b70a4588ebf57dbc0f616  /etc/systemd/system/dev2-egress-reconcile.service
+3eff4ded1cc87370ac28640674446510a81f7ca0e53d574a2c26e76408502cc9  /etc/systemd/system/dev2-egress-reconcile.timer
+285ae4226b704cc89b95d442908431abc03697948d8e7a5aa3145d72784f02c3  /etc/systemd/system/dev2-egress-prearm.service
+7bebfcf38c40fe1131b810780e3f8178a96f3b7d1e0feb4925df2a048663953d  /etc/systemd/system/dev2-staging-admission.service
+916a19a0dc1e1b02ac6f71bc2315137ae454ed1a2f6c68bc51dbf19c4b3b2613  /etc/systemd/system/docker.service.d/10-dev2-egress.conf
+76dbba1e1c9c17bf2d7f5064fa050a091a7542dd7a8e34337609006b9f5c85b5  /usr/local/app/deV2/compose.egress.yml
+mode 750 root:root /usr/local/sbin/dev2-egress-common.sh
+mode 750 root:root /usr/local/sbin/dev2-staging-admission.sh

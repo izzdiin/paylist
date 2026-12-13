@@ -1,0 +1,215 @@
+sha sebelum: d474cfde2b0a9c2a771563014a30dfaa19349ec2ea1451c81e5a72612d97b91f
+backup di luar webroot: /usr/local/app/app-warganet-staging/backup-audit51-20261213 (700), berkas 600
+backup login_otp sha: d474cfde2b0a9c2a771563014a30dfaa19349ec2ea1451c81e5a72612d97b91f
+mode 700 root:root /usr/local/app/app-warganet-staging/backup-audit51-20261213
+mode 600 warganet:www-data /usr/local/app/app-warganet-staging/backup-audit51-20261213/member__login_otp.php.pre-audit51.bak
+mode 600 warganet:www-data /usr/local/app/app-warganet-staging/backup-audit51-20261213/htaccess.bak
+migrasi audit51 jalan (1)
+migrasi audit51 idempoten (2)
+validasi skema sebelum deploy: PASS (InnoDB, 13 kolom tipe cocok)
+sha sesudah: 7fc551d206ed53c525ba349f29d1bd2d9a23e6a44dda8604ba908b6cbce19889
+mode 644 warganet:www-data /usr/local/app/app-warganet-staging/html/member/login_otp.php
+grep gateway live di berkas ter-deploy: 0
+No syntax errors detected in /var/www/html/member/login_otp.php
+No syntax errors detected in /tmp/a51-stub.php
+No syntax errors detected in /tmp/a51-proxy.php
+No syntax errors detected in /tmp/a51-harness.php
+stub terpaku 18097 + proxy sintetis 18098 jalan di container
+=== fase setup ===
+PASS setup fixture 3 pelanggan
+PASS setup 918/919/920 logged applied NULL 3/3
+setup klaim spent=61 receipt=0 otp-legacy=4
+PASS setup skema audit51 lengkap (generation bigint, config_epoch char, reserved/finalized int)
+HASIL fase setup: 3 PASS, 0 FAIL
+fase setup rc=0
+=== fase main /tmp/a51-sess-97b0716cdb3e47a0 /tmp/a51-metrics-a991373523e582bd.log ===
+PASS GET 200 + form nomor/OTP/2 tombol + hidden csrf_token 64hex
+PASS cookie HTTP: HttpOnly + SameSite=Lax, tanpa Secure di HTTP polos
+PASS cookie HTTPS (X-Forwarded-Proto https): Secure + HttpOnly + SameSite=Lax
+PASS fiksasi: PHPSESSID pilihan klien tidak diadopsi, server menerbitkan ID lain
+PASS CSRF kirim tanpa token: generik + nol hit + tanpa challenge
+PASS CSRF kirim token salah: generik + nol hit + tanpa challenge
+PASS CSRF kirim cross-origin (token valid): generik + nol hit + tanpa challenge
+PASS CSRF kirim Referer cross-origin: generik + nol hit
+PASS metrik csrf_reject tercatat
+PASS nomor tak terdaftar: generik + nol hit + tanpa challenge
+PASS terdaftar di luar allowlist: generik + nol hit + tanpa challenge
+PASS kirim sukses: stub tepat 1x + generik identik nomor tak terdaftar
+PASS kirim sukses: sesi diregenerasi + token CSRF dirotasi
+PASS state sent: hash 64hex bukan plaintext, generation>=1, epoch 64hex, reserved/finalized terisi
+PASS kode tidak ada di respons
+PASS kode tidak ada di report
+PASS metrik reserved + gateway_outcome sent_proven tercatat
+PASS metrik teredaksi: tanpa nomor utuh dan tanpa nilai OTP
+PASS berkas sesi di direktori terisolasi mode 600 milik www-data
+PASS jeda 60s sesi lain: generik + nol hit + hash/count utuh
+PASS CSRF verifikasi tanpa token (kode benar): generik, tetap sent, attempts 0
+PASS CSRF verifikasi cross-origin (kode benar): generik, tetap sent, attempts 0
+PASS attempts persisten global: 2 dari dua sesi, tetap sent
+PASS konkuren konsumsi kode sama: tepat satu sukses, satu generik
+PASS konsumsi atomik: consumed + hash terhapus
+PASS sesi pemenang diregenerasi (anti fiksasi login)
+FAIL sesi pemenang terautentikasi di index
+PASS pakai ulang sesudah konsumsi: generik ditolak
+FAIL state reserved teramati selama gateway belum menjawab (hash ada, finalized 0)
+FAIL verifikasi saat reserved (kode benar): generik, attempts 0, tetap reserved
+PASS finalisasi reserved -> sent sesudah bukti gateway
+FAIL kode sent bisa diverifikasi sesudah finalisasi
+PASS generasi pengganti reserved->sent saat generasi lama masih terbang
+PASS finalisasi generasi lama kalah: state pengganti utuh (gen/hash/status)
+FAIL metrik finalize_conflict tercatat
+PASS kode generasi lama ditolak generik
+PASS kode generasi pengganti diterima
+PASS gateway 500: state failed, hash terhapus, jeda dilepas, kuota terhitung
+PASS kode kiriman failed tidak bisa dipakai
+PASS retry sesudah failed langsung bisa (count 2, sent)
+PASS identitas stub salah: generik + nol POST + state failed
+PASS respons gateway malformed: state unknown, hash terhapus (bukan sent diam-diam)
+PASS kode unknown tidak bisa dipakai
+PASS retry sesudah unknown bisa (sent, count 2)
+PASS bukti HMAC SUCCESS salah: state unknown, hash terhapus
+PASS timeout gateway: state unknown, hash terhapus, respons generik
+info timeout gateway durasi 5.1 detik
+PASS kode timeout/unknown tidak bisa dipakai
+PASS metrik gateway_outcome unknown tercatat
+PASS retry sesudah timeout bisa (sent, count 2)
+PASS reserved basi >45s disapu unknown saat verifikasi, kode benar ditolak
+PASS metrik reserved_stale_swept tercatat
+PASS kedaluwarsa: generik + expired + hash terhapus
+PASS 5x salah lintas sesi: locked + attempts 5 + hash terhapus
+PASS kode benar sesudah locked tetap ditolak
+PASS kuota 3/15m habis: generik + nol hit + hash/count utuh
+PASS jendela kuota lewat: kirim lagi count reset 1
+PASS kirim konkuren dua sesi: tepat 1 hit + count 1 + sent
+PASS binding penerima: kode nomor lain ditolak + attempts HP2 naik
+HASIL fase main: 53 PASS, 5 FAIL
+fase main rc=1
+=== fase prepare cabut-allowlist ===
+PASS prepare[cabut-allowlist]: challenge sent aktif + epoch terisi + stub 1x
+HASIL fase prepare: 1 PASS, 0 FAIL
+fase prepare rc=0
+=== fase verify-revoked cabut-allowlist /tmp/a51-metrics-a991373523e582bd.log ===
+PASS verify[cabut-allowlist]: state prepare tersedia
+PASS verify[cabut-allowlist]: kode benar ditolak generik sesudah admisi/epoch berubah
+PASS verify[cabut-allowlist]: challenge diinvalidasi stale + hash terhapus
+PASS verify[cabut-allowlist]: metrik penolakan admisi/epoch tercatat
+PASS verify[cabut-allowlist]: percobaan kedua tetap generik ditolak
+HASIL fase verify-revoked: 5 PASS, 0 FAIL
+fase verify-revoked rc=0
+=== fase prepare cabut-stub ===
+PASS prepare[cabut-stub]: challenge sent aktif + epoch terisi + stub 1x
+HASIL fase prepare: 1 PASS, 0 FAIL
+fase prepare rc=0
+=== fase verify-revoked cabut-stub /tmp/a51-metrics-a991373523e582bd.log ===
+PASS verify[cabut-stub]: state prepare tersedia
+PASS verify[cabut-stub]: kode benar ditolak generik sesudah admisi/epoch berubah
+PASS verify[cabut-stub]: challenge diinvalidasi stale + hash terhapus
+PASS verify[cabut-stub]: metrik penolakan admisi/epoch tercatat
+PASS verify[cabut-stub]: percobaan kedua tetap generik ditolak
+HASIL fase verify-revoked: 5 PASS, 0 FAIL
+fase verify-revoked rc=0
+=== fase prepare epoch-allowlist ===
+PASS prepare[epoch-allowlist]: challenge sent aktif + epoch terisi + stub 1x
+HASIL fase prepare: 1 PASS, 0 FAIL
+fase prepare rc=0
+=== fase verify-epoch epoch-allowlist-berubah /tmp/a51-metrics-a991373523e582bd.log ===
+PASS verify[epoch-allowlist-berubah]: state prepare tersedia
+PASS verify[epoch-allowlist-berubah]: kode benar ditolak generik sesudah admisi/epoch berubah
+PASS verify[epoch-allowlist-berubah]: challenge diinvalidasi stale + hash terhapus
+PASS verify[epoch-allowlist-berubah]: metrik penolakan admisi/epoch tercatat
+PASS verify[epoch-allowlist-berubah]: percobaan kedua tetap generik ditolak
+HASIL fase verify-epoch: 5 PASS, 0 FAIL
+fase verify-epoch rc=0
+=== fase prepare epoch-secret ===
+PASS prepare[epoch-secret]: challenge sent aktif + epoch terisi + stub 1x
+HASIL fase prepare: 1 PASS, 0 FAIL
+fase prepare rc=0
+=== fase verify-epoch epoch-rahasia-stub-berubah /tmp/a51-metrics-a991373523e582bd.log ===
+PASS verify[epoch-rahasia-stub-berubah]: state prepare tersedia
+PASS verify[epoch-rahasia-stub-berubah]: kode benar ditolak generik sesudah admisi/epoch berubah
+PASS verify[epoch-rahasia-stub-berubah]: challenge diinvalidasi stale + hash terhapus
+PASS verify[epoch-rahasia-stub-berubah]: metrik penolakan admisi/epoch tercatat
+PASS verify[epoch-rahasia-stub-berubah]: percobaan kedua tetap generik ditolak
+HASIL fase verify-epoch: 5 PASS, 0 FAIL
+fase verify-epoch rc=0
+=== fase prepare epoch-pepper ===
+PASS prepare[epoch-pepper]: challenge sent aktif + epoch terisi + stub 1x
+HASIL fase prepare: 1 PASS, 0 FAIL
+fase prepare rc=0
+=== fase verify-epoch epoch-pepper-berubah /tmp/a51-metrics-a991373523e582bd.log ===
+PASS verify[epoch-pepper-berubah]: state prepare tersedia
+PASS verify[epoch-pepper-berubah]: kode benar ditolak generik sesudah admisi/epoch berubah
+PASS verify[epoch-pepper-berubah]: challenge diinvalidasi stale + hash terhapus
+PASS verify[epoch-pepper-berubah]: metrik penolakan admisi/epoch tercatat
+PASS verify[epoch-pepper-berubah]: percobaan kedua tetap generik ditolak
+HASIL fase verify-epoch: 5 PASS, 0 FAIL
+fase verify-epoch rc=0
+=== fase prepare cabut-pepper ===
+PASS prepare[cabut-pepper]: challenge sent aktif + epoch terisi + stub 1x
+HASIL fase prepare: 1 PASS, 0 FAIL
+fase prepare rc=0
+=== fase verify-revoked cabut-pepper /tmp/a51-metrics-a991373523e582bd.log ===
+PASS verify[cabut-pepper]: state prepare tersedia
+PASS verify[cabut-pepper]: kode benar ditolak generik sesudah admisi/epoch berubah
+PASS verify[cabut-pepper]: challenge diinvalidasi stale + hash terhapus
+PASS verify[cabut-pepper]: metrik penolakan admisi/epoch tercatat
+PASS verify[cabut-pepper]: percobaan kedua tetap generik ditolak
+HASIL fase verify-revoked: 5 PASS, 0 FAIL
+fase verify-revoked rc=0
+=== fase schema-invalid ===
+PASS schema-invalid: challenge sent sebelum skema dirusak fixture
+PASS skema invalid kirim: generik fail-closed + nol hit + baris utuh
+PASS skema invalid verifikasi kode benar: generik + tanpa tulis DB (tetap sent)
+PASS skema dipulihkan sesudah uji invalid
+PASS sesudah skema pulih kode yang sama diterima (tidak hancur saat fail-closed)
+HASIL fase schema-invalid: 5 PASS, 0 FAIL
+fase schema-invalid rc=0
+=== fase proxy-send ===
+PASS env proxy sintetis terpasang: kirim tetap ke stub terpaku (sent, stub 1x)
+PASS env proxy sintetis: nol hit proxy (proxy curl dimatikan eksplisit)
+HASIL fase proxy-send: 2 PASS, 0 FAIL
+fase proxy-send rc=0
+=== fase pin-deny port-salah-18098 ===
+PASS pin[port-salah-18098]: generik fail-closed + nol hit stub/proxy + tanpa challenge
+HASIL fase pin-deny: 1 PASS, 0 FAIL
+fase pin-deny rc=0
+=== fase pin-deny url-live ===
+PASS pin[url-live]: generik fail-closed + nol hit stub/proxy + tanpa challenge
+HASIL fase pin-deny: 1 PASS, 0 FAIL
+fase pin-deny rc=0
+stub di-restart di 18097 dengan rahasia berbeda (simulasi listener terganti)
+=== fase identity-replaced /tmp/a51-metrics-a991373523e582bd.log ===
+PASS listener terganti di port terpaku (HMAC identitas salah): generik + nol POST + failed
+PASS metrik identity_unproven tercatat
+HASIL fase identity-replaced: 2 PASS, 0 FAIL
+fase identity-replaced rc=0
+stub dipulihkan di 18097 dengan rahasia benar
+=== fase rollback-copy ===
+FAIL rollback.sql tanpa DROP
+PASS rollback salinan: reserved/sent/unknown/stale -> failed hash kosong
+PASS rollback salinan: baris + consumed + kuota/generasi dipertahankan (tanpa DROP)
+PASS rollback salinan: kolom aditif tetap ada
+info tabel salinan rollback dibuang sesudah uji; tabel asli tidak disentuh
+HASIL fase rollback-copy: 3 PASS, 1 FAIL
+fase rollback-copy rc=1
+=== fase final /tmp/a51-metrics-a991373523e582bd.log ===
+PASS final 918/919/920 logged applied NULL 3/3
+PASS final klaim nonfixture + otp legacy utuh sama baseline
+PASS final fixture bersih (pelanggan/challenge/report 0)
+PASS final tabel challenge asli utuh 13 kolom (rollback tidak DROP)
+info metrik baris=93 event=csrf_reject,admission_denied_send,reserved,gateway_outcome,send_throttled,verify,reserved_stale_swept,admission_denied_verify,challenge_stale
+PASS final metrik tanpa nomor fixture utuh
+FAIL final metrik memuat event inti audit51
+HASIL fase final: 5 PASS, 1 FAIL
+fase final rc=1
+cek metrik tanpa pepper/rahasia stub/nomor utuh selesai (FAIL di atas bila bocor)
+mode 600 www-data:www-data /tmp/a51-metrics-a991373523e582bd.log
+mode 700 www-data:www-data /tmp/a51-sess-97b0716cdb3e47a0
+htaccess pulih sha cocok backup: ya
+baris A5x_ di htaccess pulih: 0
+GET login_otp sesudah pulih: 200
+RUNNER RC=1
+schema-restore: tidak ada yang perlu dipulihkan
+HASIL fase schema-restore: 0 PASS, 0 FAIL
+cleanup fixture selesai
+HASIL fase cleanup: 0 PASS, 0 FAIL
