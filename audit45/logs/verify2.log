@@ -1,0 +1,106 @@
+== idempotensi unit (restart kedua) ==
+active
+aturan DOCKER-USER=7 INPUT=4
+== restart container deV2 (bukti durable) ==
+deV2 927b24aa931b Up 4 seconds
+172.20.0.250    STREAM api.fonnte.com
+172.20.0.250    DGRAM  
+172.20.0.250    RAW    
+172.20.0.250    STREAM wa.netter.my.id
+172.20.0.250    DGRAM  
+172.20.0.250    RAW    
+172.20.0.250    STREAM smtp.zoho.com
+172.20.0.250    DGRAM  
+172.20.0.250    RAW    
+172.20.0.250    STREAM tripay.co.id
+172.20.0.250    DGRAM  
+172.20.0.250    RAW    
+1
+root sesudah restart 302
+{"ok":false,"error":"unauthorized"}
+notify-nosecret 401
+172.17.0.1:4660 ditolak
+1.1.1.1:443 ditolak
+== tunggu tick worker/alert/watchdog (maks 150dtk) ==
+baris log sebelum effect=9813 alert=5163 watchdog=8705 waktu=2026-12-13T09:52:49+07:00
+tick effect+watchdog terlihat sesudah 50dtk e=9820 w=8706 a=5163
+ekor effect:
+2026-12-13T02:53:05+00:00 supervisor label=effect script=effect_worker.php leader_pid=8 leader_pgid=8 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=45 dur_s=0.236 timed_out=0 child_exit=0 fencing_event=- ge
+2026-12-13T02:53:05+00:00 ACK label=effect generation=2402 exit=0 verified_quiescence=1 job=paylist-job-2402-36003a
+FENCE-CLEARED clear-host ack terverifikasi generation=2402
+2026-12-13T09:53:09+07:00 ACK-OK label=effect generation=2402 exit=0 fence dibersihkan sesudah ack cocok
+ekor watchdog:
+2026-12-13T02:52:36+00:00 ACK label=watchdog generation=2401 exit=0 verified_quiescence=1 job=paylist-job-2401-a13fe7
+FENCE-CLEARED clear-host ack terverifikasi generation=2401
+2026-12-13T09:52:38+07:00 ACK-OK label=watchdog generation=2401 exit=0 fence dibersihkan sesudah ack cocok
+FENCE-ACQUIRED label=watchdog generation=2403 (hash token host)
+ekor alert:
+2026-12-13T02:45:51+00:00 ACK label=alert generation=2388 exit=0 verified_quiescence=1 job=paylist-job-2388-84eebf
+FENCE-CLEARED clear-host ack terverifikasi generation=2388
+2026-12-13T09:45:52+07:00 ACK-OK label=alert generation=2388 exit=0 fence dibersihkan sesudah ack cocok
+2026-12-13T09:50:46+07:00 alert dilewati: intent deploy aktif
+/var/lock/paylist-staging-fence.host
+FENCE-ACTIVE {"v":39,"label":"watchdog","owner_pid":0,"started_at":"2026-12-13T02:53:33+00:00","state":"active","observed":[],"pgids":[],"sids":[],"token_hash":"4eac30ce0329\u2026","generation":2403,"container_id":"927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc","job_name":"paylist-job-2403-f73636","start_by":1797130432,"acquired_by":"host"}
+fence_rc=6
+== head member files ==
+<?php
+session_start();
+require_once('../db_config.php');
+
+// Fungsi untuk memeriksa apakah pengguna sudah login
+function isUserLoggedIn() {
+    return isset($_SESSION['nomor_whatsapp']);
+}
+
+if (!isUserLoggedIn()) {
+    // Pengguna belum login, arahkan ke halaman login
+    header("Location: login.php");
+    exit;
+}
+
+$conn = mysqli_connect(DB_HOST, DB_USERNAME, DB_PASSWORD, DB_NAME);
+
+if(!$conn){
+    die("Koneksi database gagal: " . mysqli_connect_error());
+}
+
+// Mengambil nomor WhatsApp dari sesi
+$nomor_whatsapp = $_SESSION['nomor_whatsapp'];
+
+// Query untuk mengambil data pelanggan sesuai nomor WhatsApp
+$query = "SELECT status_pembayaran, nama_pelanggan, layanan, pajak, id_pelanggan, password, tagihan, tanggal_pemasangan, alamat, status_pembayaran, email, no_hp FROM pelanggan WHERE no_hp = '$nomor_whatsapp'";
+$result = mysqli_query($conn, $query);
+
+if ($result) {
+    while ($row = mysqli_fetch_assoc($result)) {
+---
+<?php
+session_start();
+require_once('../db_config.php');
+
+// Fungsi untuk memeriksa apakah pengguna sudah login
+function isUserLoggedIn() {
+    return isset($_SESSION['nomor_whatsapp']);
+}
+
+if (!isUserLoggedIn()) {
+    // Pengguna belum login, arahkan ke halaman login
+    header("Location: login.php");
+    exit;
+}
+
+$conn = mysqli_connect(DB_HOST, DB_USERNAME, DB_PASSWORD, DB_NAME);
+
+if(!$conn){
+    die("Koneksi database gagal: " . mysqli_connect_error());
+}
+
+// Mengambil nomor WhatsApp dari sesi
+$nomor_whatsapp = $_SESSION['nomor_whatsapp'];
+
+// Query untuk mengambil data pelanggan sesuai nomor WhatsApp
+$query = "SELECT status_pembayaran, poin, nama_pelanggan, layanan, pajak, id_pelanggan, password, tagihan, tanggal_pemasangan, alamat, status_pembayaran, email, no_hp, masa_aktif FROM pelanggan WHERE no_hp = '$nomor_whatsapp'";
+$result = mysqli_query($conn, $query);
+
+if ($result) {
+    while ($row = mysqli_fetch_assoc($result)) {
