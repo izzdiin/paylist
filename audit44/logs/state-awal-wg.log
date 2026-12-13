@@ -1,0 +1,72 @@
+billing=warganet log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+klaim_nonfixture=[61,"115932722886"]
+effect_outbox=0 alert_outbox=32 prov=0 alert_enabled=1
+paylist_spent_claims TOTAL n=61 root_sha256=f8729922390c3a088d69e71c345466ac3057551a810773626f4fe4a9b3306057
+paylist_legacy_quarantine_claims TOTAL n=0 root_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+paylist_legacy_ambiguity TOTAL n=0 root_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+legacy_wg_spent_agregat=[61,"115932722886"] (catatan audit43: [61,"115932722886"])
+paylist_log id=918 match_status=logged applied_at=NULL sha256_semua_kolom=c5a65905017574f0fcb21774ec5d71e6eeb74e8de3b195c58df2ea7ceb89ba16 sha256_subset_lama=a04977cf710268f328211e7d60b1d94b5bef762321a02ff10b1a13ac593a6d9d
+paylist_log id=919 match_status=logged applied_at=NULL sha256_semua_kolom=10bca1544ab94bb26897230122543f7140566a6e43e62e8356b923691b8fe29c sha256_subset_lama=19832050d35b2c80c8ed82efb88ce86bf73a53eccdb5e1b03d16bf127f90a153
+paylist_log id=920 match_status=logged applied_at=NULL sha256_semua_kolom=c2a2744b0e03e99246e4050336ff7596f242eb48bc1fa73d15249f578e4e1406 sha256_subset_lama=5de385d6cb8296235a03373157e96cb1ff85710673c4094fd59cf08fda5e1e45
+paylist_log legacy_agregat918=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19 (catatan: c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19)
+paylist_log 918-920 logged+applied_null=3/3
+/tmp/a44-1b.log
+/tmp/a44-1c.log
+/tmp/a44-1d.log
+/tmp/a44-1.log
+/tmp/a44-2-dup.log
+/tmp/a44-2-malformed-new-cols.log
+/tmp/a44-2-malformed-new-nonunique.log
+/tmp/a44-2-malformed-new-order.log
+/tmp/a44-2-malformed-new-prefix.log
+/tmp/a44-2-malformed-old.log
+/tmp/a44-2-malformed-source-enum.log
+/tmp/a44-2-unknown-unique.log
+/tmp/a44-3-wrong-body.log
+/tmp/a44-3-wrong-code.log
+/tmp/a44-4-1-b.log
+/tmp/a44-4-1-c.log
+/tmp/a44-4-1-d.log
+/tmp/a44-4-1.log
+/tmp/a44-4-2-b.log
+/tmp/a44-4-2-c.log
+/tmp/a44-4-2-d.log
+/tmp/a44-4-2.log
+/tmp/a44-4-3-b.log
+/tmp/a44-4-3-c.log
+/tmp/a44-4-3-d.log
+/tmp/a44-4-3.log
+/tmp/a44-5b.log
+/tmp/a44-5c.log
+/tmp/a44-5.log
+/tmp/a44-6b.log
+/tmp/a44-6.log
+/tmp/a44-7.log
+/tmp/a44-7-writer2.log
+/tmp/a44-7-writer.log
+/tmp/a44-8a.log
+/tmp/a44-8b.log
+/tmp/a44-8c.log
+/tmp/a44-8d.log
+/tmp/a44-8e.log
+/tmp/a44-8f.log
+/tmp/a44-9.log
+/tmp/a44-deploy.sh
+/tmp/a44-direct.log
+/tmp/a44-holder.log
+/tmp/a44-holder.php
+/tmp/a44-hostdeath.log
+/tmp/a44-inspect.php
+/tmp/a44-lockq.php
+/tmp/a44-locktest.php
+/tmp/a44-perrow.php
+/tmp/a44-probe-test.sh
+/tmp/a44-schema.php
+/tmp/a44-state-after.json
+/tmp/a44-state-before.json
+/tmp/a44-supdeath.log
+/tmp/a44-vars.php
+/tmp/a44-writer.php
+/tmp/a44-harness-migv3.php
+/tmp/a44-migrate-outbox-source-v3.php
+/tmp/a44-probe-router.php

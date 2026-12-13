@@ -1,0 +1,14 @@
+0 /root/a44-work/patched/dev2/bayarQR/effect_outbox.php No syntax errors detected in /tmp/a44-lint.php
+0 /root/a44-work/patched/dev2/bayarQR/notify.php No syntax errors detected in /tmp/a44-lint.php
+0 /root/a44-work/patched/dev2/bayarQR/paylist_fence.php No syntax errors detected in /tmp/a44-lint.php
+0 /root/a44-work/patched/dev2/bayarQR/qris_match.php No syntax errors detected in /tmp/a44-lint.php
+0 /root/a44-work/patched/dev2/bayarQR/qris_rematch.php No syntax errors detected in /tmp/a44-lint.php
+0 /root/a44-work/patched/dev2/bayarQR/run_bounded.php No syntax errors detected in /tmp/a44-lint.php
+0 /root/a44-stubs/a44-stub-detached.php No syntax errors detected in /tmp/a44-lint.php
+0 /root/a44-stubs/a44-stub-leader-child.php No syntax errors detected in /tmp/a44-lint.php
+0 /root/a44-stubs/a44-stub-nested.php No syntax errors detected in /tmp/a44-lint.php
+0 /root/a44-stubs/a44-stub-ok.php No syntax errors detected in /tmp/a44-lint.php
+0 /root/a44-stubs/a44-stub-real-effect.php No syntax errors detected in /tmp/a44-lint.php
+0 /root/a44-stubs/a44-stub-sleep.php No syntax errors detected in /tmp/a44-lint.php
+bash-n run-lib ok
+bash-n drive ok

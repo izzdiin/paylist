@@ -1,0 +1,20 @@
+fence_host=absen intent=absen
+billing=warganet log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+klaim_nonfixture=[61,"115932722886"]
+effect_outbox=0 alert_outbox=32 prov=0 alert_enabled=1
+sha256sum: '/var/www/html/paylist/*.php': No such file or directory
+83a5990ac80227517e46e5507b0eac66c0c7b81ebef546ca20fd6994dd4d92ab  /usr/local/bin/paylist-run-lib.sh
+smoke_root=200
+fence_web=403
+supervisor_web=403
+2026-12-13T02:14:21+00:00 ACK label=effect generation=1532 exit=0 verified_quiescence=1 job=paylist-job-1532-837b9a
+FENCE-CLEARED clear-host ack terverifikasi generation=1532
+2026-12-13T09:14:22+07:00 ACK-OK label=effect generation=1532 exit=0 fence dibersihkan sesudah ack cocok
+EFFECT-WORKER-JOB OK
+tidak ada sisa job container
+ls: cannot access '/root/a44-stubs': No such file or directory
+da9a808b313ec8c6db82f9a611a98f67d1842d7aff600e77642257b1004f1fcb  worker_supervisor.php
+c9c8487c397c73a15fdbd584d558c589cf5b51c7f4d5d84e2f3eb9897f6f0339  paylist_fence.php
+4dbff76ef4592eabac113b645e52fe2715e79f6c69e7f69775451cafa90f53d5  effect_outbox.php
+69c7a42ec0af7b4bd1c973e2e7e28c0b39ed15c8bd24014d81ab4fba7818fb7a  paylist_match.php
+875d85fb62d6dfd76ddd43a64e5909388ab838cbfe83f395608f033ba82a9a6a  paylist_rematch.php

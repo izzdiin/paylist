@@ -1,0 +1,21 @@
+fence_host=absen intent=absen
+billing=deV2 log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+spent_total=73
+effect_outbox=0 alert_outbox=42 alert_pending=0 prov=0 alert_enabled=1
+sha256sum: '/var/www/html/bayarQR/*.php': No such file or directory
+83a5990ac80227517e46e5507b0eac66c0c7b81ebef546ca20fd6994dd4d92ab  /usr/local/bin/paylist-run-lib.sh
+smoke_root=200
+fence_web=403
+supervisor_web=403
+2026-12-13T02:14:37+00:00 ACK label=effect generation=2313 exit=0 verified_quiescence=1 job=paylist-job-2313-a1e40f
+FENCE-CLEARED clear-host ack terverifikasi generation=2313
+2026-12-13T09:14:39+07:00 ACK-OK label=effect generation=2313 exit=0 fence dibersihkan sesudah ack cocok
+EFFECT-WORKER-JOB OK
+tidak ada sisa job container
+ls: cannot access '/root/a44-stubs': No such file or directory
+a992300f95aa8785af5de3dc865b63d774c7500d45feda23b9f084cc52f5b4a9  run_bounded.php
+c9c8487c397c73a15fdbd584d558c589cf5b51c7f4d5d84e2f3eb9897f6f0339  paylist_fence.php
+2b0c69785b563c65847199520266ab99252c199dff891e2205aef1e13dd1b68c  effect_outbox.php
+1064c2b292bf89515c78d650810cbcdbc9d29fda02d3f9c043ffef3aa7b1281c  qris_match.php
+6f6fc006320400956258cceb3ad4be3cdf1469dbc64cc62c6edaaa1335b744ce  notify.php
+140aca7c279900479cf250b03836788433aac9eebd8a87992182f747748b20c3  qris_rematch.php
