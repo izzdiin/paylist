@@ -1,0 +1,20 @@
+--- paylist_match.live.php	2026-12-14 00:08:02.284625120 +0000
++++ paylist_match.patched.php	2026-12-14 00:08:05.981625176 +0000
+@@ -1107,6 +1107,17 @@
+ }
+ 
+ function paylist_alert_flush(mysqli $db) {
++    // Audit53 D35 (owner): alert nonaktif = flush NO-OP total.
++    // Pemeriksaan enabled SEBELUM reaper/klaim/kirim agar antrean
++    // lama utuh persis (tanpa hapus/replay/mutasi status) dan
++    // pemanggil mana pun (worker terjadwal maupun jalur lain)
++    // tidak bisa mengirim selagi paylist_alert_config.enabled != 1.
++    // Baca config saja, tanpa efek; karena itu mendahului gate fence.
++    $cfgD35 = $db->query("SELECT enabled FROM paylist_alert_config ORDER BY id ASC LIMIT 1");
++    $rowD35 = $cfgD35 ? $cfgD35->fetch_assoc() : null;
++    if (!$rowD35 || (int)$rowD35['enabled'] !== 1) {
++        return ['reaped' => 0, 'sent' => 0, 'failed' => 0, 'requeued' => 0, 'cancelled' => 0, 'disabled' => 1];
++    }
+     // Audit44 D21: flush efek kedua hanya di job container
+     // terkelola host; web/stub/luar boundary ditolak.
+     require_once __DIR__ . '/paylist_fence.php';
