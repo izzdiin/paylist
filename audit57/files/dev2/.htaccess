@@ -1,0 +1,16 @@
+RewriteEngine On
+
+RewriteRule ^bayar/(.+)$ bayar.php?id_pelanggan=$1 [L,QSA]
+
+# Blokir akses langsung ke file .env
+<Files ".env">
+    Require all denied
+</Files>
+
+# Blokir file konfigurasi & cadangan di docroot (perbaikan M-8, 24 Okt 2026)
+<FilesMatch "(?i)^(docker-compose.*\.ya?ml|dockerfile.*|composer\.(json|lock)|.*\.bak.*)$">
+    Require all denied
+</FilesMatch>
+# Audit57 staging: stack trace tidak ditampilkan ke klien (bisa memuat argumen rahasia); catat ke log server.
+php_flag display_errors Off
+php_flag log_errors On
