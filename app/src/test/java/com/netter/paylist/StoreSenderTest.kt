@@ -1050,4 +1050,465 @@ class StoreSenderTest {
         assertFalse(item.optBoolean("quarantined", false))
         assertEquals(2, item.optInt("attempts", 0))
     }
+
+    // --- D34/Audit53: label, ekspor teredaksi, race hold vs retry/ACK ---
+
+    @Test
+    fun evidenceHoldLabelAndRedactedExportAllowlist() {
+        val held = JSONObject().apply {
+            put("kind", "chain")
+            put("qkey", "dedupe-rahasia|chain")
+            put("evidence_hold", true)
+            put("quarantined", true)
+            put("attempts", 100)
+            put("next", 1)
+            put("last_error", "gagal https://contoh.invalid/x?token=TOKENRAHASIA")
+            put("route_snapshot", JSONArray().put(JSONObject().apply {
+                put("id", "rute-1")
+                put("name", "Rute Rahasia")
+                put("url", "https://contoh.invalid/notify")
+                put("secret_sha256", "sidiksecretrahasia")
+            }))
+            put("payload", JSONObject().apply {
+                put("type", "payment")
+                put("device", "perangkat-rahasia")
+                put("pkg", "com.test.merchant")
+                put("amount", 101618L)
+                put("title", "Transfer dari Nama Pelanggan")
+                put("text", "OTP 123456 token TOKENRAHASIA")
+                put("secret", "SECRETRAHASIA")
+                put("notif_time", "2026-12-10T10:00:00Z")
+                put("dedupe_key", "dedupe-rahasia")
+            })
+        }
+        assertEquals(
+            "Evidence hold — tertahan permanen, rekonsiliasi manual",
+            EvidenceHold.labelOf(held)
+        )
+        val transient = JSONObject()
+            .put("quarantined", true).put("quarantine_transient", true)
+        assertTrue(EvidenceHold.labelOf(transient).contains("transien"))
+        assertNull("ekspor hanya untuk evidence hold",
+            EvidenceHold.redactedExport(transient, 1L))
+        assertNull(EvidenceHold.redactedExport(JSONObject(), 1L))
+
+        val export = EvidenceHold.redactedExport(held, 12345L)!!
+        val text = export.toString()
+        for (forbidden in listOf(
+            "SECRETRAHASIA", "TOKENRAHASIA", "123456", "Nama Pelanggan",
+            "perangkat-rahasia", "contoh.invalid", "Rute Rahasia",
+            "sidiksecretrahasia", "dedupe-rahasia", "last_error",
+            "title", "text", "secret", "url"
+        )) {
+            assertFalse("ekspor tidak memuat $forbidden", text.contains(forbidden))
+        }
+        val item = export.getJSONObject("item")
+        assertEquals(101618L, item.getLong("amount"))
+        assertEquals("com.test.merchant", item.getString("pkg"))
+        assertEquals(100, item.getInt("attempts"))
+        assertEquals(Route.sha256Hex("dedupe-rahasia"),
+            item.getString("dedupe_key_sha256"))
+        // Integritas: sidik atas item asli; mengubah item mengubah sidik.
+        val integrity = export.getJSONObject("integrity")
+        assertEquals(Route.sha256Hex(held.toString()),
+            integrity.getString("item_sha256"))
+        val tampered = JSONObject(held.toString()).put("attempts", 101)
+        assertFalse(
+            integrity.getString("item_sha256") ==
+                EvidenceHold.redactedExport(tampered, 12345L)!!
+                    .getJSONObject("integrity").getString("item_sha256")
+        )
+    }
+
+    @Test
+    fun staleSnapshotWriteCannotOverwriteOrDeleteEvidenceHold() {
+        assertTrue(sender.enqueueChain(paymentPayload("hold-stale", 101630L), listOf(testRoute)))
+        val stale = JSONObject(store.authoritativeQueue().first().toString())
+        val qkey = stale.optString("qkey")
+        assertTrue(sender.markEvidenceHold(qkey))
+        // Penulis basi (snapshot sebelum hold) menimpa attempts/flag.
+        stale.put("attempts", 99)
+        stale.remove("evidence_hold")
+        assertTrue(store.saveQueue(listOf(stale)))
+        var item = store.authoritativeQueue().first()
+        assertTrue("hold tidak tertimpa snapshot basi",
+            item.optBoolean("evidence_hold", false))
+        assertEquals("attempts otoritatif utuh", 0, item.optInt("attempts", 0))
+        // Penulis basi menghapus item (jalur ACK): item bukti dipulihkan.
+        assertTrue(store.saveQueue(emptyList()))
+        assertEquals(1, store.authoritativeQueue().size)
+        item = store.authoritativeQueue().first()
+        assertTrue(item.optBoolean("evidence_hold", false))
+        assertEquals(qkey, item.optString("qkey"))
+    }
+
+    @Test
+    fun holdMarkedDuringRetryFlushSurvivesRestartWithoutReplay() {
+        assertTrue(sender.enqueueChain(paymentPayload("hold-race-retry", 101631L), listOf(testRoute)))
+        val qkey = store.authoritativeQueue().first().optString("qkey")
+        var posts = 0
+        val racing = Sender(
+            storeFactory = { Store(prefs) }, autoFlush = false,
+            beforePostForTests = { sender.markEvidenceHold(qkey) },
+            postForTests = { _, _ ->
+                posts++
+                Sender.Outcome(false, true, "gagal jaringan (tes)", code = 0)
+            }
+        )
+        racing.flushSync()
+        assertEquals("POST yang sudah jalan tidak ditarik", 1, posts)
+        var item = store.authoritativeQueue().first()
+        assertTrue("hold menang atas persist retry basi",
+            item.optBoolean("evidence_hold", false))
+        assertEquals("attempts tidak ditimpa hasil retry", 0,
+            item.optInt("attempts", 0))
+        // Restart + flush lagi: tidak ada replay.
+        simulateRestart()
+        sender.flushSync()
+        item = store.authoritativeQueue().first()
+        assertTrue(item.optBoolean("evidence_hold", false))
+        assertEquals(0, item.optInt("attempts", 0))
+        assertEquals(1, store.authoritativeQueue().size)
+    }
+
+    @Test
+    fun holdMarkedDuringAckFlushIsNotDeletedOrReplayed() {
+        assertTrue(sender.enqueueChain(paymentPayload("hold-race-ack", 101632L), listOf(testRoute)))
+        val qkey = store.authoritativeQueue().first().optString("qkey")
+        var posts = 0
+        val racing = Sender(
+            storeFactory = { Store(prefs) }, autoFlush = false,
+            beforePostForTests = { sender.markEvidenceHold(qkey) },
+            postForTests = { _, _ ->
+                posts++
+                Sender.Outcome(true, false, null, code = 200,
+                    contractOk = true, status = "matched")
+            }
+        )
+        racing.flushSync()
+        assertEquals(1, posts)
+        assertEquals("ACK tidak menghapus item bukti", 1,
+            store.authoritativeQueue().size)
+        val item = store.authoritativeQueue().first()
+        assertTrue(item.optBoolean("evidence_hold", false))
+        assertEquals(0, item.optInt("attempts", 0))
+        // Flush berikutnya (sender biasa): terminal tidak menghapus,
+        // tidak ada POST ulang (rute http akan menaikkan attempts).
+        sender.flushSync()
+        assertEquals(1, store.authoritativeQueue().size)
+        assertEquals(0, store.authoritativeQueue().first().optInt("attempts", 0))
+    }
+
+    @Test
+    fun nonHeldItemBehindHoldStillProgressesToDone() {
+        assertTrue(sender.enqueueChain(paymentPayload("hold-front", 101633L), listOf(testRoute)))
+        val headKey = store.authoritativeQueue().first().optString("qkey")
+        assertTrue(sender.markEvidenceHold(headKey))
+        assertTrue(sender.enqueueChain(paymentPayload("behind-done", 101634L), listOf(testRoute)))
+        var posts = 0
+        val fake = Sender(
+            storeFactory = { Store(prefs) }, autoFlush = false,
+            postForTests = { _, _ ->
+                posts++
+                Sender.Outcome(true, false, null, code = 200,
+                    contractOk = true, status = "matched")
+            }
+        )
+        fake.flushSync()
+        assertEquals("hanya item non-held yang di-POST", 1, posts)
+        val q = store.authoritativeQueue()
+        assertEquals("item belakang selesai, hold tetap", 1, q.size)
+        assertEquals("hold-front",
+            q.first().optJSONObject("payload")?.optString("dedupe_key"))
+        assertTrue(q.first().optBoolean("evidence_hold", false))
+        assertEquals(0, q.first().optInt("attempts", 0))
+    }
+
+    // --- Audit 64: lifecycle single/heartbeat (held, bukan dihapus) ---
+
+    private fun heartbeatPayload(routeId: String, bucket: Long): JSONObject =
+        JSONObject().apply {
+            put("type", "heartbeat")
+            put("device", "test")
+            put("pkg", "")
+            put("dedupe_key", "hb-$routeId-$bucket")
+            put("title", "")
+            put("text", "")
+        }
+
+    private fun currentBucket(): Long = System.currentTimeMillis() / 900000
+
+    @Test
+    fun disabledRouteHoldsSingleUntilReenabledThenSendsExactlyOnce() {
+        val payload = heartbeatPayload(testRoute.id, currentBucket())
+        assertTrue(sender.enqueueToRoute(payload, testRoute.id))
+        // Keadaan pending seperti ZTE audit63: attempts/last_error terisi.
+        val q = store.authoritativeQueue()
+        q.first().put("attempts", 2)
+        q.first().put("last_error", "SocketTimeoutException: timeout")
+        q.first().put("last_try", 123456789L)
+        assertTrue(store.saveQueue(q))
+
+        var posts = 0
+        val fake = Sender(
+            storeFactory = { Store(prefs) }, autoFlush = false,
+            postForTests = { _, _ ->
+                posts++
+                Sender.Outcome(false, false, null, logged = true,
+                    code = 200, contractOk = true, status = "logged")
+            }
+        )
+        // Rute dinonaktifkan sementara: flush berulang menahan, bukan menghapus.
+        store.upsertRoute(testRoute.copy(enabled = false))
+        fake.flushSync()
+        fake.flushSync()
+        var item = store.authoritativeQueue().first()
+        assertEquals("pending utuh selama rute nonaktif", 1,
+            store.authoritativeQueue().size)
+        assertEquals("attempts tidak berubah", 2, item.optInt("attempts", 0))
+        assertEquals("SocketTimeoutException: timeout", item.optString("last_error"))
+        assertEquals(123456789L, item.optLong("last_try", 0L))
+        assertTrue(item.optBoolean("quarantined", false))
+        assertTrue(item.optBoolean("quarantine_transient", false))
+        assertFalse(item.optBoolean("evidence_hold", false))
+        assertTrue(item.optString("hold_reason").contains("dinonaktifkan"))
+        assertEquals("tidak ada POST selama ditahan", 0, posts)
+        assertEquals("held bukan pekerjaan retryable", 0,
+            RetryJobLogic.eligibleQueueSize(store.authoritativeQueue()))
+        // Duplikat enqueue selama ditahan: tetap satu item.
+        assertTrue(sender.enqueueToRoute(
+            heartbeatPayload(testRoute.id, currentBucket()), testRoute.id))
+        assertEquals(1, store.authoritativeQueue().size)
+        assertEquals(2, store.authoritativeQueue().first().optInt("attempts", 0))
+
+        // Rute aktif lagi: terkirim tepat sekali, lalu antrean kosong.
+        store.upsertRoute(testRoute)
+        fake.flushSync()
+        assertEquals("terkirim tepat sekali", 1, posts)
+        assertEquals(0, store.authoritativeQueue().size)
+        fake.flushSync()
+        assertEquals("flush ulang tidak mengirim ulang", 1, posts)
+        item = JSONObject() // antrean kosong; item lama tidak hidup lagi
+        assertEquals(0, item.length())
+    }
+
+    @Test
+    fun missingOrIncompleteRouteHoldsSingleWithoutDeleting() {
+        val payload = JSONObject().apply {
+            put("type", "test")
+            put("device", "test")
+            put("pkg", "test")
+            put("dedupe_key", "test-hold-1")
+        }
+        assertTrue(sender.enqueueToRoute(payload, testRoute.id))
+        var posts = 0
+        val fake = Sender(
+            storeFactory = { Store(prefs) }, autoFlush = false,
+            postForTests = { _, _ ->
+                posts++
+                Sender.Outcome(false, false, null, logged = true,
+                    code = 200, contractOk = true, status = "logged")
+            }
+        )
+        store.deleteRoute(testRoute.id)
+        fake.flushSync()
+        var item = store.authoritativeQueue().first()
+        assertEquals(1, store.authoritativeQueue().size)
+        assertEquals(0, item.optInt("attempts", 0))
+        assertTrue(item.optString("hold_reason").contains("hilang"))
+        assertEquals(0, posts)
+        // Rute kembali tapi belum lengkap: tetap ditahan, alasan berubah.
+        store.upsertRoute(testRoute.copy(secret = ""))
+        fake.flushSync()
+        item = store.authoritativeQueue().first()
+        assertEquals(1, store.authoritativeQueue().size)
+        assertEquals(0, item.optInt("attempts", 0))
+        assertTrue(item.optString("hold_reason").contains("belum lengkap"))
+        assertEquals(0, posts)
+        // Lengkap lagi: terkirim tepat sekali.
+        store.upsertRoute(testRoute)
+        fake.flushSync()
+        assertEquals(1, posts)
+        assertEquals(0, store.authoritativeQueue().size)
+    }
+
+    @Test
+    fun expiredHeartbeatHeldWhileDisabledThenRecordedNotSent() {
+        val bucket = currentBucket() - 5
+        assertTrue(sender.enqueueToRoute(
+            heartbeatPayload(testRoute.id, bucket), testRoute.id))
+        val q = store.authoritativeQueue()
+        q.first().put("attempts", 2)
+        q.first().put("last_error", "server menjawab HTTP 502")
+        assertTrue(store.saveQueue(q))
+        var posts = 0
+        val fake = Sender(
+            storeFactory = { Store(prefs) }, autoFlush = false,
+            postForTests = { _, _ ->
+                posts++
+                Sender.Outcome(false, false, null, logged = true,
+                    code = 200, contractOk = true, status = "logged")
+            }
+        )
+        // Kedaluwarsa + rute nonaktif: ditahan utuh, belum dicatat/dilepas.
+        store.upsertRoute(testRoute.copy(enabled = false))
+        fake.flushSync()
+        var item = store.authoritativeQueue().first()
+        assertEquals(1, store.authoritativeQueue().size)
+        assertEquals(2, item.optInt("attempts", 0))
+        assertEquals("server menjawab HTTP 502", item.optString("last_error"))
+        assertEquals(0, posts)
+        assertEquals(0, store.expiredHeartbeats().size)
+        // Rute aktif: tidak dikirim basi; dilepas hanya dengan catatan durable.
+        store.upsertRoute(testRoute)
+        fake.flushSync()
+        assertEquals("heartbeat basi tidak dikirim", 0, posts)
+        assertEquals(0, store.authoritativeQueue().size)
+        assertEquals(1, store.expiredHeartbeats().size)
+        val rec = store.expiredHeartbeats().first()
+        assertEquals("hb-${testRoute.id}-$bucket", rec.optString("dedupe_key"))
+        assertEquals(2, rec.optInt("attempts", 0))
+        // Idempotent: enqueue ulang heartbeat basi yang sama tidak
+        // menggandakan catatan dan tidak mengirim.
+        assertTrue(sender.enqueueToRoute(
+            heartbeatPayload(testRoute.id, bucket), testRoute.id))
+        fake.flushSync()
+        assertEquals(0, posts)
+        assertEquals(0, store.authoritativeQueue().size)
+        assertEquals("catatan tidak dobel", 1, store.expiredHeartbeats().size)
+        item = JSONObject()
+        assertEquals(0, item.length())
+    }
+
+    @Test
+    fun expiredHeartbeatRecordFailureQuarantinesInsteadOfDeleting() {
+        val bucket = currentBucket() - 3
+        assertTrue(sender.enqueueToRoute(
+            heartbeatPayload(testRoute.id, bucket), testRoute.id))
+        var posts = 0
+        val fake = Sender(
+            storeFactory = { Store(prefs) }, autoFlush = false,
+            postForTests = { _, _ ->
+                posts++
+                Sender.Outcome(false, false, null, logged = true,
+                    code = 200, contractOk = true, status = "logged")
+            }
+        )
+        prefs.failKeys = setOf("expired_heartbeats")
+        fake.flushSync()
+        val item = store.authoritativeQueue().first()
+        assertEquals("pencatatan gagal: item tetap ada", 1,
+            store.authoritativeQueue().size)
+        assertTrue(item.optBoolean("quarantined", false))
+        assertTrue(item.optBoolean("quarantine_transient", false))
+        assertTrue(item.optString("hold_reason").contains("catatan durable gagal"))
+        assertEquals(0, posts)
+        assertEquals("catatan gagal tidak dipercaya durable", 0,
+            store.expiredHeartbeats().size)
+        prefs.failKeys = emptySet()
+        fake.flushSync()
+        assertEquals(0, store.authoritativeQueue().size)
+        assertEquals(1, store.expiredHeartbeats().size)
+        assertEquals(0, posts)
+    }
+
+    @Test
+    fun heldSingleDoesNotBlockLaterEligibleSingle() {
+        val routeB = testRoute.copy(id = "test-route-2", name = "TestB")
+        store.upsertRoute(routeB)
+        assertTrue(sender.enqueueToRoute(
+            heartbeatPayload(testRoute.id, currentBucket()), testRoute.id))
+        assertTrue(sender.enqueueToRoute(
+            heartbeatPayload(routeB.id, currentBucket()), routeB.id))
+        store.upsertRoute(testRoute.copy(enabled = false))
+        var posts = 0
+        val fake = Sender(
+            storeFactory = { Store(prefs) }, autoFlush = false,
+            postForTests = { route, _ ->
+                posts++
+                assertEquals(routeB.id, route.id)
+                Sender.Outcome(false, false, null, logged = true,
+                    code = 200, contractOk = true, status = "logged")
+            }
+        )
+        fake.flushSync()
+        assertEquals("hanya item eligible yang di-POST", 1, posts)
+        val q = store.authoritativeQueue()
+        assertEquals(1, q.size)
+        assertEquals(testRoute.id, q.first().optString("route_id"))
+        assertEquals(0, q.first().optInt("attempts", 0))
+    }
+
+    @Test
+    fun singleRetryAfterHoldKeepsSameDedupeAndDeliversOnce() {
+        val bucket = currentBucket()
+        assertTrue(sender.enqueueToRoute(
+            heartbeatPayload(testRoute.id, bucket), testRoute.id))
+        store.upsertRoute(testRoute.copy(enabled = false))
+        val seenDedupe = mutableListOf<String>()
+        var posts = 0
+        val fake = Sender(
+            storeFactory = { Store(prefs) }, autoFlush = false,
+            postForTests = { _, payload ->
+                posts++
+                seenDedupe.add(payload.optString("dedupe_key"))
+                if (posts == 1) {
+                    Sender.Outcome(false, true, "gagal jaringan (tes)", code = 0)
+                } else {
+                    Sender.Outcome(false, false, null, logged = true,
+                        code = 200, contractOk = true, status = "logged")
+                }
+            }
+        )
+        fake.flushSync()
+        assertEquals(0, posts)
+        store.upsertRoute(testRoute)
+        fake.flushSync() // POST pertama gagal jaringan: antre lagi
+        assertEquals(1, posts)
+        assertEquals(1, store.authoritativeQueue().size)
+        assertEquals(1, store.authoritativeQueue().first().optInt("attempts", 0))
+        // Duplikat enqueue di antara retry tidak membuat item kedua.
+        assertTrue(sender.enqueueToRoute(
+            heartbeatPayload(testRoute.id, bucket), testRoute.id))
+        assertEquals(1, store.authoritativeQueue().size)
+        fake.flushSync() // retry berhasil: selesai, tidak ada kirim ketiga
+        assertEquals(2, posts)
+        assertEquals(0, store.authoritativeQueue().size)
+        fake.flushSync()
+        assertEquals(2, posts)
+        // Kedua percobaan membawa dedupe_key yang sama (idempoten di server).
+        assertEquals(listOf("hb-${testRoute.id}-$bucket",
+            "hb-${testRoute.id}-$bucket"), seenDedupe)
+    }
+
+    @Test
+    fun evidenceHoldSingleNotTouchedByDisabledOrExpiredRoute() {
+        val bucket = currentBucket() - 5
+        assertTrue(sender.enqueueToRoute(
+            heartbeatPayload(testRoute.id, bucket), testRoute.id))
+        val qkey = store.authoritativeQueue().first().optString("qkey")
+        assertTrue(sender.markEvidenceHold(qkey))
+        store.upsertRoute(testRoute.copy(enabled = false))
+        var posts = 0
+        val fake = Sender(
+            storeFactory = { Store(prefs) }, autoFlush = false,
+            postForTests = { _, _ ->
+                posts++
+                Sender.Outcome(false, false, null, logged = true,
+                    code = 200, contractOk = true, status = "logged")
+            }
+        )
+        fake.flushSync()
+        store.upsertRoute(testRoute)
+        fake.flushSync()
+        val item = store.authoritativeQueue().first()
+        assertEquals("evidence hold tidak dihapus", 1,
+            store.authoritativeQueue().size)
+        assertTrue(item.optBoolean("evidence_hold", false))
+        assertEquals(0, item.optInt("attempts", 0))
+        assertFalse(item.has("hold_reason"))
+        assertEquals(0, posts)
+        assertEquals("hold tidak dicatat sebagai kedaluwarsa", 0,
+            store.expiredHeartbeats().size)
+    }
 }
