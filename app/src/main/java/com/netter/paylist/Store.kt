@@ -145,6 +145,13 @@ class Store(private val sp: SharedPreferences) {
         @Volatile var lastGoodPendingJson: String? = null
             private set
 
+        // Audit 64: snapshot catatan heartbeat kedaluwarsa terakhir yang
+        // BERHASIL tersimpan (durable). Sama seperti terminal: commit
+        // yang gagal tetap mengubah memori, jadi catatan itu TIDAK
+        // BOLEH dipercaya sebagai durable.
+        @Volatile var lastGoodExpiredHeartbeatJson: String? = null
+            private set
+
         /**
          * Reset keadaan last-good antar tes (audit 08, MVP-01). State ini
          * statis per proses — tanpa reset, satu tes memengaruhi tes
@@ -156,6 +163,7 @@ class Store(private val sp: SharedPreferences) {
             lastGoodQueueJson = null
             lastGoodTerminalJson = null
             lastGoodPendingJson = null
+            lastGoodExpiredHeartbeatJson = null
             lastGoodHeartbeatRequest = null
             lastGoodHeartbeatAck = null
             heartbeatDurableFailure = false
@@ -177,6 +185,9 @@ class Store(private val sp: SharedPreferences) {
         }
         if (lastGoodPendingJson == null) {
             lastGoodPendingJson = sp.getString("pending_admissions", "[]")
+        }
+        if (lastGoodExpiredHeartbeatJson == null) {
+            lastGoodExpiredHeartbeatJson = sp.getString("expired_heartbeats", "[]")
         }
         if (lastGoodHeartbeatRequest == null) {
             val v = sp.getLong("retry_heartbeat_request_version", 0L)
@@ -475,6 +486,56 @@ class Store(private val sp: SharedPreferences) {
     }
 
     /**
+     * D34 (Audit53): identitas item antrean untuk penjaga evidence
+     * hold — qkey bila ada, selain itu dedupe_key payload.
+     */
+    private fun queueItemIdentity(item: JSONObject): String {
+        val qkey = item.optString("qkey")
+        if (qkey.isNotEmpty()) return "qkey:$qkey"
+        val dedupe = item.optJSONObject("payload")?.optString("dedupe_key").orEmpty()
+        return if (dedupe.isNotEmpty()) "dedupe:$dedupe" else ""
+    }
+
+    /**
+     * D34 (Audit53): update antrean kondisional atomik terhadap
+     * evidence hold. Kebijakan immutable saja tidak cukup: flush yang
+     * sudah membaca snapshot item SEBELUM hold ditandai bisa menulis
+     * kembali snapshot basi itu (retry) atau menghapus item (ACK
+     * matched) sesudah hold durable — hold hilang tanpa ada jalur
+     * unhold. Karena itu SETIAP tulis antrean diperiksa di titik
+     * tulis ini terhadap antrean otoritatif terakhir: item yang
+     * sudah evidence_hold di otoritatif WAJIB ada di hasil tulis
+     * persis apa adanya; bila penulis basi menghilangkannya atau
+     * mengubahnya, versi otoritatif dipulihkan verbatim. Menandai
+     * hold BARU tetap boleh (otoritatif belum hold, hasil hold).
+     * Pemanggil memegang Sender.STORE_LOCK untuk seluruh
+     * baca-ubah-tulisnya, jadi pemeriksaan + commit di sini adalah
+     * satu langkah kondisional yang tidak bisa disela penulis lain.
+     * @return daftar yang benar-benar ditulis (sesudah pemulihan).
+     */
+    fun queuePreservingEvidenceHold(items: List<JSONObject>): List<JSONObject> {
+        val held = authoritativeQueue().filter {
+            it.optBoolean("evidence_hold", false)
+        }
+        if (held.isEmpty()) return items
+        val out = items.toMutableList()
+        for (heldItem in held) {
+            val id = queueItemIdentity(heldItem)
+            val idx = if (id.isEmpty()) -1 else out.indexOfFirst {
+                queueItemIdentity(it) == id
+            }
+            if (idx < 0) {
+                // Penulis basi menghapus item bukti (mis. ACK): pulihkan.
+                out.add(JSONObject(heldItem.toString()))
+            } else if (out[idx].toString() != heldItem.toString()) {
+                // Penulis basi menimpa item bukti: pulihkan verbatim.
+                out[idx] = JSONObject(heldItem.toString())
+            }
+        }
+        return out
+    }
+
+    /**
      * Simpan antrean secara SINKRON (commit) dan laporkan hasilnya.
      * MVP-01 (acceptance audit 01): enqueue pembayaran harus durable
      * SEBELUM acknowledgement — apply() async bisa hilang bila proses
@@ -485,7 +546,7 @@ class Store(private val sp: SharedPreferences) {
      */
     fun saveQueue(items: List<JSONObject>): Boolean {
         val arr = JSONArray()
-        items.forEach { arr.put(it) }
+        queuePreservingEvidenceHold(items).forEach { arr.put(it) }
         val ok = sp.edit().putString("queue", arr.toString()).commit()
         lastQueueSaveFailed = !ok
         if (ok) lastGoodQueueJson = arr.toString()
@@ -705,6 +766,45 @@ class Store(private val sp: SharedPreferences) {
     fun terminalOutcomes(): List<JSONObject> {
         val json = lastGoodTerminalJson
             ?: sp.getString("terminal_outcomes", "[]").orEmpty()
+        val arr = JSONArray(json)
+        return (0 until arr.length()).map { arr.getJSONObject(it) }
+    }
+
+    /**
+     * Catatan heartbeat kedaluwarsa (audit 64): heartbeat yang jendela
+     * dedupe-nya lewat tidak dibuang diam-diam — Sender melepasnya dari
+     * antrean hanya sesudah catatan ini tersimpan DURABLE (commit
+     * tercek). Kunci terpisah dari terminal_outcomes pembayaran supaya
+     * tidak mengotori hitungan unresolved/riwayat pembayaran dan tidak
+     * menekan enqueue rantai. Isi hanya identitas aman-privasi
+     * (dedupe_key, route_id, bucket, attempts, last_error, waktu) —
+     * tanpa secret/URL/payload. UPSERT idempotent per
+     * dedupe_key+route_id: retry/crash sesudah pencatatan tidak
+     * menggandakan catatan. Dibatasi 100 entri terakhir.
+     * @return hasil commit; false = catatan BELUM durable dan pemanggil
+     * wajib mempertahankan item terkarantina.
+     */
+    fun recordExpiredHeartbeat(entry: JSONObject): Boolean {
+        val out = expiredHeartbeats().toMutableList()
+        val key = entry.optString("dedupe_key")
+        val routeId = entry.optString("route_id")
+        val idx = out.indexOfFirst {
+            key.isNotEmpty() && it.optString("dedupe_key") == key &&
+                it.optString("route_id") == routeId
+        }
+        if (idx >= 0) out[idx] = entry else out.add(entry)
+        val next = JSONArray()
+        out.takeLast(100).forEach { next.put(it) }
+        val ok = sp.edit().putString("expired_heartbeats", next.toString()).commit()
+        if (ok) lastGoodExpiredHeartbeatJson = next.toString()
+        return ok
+    }
+
+    /** Catatan heartbeat kedaluwarsa OTORITATIF (durable, last-good) —
+     * bukan peta memori yang bisa berubah oleh commit yang gagal. */
+    fun expiredHeartbeats(): List<JSONObject> {
+        val json = lastGoodExpiredHeartbeatJson
+            ?: sp.getString("expired_heartbeats", "[]").orEmpty()
         val arr = JSONArray(json)
         return (0 until arr.length()).map { arr.getJSONObject(it) }
     }

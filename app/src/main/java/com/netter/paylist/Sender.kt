@@ -73,13 +73,24 @@ import java.net.URL
  *   dan mengendalikan flush secara sinkron; produksi memakai default
  *   (Store(ctx), autoFlush=true) — perilaku tidak berubah.
  *
+ * Audit 64 (backlog prioritas tinggi, BUKAN syarat rilis): item single
+ * yang rutenya hilang/dinonaktifkan/belum lengkap DITAHAN (held) sebagai
+ * karantina transien — tidak dihapus, attempts/last_error/last_try tidak
+ * berubah, tidak ada POST — sampai rute aktif dan lengkap lagi, lalu
+ * dikirim tepat sekali per keberhasilan. Heartbeat kedaluwarsa (lebih
+ * dari 2 jendela 15 menit) tidak lagi dibuang diam-diam: selama rute
+ * nonaktif ia ikut ditahan; sesudah rute aktif ia dilepas hanya sesudah
+ * catatan durable-nya (Store.recordExpiredHeartbeat, tercek commit)
+ * tersimpan, dan bila pencatatan gagal ia tetap terkarantina. Evidence
+ * hold immutable (audit29/D34) tetap diperiksa paling awal dan tidak
+ * disentuh jalur hold single ini.
+ *
  * Pelajaran insiden 5-6 Nov 2026 (antrean macet total karena satu rute mati):
  * flush TIDAK BOLEH berhenti di item pertama yang gagal. Satu item yang
- * tertahan hanya menahan dirinya sendiri; item lain tetap diproses. Item
- * heartbeat yang sudah kedaluwarsa (lebih dari 2 jendela 15 menit) dibuang
- * tanpa dikirim, karena heartbeat lama tidak berguna. Setiap kegagalan
- * dicatat ke log lokal DENGAN ALASANNYA (kode HTTP / jenis exception) dan
- * diringkas di Store.lastFailure supaya terlihat di layar utama.
+ * tertahan hanya menahan dirinya sendiri; item lain tetap diproses.
+ * Setiap kegagalan dicatat ke log lokal DENGAN ALASANNYA (kode HTTP /
+ * jenis exception) dan diringkas di Store.lastFailure supaya terlihat di
+ * layar utama.
  *
  * Header secret tetap X-QRIS-Secret: nama header adalah kontrak endpoint
  * yang sudah berjalan (notify.php), bukan nama app.
@@ -97,7 +108,14 @@ class Sender(
     // Audit 08 (tes): bila false, enqueue TIDAK menjadwalkan flush
     // otomatis — tes mengendalikan flush sendiri via flushSync().
     // Produksi = true (perilaku tidak berubah).
-    private val autoFlush: Boolean = true
+    private val autoFlush: Boolean = true,
+    // D34/Audit53 (tes): seam deterministik race hold vs retry/ACK.
+    // beforePostForTests dipanggil tepat sebelum POST (sesudah cek
+    // ulang hold) supaya tes bisa menandai hold di tengah flush;
+    // postForTests menggantikan jaringan supaya outcome ACK/retry
+    // deterministik. Produksi = null (perilaku tidak berubah).
+    private val beforePostForTests: (() -> Unit)? = null,
+    private val postForTests: ((Route, JSONObject) -> Outcome)? = null
 ) {
     companion object {
         // STORE_LOCK: hanya untuk baca/tulis antrean (pendek, milidetik).
@@ -651,6 +669,18 @@ class Sender(
                 val idx = q.indexOfFirst { it.optString("qkey") == qkey }
                 if (idx < 0) {
                     missing = true
+                } else if (q[idx].optBoolean("evidence_hold", false) &&
+                    !item.optBoolean("evidence_hold", false)
+                ) {
+                    // D34 (Audit53): hold ditandai SAAT flush ini berjalan
+                    // (snapshot lokal basi). Hasil flush — retry maupun
+                    // ACK matched — tidak boleh menimpa/menghapus item
+                    // bukti. POST yang sudah terlanjur jalan tidak bisa
+                    // ditarik; yang dicegah adalah penghapusan/replay
+                    // sesudahnya. Versi otoritatif dipertahankan utuh.
+                    store.logLocal(
+                        "evidence hold dipertahankan: hasil flush tidak menimpa/menghapus item bukti"
+                    )
                 } else {
                     if (done) {
                         q.removeAt(idx)
@@ -668,8 +698,25 @@ class Sender(
         }
     }
 
+    /**
+     * D34 (Audit53): apakah item ini SUDAH evidence hold di antrean
+     * otoritatif SEKARANG (bukan di snapshot lokal flush)? Snapshot
+     * lokal bisa basi bila hold ditandai saat flush berjalan.
+     */
+    private fun isEvidenceHeldNow(qkey: String): Boolean =
+        qkey.isNotEmpty() && storeFactory().authoritativeQueue().any {
+            it.optString("qkey") == qkey && it.optBoolean("evidence_hold", false)
+        }
+
     /** Simpan SATU item (by qkey) ke antrean OTORITATIF, sesudah baca ulang
-     * antrean di bawah STORE_LOCK. @return hasil commit(). */
+     * antrean di bawah STORE_LOCK. @return hasil commit().
+     * D34 (Audit53): update kondisional — bila versi otoritatif sudah
+     * evidence hold, snapshot lokal yang basi TIDAK BOLEH menimpanya.
+     * Mengembalikan true hanya bila hold memang sudah durable (tujuan
+     * promosi hold tercapai, versi otoritatif dipertahankan); snapshot
+     * non-hold yang basi mengembalikan false supaya pemanggil berhenti
+     * sebelum jaringan/POST berikutnya. Store.saveQueue menegakkan
+     * invariant yang sama di titik tulis sebagai garis terakhir. */
     private fun persistItem(item: JSONObject): Boolean {
         synchronized(STORE_LOCK) {
             val store = storeFactory()
@@ -679,6 +726,9 @@ class Sender(
             val q = store.authoritativeQueue()
             val idx = q.indexOfFirst { it.optString("qkey") == item.optString("qkey") }
             if (idx < 0) return false // item sudah tidak ada — fail-closed, parkir
+            if (q[idx].optBoolean("evidence_hold", false)) {
+                return item.optBoolean("evidence_hold", false)
+            }
             q[idx] = item
             return store.saveQueue(q)
         }
@@ -729,6 +779,65 @@ class Sender(
             q[idx].remove("quarantine_transient")
             return store.saveQueue(q)
         }
+    }
+
+    /**
+     * Audit 64: tahan item single (held) sebagai karantina TRANSIEN.
+     * Berbeda dari markFail: attempts/last_error/last_try TIDAK diubah —
+     * menonaktifkan rute sementara bukan percobaan kirim yang gagal, dan
+     * pending harus utuh persis selama rute nonaktif. Penanda
+     * quarantine_transient membedakannya dari evidence hold/karantina
+     * legacy (yang dipromosikan ke hold di processItem), dan membuat
+     * item tidak dihitung eligible retry (tidak reschedule tanpa akhir,
+     * tidak memblokir item lain). Transisi ditulis durable tercek dan
+     * dicatat sekali per alasan; flush berulang dengan alasan sama tidak
+     * mengubah apa pun dan tidak membanjiri log.
+     */
+    private fun holdSingle(store: Store, item: JSONObject, reason: String) {
+        if (item.optBoolean("quarantined", false) &&
+            item.optBoolean("quarantine_transient", false) &&
+            item.optString("hold_reason") == reason
+        ) {
+            return // sudah ditahan dengan alasan sama: pending utuh, tanpa log ulang
+        }
+        item.put("quarantined", true)
+        item.put("quarantine_transient", true)
+        item.put("hold_reason", reason)
+        val what = describe(item.getJSONObject("payload"))
+        if (!persistItem(item)) {
+            store.setLastFailure("gagal menyimpan hold $what (tulis durable gagal): $reason")
+            store.logLocal(
+                "hold $what gagal disimpan durable ($reason); item dipertahankan, dicoba lagi pada flush berikut"
+            )
+            return
+        }
+        store.logLocal(
+            "item single ditahan (held): $what — $reason; tidak dihapus, attempts tidak berubah"
+        )
+    }
+
+    /**
+     * Audit 64: cabut hold transien single sesudah rute aktif+lengkap
+     * lagi. Pencabutan harus durable tercek SEBELUM POST (pola yang sama
+     * dengan auto-unquarantine rantai): gagal tulis = tanda dikembalikan
+     * dan tidak ada pengiriman pada pass ini.
+     * @return true bila item boleh lanjut ke POST.
+     */
+    private fun clearSingleHold(store: Store, item: JSONObject): Boolean {
+        if (!item.optBoolean("quarantined", false)) return true
+        val reason = item.optString("hold_reason")
+        item.put("quarantined", false)
+        item.remove("quarantine_transient")
+        item.remove("hold_reason")
+        if (!persistItem(item)) {
+            item.put("quarantined", true)
+            item.put("quarantine_transient", true)
+            if (reason.isNotEmpty()) item.put("hold_reason", reason)
+            store.setLastFailure("gagal mencabut hold single (tulis durable gagal); pengiriman ditunda")
+            store.logLocal("pencabutan hold single gagal disimpan durable; tidak ada pengiriman pada pass ini")
+            return false
+        }
+        return true
     }
 
     /** @return true bila item selesai dan boleh dihapus dari antrean.
@@ -833,7 +942,12 @@ class Sender(
                         return false
                     }
                 }
-                val res = post(live, payload)
+                // D34 (Audit53): cek ulang hold pada antrean otoritatif
+                // tepat sebelum POST — hold bisa ditandai sesudah
+                // snapshot lokal dibaca (mis. saat hop sebelumnya).
+                if (isEvidenceHeldNow(item.optString("qkey"))) return false
+                beforePostForTests?.invoke()
+                val res = postForTests?.invoke(live, payload) ?: post(live, payload)
                 if (res.retryable) {
                     item.put("next", next)
                     markFail(store, item, describe(payload), snap.name, res.error ?: "gagal jaringan")
@@ -897,21 +1011,70 @@ class Sender(
             return true // semua rute menjawab tidak cocok: selesai
         }
         // Item "single" (heartbeat / tes untuk satu rute).
-        val route = store.routeById(item.optString("route_id")) ?: return true
-        if (!route.enabled) return true // rute dimatikan: item tidak relevan lagi
-        if (route.url.isEmpty() || route.secret.isEmpty()) return true
-        // Heartbeat kedaluwarsa: jendela dedupe-nya sudah lewat > 2 jendela
-        // (30 menit) -> buang, heartbeat lama tidak berguna.
+        // Audit 64: rute hilang/dinonaktifkan/belum lengkap BUKAN alasan
+        // menghapus pending. Item ditahan (held, karantina transien,
+        // attempts utuh, tanpa POST) sampai rute aktif+lengkap lagi —
+        // menonaktifkan rute sementara untuk uji/isolasi tidak boleh
+        // menghilangkan heartbeat/tes yang masih pending.
+        val route = store.routeById(item.optString("route_id"))
+        if (route == null) {
+            holdSingle(store, item, "rute tujuan hilang (route_id tidak ditemukan)")
+            return false
+        }
+        if (!route.enabled) {
+            holdSingle(store, item, "rute tujuan dinonaktifkan sementara")
+            return false
+        }
+        if (route.url.isEmpty() || route.secret.isEmpty()) {
+            holdSingle(store, item, "rute belum lengkap (URL/secret kosong)")
+            return false
+        }
+        // Heartbeat kedaluwarsa: jendela dedupe-nya sudah lewat >= 2
+        // jendela (30 menit). Audit 64: tidak dibuang diam-diam dan
+        // tidak dikirim basi. Item dilepas dari antrean HANYA sesudah
+        // catatan durable-nya tersimpan tercek (upsert idempotent per
+        // dedupe_key+rute, jadi crash/retry sesudah pencatatan tidak
+        // menggandakan catatan); pencatatan gagal = tetap terkarantina.
+        // Pemeriksaan ini sesudah cek rute di atas, jadi heartbeat
+        // kedaluwarsa pada rute nonaktif tetap ditahan utuh.
         if (payload.optString("type") == "heartbeat") {
             val bucket = payload.optString("dedupe_key")
                 .substringAfterLast('-').toLongOrNull()
             val nowBucket = System.currentTimeMillis() / 900000
             if (bucket != null && nowBucket - bucket >= 2) {
-                store.logLocal("heartbeat kedaluwarsa untuk rute ${route.name} dibuang")
+                val entry = JSONObject().apply {
+                    put("dedupe_key", payload.optString("dedupe_key"))
+                    put("route_id", route.id)
+                    put("bucket", bucket)
+                    put("attempts", item.optInt("attempts", 0))
+                    put("last_error", item.optString("last_error"))
+                    put("t", System.currentTimeMillis())
+                }
+                if (!store.recordExpiredHeartbeat(entry)) {
+                    holdSingle(
+                        store, item,
+                        "heartbeat kedaluwarsa, catatan durable gagal disimpan"
+                    )
+                    store.setLastFailure(
+                        "heartbeat kedaluwarsa rute ${route.name} tetap terkarantina: catatan durable gagal disimpan"
+                    )
+                    return false
+                }
+                store.logLocal(
+                    "heartbeat kedaluwarsa untuk rute ${route.name} dicatat durable " +
+                        "(bucket $bucket, attempts ${item.optInt("attempts", 0)}), " +
+                        "tidak dikirim basi, item dilepas dari antrean"
+                )
                 return true
             }
         }
-        val res = post(route, payload)
+        // Rute aktif+lengkap dan item tidak kedaluwarsa: cabut hold
+        // transien (durable tercek) sebelum POST.
+        if (!clearSingleHold(store, item)) return false
+        // D34 (Audit53): cek ulang hold otoritatif sebelum POST single.
+        if (isEvidenceHeldNow(item.optString("qkey"))) return false
+        beforePostForTests?.invoke()
+        val res = postForTests?.invoke(route, payload) ?: post(route, payload)
         // Audit 02 (MVP-02) + audit 03: kontrak respons single TERPISAH.
         // 2xx DENGAN blok match = terbukti (endpoint+auth), selesai.
         // 2xx TANPA blok match BUKAN bukti — tes/heartbeat DINYATAKAN
@@ -986,7 +1149,7 @@ class Sender(
      * (4xx, 2xx malformed/kosong, 5xx, gagal jaringan, URL bukan HTTPS) —
      * parkir di rute yang sama, jangan maju, jangan buang.
      */
-    private class Outcome(
+    class Outcome(
         val matched: Boolean,
         val retryable: Boolean,
         val error: String?,
