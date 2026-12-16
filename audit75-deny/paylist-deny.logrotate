@@ -1,0 +1,18 @@
+# Audit74 — rotasi log deny-refresh. Pasang ke
+# /etc/logrotate.d/paylist-deny (root:root mode 644).
+# Log berisi status/generation saja (secret teredaksi di skrip),
+# tetap mode 600 sesudah rotasi. copytruncate karena cron membuka
+# log dengan >> tiap run; tanpa itu fd lama menulis ke berkas
+# terotasi. missingok/notifempty: host tanpa log tidak error.
+# Uji: logrotate --debug /etc/logrotate.d/paylist-deny (tanpa rotasi).
+/var/log/paylist-deny.log {
+    weekly
+    rotate 8
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+    create 0600 root root
+    su root root
+}
