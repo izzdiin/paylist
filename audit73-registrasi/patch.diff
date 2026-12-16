@@ -1,0 +1,671 @@
+--- a/regist/index.php
++++ b/regist/index.php
+@@ -27,18 +27,6 @@
+     }
+ }
+ 
+-function isIdPelangganExists($conn, $id_pelanggan) {
+-    $query = "SELECT COUNT(*) as count FROM pelanggan WHERE id_pelanggan = ?";
+-    $stmt = $conn->prepare($query);
+-    $stmt->bind_param("s", $id_pelanggan);
+-    $stmt->execute();
+-    $stmt->bind_result($count);
+-    $stmt->fetch();
+-    $stmt->close();
+-
+-    return $count > 0;
+-}
+-
+ function generateRandomPassword($length) {
+     $characters = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+     $password = '';
+@@ -50,18 +38,6 @@
+     return $password;
+ }
+ 
+-function isPhoneNumberExists($conn, $no_hp) {
+-    $query = "SELECT COUNT(*) as count FROM pelanggan WHERE no_hp = ?";
+-    $stmt = $conn->prepare($query);
+-    $stmt->bind_param("s", $no_hp);
+-    $stmt->execute();
+-    $stmt->bind_result($count);
+-    $stmt->fetch();
+-    $stmt->close();
+-
+-    return $count > 0;
+-}
+-
+ function sanitizeInput($input) {
+     return htmlspecialchars($input, ENT_QUOTES, 'UTF-8');
+ }
+@@ -76,22 +52,11 @@
+         [$id_pelanggan, $nama, $layananNow, $layananNew, $password, $note, $tipe], 'task');
+ }
+ 
+-// Fungsi untuk mendapatkan ID pelanggan berikutnya
+-function getNextIdPelanggan($conn) {
+-    $query = "SELECT MAX(id_pelanggan) as max_id FROM pelanggan";
+-    $result = mysqli_query($conn, $query);
+-    
+-    if (!$result) {
+-        echo '<script>alert("Terjadi kesalahan dalam query database: ' . mysqli_error($conn) . '");</script>';
+-        return null; // atau bisa juga throw exception
+-    }
+-
+-    $row = mysqli_fetch_assoc($result);
+-    $max_id = $row['max_id'];
+-
+-    // Generate the next id_pelanggan
+-    return $max_id !== null ? intval($max_id) + 1 : 11000; // Mulai dari 11000 jika belum ada
+-}
++// Audit73: alokasi ID + cek nomor HP pindah ke helper bersama
++// rs_registrationNextCustomerId()/rs_registrationPhoneExists() di
++// functions/router_scope.php, dijalankan di dalam GET_LOCK +
++// transaksi (sebelumnya MAX+1 dan cek HP di luar transaksi balapan
++// antar-request bersamaan).
+ 
+ // Panggilan insertTask() liar di sini sudah dihapus (perbaikan 24 Okt 2026):
+ // ia berjalan pada SETIAP request dengan variabel yang belum terdefinisi
+@@ -102,69 +67,67 @@
+ // perhitungan kode bayar lama dibuang dari file ini.
+ 
+ if ($_SERVER["REQUEST_METHOD"] == "POST") {
+-    // Validasi reCAPTCHA
+-    $recaptchaSecretKey = v2_env('RECAPTCHA_SECRET', '');
+-    $recaptchaResponse = $_POST['g-recaptcha-response'];
+-
+-    $url = 'https://www.google.com/recaptcha/api/siteverify';
+-    $data = [
+-        'secret' => $recaptchaSecretKey,
+-        'response' => $recaptchaResponse
+-    ];
+-
+-    $options = [
+-        'http' => [
+-            'header' => "Content-type: application/x-www-form-urlencoded\r\n",
+-            'method' => 'POST',
+-            'content' => http_build_query($data),
+-        ],
+-    ];
+-
+-    $context = stream_context_create($options);
+-    $result = file_get_contents($url, false, $context);
+-    $json = json_decode($result, true);
+-
+-    if (!$json['success']) {
+-        echo '<script>alert("Verifikasi reCAPTCHA gagal. Silakan coba lagi.");</script>';
++    // Audit73: gerbang yang sama kedua caller — sesi
++    // terautentikasi atau reCAPTCHA yang sama seperti sebelumnya
++    // (widget/secret/siteverify tidak berubah, signup publik utuh).
++    $regGate = rs_registrationCaptchaOrSession(
++        $conn, $regUsername, $_POST['g-recaptcha-response'] ?? null);
++    if (!$regGate['ok']) {
++        echo '<script>alert(' . json_encode($regGate['error']) . ');</script>';
+         exit();
+     }
+ 
+     $referral_kode = isset($_POST["referral_kode"]) ? sanitizeInput($_POST["referral_kode"]) : null;
+ 
+-    $nama = $_POST["nama"];
+-    $alamat = $_POST["alamat"];
+-    $email = $_POST["email"];
+-    $no_hp = $_POST["no_hp"];
+-    $layanan = $_POST["layanan"];
+-    $tagihan = $_POST["tagihan"];
+-    $biaya_instalasi = $_POST["biaya_instalasi"];
++    $nama = $_POST["nama"] ?? '';
++    $alamat = $_POST["alamat"] ?? '';
++    $email = $_POST["email"] ?? '';
++    // Audit73: nomor ternormalisasi server-side (0... -> 62...)
++    // agar cek duplikat tidak dilewati varian format.
++    $no_hp = rs_registrationNormalizePhone($_POST["no_hp"] ?? null);
++    if ($no_hp === null) {
++        echo '<script>alert("Nomor HP tidak valid.");</script>';
++        exit();
++    }
++    $layanan = $_POST["layanan"] ?? null;
+     $password = generateRandomPassword(5);
+-    $id_pelanggan = getNextIdPelanggan($conn); // Menggunakan fungsi untuk mendapatkan id_pelanggan berikutnya
+-    $coordinates = $_POST["coordinates"];
+-    $refcode = $_POST["refcode"]; // Tambahkan ini untuk referral code
++    $coordinates = $_POST["coordinates"] ?? '';
++    $refcode = $_POST["refcode"] ?? ''; // Tambahkan ini untuk referral code
+     // Audit71 item 3: router/tenant terverifikasi dari sesi/pelanggan
+     // lewat helper bersama kedua caller registrasi. Unknown/ambigu
+     // ditolak sebelum INSERT; tidak ada fallback '__default__' atau
+     // merchant lain secara diam-diam.
+     $regRouterCheck = rs_verifiedRegistrationRouter(
+-        $conn, $regUsername, $_SESSION['router_name'] ?? null, $_POST["router"] ?? null);
++        $conn, $regGate['authenticated'] ? $regUsername : null,
++        $_SESSION['router_name'] ?? null, $_POST["router"] ?? null);
+     if (!$regRouterCheck['ok']) {
+         echo '<script>alert(' . json_encode($regRouterCheck['error']) . ');</script>';
+         exit();
+     }
+     $router = $regRouterCheck['router'];
+ 
+-    if (!isset($_POST["agree_terms"])) {
+-        echo '<script>alert("Anda harus menyetujui syarat dan ketentuan kami untuk melanjutkan.");</script>';
++    // Audit73: paket/harga terotorisasi server-side. POST
++    // tagihan/biaya_instalasi wajib sama persis katalog pppoe;
++    // tampered/unknown/negatif ditolak sebelum INSERT. Nilai yang
++    // ditulis ke DB adalah nilai server, bukan POST.
++    $regPlan = rs_registrationPlanPrice(
++        $conn, $layanan, $regRouterCheck['scope'],
++        $_POST["tagihan"] ?? null, $_POST["biaya_instalasi"] ?? null);
++    if (!$regPlan['ok']) {
++        echo '<script>alert(' . json_encode($regPlan['error']) . ');</script>';
+         exit();
+     }
++    $layanan = $regPlan['layanan'];
++    $tagihan = $regPlan['tagihan'];
++    $biaya_instalasi = $regPlan['biaya_instalasi'];
+ 
+-    if (isPhoneNumberExists($conn, $no_hp)) {
+-        echo '<script>alert("Nomor hp yang coba anda masukkan sudah terdaftar");</script>';
+-        exit(); // Stop further execution
++    if (!isset($_POST["agree_terms"])) {
++        echo '<script>alert("Anda harus menyetujui syarat dan ketentuan kami untuk melanjutkan.");</script>';
++        exit();
+     }
+ 
+-    // Tidak perlu loop pengecekan di sini, karena kita sudah memastikan id_pelanggan unik di fungsi getNextIdPelanggan
++    // Audit73: cek nomor HP + alokasi ID di dalam lock+transaksi
++    // di bawah, bukan di sini (balapan antar-request bersamaan).
+ 
+     // Kode bayar sudah tidak dipakai (dihapus 24 Okt 2026): kolomnya tidak ada
+     // di tabel pelanggan pada DB ini, jadi tidak ikut ditulis.
+@@ -182,10 +145,20 @@
+     // karena mysqli mode non-strict mengembalikan false tanpa
+     // exception; kegagalan di tengah wajib rollback semuanya.
+     $proformaBaruId = 0;
++    $id_pelanggan = null;
++    $regLockHeld = false;
+     try {
++        if (!rs_registrationAcquireLock($conn)) {
++            throw new RuntimeException('Registrasi sedang diproses, coba lagi sesaat lagi.');
++        }
++        $regLockHeld = true;
+         if ($conn->begin_transaction() === false) {
+             throw new RuntimeException('begin_transaction gagal: ' . $conn->error);
+         }
++        if (rs_registrationPhoneExists($conn, $no_hp)) {
++            throw new DomainException('Nomor hp yang coba anda masukkan sudah terdaftar');
++        }
++        $id_pelanggan = rs_registrationNextCustomerId($conn);
+         rs_stmt_insert_or_throw($conn, $sqlPelanggan, "sssssssssss",
+             [$id_pelanggan, $password, $nama, $alamat, $email, $no_hp, $layanan, $tagihan, $coordinates, $router, $referral_kode],
+             'pelanggan');
+@@ -199,10 +172,18 @@
+         if ($conn->commit() === false) {
+             throw new RuntimeException('commit gagal: ' . $conn->error);
+         }
++    } catch (DomainException $e) {
++        $conn->rollback();
++        echo '<script>alert(' . json_encode($e->getMessage()) . ');</script>';
++        exit();
+     } catch (Throwable $e) {
+         $conn->rollback();
+         echo "Error: " . $e->getMessage();
+         exit();
++    } finally {
++        if ($regLockHeld) {
++            rs_registrationReleaseLock($conn);
++        }
+     }
+ 
+     // Sesudah commit: alokasi kode, audit, dan notifikasi WA
+@@ -239,10 +220,11 @@
+             'email' => $email, 'no_hp' => $no_hp, 'tagihan' => $tagihan,
+             'proforma_id' => !empty($proformaBaruId) ? (int)$proformaBaruId : null,
+             'scope' => $regRouterCheck['scope'] ?? null,
+-        ], ['username' => $regUsername ?? 'publik',
+-            'role' => $regUsername !== null ? null : 'publik',
++            'gerbang' => $regGate['authenticated'] ? 'sesi' : 'captcha',
++        ], ['username' => $regGate['authenticated'] ? $regUsername : 'publik',
++            'role' => $regGate['authenticated'] ? null : 'publik',
+             'router' => $router, 'detail' => $nama,
+-            'source' => $regUsername !== null ? 'web' : 'publik']);
++            'source' => $regGate['authenticated'] ? 'web' : 'publik']);
+     } catch (Throwable $e) {
+         error_log('Audit registrasi gagal: ' . $e->getMessage());
+     }
+@@ -260,15 +242,10 @@
+     exit();
+ }
+ 
+-$query = "SELECT name FROM pppoe";
+-$result = mysqli_query($conn, $query);
+-$options = array();
+-
+-if ($result) {
+-    while ($row = mysqli_fetch_assoc($result)) {
+-        $options[] = $row['name'];
+-    }
+-}
++// Audit73: dropdown layanan hanya katalog terotorisasi yang sama
++// dengan validasi POST (publik: paket jual > Rp0; sesi login:
++// termasuk paket Rp0 sah; profil sistem tidak ditawarkan).
++$options = rs_registrationCatalogOptions($conn, $regUsername === null);
+ 
+ // Daftar router untuk dropdown registrasi: hanya scope terotorisasi
+ // server-side (Audit72). Publik melihat allowlist
+--- a/regist/proses_registrasi.php
++++ b/regist/proses_registrasi.php
+@@ -4,21 +4,6 @@
+ require_once '../functions/router_scope.php';
+ require_once '../functions/audit.php';
+ 
+-function isIdPelangganExists($conn, $id_pelanggan) {
+-    $query = "SELECT COUNT(*) as count FROM pelanggan WHERE id_pelanggan = ?";
+-    $stmt = $conn->prepare($query);
+-    $stmt->bind_param('s', $id_pelanggan);
+-    $stmt->execute();
+-    $result = $stmt->get_result();
+-    
+-    if ($result) {
+-        $row = $result->fetch_assoc();
+-        return $row['count'] > 0;
+-    }
+-
+-    return false;
+-}
+-
+ function generateRandomPassword($length) {
+     $characters = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+     $password = '';
+@@ -33,28 +18,43 @@
+ // Kode bayar sudah tidak dipakai (dihapus 24 Okt 2026): perhitungan kode bayar lama dibuang.
+ 
+ if ($_SERVER["REQUEST_METHOD"] == "POST") {
++    // Audit73: endpoint publik ini sebelumnya tanpa captcha dan
++    // tanpa caller UI. Kini gerbang yang sama dengan
++    // regist/index.php: sesi terautentikasi atau reCAPTCHA valid
++    // (field g-recaptcha-response). Signup publik lewat index.php
++    // tidak berubah.
++    $regGate = rs_registrationCaptchaOrSession(
++        $conn, $_SESSION['username'] ?? null, $_POST['g-recaptcha-response'] ?? null);
++    if (!$regGate['ok']) {
++        http_response_code(422);
++        echo $regGate['error'];
++        $conn->close();
++        exit();
++    }
++
+     // Ambil nilai dari formulir
+-    $nama = $_POST["nama"];
+-    $alamat = $_POST["alamat"];
+-    $email = $_POST["email"];
+-    $no_hp = $_POST["no_hp"];
+-    $layanan = $_POST["layanan"];
+-    $tagihan = $_POST["tagihan"];
+-    $biaya_instalasi = $_POST["biaya_instalasi"];
+-    $password = generateRandomPassword(5);
+-    $id_pelanggan = mt_rand(11000, 18934);
+-    
+-    // Cek apakah ID pelanggan sudah ada
+-    while (isIdPelangganExists($conn, $id_pelanggan)) {
+-        $id_pelanggan = mt_rand(11000, 99999);
++    $nama = $_POST["nama"] ?? '';
++    $alamat = $_POST["alamat"] ?? '';
++    $email = $_POST["email"] ?? '';
++    $no_hp = rs_registrationNormalizePhone($_POST["no_hp"] ?? null);
++    if ($no_hp === null) {
++        http_response_code(422);
++        echo "Nomor HP tidak valid.";
++        $conn->close();
++        exit();
+     }
++    $layanan = $_POST["layanan"] ?? null;
++    $password = generateRandomPassword(5);
++    // Audit73: ID tidak lagi acak di luar transaksi; dialokasikan
++    // MAX+1 FOR UPDATE di dalam lock+transaksi di bawah.
+ 
+     // Audit71 item 3: router/tenant terverifikasi dari sesi/pelanggan
+     // lewat helper bersama kedua caller registrasi. Unknown/ambigu
+     // ditolak sebelum INSERT; tidak ada fallback '__default__' atau
+     // merchant lain secara diam-diam, dan baris lama tidak di-backfill.
+     $regRouterCheck = rs_verifiedRegistrationRouter(
+-        $conn, $_SESSION['username'] ?? null, $_SESSION['router_name'] ?? null, $_POST["router"] ?? null);
++        $conn, $regGate['authenticated'] ? ($_SESSION['username'] ?? null) : null,
++        $_SESSION['router_name'] ?? null, $_POST["router"] ?? null);
+     if (!$regRouterCheck['ok']) {
+         http_response_code(422);
+         echo $regRouterCheck['error'];
+@@ -63,6 +63,22 @@
+     }
+     $router = $regRouterCheck['router'];
+ 
++    // Audit73: paket/harga terotorisasi server-side, sama persis
++    // regist/index.php. Tampered/unknown/negatif ditolak 422
++    // sebelum INSERT; nilai DB adalah nilai server, bukan POST.
++    $regPlan = rs_registrationPlanPrice(
++        $conn, $layanan, $regRouterCheck['scope'],
++        $_POST["tagihan"] ?? null, $_POST["biaya_instalasi"] ?? null);
++    if (!$regPlan['ok']) {
++        http_response_code(422);
++        echo $regPlan['error'];
++        $conn->close();
++        exit();
++    }
++    $layanan = $regPlan['layanan'];
++    $tagihan = $regPlan['tagihan'];
++    $biaya_instalasi = $regPlan['biaya_instalasi'];
++
+     $sqlPelanggan = "INSERT INTO pelanggan (id_pelanggan, password, nama_pelanggan, alamat, email, no_hp, layanan, tanggal_pemasangan, tagihan, poin, masa_aktif, router)
+             VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), ?, 0, 0, ?)";
+     // Proforma mewarisi router terverifikasi yang sama dengan
+@@ -77,10 +93,20 @@
+     // exception; kegagalan di tengah wajib rollback keduanya, tidak
+     // boleh ter-commit pelanggan tanpa proforma atau sebaliknya.
+     $proformaBaruId = 0;
++    $id_pelanggan = null;
++    $regLockHeld = false;
+     try {
++        if (!rs_registrationAcquireLock($conn)) {
++            throw new RuntimeException('Registrasi sedang diproses, coba lagi sesaat lagi.');
++        }
++        $regLockHeld = true;
+         if ($conn->begin_transaction() === false) {
+             throw new RuntimeException('begin_transaction gagal: ' . $conn->error);
+         }
++        if (rs_registrationPhoneExists($conn, $no_hp)) {
++            throw new DomainException('Nomor hp yang coba anda masukkan sudah terdaftar');
++        }
++        $id_pelanggan = rs_registrationNextCustomerId($conn);
+         rs_stmt_insert_or_throw($conn, $sqlPelanggan, 'sssssssss',
+             [$id_pelanggan, $password, $nama, $alamat, $email, $no_hp, $layanan, $tagihan, $router],
+             'pelanggan');
+@@ -93,12 +119,22 @@
+         if ($conn->commit() === false) {
+             throw new RuntimeException('commit gagal: ' . $conn->error);
+         }
++    } catch (DomainException $e) {
++        $conn->rollback();
++        http_response_code(422);
++        echo $e->getMessage();
++        $conn->close();
++        exit();
+     } catch (Throwable $e) {
+         $conn->rollback();
+         http_response_code(500);
+         echo "Error: " . $e->getMessage();
+         $conn->close();
+         exit();
++    } finally {
++        if ($regLockHeld) {
++            rs_registrationReleaseLock($conn);
++        }
+     }
+ 
+     // Sesudah commit: alokasi kode + audit best-effort. Kegagalannya
+@@ -133,10 +169,11 @@
+             'email' => $email, 'no_hp' => $no_hp, 'tagihan' => $tagihan,
+             'proforma_id' => !empty($proformaBaruId) ? (int)$proformaBaruId : null,
+             'scope' => $regRouterCheck['scope'] ?? null,
+-        ], ['username' => $_SESSION['username'] ?? 'publik',
+-            'role' => isset($_SESSION['username']) ? null : 'publik',
++            'gerbang' => $regGate['authenticated'] ? 'sesi' : 'captcha',
++        ], ['username' => $regGate['authenticated'] ? $_SESSION['username'] : 'publik',
++            'role' => $regGate['authenticated'] ? null : 'publik',
+             'router' => $router, 'detail' => $nama,
+-            'source' => isset($_SESSION['username']) ? 'web' : 'publik']);
++            'source' => $regGate['authenticated'] ? 'web' : 'publik']);
+     } catch (Throwable $e) {
+         error_log('Audit registrasi gagal: ' . $e->getMessage());
+     }
+--- a/functions/router_scope.php
++++ b/functions/router_scope.php
+@@ -361,3 +361,252 @@
+     $stmt->close();
+     return $insertId;
+ }
++
++// Audit73 (review Audit72 7756404799): integritas harga registrasi.
++// Sebelumnya kedua caller mempercaya POST layanan/tagihan/
++// biaya_instalasi: publik bisa mendaftar paket apa pun dengan
++// tagihan 1/0/negatif. Kini paket+harga di-lookup server-side dari
++// katalog pppoe (comment = harga, sumber yang sama dengan
++// get_tagihan.php dan dropdown) dan POST wajib sama persis dengan
++// nilai server; tampered/unknown/negatif/format non-kanonis
++// ditolak sebelum INSERT. Definisi paket jual publik mengikuti
++// member/layanan.php: comment numerik > 0 dan bukan profil sistem
++// (default/default-encryption/ISOLIR). Sesi terautentikasi
++// (operator/super) boleh paket katalog berharga 0 yang sah (mis.
++// Free/Partner Rp0) tetapi tetap bukan profil sistem dan tetap
++// harga persis katalog. Biaya instalasi mengikuti aturan yang
++// selama ini hanya ada di JS regist/index.php (Family 3Mbps
++// 350000, selain itu 0), kini ditegakkan server-side kedua caller.
++function rs_registrationPlanPrice(mysqli $conn, $layanan, string $scope, $postTagihan, $postBiaya): array
++{
++    $reject = static function (string $msg): array {
++        return ['ok' => false, 'layanan' => null, 'tagihan' => null,
++            'biaya_instalasi' => null, 'error' => $msg];
++    };
++    if (!is_string($layanan) || $layanan === '' || $layanan !== trim($layanan)) {
++        return $reject('Layanan tidak valid. Silakan pilih layanan dari daftar.');
++    }
++    if (in_array($layanan, ['default', 'default-encryption', 'ISOLIR'], true)) {
++        return $reject('Layanan tidak tersedia untuk registrasi. Silakan pilih layanan dari daftar.');
++    }
++    $stmt = $conn->prepare("SELECT name, comment FROM pppoe WHERE name = ?");
++    if ($stmt === false) {
++        return $reject('Katalog layanan tidak dapat diverifikasi. Coba lagi nanti.');
++    }
++    if ($stmt->bind_param("s", $layanan) === false || $stmt->execute() === false) {
++        $stmt->close();
++        return $reject('Katalog layanan tidak dapat diverifikasi. Coba lagi nanti.');
++    }
++    $res = $stmt->get_result();
++    $rows = $res ? $res->fetch_all(MYSQLI_ASSOC) : null;
++    $stmt->close();
++    if ($rows === null) {
++        return $reject('Katalog layanan tidak dapat diverifikasi. Coba lagi nanti.');
++    }
++    if (count($rows) !== 1 || $rows[0]['name'] !== $layanan) {
++        // Tidak dikenal, ambigu (nama ganda), atau case berbeda.
++        return $reject('Layanan tidak dikenal. Silakan pilih layanan dari daftar.');
++    }
++    $comment = trim((string)($rows[0]['comment'] ?? ''));
++    if (preg_match('/^(0|[1-9][0-9]*)$/', $comment) !== 1) {
++        // Harga katalog kosong/bukan angka/negatif: fail-closed,
++        // jangan menebak harga dari POST.
++        return $reject('Harga layanan tidak terdaftar. Hubungi super administrator.');
++    }
++    $harga = (int)$comment;
++    if ($scope === 'publik' && $harga <= 0) {
++        return $reject('Layanan tidak tersedia untuk registrasi publik. Silakan pilih layanan dari daftar.');
++    }
++    $biaya = ($layanan === 'Family 3Mbps') ? 350000 : 0;
++    $kanonis = static function ($v): bool {
++        return is_string($v) && preg_match('/^(0|[1-9][0-9]*)$/', $v) === 1;
++    };
++    if (!$kanonis($postTagihan) || (int)$postTagihan !== $harga) {
++        return $reject('Tagihan tidak sesuai harga layanan. Muat ulang halaman lalu coba lagi.');
++    }
++    if (!$kanonis($postBiaya) || (int)$postBiaya !== $biaya) {
++        return $reject('Biaya instalasi tidak sesuai ketentuan layanan. Muat ulang halaman lalu coba lagi.');
++    }
++    return ['ok' => true, 'layanan' => $layanan, 'tagihan' => $harga,
++        'biaya_instalasi' => $biaya, 'error' => ''];
++}
++
++// Opsi dropdown layanan = katalog yang sama persis dengan yang
++// diterima rs_registrationPlanPrice(): publik hanya paket jual
++// berharga > 0, sesi login juga paket Rp0 sah; profil sistem,
++// harga katalog tidak valid, dan nama ganda (ambigu) tidak
++// ditampilkan agar UI tidak menawarkan yang pasti ditolak POST.
++function rs_registrationCatalogOptions(mysqli $conn, bool $publik): array
++{
++    $res = $conn->query("SELECT name, comment FROM pppoe ORDER BY id");
++    if (!$res) {
++        return [];
++    }
++    $rows = $res->fetch_all(MYSQLI_ASSOC);
++    $counts = [];
++    foreach ($rows as $r) {
++        $counts[$r['name']] = ($counts[$r['name']] ?? 0) + 1;
++    }
++    $options = [];
++    foreach ($rows as $r) {
++        $name = (string)$r['name'];
++        $comment = trim((string)($r['comment'] ?? ''));
++        if ($counts[$name] !== 1
++            || in_array($name, ['default', 'default-encryption', 'ISOLIR'], true)
++            || preg_match('/^(0|[1-9][0-9]*)$/', $comment) !== 1
++            || ($publik && (int)$comment <= 0)) {
++            continue;
++        }
++        $options[] = $name;
++    }
++    return $options;
++}
++
++// Audit73: gerbang endpoint registrasi publik. regist/index.php
++// sudah memakai reCAPTCHA yang sama untuk semua POST;
++// regist/proses_registrasi.php sebelumnya tanpa captcha dan tanpa
++// caller UI, sehingga publik bisa POST langsung. Kini kedua caller
++// memakai gerbang yang sama: sesi terautentikasi (username sesi
++// benar-benar ada di tabel users) ATAU reCAPTCHA valid. Username
++// sesi palsu/tidak dikenal diperlakukan publik (wajib captcha dan
++// scope publik), bukan operator. Tanpa arsitektur auth baru;
++// signup publik lewat index.php tidak berubah (widget + secret +
++// siteverify yang sama). Kegagalan jaringan/secret kosong =
++// fail-closed untuk publik.
++function rs_registrationCaptchaOrSession(mysqli $conn, ?string $username, $response): array
++{
++    if ($username !== null && $username !== '') {
++        try {
++            if (rs_getUser($conn, $username) !== null) {
++                return ['ok' => true, 'authenticated' => true, 'error' => ''];
++            }
++        } catch (Throwable $e) {
++            return ['ok' => false, 'authenticated' => false,
++                'error' => 'Verifikasi sesi gagal. Coba lagi nanti.'];
++        }
++    }
++    $secret = function_exists('v2_env') ? (string)v2_env('RECAPTCHA_SECRET', '') : '';
++    if ($secret === '' || !is_string($response) || $response === '') {
++        return ['ok' => false, 'authenticated' => false,
++            'error' => 'Verifikasi reCAPTCHA gagal. Silakan coba lagi.'];
++    }
++    $options = ['http' => [
++        'header' => "Content-type: application/x-www-form-urlencoded\r\n",
++        'method' => 'POST',
++        'content' => http_build_query(['secret' => $secret, 'response' => $response]),
++        'timeout' => 10,
++        'ignore_errors' => true,
++    ]];
++    $result = @file_get_contents(
++        'https://www.google.com/recaptcha/api/siteverify', false,
++        stream_context_create($options));
++    $json = ($result === false) ? null : json_decode($result, true);
++    if (!is_array($json) || ($json['success'] ?? false) !== true) {
++        return ['ok' => false, 'authenticated' => false,
++            'error' => 'Verifikasi reCAPTCHA gagal. Silakan coba lagi.'];
++    }
++    return ['ok' => true, 'authenticated' => false, 'error' => ''];
++}
++
++// Audit73: race registrasi bersamaan. pelanggan hanya punya PK
++// id_pelanggan (tanpa unique no_hp; data historis bahkan punya
++// grup nomor ganda sehingga unique index tidak bisa dipasang tanpa
++// membersihkan data lama), dan kedua caller sebelumnya menghitung
++// ID (MAX+1 di index, acak di proses) serta mengecek nomor HP di
++// luar transaksi. Perbaikan terarah: satu GET_LOCK bernama
++// menserialkan cek-telepon + alokasi ID + INSERT + commit kedua
++// caller; di dalam transaksi ID memakai pola produksi v2New yang
++// sama dengan cust/add_cust.php (MAX+1 ... FOR UPDATE, karena
++// tabel router produksi tidak punya id_prefix). PK tetap penjamin
++// akhir ID unik dan kegagalan unik me-rollback utuh; lock
++// dilepas sesudah commit/rollback dan otomatis lepas bila koneksi
++// mati. Penulis di luar kedua caller ini (add_cust) tetap
++// ter-serial ID lewat FOR UPDATE yang sama, tetapi cek teleponnya
++// di luar lock ini (residual dicatat).
++function rs_registrationAcquireLock(mysqli $conn): bool
++{
++    try {
++        $res = $conn->query("SELECT GET_LOCK('paylist_registrasi_pelanggan', 10) AS got");
++        if (!$res) {
++            return false;
++        }
++        $row = $res->fetch_assoc();
++        return $row !== null && (int)$row['got'] === 1;
++    } catch (Throwable $e) {
++        return false;
++    }
++}
++
++function rs_registrationReleaseLock(mysqli $conn): void
++{
++    try {
++        $conn->query("SELECT RELEASE_LOCK('paylist_registrasi_pelanggan')");
++    } catch (Throwable $e) {
++        // Koneksi mati juga melepas lock; tidak ada aksi lanjutan.
++    }
++}
++
++// WAJIB di dalam transaksi registrasi dan sesudah
++// rs_registrationAcquireLock(). Melempar pada kegagalan apa pun.
++function rs_registrationNextCustomerId(mysqli $conn): int
++{
++    $res = $conn->query("SELECT MAX(id_pelanggan) AS max_id FROM pelanggan FOR UPDATE");
++    if (!$res) {
++        throw new RuntimeException('Alokasi ID pelanggan gagal: ' . $conn->error);
++    }
++    $row = $res->fetch_assoc();
++    $next = ($row === null || $row['max_id'] === null) ? 11000 : ((int)$row['max_id'] + 1);
++    if ($next > 2147483647) {
++        throw new RuntimeException('Blok ID pelanggan penuh.');
++    }
++    return $next;
++}
++
++// Normalisasi nomor HP server-side sama dengan JS index.php
++// (0... -> 62...), ditambah bentuk +62... dan pemisah spasi/strip,
++// agar cek duplikat tidak bisa dilewati varian format nomor yang
++// sama. Mengembalikan null untuk nomor tidak valid.
++function rs_registrationNormalizePhone($raw): ?string
++{
++    if (!is_string($raw) && !is_int($raw)) {
++        return null;
++    }
++    $s = preg_replace('/[\s\-\.()]/', '', trim((string)$raw));
++    if (substr($s, 0, 3) === '+62') {
++        $s = substr($s, 1);
++    } elseif (preg_match('/^0[0-9]+$/', $s) === 1) {
++        $s = '62' . substr($s, 1);
++    }
++    if (preg_match('/^62[0-9]{8,13}$/', $s) !== 1) {
++        return null;
++    }
++    return $s;
++}
++
++// Cek duplikat terhadap bentuk ternormalisasi dan varian lama
++// (0.../+62...) yang mungkin sudah tersimpan. WAJIB dipanggil di
++// dalam lock+transaksi registrasi agar hasilnya tidak balapan
++// dengan INSERT caller registrasi lain. Melempar pada error query
++// (fail-closed, bukan menganggap nomor bebas).
++function rs_registrationPhoneExists(mysqli $conn, string $normalized): bool
++{
++    $variants = [$normalized, '0' . substr($normalized, 2), '+' . $normalized];
++    $stmt = $conn->prepare("SELECT COUNT(*) AS c FROM pelanggan WHERE no_hp IN (?, ?, ?)");
++    if ($stmt === false) {
++        throw new RuntimeException('Cek nomor HP gagal (prepare): ' . $conn->error);
++    }
++    if ($stmt->bind_param("sss", $variants[0], $variants[1], $variants[2]) === false
++        || $stmt->execute() === false) {
++        $err = $stmt->error;
++        $stmt->close();
++        throw new RuntimeException('Cek nomor HP gagal: ' . $err);
++    }
++    $res = $stmt->get_result();
++    $row = $res ? $res->fetch_assoc() : null;
++    $stmt->close();
++    if ($row === null) {
++        throw new RuntimeException('Cek nomor HP gagal: hasil tidak terbaca');
++    }
++    return (int)$row['c'] > 0;
++}
++

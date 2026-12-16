@@ -1,0 +1,41 @@
+# Audit73 — cron refresh deny ujung ke ujung (menggantikan template
+# audit72 yang hanya mengimpor berkas snapshot tetap; berkas tetap
+# akan basi >24 jam dan kedua alokator fail-closed walau cron impor
+# sukses/noop). Setiap run cron di bawah menjalankan SELURUH rantai:
+# ekspor segar di sumber -> HMAC -> transport SSH ketat forced-command
+# -> snapshot atomik 600 di /run/paylist-deny -> impor atomik CAS
+# -> status. Kegagalan tahap mana pun exit nonzero + log, tanpa impor
+# dan tanpa bump synced_at. TTL umur sumber 24 jam, refresh 6 jam.
+#
+# Penempatan (kedua host, di luar webroot): /opt/paylist/ mode 700
+# berisi deny_bootstrap.php + deny_cli.php + deny-refresh.sh +
+# deny-export-serve.sh (700), config *.env + deny-hmac.key +
+# ro-config + kunci pull + known_hosts terpin (600). Snapshot +
+# lock di /run/paylist-deny (700, dibuat ulang tmpfiles + tiap run).
+# CLI menolak eksekusi web (guard SAPI 403) walau tersalin.
+#
+# Urutan pemasangan jendela per billing (wajib berurutan, sesudah
+# DDL + bootstrap + reader-gate PASS): akun RO sumber scope host
+# persis (deny-ro-grant.sql.template, bukan @%) -> kunci HMAC bersama
+# -> kunci pull tujuan terikat forced-command di sumber -> known_hosts
+# terpin di tujuan -> config tujuan/sumber -> tmpfiles -> uji manual
+# dua generasi segar berurutan + kegagalan sumber -> pasang cron.
+#
+# Pasang HANYA blok profile host ini ke /etc/cron.d/paylist-deny-refresh
+# (root mode 644; backup .bak di luar webroot sebelum mengubah berkas
+# cron yang sudah ada). Menit digeser antar-billing agar ekspor
+# resiprokal tidak bertabrakan.
+#
+# --- Host tujuan warganet (sumber v2new) ---
+# 7  */6 * * * root /opt/paylist/deny-refresh.sh /opt/paylist/deny-refresh-warganet.env >> /var/log/paylist-deny.log 2>&1
+# 17 * * * * root /opt/paylist/deny-refresh.sh /opt/paylist/deny-refresh-warganet.env status-only >> /var/log/paylist-deny.log 2>&1
+#
+# --- Host tujuan v2new (sumber warganet) ---
+# 37 */6 * * * root /opt/paylist/deny-refresh.sh /opt/paylist/deny-refresh-v2new.env >> /var/log/paylist-deny.log 2>&1
+# 47 * * * * root /opt/paylist/deny-refresh.sh /opt/paylist/deny-refresh-v2new.env status-only >> /var/log/paylist-deny.log 2>&1
+#
+# Exit refresh: 0 FRESH | 1 WARN umur >12 jam | 2 gagal/STALE/INVALID
+# | 3 SKIP overlap (flock). Status operator tanpa WA (D35 mati):
+# exit 0 FRESH / 1 WARN / 2 STALE|INVALID. Log /var/log/paylist-deny.log
+# wajib masuk rotasi log host; kegagalan berulang terlihat di log dan
+# status jam-an, set deny menua fail-closed sesudah 24 jam.
