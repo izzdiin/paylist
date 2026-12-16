@@ -1,0 +1,41 @@
+--- orig/qris_match.php	2026-12-16 00:39:28.855969433 +0000
++++ patched/qris_match.php	2026-12-16 00:41:18.833413874 +0000
+@@ -175,7 +175,9 @@
+ function qris_d36_merchant_key($row) {
+     // Kompatibilitas lama: kembalikan snapshot opaque, bukan nama.
+     $snap = $row['merchant_id_snapshot'] ?? null;
+-    return ($snap !== null && $snap !== '') ? (string)$snap : '__default__';
++    // Audit72: tanpa snapshot persisten tidak ada merchant;
++    // label/router kosong bukan __default__ diam-diam.
++    return ($snap !== null && $snap !== '') ? (string)$snap : null;
+ }
+ // ===== Audit59 D36: ID merchant otoritatif, label bukan identitas =====
+ // Identitas = merchant_id opaque yang dibuat eksplisit
+@@ -309,7 +311,8 @@
+     // Audit59: label -> ID hanya lewat alias terbuka yang tidak ambigu
+     // historis. Tidak pernah membuat merchant/ID baru dari nama.
+     $m = trim((string)($rawName ?? ''));
+-    if ($m === '') return '__default__';
++    // Audit72: label kosong TIDAK memetakan __default__/BANGKA.
++    if ($m === '') return null;
+     if (mb_strlen($m) > 512) return null;
+     $hash = qris_d36_alias_hash($m);
+     try {
+@@ -3594,7 +3597,7 @@
+ }
+ 
+ function qris_legacy_deny_totals(mysqli $db) {
+-    $meta = $db->query("SELECT version, generation, digest, total_count, source_epoch, TIMESTAMPDIFF(SECOND, synced_at, NOW()) AS age_s FROM paylist_legacy_deny_meta WHERE id = 1");
++    $meta = $db->query("SELECT version, generation, digest, total_count, source_epoch, (UNIX_TIMESTAMP() - source_epoch) AS age_s FROM paylist_legacy_deny_meta WHERE id = 1");
+     if ($meta === false) {
+         throw new RuntimeException('deny-list meta tidak terbaca');
+     }
+@@ -3615,7 +3618,7 @@
+         throw new RuntimeException('deny-list source epoch hilang');
+     }
+     $age = $m['age_s'] === null ? null : (int)$m['age_s'];
+-    if ($age === null || $age < 0 || $age > 86400) {
++    if ($age === null || $age < -300 || $age > 86400) { // Audit72: umur SUMBER, pasang hanya sesudah bootstrap segar terverifikasi (reader-gate)
+         throw new RuntimeException('deny-list snapshot basi');
+     }
+     $res = $db->query("SELECT total FROM paylist_legacy_deny_total");
