@@ -8,6 +8,10 @@ Audit74 (16 Des 2026) dan diterbitkan terpin di `audit74/`:
 freeze deV2 baru `57ee5f88…` menggantikan `b25183bf…`, gerbang
 allowlist BANGKA produksi + smoke harga Promo 50Mbps 169000,
 kunci produksi segar, dan parkir cron staging eksplisit di jendela.
+Addendum tabrakan cron (keputusan owner opsi A, 16 Des 2026):
+butir jeda cron eksplisit per jendela ditambahkan di bawah —
+sync DB warganet `*/30`, backup stbjkt 02:00, cleanup .jfif
+03:30 — menggantikan quiescence generik untuk tiga cron itu.
 
 ## Jadwal (penetapan owner, 16 Des 2026)
 
@@ -36,6 +40,17 @@ dibuka / eksekusi berhenti di titik aman:
 - [ ] Quiescence: tidak ada writer/job in-flight, cron terkait
   dijeda, ingress notify/callback/checkout/rematch ditahan
   durabel (tanpa 2xx yang menghilangkan pembayaran), single-writer.
+- [ ] Jeda cron eksplisit Warganet (addendum 16 Des): sync DB
+  warganet laptopgrt→laptopgrt2 `*/30` menembak 01:30, 02:00,
+  dan 02:30 — jeda sebelum preflight 01:30 dengan memindahkan
+  `/etc/cron.d/laptopgrt2-sync` ke backup `.bak` di luar
+  `cron.d` (backup dulu, catat jam jeda), verifikasi tidak ada
+  proses sync/dump/restore berjalan sebelum jendela dibuka.
+  Dump bersamaan DDL adalah pola yang menggagalkan backup
+  14–15 Des. Aktifkan lagi sesudah verifikasi pasca-jendela,
+  verifikasi sync pertama sesudahnya SELESAI di log, catat jam
+  aktif lagi di bukti jendela; lupa mengaktifkan lagi = FAIL
+  penutupan jendela.
 - [ ] Grant/definer least-privilege persis daftar Audit72; akun
   migrasi tidak memakai ulang akun overprivileged; `log_bin`/SQL_MODE
   sesuai rehearsal, beda = STOP.
@@ -106,6 +121,17 @@ Syarat tambahan di atas checklist Warganet (disesuaikan billing):
   tanpa otorisasi eksplisit.
 - [ ] Ruang disk stbjkt cukup untuk dump + klon restore drill;
   backup di luar webroot, restore terbukti sebelum mutasi.
+- [ ] Jeda cron eksplisit v2New (addendum 16 Des): backup harian
+  stbjkt ke Drive 02:00 (`backup-to-drive.sh`, mysqldump
+  --all-databases) persis saat jendela dibuka — jeda khusus
+  malam itu atau majukan ke sebelum preflight 01:30 supaya
+  backup hari-H tetap ada; cleanup .jfif WA stbjkt 03:30 persis
+  di ujung jendela — jeda malam itu. Backup dulu sebelum
+  mengubah entri cron, catat jam jeda, verifikasi tidak ada
+  proses backup/cleanup berjalan sebelum jendela dibuka.
+  Aktifkan lagi sesudah jendela, verifikasi run berikutnya
+  masing-masing, catat jam aktif lagi di bukti jendela; lupa
+  mengaktifkan lagi = FAIL penutupan jendela.
 - [ ] Deny segar + merchant registry terverifikasi; alert tetap
   disabled (seed enabled=0, tanpa cron alert produksi), D35 utuh.
   Kunci produksi segar + identitas sumber persis + parkir cron
