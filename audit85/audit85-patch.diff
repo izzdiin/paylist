@@ -1,0 +1,1348 @@
+diff -ruN ../audit84-final/final/paylist/containment_b.php final/paylist/containment_b.php
+--- ../audit84-final/final/paylist/containment_b.php	2026-12-17 16:22:51.533430139 +0000
++++ final/paylist/containment_b.php	2026-12-17 16:49:13.128032437 +0000
+@@ -20,7 +20,7 @@
+ require_once __DIR__ . '/disburse_guard.php'; // Audit81: helper audit80 satu rumah
+ require_once __DIR__ . '/first_delivery_guard.php'; // Audit82: karantina first-delivery fail-closed
+ require_once __DIR__ . '/paylist_match.php'; // Audit83 B1: ikatan bukti/tuple yang sama dengan jalur web
+-require_once __DIR__ . '/cross_receipt_guard.php'; // Audit84 C4: cek receipt lintas DB
++require_once __DIR__ . '/release_authority.php'; // Audit85: satu otoritas release eksklusif (pin DB+lock+audit fsync)
+ 
+ 
+ function paylist_containment_b_note($trigger) {
+@@ -116,13 +116,12 @@
+ // provider kosong/invalid = ditolak nol kredit. Kredit manual
+ // yang sudah ada untuk invoice eligible ini (residual Dudin)
+ // = ditolak sampai direkonsiliasi (audit83 B2).
+-// Audit84 C4: semua pelepasan CLI atas akun lintas billing
+-// hanya oleh otoritas tunggal ini sesudah cek receipt KEDUA DB
+-// ALLOW + audit log durabel tertulis; tanpa --cross-db /
+-// --cross-audit-log pelepasan ditahan fail-closed. Bila
+-// $crossDb dinyatakan untuk baris terikat pun, cek yang sama
+-// ditegakkan. Registry bersama ditunda (keputusan owner);
+-// kontrol operator ini bukan izin settlement otomatis.
++// Audit85: pelepasan CLI hanya lewat satu otoritas eksklusif
++// release_authority.php (lock serialisasi check-through-commit
++// lintas DB, pin identitas DB config tetap, aktor terdaftar
++// bertugas, audit JSONL tetap fsync sebelum kredit).
++// Parameter caller-supplied --cross-db/--cross-audit-log
++// audit84 DITOLAK; tanpa config otoritas release disabled.
+ function paylist_containment_b_release(mysqli $db, $logId, $paymentId, $actor, $evidenceRef, $paidAt, $targetIdPelanggan, $provider = '', $crossDb = '', $crossAuditLog = '') {
+     $out = array('ok' => false, 'applied' => false, 'note' => '');
+     $logId = (int)$logId;
+@@ -137,6 +136,22 @@
+     }
+     [$provider, $evKey84, $err84] = paylist_release_validate_input($actor, $evidenceRef, $provider, $paidAt);
+     if ($err84 !== null) { $out['note'] = $err84 . ' — pelepasan containment ditolak'; return $out; }
++    if (trim((string)$crossDb) !== '' || trim((string)$crossAuditLog) !== '') {
++        $out['note'] = 'parameter caller-supplied cross-db/cross-audit-log ditolak — pin DB + path audit hanya dari config tetap otoritas release (audit85)';
++        $out['authority_decision'] = 'BLOCK_CALLER_SUPPLIED';
++        return $out;
++    }
++    if (!paylist_release_authority_active()) {
++        return paylist_release_authority_run($db, [
++            'actor' => $actor, 'evidence' => $evidenceRef,
++            'provider' => $provider, 'paid_at' => $paidAt,
++            'log_id' => $logId, 'payment_id' => $paymentId,
++            'action' => 'containment', 'result_base' => $out,
++        ], function () use ($db, $logId, $paymentId, $actor, $evidenceRef, $paidAt, $targetIdPelanggan, $provider) {
++            return paylist_containment_b_release($db, $logId, $paymentId, $actor,
++                $evidenceRef, $paidAt, $targetIdPelanggan, $provider);
++        });
++    }
+     $db->query("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
+     $db->begin_transaction();
+     try {
+@@ -181,38 +196,10 @@
+             $out['note'] = 'identitas target tidak cocok payment tujuan — ditolak';
+             return $out;
+         }
+-        // Audit84 C4 gerbang lintas DB sebelum ikatan apa pun
+-        // (integrasi: sebelum reserve_common C1 yang mengikat
+-        // tuple). Berlaku SEMUA pelepasan CLI belum diterapkan
+-        // atas akun lintas billing: asal route-hold hilang dari
+-        // catatan sesudah duplikat mengikat kandidat, jadi
+-        // membatasi gerbang ke baris tak terikat saja bisa
+-        // dilewati receipt yang sama di kedua DB (harness C45
+-        // run1 C4-3b). Tanpa --cross-db + audit tertulis =
+-        // ditahan fail-closed nol ikatan/kredit. Ikatan milik
+-        // log ini sendiri = retry tuple sama, dinilai
+-        // reserve_common (bukan blokir cross).
+-        $chk84 = paylist_cross_receipt_check($db, [
+-            'actor' => $actor, 'evidence' => $evidenceRef,
+-            'provider' => $provider, 'paid_at' => $paidAt,
+-            'amount' => (int)$log['amount'],
+-            'other_db' => (string)$crossDb,
+-            'current_log_id' => $logId,
+-        ]);
+-        $auditOk84 = paylist_cross_receipt_audit_append(
+-            (string)$crossAuditLog, $chk84);
+-        if (($chk84['decision'] ?? '') !== 'ALLOW_OPERATOR_SINGLE'
+-            || !$auditOk84) {
+-            $db->rollback();
+-            $out['note'] = ($chk84['note'] ?? 'cek lintas DB gagal')
+-                . (!$auditOk84
+-                    ? '; audit log lintas DB wajib tertulis di luar webroot'
+-                    : '')
+-                . ' — pelepasan lintas billing ditolak nol kredit (audit84 C4)';
+-            $out['cross_decision'] = $chk84['decision'] ?? 'BLOCK_UNVERIFIABLE';
+-            return $out;
+-        }
+-        $out['cross_decision'] = $chk84['decision'];
++        // Audit85: cek receipt kedua DB pin config + audit fsync
++        // sudah dilakukan otoritas release DI BAWAH lock yang
++        // sama sebelum inner ini jalan (check-through-commit);
++        // tidak ada cek caller-supplied di sini.
+         // Audit84 C1: transisi bersama yang sama dengan jalur web
+         // (no-rebind + tuple atomik + already-paid snapshot).
+         [$rOk, $rNote] = paylist_release_reserve_common($db, $log, $pay, 'containment', $actor, $evidenceRef, $provider, $evKey84, $paidAt);
+diff -ruN ../audit84-final/final/paylist/containment_release.php final/paylist/containment_release.php
+--- ../audit84-final/final/paylist/containment_release.php	2026-12-17 16:22:39.984210784 +0000
++++ final/paylist/containment_release.php	2026-12-17 16:49:27.070970328 +0000
+@@ -1,26 +1,36 @@
+ <?php
+-// Pelepasan manual containment B warganet — CLI SAJA (web = 403).
++// Pelepasan manual containment B — CLI SAJA (web = 403).
+ // SLA operator: antrean karantina ditinjau <= 24 jam; event sah
+ // dengan bukti lengkap dilepas <= 24 jam sejak bukti lengkap.
+-// Rollback: pause/manual, jangan buka ulang rematch rentan.
++// Rollback: pause/manual + ingress eksternal ditahan +
++// release dinonaktifkan; jangan buka ulang rematch rentan.
+ //
+ // Antrean:  php containment_release.php --list
+ // Lepas:    php containment_release.php --log=ID --payment=ID \
+-//             --actor=NAMA --evidence=REF --paid-at="Y-m-d H:i:s" \
+-//             --target=ID_PELANGGAN --provider=shopeepay|gopay|lainnya
+-// Audit83 B1: --provider WAJIB eksplisit (tanpa provider =
+-// ditolak server-side, bukan dicatat 'tidak-dipilih'); bukti
+-// ternormalisasi unik lintas jalur release, tuple
+-// aktor/provider/bukti/paid_at/invoice/nominal terikat atomik.
+-// Audit83 B4/B5: antrean memuat semua keputusan tahan belum
+-// diterapkan (karantina/route-hold/ambigu/spent/dugaan/
+-// pencairan), tertua dulu; --list --limit=N --offset=M paging.
+-// Audit84 C4: semua pelepasan CLI wajib
+-// --cross-db=NAMA_DB_BILLING_LAIN +
+-// --cross-audit-log=/path/luar/webroot.jsonl (cek receipt
+-// kedua DB ALLOW + audit tertulis) — tanpa itu ditolak.
+-// Bukti wajib independen: referensi provider/struk nominal persis,
+-// waktu bayar masuk akal, identitas tagihan tujuan dinyatakan.
++//             --actor=NAMA_TERDAFTAR_BERTUGAS --evidence=REF \
++//             --paid-at="Y-m-d H:i:s" --target=ID_PELANGGAN \
++//             --provider=shopeepay|gopay|lainnya
++// Handoff:  php containment_release.php \
++//             --handoff-hold-dedupe=DEDUPE_HOLD_ASAL --payment=ID \
++//             --actor=... --evidence=... --paid-at=... \
++//             --target=... --provider=...
++//           (settlement di billing ini atas hold route-hold/
++//           jeda billing lain, TANPA posting ulang event;
++//           linkage durabel audit + payload baris rekonsiliasi)
++// Tutup hold asal (di billing asal, sesudah handoff lunas):
++//           php containment_release.php --close-hold --log=ID \
++//             --actor=... --evidence=... --paid-at=... \
++//             --provider=...
++// Audit85: semua mode release/closure hanya lewat satu
++// otoritas eksklusif release_authority.php — config tetap di
++// luar webroot (operator/backup bernama + active_role, pin
++// identitas DB kedua billing, lock_path serialisasi
++// check-through-commit, audit_log_path JSONL fsync sebelum
++// kredit). Tanpa config itu release DISABLED fail-closed.
++// Opsi audit84 --cross-db/--cross-audit-log DITOLAK
++// (caller-supplied). Bukti wajib independen: referensi
++// provider/struk nominal persis, waktu bayar masuk akal,
++// identitas tagihan tujuan dinyatakan.
+ 
+ if (php_sapi_name() !== 'cli') {
+     http_response_code(403);
+@@ -33,7 +43,16 @@
+ if (!($db instanceof mysqli)) { fwrite(STDERR, "db_unavailable\n"); exit(2); }
+ require_once __DIR__ . '/containment_b.php';
+ 
+-$opts = getopt('', array('list', 'limit:', 'offset:', 'log:', 'payment:', 'actor:', 'evidence:', 'paid-at:', 'target:', 'provider:', 'cross-db:', 'cross-audit-log:'));
++foreach ($argv as $arg) {
++    if (strpos((string)$arg, '--cross-db') === 0
++        || strpos((string)$arg, '--cross-audit-log') === 0) {
++        echo json_encode(['ok' => false, 'applied' => false,
++            'authority_decision' => 'BLOCK_CALLER_SUPPLIED',
++            'note' => 'opsi caller-supplied cross-db/cross-audit-log ditolak — pin DB + path audit hanya config tetap otoritas release (audit85)']) . "\n";
++        exit(1);
++    }
++}
++$opts = getopt('', array('list', 'limit:', 'offset:', 'log:', 'payment:', 'actor:', 'evidence:', 'paid-at:', 'target:', 'provider:', 'handoff-hold-dedupe:', 'close-hold'));
+ if (isset($opts['list'])) {
+     // Audit83 B5: tidak ada antrean terdampar diam-diam —
+     // semua baris belum diterapkan berstatus keputusan tahan
+@@ -57,17 +76,29 @@
+     echo "quarantine_total=$total shown=$n offset=$offset limit=$limit sla_review_max=24h\n";
+     exit(0);
+ }
+-$res = paylist_containment_b_release(
+-    $db,
+-    (int)($opts['log'] ?? 0),
+-    (int)($opts['payment'] ?? 0),
+-    (string)($opts['actor'] ?? ''),
+-    (string)($opts['evidence'] ?? ''),
+-    (string)($opts['paid-at'] ?? ''),
+-    (string)($opts['target'] ?? ''),
+-    (string)($opts['provider'] ?? ''),
+-    (string)($opts['cross-db'] ?? ''),
+-    (string)($opts['cross-audit-log'] ?? '')
+-);
++if (isset($opts['close-hold'])) {
++    $res = paylist_release_handoff_close(
++        $db, (int)($opts['log'] ?? 0),
++        (string)($opts['actor'] ?? ''), (string)($opts['evidence'] ?? ''),
++        (string)($opts['provider'] ?? ''), (string)($opts['paid-at'] ?? ''));
++} elseif (trim((string)($opts['handoff-hold-dedupe'] ?? '')) !== '') {
++    $res = paylist_release_handoff_reconcile(
++        $db, (string)$opts['handoff-hold-dedupe'],
++        (int)($opts['payment'] ?? 0), (string)($opts['actor'] ?? ''),
++        (string)($opts['evidence'] ?? ''), (string)($opts['paid-at'] ?? ''),
++        (string)($opts['target'] ?? ''), (string)($opts['provider'] ?? ''),
++        'paylist_containment_b_release');
++} else {
++    $res = paylist_containment_b_release(
++        $db,
++        (int)($opts['log'] ?? 0),
++        (int)($opts['payment'] ?? 0),
++        (string)($opts['actor'] ?? ''),
++        (string)($opts['evidence'] ?? ''),
++        (string)($opts['paid-at'] ?? ''),
++        (string)($opts['target'] ?? ''),
++        (string)($opts['provider'] ?? '')
++    );
++}
+ echo json_encode($res, JSON_UNESCAPED_SLASHES) . "\n";
+ exit(!empty($res['ok']) ? 0 : 1);
+diff -ruN ../audit84-final/final/paylist/cross_receipt_check.php final/paylist/cross_receipt_check.php
+--- ../audit84-final/final/paylist/cross_receipt_check.php	2026-12-17 16:22:39.983752828 +0000
++++ final/paylist/cross_receipt_check.php	2026-12-17 16:49:27.071380504 +0000
+@@ -1,19 +1,18 @@
+ <?php
+-// Audit84 C4: cek receipt lintas DB — CLI SAJA (web = 403),
+-// read-only atas kedua skema, keputusan dicatat ke audit log
+-// JSONL di luar webroot bila --audit-log diberikan.
++// Audit85: cek receipt lintas DB — CLI SAJA (web = 403),
++// read-only atas kedua DB PIN CONFIG otoritas release,
++// di bawah lock serialisasi yang sama, keputusan dicatat ke
++// audit JSONL tetap config (fsync + verifikasi readback).
+ //
+-// Pakai (otoritas tunggal operator bernama, sebelum
+-// pelepasan manual atas akun lintas billing):
+-//   php cross_receipt_check.php --actor=NAMA \
++// Pakai (aktor terdaftar yang sedang bertugas saja):
++//   php cross_receipt_check.php --actor=NAMA_TERDAFTAR \
+ //     --evidence=REF --provider=shopeepay|gopay|lainnya \
+ //     --paid-at="Y-m-d H:i:s" --amount=NOMINAL \
+-//     --other-db=NAMA_DB_BILLING_LAIN \
+-//     [--current-log=ID] [--audit-log=/path/luar/webroot.jsonl]
+-// Exit 0 hanya ALLOW_OPERATOR_SINGLE; 3 = BLOCK_*;
+-// 2 = masukan tidak lengkap. Tanpa --other-db selalu BLOCK:
+-// registry bersama ditunda, kontrol operator ini penggantinya
+-// dan tidak boleh dilewati diam-diam.
++//     [--current-log=ID]
++// Exit 0 hanya ALLOW_OPERATOR_SINGLE; 3 = BLOCK_*.
++// Opsi audit84 --other-db/--audit-log DITOLAK: other_db dan
++// path audit tidak pernah caller-supplied. Tanpa config
++// otoritas (pin DB + aktor + path tetap) selalu BLOCK.
+ 
+ if (php_sapi_name() !== 'cli') {
+     http_response_code(403);
+@@ -21,29 +20,28 @@
+     exit;
+ }
+ error_reporting(E_ALL & ~E_DEPRECATED);
++foreach ($argv as $arg) {
++    if (strpos((string)$arg, '--other-db') === 0
++        || strpos((string)$arg, '--audit-log') === 0) {
++        echo json_encode(['decision' => 'BLOCK_CALLER_SUPPLIED',
++            'note' => 'opsi caller-supplied other-db/audit-log ditolak — pin DB + path audit hanya config tetap otoritas release (audit85)']) . "\n";
++        exit(3);
++    }
++}
+ require_once __DIR__ . '/../db_config.php';
+ $db = $conn ?? ($mysqli ?? null);
+ if (!($db instanceof mysqli)) { fwrite(STDERR, "db_unavailable\n"); exit(2); }
+-require_once __DIR__ . '/cross_receipt_guard.php';
++require_once __DIR__ . '/release_authority.php';
+ 
+ $opts = getopt('', ['actor:', 'evidence:', 'provider:', 'paid-at:',
+-    'amount:', 'other-db:', 'current-log:', 'audit-log:']);
+-$res = paylist_cross_receipt_check($db, [
++    'amount:', 'current-log:']);
++$res = paylist_release_authority_check_only($db, [
+     'actor' => (string)($opts['actor'] ?? ''),
+     'evidence' => (string)($opts['evidence'] ?? ''),
+     'provider' => (string)($opts['provider'] ?? ''),
+     'paid_at' => (string)($opts['paid-at'] ?? ''),
+     'amount' => (int)($opts['amount'] ?? 0),
+-    'other_db' => (string)($opts['other-db'] ?? ''),
+-    'current_log_id' => (int)($opts['current-log'] ?? 0),
++    'log_id' => (int)($opts['current-log'] ?? 0),
+ ]);
+-$auditLog = trim((string)($opts['audit-log'] ?? ''));
+-$res['audit_written'] = $auditLog === '' ? false
+-    : paylist_cross_receipt_audit_append($auditLog, $res);
+-if ($auditLog !== '' && !$res['audit_written']) {
+-    $res['decision'] = 'BLOCK_UNVERIFIABLE';
+-    $res['note'] = 'audit log lintas DB tidak tertulis — '
+-        . 'pelepasan ditahan fail-closed (audit84 C4)';
+-}
+ echo json_encode($res, JSON_UNESCAPED_SLASHES) . "\n";
+ exit($res['decision'] === 'ALLOW_OPERATOR_SINGLE' ? 0 : 3);
+diff -ruN ../audit84-final/final/paylist/cross_receipt_guard.php final/paylist/cross_receipt_guard.php
+--- ../audit84-final/final/paylist/cross_receipt_guard.php	2026-12-17 16:22:39.983892747 +0000
++++ final/paylist/cross_receipt_guard.php	2026-12-17 16:49:27.071636367 +0000
+@@ -1,32 +1,13 @@
+ <?php
+-// Audit84 C4: kontrol operator receipt lintas DB (registry
+-// bersama ditunda keputusan owner 7811695293 butir 3).
+-//
+-// Keunikan receipt dalam satu DB (paylist_evidence_bindings /
+-// paylist_manual_releases / paylist_receipt_claims /
+-// paylist_evidence_watch) TIDAK membuktikan receipt yang sama
+-// belum dikreditkan billing lain. Sebelum pelepasan baris
+-// lintas billing (route-hold/jeda legacy tak terikat) dan
+-// sebelum pelepasan manual apa pun atas akun lintas billing,
+-// otoritas tunggal operator bernama wajib memeriksa KEDUA
+-// DB ledger/receipt + bukti provider independen, lalu
+-// mencatat keputusan di audit log durabel di luar webroot.
+-// Fungsi ini hanya MEMBACA kedua skema (koneksi yang sama,
+-// skema lain dibaca dengan kredensial read-only yang
+-// diberikan operator; di staging terisolasi kedua DB iso
+-// berada di server yang sama). Tanpa nama DB lain, tanpa
+-// aktor, atau tabel tak terbaca = BLOCK (fail-closed),
+-// bukan ALLOW. Registry bersama tetap wajib sebelum
+-// settlement lintas billing otomatis tanpa review operator.
+-//
+-// Keputusan:
+-//  ALLOW_OPERATOR_SINGLE  receipt belum terikat di kedua DB
+-//  BLOCK_OTHER_DB         receipt sudah terikat billing lain
+-//  BLOCK_CURRENT_DB       receipt sudah terikat log lain di
+-//                         DB ini (keunikan lokal juga menolak)
+-//  BLOCK_UNVERIFIABLE     masukan/akses tidak cukup terbukti
+-// Baris yang sama persis (log ini) di DB ini bukan blokir:
+-// retry tuple sama dinilai jalur release itu sendiri.
++// Audit84 C4 helper pencarian ikatan receipt per skema,
++// dipakai otoritas release audit85 (release_authority.php)
++// dengan skema PIN CONFIG + lock check-through-commit.
++// Fungsi lama paylist_cross_receipt_check() /
++// paylist_cross_receipt_audit_append() yang menerima
++// other_db/path caller-supplied DIMATIKAN audit85: keduanya
++// selalu menolak fail-closed agar tidak ada jalur bypass
++// tersisa. Registry bersama tetap wajib sebelum settlement
++// lintas billing otomatis tanpa review operator.
+ 
+ require_once __DIR__ . '/paylist_match.php'; // normalisasi bukti yang sama
+ 
+@@ -73,6 +54,10 @@
+ // (path di luar webroot, boleh kosong hanya untuk uji baca;
+ // pelepasan lintas billing mewajibkannya di pemanggil).
+ function paylist_cross_receipt_check(mysqli $db, array $opts) {
++    // Audit85: jalur caller-supplied dimatikan.
++    return ['decision' => 'BLOCK_UNVERIFIABLE',
++        'note' => 'cek caller-supplied dimatikan — gunakan otoritas release pin config (audit85)',
++        'checked_at' => date('Y-m-d H:i:s')];
+     $actor = mb_substr(trim((string)($opts['actor'] ?? '')), 0, 64);
+     $evidence = trim((string)($opts['evidence'] ?? ''));
+     $provider = paylist_release_provider_norm($opts['provider'] ?? '');
+@@ -160,6 +145,9 @@
+ // (hash receipt saja, tanpa referensi mentah/secret).
+ // Mengembalikan true hanya bila baris benar-benar tertulis.
+ function paylist_cross_receipt_audit_append($path, array $decision) {
++    // Audit85: path caller-supplied dimatikan; audit hanya
++    // path tetap config otoritas release dengan fsync.
++    return false;
+     $path = trim((string)$path);
+     if ($path === '') return false;
+     $line = json_encode([
+diff -ruN ../audit84-final/final/paylist/first_delivery_guard.php final/paylist/first_delivery_guard.php
+--- ../audit84-final/final/paylist/first_delivery_guard.php	2026-12-17 16:22:40.112241347 +0000
++++ final/paylist/first_delivery_guard.php	2026-12-17 16:49:13.128778757 +0000
+@@ -127,7 +127,19 @@
+         'audit83 route-hold lintas billing: audit84 jeda legacy:');
+ }
+ function paylist_legacy_pause_active() {
+-    return file_exists(__DIR__ . '/LEGACY_PAUSE');
++    // Audit85: penanda jeda kandidat di direktori ini ATAU
++    // penanda hold eksternal di luar webroot (dipasang infra/
++    // operator sebelum port & selama rollback). Penanda ini
++    // hanya kandidat: endpoint legacy audit80 tidak mengenal
++    // keduanya — sebelum port/sesudah rollback ingress wajib
++    // ditahan di lapisan eksternal (route/WAF/proxy/app route
++    // hold) dan release dinonaktifkan, bukan mengandalkan
++    // penanda ini. Lihat audit85-impl.md SOP route hold.
++    return file_exists(__DIR__ . '/LEGACY_PAUSE')
++        || file_exists(dirname(__DIR__, 2) . '/PAYLIST_INGRESS_HOLD');
++}
++function paylist_fd_is_handoff_closed_note($note) {
++    return strpos((string)$note, 'audit85 handoff-closed:') === 0;
+ }
+ function paylist_fd_is_legacy_pause_note($note) {
+     return strpos((string)$note, 'audit84 jeda legacy:') !== false;
+@@ -150,7 +162,7 @@
+ }
+ 
+ function paylist_fd_is_operator_bind_note($note) {
+-    foreach (['release84 ', 'release83 ', 'containment B release:', 'force-match:', 'lepas-manual-a37:', 'resolve:'] as $pre) {
++    foreach (['release84 ', 'release83 ', 'containment B release:', 'force-match:', 'lepas-manual-a37:', 'resolve:', 'audit85 handoff-closed:'] as $pre) {
+         if (strpos((string)$note, $pre) === 0) return true;
+     }
+     return false;
+@@ -162,7 +174,7 @@
+ // mempertahankannya persis dalam transaksi yang sama.
+ function paylist_fd_protected_note_sql($col = 'apply_note') {
+     $conds = [];
+-    foreach (['release84 ', 'release83 ', 'containment B release:', 'force-match:', 'lepas-manual-a37:', 'resolve:'] as $pre) {
++    foreach (['release84 ', 'release83 ', 'containment B release:', 'force-match:', 'lepas-manual-a37:', 'resolve:', 'audit85 handoff-closed:'] as $pre) {
+         $conds[] = "LEFT(COALESCE($col, ''), " . strlen($pre) . ") <> '" . $pre . "'";
+     }
+     return '(' . implode(' AND ', $conds) . ')';
+diff -ruN ../audit84-final/final/paylist/paylist_match.php final/paylist/paylist_match.php
+--- ../audit84-final/final/paylist/paylist_match.php	2026-12-17 16:22:39.979016583 +0000
++++ final/paylist/paylist_match.php	2026-12-17 16:57:23.017195069 +0000
+@@ -759,6 +759,16 @@
+         return ['status' => 'not_found', 'candidates' => 0,
+             'quarantined' => true, 'durable' => false];
+     }
++    // Audit85: hold asal yang sudah ditutup handoff tanpa
++    // replay tidak pernah di-matcher/di-rebind lagi; ack
++    // ambiguous durabel agar rantai rute berhenti.
++    if (paylist_fd_is_handoff_closed_note($log['apply_note'] ?? '')
++        && $log['applied_at'] === null
++        && ($log['matched_id_payment'] ?? null) === null) {
++        return ['status' => 'ambiguous', 'candidates' => 0,
++            'quarantined' => true, 'handoff_closed' => true,
++            'durable' => true, 'note' => 'hold ditutup handoff tanpa replay (audit85)'];
++    }
+     $amount = $log['amount'];
+     if ($amount === null || (int)$amount <= 0) {
+         // Audit84 C2: baris tanpa nominal tetapi terikat adalah
+@@ -1730,6 +1740,18 @@
+         if (!$row) return $unknown;
+         [$exactOk] = paylist_duplicate_payload_exact($row, $payload);
+         if (!$exactOk) return $unknown;
++        // Audit85: duplikat persis hold tertutup handoff =
++        // ack ambiguous durabel, nol matcher/kredit/forward.
++        if ((string)$type === 'payment'
++            && paylist_fd_is_handoff_closed_note($row['apply_note'] ?? '')
++            && (string)$row['match_status'] === 'ambiguous'
++            && $row['applied_at'] === null
++            && $row['matched_id_payment'] === null
++            && $row['matched_id_pelanggan'] === null) {
++            return ['status' => 'ambiguous', 'candidates' => 0,
++                'quarantined' => true, 'handoff_closed' => true,
++                'durable' => true, 'rematch' => true];
++        }
+         if ((string)$type !== 'payment') {
+             if ((string)$row['match_status'] === 'logged'
+                 && $row['applied_at'] === null
+@@ -3203,6 +3225,22 @@
+         $out['note'] = 'proforma tujuan wajib dipilih — resolve ditolak';
+         return $out;
+     }
++    // Audit85: web own-billing TIDAK bypass — release hanya
++    // lewat satu otoritas eksklusif (lock check-through-commit
++    // + pin DB + aktor terdaftar + audit fsync sebelum kredit)
++    // atau ditolak nol kredit.
++    require_once __DIR__ . '/release_authority.php';
++    if (!paylist_release_authority_active()) {
++        return paylist_release_authority_run($db, [
++            'actor' => $oleh, 'evidence' => $buktiFull,
++            'provider' => $provider, 'paid_at' => $paidAt,
++            'log_id' => $logId, 'payment_id' => $paymentId,
++            'action' => 'resolve', 'result_base' => $out,
++        ], function () use ($db, $logId, $oleh, $buktiFull, $paymentId, $provider, $paidAt) {
++            return paylist_resolve_spent($db, $logId, $oleh, $buktiFull, $paymentId, $provider, $paidAt);
++        });
++    }
++
+     $cid = '';
+     $db->query("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
+     $db->begin_transaction();
+@@ -3306,6 +3344,22 @@
+         $out['note'] = 'proforma tujuan wajib dipilih — force-match ditolak';
+         return $out;
+     }
++    // Audit85: web own-billing TIDAK bypass — release hanya
++    // lewat satu otoritas eksklusif (lock check-through-commit
++    // + pin DB + aktor terdaftar + audit fsync sebelum kredit)
++    // atau ditolak nol kredit.
++    require_once __DIR__ . '/release_authority.php';
++    if (!paylist_release_authority_active()) {
++        return paylist_release_authority_run($db, [
++            'actor' => $oleh, 'evidence' => $buktiFull,
++            'provider' => $provider, 'paid_at' => $paidAt,
++            'log_id' => $logId, 'payment_id' => $paymentId,
++            'action' => 'forcematch', 'result_base' => $out,
++        ], function () use ($db, $logId, $oleh, $buktiFull, $paymentId, $provider, $paidAt) {
++            return paylist_force_match($db, $logId, $oleh, $buktiFull, $paymentId, $provider, $paidAt);
++        });
++    }
++
+     $cid = '';
+     $kandidatIds = [];
+     $db->query("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
+@@ -3445,6 +3499,22 @@
+     if ($err84 !== null) { $out['note'] = $err84 . ' — pelepasan manual ditolak'; return $out; }
+     $paidAt = trim((string)$paidAt);
+     if ($paymentId <= 0) { $out['note'] = 'proforma tujuan wajib dipilih — pelepasan manual ditolak'; return $out; }
++    // Audit85: web own-billing TIDAK bypass — release hanya
++    // lewat satu otoritas eksklusif (lock check-through-commit
++    // + pin DB + aktor terdaftar + audit fsync sebelum kredit)
++    // atau ditolak nol kredit.
++    require_once __DIR__ . '/release_authority.php';
++    if (!paylist_release_authority_active()) {
++        return paylist_release_authority_run($db, [
++            'actor' => $oleh, 'evidence' => $buktiFull,
++            'provider' => $provider, 'paid_at' => $paidAt,
++            'log_id' => $logId, 'payment_id' => $paymentId,
++            'action' => 'manual-release', 'result_base' => $out,
++        ], function () use ($db, $logId, $oleh, $buktiFull, $paymentId, $provider, $paidAt) {
++            return paylist_manual_release($db, $logId, $oleh, $buktiFull, $paymentId, $provider, $paidAt);
++        });
++    }
++
+     $cid = '';
+     $db->query("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
+     $db->begin_transaction();
+diff -ruN ../audit84-final/final/paylist/paylist_rematch.php final/paylist/paylist_rematch.php
+--- ../audit84-final/final/paylist/paylist_rematch.php	2026-12-17 16:22:39.984400709 +0000
++++ final/paylist/paylist_rematch.php	2026-12-17 16:49:13.129520339 +0000
+@@ -59,16 +59,19 @@
+     exit;
+ }
+ 
+-// Audit84 C4: jeda legacy membekukan aksi web (pelepasan
+-// baris tertahan hanya otoritas tunggal CLI berbukti + cek
+-// receipt lintas DB); baris route-hold/jeda legacy tidak
+-// pernah dilepas/di-rematch lewat web karena kepemilikan
+-// billingnya belum pasti dan web tidak memeriksa DB lain.
++// Audit85: jeda legacy membekukan aksi web (release baris
++// tertahan selama jeda hanya CLI otoritas). Di luar jeda,
++// baris route-hold/jeda BOLEH dilepas web HANYA lewat satu
++// otoritas release eksklusif yang sama dengan CLI (lock
++// check-through-commit + pin DB + aktor terdaftar bertugas
++// = session username + audit fsync sebelum kredit); bypass
++// web own-billing audit84 mati. Hold yang sudah ditutup
++// handoff tanpa replay tidak pernah diaksi web lagi.
+ require_once __DIR__ . '/first_delivery_guard.php';
+ if (paylist_legacy_pause_active()) {
+     http_response_code(409);
+     echo json_encode(['ok' => false, 'error' => 'legacy_pause',
+-        'message' => 'jeda legacy aktif: aksi web dibekukan, gunakan CLI containment berbukti + cek lintas DB (audit84 C4)']);
++        'message' => 'jeda legacy aktif: aksi web dibekukan, gunakan CLI containment lewat otoritas release (audit85)']);
+     exit;
+ }
+ $selNote84 = $db->prepare('SELECT apply_note, applied_at FROM paylist_log WHERE id = ? LIMIT 1');
+@@ -80,10 +83,10 @@
+     $selNote84->close();
+ }
+ if ($rowNote84 && empty($rowNote84['applied_at'])
+-    && paylist_fd_is_cross_billing_note($rowNote84['apply_note'] ?? '')) {
++    && paylist_fd_is_handoff_closed_note($rowNote84['apply_note'] ?? '')) {
+     http_response_code(409);
+-    echo json_encode(['ok' => false, 'error' => 'cross_billing_cli_only',
+-        'message' => 'baris route-hold/jeda legacy hanya dilepas CLI containment sesudah cek receipt kedua DB (audit84 C4)']);
++    echo json_encode(['ok' => false, 'error' => 'handoff_closed',
++        'message' => 'hold asal sudah ditutup handoff tanpa replay — aksi web ditolak (audit85)']);
+     exit;
+ }
+ 
+diff -ruN ../audit84-final/final/paylist/release_authority.php final/paylist/release_authority.php
+--- ../audit84-final/final/paylist/release_authority.php	1970-01-01 00:00:00.000000000 +0000
++++ final/paylist/release_authority.php	2026-12-17 16:48:59.656409517 +0000
+@@ -0,0 +1,746 @@
++<?php
++// Audit85: SATU otoritas release QRIS manual eksklusif.
++//
++// Menjawab re-audit Audit84 (7813286930): cek receipt lintas DB
++// audit84 hanya membaca lalu melepas lokal; flock hanya menjaga
++// append JSONL, bukan serialisasi check-through-commit lintas
++// DB; other_db + path JSONL caller-supplied; web own-billing
++// bypass; operator/backup belum ditegakkan kode.
++//
++// Desain fail-closed:
++// - Konfigurasi TETAP di luar webroot:
++//   dirname(webroot)/paylist-release-authority.json
++//   (webroot = direktori induk paylist/). Berkas ini TIDAK
++//   disertakan paket: tanpa config yang diprovisikan owner
++//   (operator+backup bernama, pin DB, path lock/audit),
++//   SEMUA release QRIS manual (web resolve/force-match/
++//   manual-release + CLI containment) DITOLAK nol kredit.
++//   Caller tidak bisa menyuplai other_db, path audit, aktor
++//   bebas, atau lock alternatif lewat parameter apa pun.
++// - Lock serialisasi eksklusif flock pada lock_path tetap di
++//   config (wajib absolut, di luar webroot), dipegang dari
++//   SEBELUM cek receipt kedua DB sampai settlement definitif
++//   / rekonsiliasi inner selesai + audit outcome tertulis.
++//   Timeout lock = ditolak fail-closed, inner tidak jalan.
++//   Prasyarat jujur: kedua billing wajib berbagi filesystem
++//   yang sama untuk lock_path+audit_log_path (config wajib
++//   "shared_filesystem": true sebagai atestasi owner); bila
++//   billing beda host tanpa FS bersama, JANGAN aktifkan
++//   release (registry bersama tetap gerbangnya).
++// - Identitas DB dipin config: billing -> {schema, server_id,
++//   hostname?, other}. Billing saat ini dikenali dari
++//   DATABASE()+@@server_id(+@@hostname bila dipin) yang cocok
++//   TEPAT SATU entri; billing lain dari peta config, bukan
++//   caller. DB lain diverifikasi read-only: koneksi RO
++//   terpisah bila config "ro" ada (host/port/user/password di
++//   config 600 luar webroot), selain itu skema lain di server
++//   yang sama hanya sah bila pin server_id/hostname billing
++//   lain sama dengan koneksi saat ini. Mismatch/kosong/tabel
++//   tak terbaca = BLOCK nol kredit.
++// - Aktor: hanya aktor terdaftar yang sedang bertugas
++//   (actors.operator / actors.backup, active_role memilih
++//   satu) boleh release; aktor tak terdaftar, cadangan yang
++//   tidak bertugas, dan pelepasan bersamaan (lock) ditolak.
++//   Nama web session username / CLI --actor wajib persis nama
++//   terdaftar itu. Config kosong = release disabled.
++// - Audit JSONL path tetap config di luar webroot, append +
++//   fflush + fsync + verifikasi readback SEBELUM kredit;
++//   gagal = nol kredit, inner tidak jalan. Outcome sesudah
++//   settlement juga di-append+fsync selagi lock dipegang.
++// - Handoff hold tanpa replay: baris hold asal (route-hold/
++//   jeda legacy) yang diselesaikan di billing benar dicatat
++//   linkage durabel di audit (hold dedupe/log + billing asal
++//   bila diketahui dari payload handoff) dan penutupan hold
++//   asal lewat paylist_release_handoff_close() di billing
++//   asal sesudah outcome settlement terverifikasi di audit
++//   bersama — tanpa posting ulang event ke notify mana pun.
++//
++// Tanpa DDL baru. Callback Midtrans tidak melewati berkas ini.
++
++require_once __DIR__ . '/cross_receipt_guard.php';
++
++function paylist_release_authority_active() {
++    return !empty($GLOBALS['paylist_release_authority_depth']);
++}
++function paylist_release_authority_config_path() {
++    return dirname(__DIR__, 2) . '/paylist-release-authority.json';
++}
++function paylist_release_authority_webroot() {
++    $wr = realpath(dirname(__DIR__));
++    return $wr === false ? dirname(__DIR__) : $wr;
++}
++function paylist_release_authority_outside_webroot($path) {
++    if (!is_string($path) || $path === '' || $path[0] !== '/') return false;
++    $dir = realpath(dirname($path));
++    if ($dir === false) return false;
++    $wr = paylist_release_authority_webroot();
++    return $dir !== $wr && strpos($dir . '/', $wr . '/') !== 0;
++}
++
++// Muat + validasi config. Mengembalikan [cfg|null, errorNote].
++function paylist_release_authority_config() {
++    $path = paylist_release_authority_config_path();
++    if (is_link($path) || !is_file($path)) {
++        return [null, 'config otoritas release tidak ada di path tetap luar webroot — release QRIS manual disabled fail-closed (audit85)'];
++    }
++    $perms = fileperms($path);
++    if ($perms === false || ($perms & 0022) !== 0) {
++        return [null, 'config otoritas release group/world-writable — release disabled fail-closed (audit85)'];
++    }
++    $raw = @file_get_contents($path);
++    $cfg = is_string($raw) ? json_decode($raw, true) : null;
++    if (!is_array($cfg) || (int)($cfg['version'] ?? 0) !== 1) {
++        return [null, 'config otoritas release tidak valid — release disabled fail-closed (audit85)'];
++    }
++    if (($cfg['release_enabled'] ?? null) !== true
++        || ($cfg['shared_filesystem'] ?? null) !== true) {
++        return [null, 'release_enabled/shared_filesystem config tidak true — release disabled fail-closed (audit85)'];
++    }
++    foreach (['lock_path', 'audit_log_path'] as $k) {
++        if (!paylist_release_authority_outside_webroot($cfg[$k] ?? '')) {
++            return [null, "$k config wajib absolut di luar webroot — release disabled fail-closed (audit85)"];
++        }
++    }
++    $timeout = (int)($cfg['lock_timeout_seconds'] ?? 0);
++    if ($timeout < 1 || $timeout > 30) {
++        return [null, 'lock_timeout_seconds config wajib 1..30 — release disabled fail-closed (audit85)'];
++    }
++    $actors = is_array($cfg['actors'] ?? null) ? $cfg['actors'] : [];
++    $operator = trim((string)($actors['operator'] ?? ''));
++    $backup = trim((string)($actors['backup'] ?? ''));
++    $activeRole = trim((string)($cfg['active_role'] ?? ''));
++    if ($operator === '' || ($backup !== '' && $backup === $operator)
++        || !in_array($activeRole, ['operator', 'backup'], true)
++        || trim((string)($actors[$activeRole] ?? '')) === '') {
++        return [null, 'operator/backup bernama + active_role config belum lengkap — release disabled fail-closed (audit85)'];
++    }
++    $billings = is_array($cfg['billings'] ?? null) ? $cfg['billings'] : [];
++    if (count($billings) < 2) {
++        return [null, 'peta billing config wajib >=2 entri — release disabled fail-closed (audit85)'];
++    }
++    foreach ($billings as $name => $b) {
++        if (!is_array($b)
++            || !paylist_cross_receipt_schema_ok($b['schema'] ?? '')
++            || (int)($b['server_id'] ?? 0) <= 0
++            || !isset($billings[(string)($b['other'] ?? '')])
++            || (string)($b['other'] ?? '') === (string)$name) {
++            return [null, "pin billing '$name' config tidak lengkap — release disabled fail-closed (audit85)"];
++        }
++    }
++    $cfg['_active_actor'] = trim((string)$actors[$activeRole]);
++    $cfg['_active_role'] = $activeRole;
++    return [$cfg, null];
++}
++
++function paylist_release_authority_db_identity(mysqli $db) {
++    try {
++        $r = $db->query('SELECT DATABASE() AS d, @@server_id AS sid, @@hostname AS hn');
++        $row = $r ? $r->fetch_assoc() : null;
++    } catch (Throwable $e) { $row = null; }
++    if (!$row || (string)($row['d'] ?? '') === '') return null;
++    return ['schema' => (string)$row['d'],
++        'server_id' => (int)$row['sid'], 'hostname' => (string)$row['hn']];
++}
++function paylist_release_authority_pin_match(array $pin, array $identity) {
++    if ((string)($pin['schema'] ?? '') !== $identity['schema']) return false;
++    if ((int)($pin['server_id'] ?? 0) !== $identity['server_id']) return false;
++    $hn = trim((string)($pin['hostname'] ?? ''));
++    if ($hn !== '' && $hn !== $identity['hostname']) return false;
++    return true;
++}
++
++// Kenali billing saat ini + billing lain dari pin config.
++// Mengembalikan [currentName, otherName, otherPin, errorNote].
++function paylist_release_authority_billings(mysqli $db, array $cfg) {
++    $id = paylist_release_authority_db_identity($db);
++    if ($id === null) return [null, null, null, 'identitas DB saat ini tidak terbaca — BLOCK (audit85)'];
++    $matches = [];
++    foreach ($cfg['billings'] as $name => $pin) {
++        if (paylist_release_authority_pin_match($pin, $id)) $matches[] = (string)$name;
++    }
++    if (count($matches) !== 1) {
++        return [null, null, null, 'identitas DB saat ini (schema=' . $id['schema']
++            . ' server_id=' . $id['server_id'] . ') tidak cocok tepat satu pin billing config — BLOCK pin mismatch (audit85)'];
++    }
++    $cur = $matches[0];
++    $other = (string)$cfg['billings'][$cur]['other'];
++    return [$cur, $other, $cfg['billings'][$other], null];
++}
++
++// Koneksi baca DB lain terverifikasi pin. Mengembalikan
++// [mysqli|null, schema, errorNote, closeAfter].
++function paylist_release_authority_other_conn(mysqli $db, array $cfg, $otherName, array $otherPin) {
++    $ro = $otherPin['ro'] ?? null;
++    if (is_array($ro)) {
++        $host = trim((string)($ro['host'] ?? ''));
++        $user = trim((string)($ro['user'] ?? ''));
++        $pass = (string)($ro['password'] ?? '');
++        $port = (int)($ro['port'] ?? 3306);
++        if ($host === '' || $user === '' || $port < 1 || $port > 65535) {
++            return [null, null, 'kredensial RO billing lain config tidak lengkap — BLOCK (audit85)', false];
++        }
++        try {
++            $conn = new mysqli($host, $user, $pass, (string)$otherPin['schema'], $port);
++        } catch (Throwable $e) { $conn = null; }
++        if (!($conn instanceof mysqli) || $conn->connect_error) {
++            return [null, null, 'koneksi RO billing lain gagal — BLOCK (audit85)', false];
++        }
++        try { $conn->query('SET SESSION TRANSACTION READ ONLY'); } catch (Throwable $e) {}
++        $id = paylist_release_authority_db_identity($conn);
++        if ($id === null || !paylist_release_authority_pin_match($otherPin, $id)) {
++            $conn->close();
++            return [null, null, 'identitas DB billing lain tidak cocok pin config — BLOCK pin mismatch (audit85)', false];
++        }
++        return [$conn, (string)$otherPin['schema'], null, true];
++    }
++    // Tanpa RO terpisah: hanya sah bila pin billing lain
++    // menyatakan server yang sama persis dengan koneksi ini.
++    $id = paylist_release_authority_db_identity($db);
++    if ($id === null
++        || (int)$otherPin['server_id'] !== $id['server_id']
++        || (trim((string)($otherPin['hostname'] ?? '')) !== ''
++            && trim((string)$otherPin['hostname']) !== $id['hostname'])) {
++        return [null, null, 'billing lain beda server tanpa koneksi RO config — BLOCK unverifiable (audit85)', false];
++    }
++    try {
++        $st = $db->prepare('SELECT SCHEMA_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = ?');
++        $schema = (string)$otherPin['schema'];
++        $st->bind_param('s', $schema);
++        $st->execute();
++        $exists = $st->get_result()->fetch_assoc() !== null;
++        $st->close();
++    } catch (Throwable $e) { $exists = false; }
++    if (!$exists) {
++        return [null, null, 'skema billing lain pin config tidak ditemukan — BLOCK pin mismatch (audit85)', false];
++    }
++    return [$db, (string)$otherPin['schema'], null, false];
++}
++
++// Append JSONL durabel: flock + fwrite penuh + fflush + fsync
++// + verifikasi readback baris persis. true hanya bila terbukti.
++function paylist_release_authority_audit_append($path, array $record) {
++    $line = json_encode($record, JSON_UNESCAPED_SLASHES) . "\n";
++    $existed = is_file($path);
++    $fh = @fopen($path, 'ab+');
++    if ($fh === false) return false;
++    $ok = false;
++    try {
++        if (!flock($fh, LOCK_EX)) return false;
++        $before = fstat($fh);
++        $sizeBefore = $before ? (int)$before['size'] : -1;
++        $written = fwrite($fh, $line);
++        if ($written === strlen($line) && fflush($fh)
++            && (!function_exists('fsync') || fsync($fh))) {
++            $after = fstat($fh);
++            if ($after && (int)$after['size'] === $sizeBefore + strlen($line)
++                && fseek($fh, $sizeBefore) === 0) {
++                $back = fread($fh, strlen($line));
++                $ok = ($back === $line);
++            }
++        }
++        flock($fh, LOCK_UN);
++    } catch (Throwable $e) { $ok = false; }
++    fclose($fh);
++    if ($ok && !$existed) {
++        // Fsync direktori agar entri berkas baru durabel.
++        $dh = @fopen(dirname($path), 'r');
++        if ($dh !== false) {
++            if (function_exists('fsync')) @fsync($dh);
++            fclose($dh);
++        }
++        @chmod($path, 0600);
++    }
++    return $ok;
++}
++
++// Ambil lock eksklusif dengan timeout fail-closed.
++// Mengembalikan [handle|null, waitMs, errorNote].
++function paylist_release_authority_lock(array $cfg) {
++    $fh = @fopen((string)$cfg['lock_path'], 'cb');
++    if ($fh === false) {
++        return [null, 0, 'lockfile otoritas release tidak bisa dibuka — ditolak fail-closed (audit85)'];
++    }
++    @chmod((string)$cfg['lock_path'], 0600);
++    $deadline = microtime(true) + (int)$cfg['lock_timeout_seconds'];
++    $t0 = microtime(true);
++    while (true) {
++        if (flock($fh, LOCK_EX | LOCK_NB)) {
++            return [$fh, (int)round((microtime(true) - $t0) * 1000), null];
++        }
++        if (microtime(true) >= $deadline) {
++            fclose($fh);
++            return [null, (int)round((microtime(true) - $t0) * 1000),
++                'lock otoritas release sibuk melewati timeout — ditolak fail-closed, nol kredit (audit85)'];
++        }
++        usleep(50000);
++    }
++}
++function paylist_release_authority_unlock($fh) {
++    if (is_resource($fh)) { flock($fh, LOCK_UN); fclose($fh); }
++}
++
++function paylist_release_authority_fail(array $ctx, $decision, $note) {
++    $out = is_array($ctx['result_base'] ?? null) ? $ctx['result_base'] : [];
++    $out['ok'] = false;
++    $out['applied'] = false;
++    $out['note'] = $note;
++    $out['authority_decision'] = $decision;
++    return $out;
++}
++
++// Cek receipt kedua DB di bawah lock yang SUDAH dipegang.
++// Mengembalikan [decision, record, errorNote|null, otherConnInfo]
++// record siap audit (tanpa bukti mentah).
++function paylist_release_authority_cross_check(mysqli $db, array $cfg, array $ctx) {
++    [$cur, $other, $otherPin, $err] = paylist_release_authority_billings($db, $cfg);
++    if ($err !== null) return ['BLOCK_PIN_MISMATCH', null, $err, null];
++    [$otherConn, $otherSchema, $err2, $closeAfter] =
++        paylist_release_authority_other_conn($db, $cfg, $other, $otherPin);
++    if ($err2 !== null) return ['BLOCK_PIN_MISMATCH', null, $err2, null];
++    $curId = paylist_release_authority_db_identity($db);
++    $evidence = trim((string)($ctx['evidence'] ?? ''));
++    [$provider, $evidenceKey, $verr] = paylist_release_validate_input(
++        (string)($ctx['actor'] ?? ''), $evidence,
++        (string)($ctx['provider'] ?? ''), (string)($ctx['paid_at'] ?? ''));
++    if ($verr !== null) {
++        if ($closeAfter) $otherConn->close();
++        return ['BLOCK_UNVERIFIABLE', null, $verr . ' — ditolak otoritas release (audit85)', null];
++    }
++    $runs = paylist_evidence_runs($evidence);
++    $digits = count($runs) === 1 ? $runs[0] : null;
++    $foundCur = paylist_cross_receipt_find_in_schema($db, $curId['schema'], $evidenceKey, $digits);
++    $foundOther = paylist_cross_receipt_find_in_schema($otherConn, $otherSchema, $evidenceKey, $digits);
++    $logId = (int)($ctx['log_id'] ?? 0);
++    $record = [
++        'billing' => $cur, 'other_billing' => $other,
++        'current_db' => $curId['schema'], 'other_db' => $otherSchema,
++        'current_server_id' => $curId['server_id'],
++        'other_server_id' => (int)$otherPin['server_id'],
++        'provider' => $provider,
++        'evidence_sha256' => hash('sha256', $evidenceKey),
++    ];
++    if ($foundCur === null || $foundOther === null) {
++        if ($closeAfter) $otherConn->close();
++        return ['BLOCK_UNVERIFIABLE', $record,
++            'tabel receipt salah satu DB tidak terbaca — BLOCK fail-closed (audit85)',
++            ['conn' => $otherConn, 'close' => $closeAfter, 'schema' => $otherSchema,
++             'billing' => $other, 'current_billing' => $cur]];
++    }
++    $foundCurOther = array_values(array_filter($foundCur, function ($f) use ($logId) {
++        return $logId <= 0 || (int)$f['log_id'] !== $logId;
++    }));
++    $record['found_current'] = $foundCurOther;
++    $record['found_other'] = $foundOther;
++    $info = ['conn' => $otherConn, 'close' => $closeAfter, 'schema' => $otherSchema,
++        'billing' => $other, 'current_billing' => $cur];
++    if (!empty($foundOther)) {
++        return ['BLOCK_OTHER_DB', $record,
++            'receipt sudah terikat di billing lain — kredit kedua ditolak (audit85)', $info];
++    }
++    if (!empty($foundCurOther)) {
++        return ['BLOCK_CURRENT_DB', $record,
++            'receipt sudah terikat log lain di billing ini — kredit kedua ditolak (audit85)', $info];
++    }
++    return ['ALLOW_OPERATOR_SINGLE', $record, null, $info];
++}
++
++function paylist_release_authority_hold_kind($note, $payloadJson) {
++    $note = (string)$note;
++    if (strpos($note, 'audit85 handoff-closed:') === 0) return 'handoff_closed';
++    $payload = json_decode((string)$payloadJson, true);
++    if (is_array($payload) && !empty($payload['audit85_handoff'])) return 'handoff_reconciled';
++    if (paylist_fd_is_legacy_pause_note($note)) return 'legacy_pause_hold';
++    if (paylist_fd_is_route_hold_note($note)) return 'route_hold';
++    return 'own_billing';
++}
++
++// Jalur satu-satunya release QRIS manual. $inner menjalankan
++// transisi reservasi+apply+rekonsiliasi existing (audit84
++// C1-C3) dan mengembalikan array hasil. Lock dipegang dari
++// cek lintas DB sampai inner + audit outcome selesai.
++function paylist_release_authority_run(mysqli $db, array $ctx, callable $inner) {
++    if (paylist_release_authority_active()) {
++        return $inner();
++    }
++    $actor = mb_substr(trim((string)($ctx['actor'] ?? '')), 0, 64);
++    [$cfg, $cfgErr] = paylist_release_authority_config();
++    if ($cfg === null) {
++        return paylist_release_authority_fail($ctx, 'BLOCK_DISABLED', $cfgErr);
++    }
++    if ($actor === '' || $actor !== $cfg['_active_actor']) {
++        return paylist_release_authority_fail($ctx, 'BLOCK_ACTOR',
++            'aktor bukan operator/backup terdaftar yang sedang bertugas — release ditolak nol kredit (audit85)');
++    }
++    [$lockFh, $waitMs, $lockErr] = paylist_release_authority_lock($cfg);
++    if ($lockFh === null) {
++        return paylist_release_authority_fail($ctx, 'BLOCK_LOCK_BUSY', $lockErr);
++    }
++    $GLOBALS['paylist_release_authority_depth'] = 1;
++    $otherInfo = null;
++    try {
++        // Prepare opsional (handoff) berjalan DI BAWAH lock yang
++        // sama: baca hold asal + buat baris rekonsiliasi lokal
++        // adalah bagian check-through-commit, bukan di luar lock.
++        if (isset($ctx['prepare']) && is_callable($ctx['prepare'])) {
++            [$prepLogId, $prepErr] = ($ctx['prepare'])();
++            if ($prepErr !== null) {
++                return paylist_release_authority_fail($ctx, 'BLOCK_UNVERIFIABLE', $prepErr);
++            }
++            $ctx['log_id'] = (int)$prepLogId;
++        }
++        // Baris log: nominal + linkage hold dari DB sendiri,
++        // bukan dari caller.
++        $logId = (int)($ctx['log_id'] ?? 0);
++        $log = null;
++        if ($logId > 0) {
++            $st = $db->prepare('SELECT id, amount, match_status, applied_at, dedupe_key, apply_note, payload_json FROM paylist_log WHERE id = ?');
++            $st->bind_param('i', $logId);
++            $st->execute();
++            $log = $st->get_result()->fetch_assoc();
++            $st->close();
++        }
++        if (!$log) {
++            return paylist_release_authority_fail($ctx, 'BLOCK_UNVERIFIABLE',
++                'log release tidak ditemukan — ditolak otoritas release (audit85)');
++        }
++        $holdKind = paylist_release_authority_hold_kind(
++            $log['apply_note'] ?? '', $log['payload_json'] ?? '');
++        if ($holdKind === 'handoff_closed') {
++            return paylist_release_authority_fail($ctx, 'BLOCK_HANDOFF_CLOSED',
++                'hold asal sudah ditutup handoff tanpa replay — release ditolak nol kredit (audit85)');
++        }
++        if ((int)($log['amount'] ?? 0) <= 0) {
++            return paylist_release_authority_fail($ctx, 'BLOCK_UNVERIFIABLE',
++                'log tanpa nominal positif — ditolak otoritas release (audit85)');
++        }
++        [$decision, $record, $checkErr, $otherInfo] =
++            paylist_release_authority_cross_check($db, $cfg, $ctx);
++        $payload = json_decode((string)($log['payload_json'] ?? ''), true);
++        $handoff = (is_array($payload) && is_array($payload['audit85_handoff'] ?? null))
++            ? $payload['audit85_handoff'] : null;
++        $auditRecord = array_merge(is_array($record) ? $record : [], [
++            'kind' => 'release_decision',
++            'checked_at' => date('Y-m-d H:i:s'),
++            'actor' => $actor, 'actor_role' => $cfg['_active_role'],
++            'decision' => $decision,
++            'action' => (string)($ctx['action'] ?? ''),
++            'log_id' => $logId,
++            'payment_id' => (int)($ctx['payment_id'] ?? 0),
++            'paid_at' => trim((string)($ctx['paid_at'] ?? '')),
++            'amount' => (int)$log['amount'],
++            'hold_kind' => $holdKind,
++            'hold_dedupe_key' => (string)($log['dedupe_key'] ?? ''),
++            'handoff_from_billing' => $handoff['from_billing'] ?? null,
++            'handoff_hold_log_id' => isset($handoff['hold_log_id'])
++                ? (int)$handoff['hold_log_id'] : null,
++            'handoff_hold_dedupe_key' => $handoff['hold_dedupe_key'] ?? null,
++            'lock_wait_ms' => $waitMs,
++        ]);
++        // Audit keputusan durabel + terverifikasi SEBELUM kredit.
++        if (!paylist_release_authority_audit_append(
++                (string)$cfg['audit_log_path'], $auditRecord)) {
++            return paylist_release_authority_fail($ctx, 'BLOCK_AUDIT',
++                'audit JSONL otoritas release tidak tertulis/terverifikasi durabel — nol kredit (audit85)');
++        }
++        if ($decision !== 'ALLOW_OPERATOR_SINGLE') {
++            return paylist_release_authority_fail($ctx, $decision,
++                ($checkErr ?? 'cek receipt lintas DB menolak') . ' — nol kredit (audit85)');
++        }
++        $result = $inner();
++        if (!is_array($result)) $result = ['ok' => false, 'applied' => false, 'note' => 'inner tidak valid'];
++        $result['authority_decision'] = $decision;
++        $result['authority_billing'] = $record['billing'] ?? null;
++        // Outcome + linkage closure selagi lock masih dipegang:
++        // settlement definitif/rekonsiliasi inner sudah selesai.
++        $outcome = array_merge($auditRecord, [
++            'kind' => 'release_outcome',
++            'checked_at' => date('Y-m-d H:i:s'),
++            'ok' => !empty($result['ok']),
++            'applied' => !empty($result['applied']),
++            'closure' => !empty($result['applied'])
++                ? ($handoff !== null ? 'handoff_settled_close_origin_hold'
++                    : 'settled_in_current_billing')
++                : 'not_settled_hold_remains',
++        ]);
++        $outcomeOk = paylist_release_authority_audit_append(
++            (string)$cfg['audit_log_path'], $outcome);
++        $result['authority_outcome_audited'] = $outcomeOk;
++        if (!$outcomeOk) {
++            $result['note'] = (string)($result['note'] ?? '')
++                . ' [audit outcome otoritas gagal tertulis sesudah settlement — rekonsiliasi operator wajib (audit85)]';
++        }
++        return $result;
++    } catch (Throwable $e) {
++        return paylist_release_authority_fail($ctx, 'BLOCK_UNVERIFIABLE',
++            'otoritas release gagal: ' . $e->getMessage() . ' — nol kredit baru (audit85)');
++    } finally {
++        if (is_array($otherInfo) && !empty($otherInfo['close'])
++            && ($otherInfo['conn'] ?? null) instanceof mysqli) {
++            $otherInfo['conn']->close();
++        }
++        $GLOBALS['paylist_release_authority_depth'] = 0;
++        paylist_release_authority_unlock($lockFh);
++    }
++}
++
++// Cek receipt saja (CLI checker) di bawah lock yang sama +
++// audit durabel. Tanpa other_db/path caller-supplied.
++function paylist_release_authority_check_only(mysqli $db, array $ctx) {
++    $actor = mb_substr(trim((string)($ctx['actor'] ?? '')), 0, 64);
++    [$cfg, $cfgErr] = paylist_release_authority_config();
++    if ($cfg === null) {
++        return ['decision' => 'BLOCK_UNVERIFIABLE', 'note' => $cfgErr, 'audit_written' => false];
++    }
++    if ($actor === '' || $actor !== $cfg['_active_actor']) {
++        return ['decision' => 'BLOCK_ACTOR', 'audit_written' => false,
++            'note' => 'aktor bukan operator/backup terdaftar yang sedang bertugas — checker ditolak (audit85)'];
++    }
++    [$lockFh, $waitMs, $lockErr] = paylist_release_authority_lock($cfg);
++    if ($lockFh === null) {
++        return ['decision' => 'BLOCK_LOCK_BUSY', 'note' => $lockErr, 'audit_written' => false];
++    }
++    $otherInfo = null;
++    try {
++        [$decision, $record, $checkErr, $otherInfo] =
++            paylist_release_authority_cross_check($db, $cfg, $ctx + ['log_id' => (int)($ctx['log_id'] ?? 0)]);
++        $auditRecord = array_merge(is_array($record) ? $record : [], [
++            'kind' => 'receipt_check',
++            'checked_at' => date('Y-m-d H:i:s'),
++            'actor' => $actor, 'actor_role' => $cfg['_active_role'],
++            'decision' => $decision,
++            'paid_at' => trim((string)($ctx['paid_at'] ?? '')),
++            'amount' => (int)($ctx['amount'] ?? 0),
++            'lock_wait_ms' => $waitMs,
++        ]);
++        $auditOk = paylist_release_authority_audit_append(
++            (string)$cfg['audit_log_path'], $auditRecord);
++        if (!$auditOk) {
++            return ['decision' => 'BLOCK_AUDIT', 'audit_written' => false,
++                'note' => 'audit JSONL tidak tertulis/terverifikasi durabel — BLOCK (audit85)']
++                + $auditRecord;
++        }
++        return ['decision' => $decision, 'audit_written' => true,
++            'note' => $checkErr ?? 'receipt belum terikat di kedua DB pin config (audit85)']
++            + $auditRecord;
++    } finally {
++        if (is_array($otherInfo) && !empty($otherInfo['close'])
++            && ($otherInfo['conn'] ?? null) instanceof mysqli) {
++            $otherInfo['conn']->close();
++        }
++        paylist_release_authority_unlock($lockFh);
++    }
++}
++
++// Baca audit bersama: outcome settlement untuk evidence hash.
++// Mengembalikan record outcome applied terakhir atau null.
++function paylist_release_authority_find_outcome(array $cfg, $evidenceSha) {
++    $path = (string)$cfg['audit_log_path'];
++    if (!is_file($path)) return null;
++    $fh = @fopen($path, 'rb');
++    if ($fh === false) return null;
++    flock($fh, LOCK_SH);
++    $found = null;
++    while (($line = fgets($fh)) !== false) {
++        $rec = json_decode(trim($line), true);
++        if (is_array($rec) && ($rec['kind'] ?? '') === 'release_outcome'
++            && !empty($rec['applied'])
++            && (string)($rec['evidence_sha256'] ?? '') === (string)$evidenceSha) {
++            $found = $rec;
++        }
++    }
++    flock($fh, LOCK_UN);
++    fclose($fh);
++    return $found;
++}
++
++// Tutup hold asal di billing asal sesudah settlement di
++// billing benar terbukti di audit bersama. Tanpa replay:
++// tidak ada POST notify, tidak ada kredit di billing asal;
++// transisi CAS catatan hold -> handoff-closed + audit fsync
++// di bawah lock otoritas yang sama.
++function paylist_release_handoff_close(mysqli $db, $logId, $actor, $evidenceRef, $provider, $paidAt) {
++    $out = ['ok' => false, 'applied' => false, 'note' => ''];
++    $actor = mb_substr(trim((string)$actor), 0, 64);
++    [$providerNorm, $evidenceKey, $verr] = paylist_release_validate_input(
++        $actor, trim((string)$evidenceRef), $provider, $paidAt);
++    if ($verr !== null) { $out['note'] = $verr . ' — closure hold ditolak (audit85)'; return $out; }
++    [$cfg, $cfgErr] = paylist_release_authority_config();
++    if ($cfg === null) { $out['note'] = $cfgErr; return $out; }
++    if ($actor !== $cfg['_active_actor']) {
++        $out['note'] = 'aktor bukan operator/backup terdaftar yang sedang bertugas — closure hold ditolak (audit85)';
++        return $out;
++    }
++    [$lockFh, $waitMs, $lockErr] = paylist_release_authority_lock($cfg);
++    if ($lockFh === null) { $out['note'] = $lockErr; return $out; }
++    try {
++        [$cur, $other, $otherPin, $berr] = paylist_release_authority_billings($db, $cfg);
++        if ($berr !== null) { $out['note'] = $berr; return $out; }
++        $evidenceSha = hash('sha256', $evidenceKey);
++        $outcome = paylist_release_authority_find_outcome($cfg, $evidenceSha);
++        if ($outcome === null
++            || (string)($outcome['billing'] ?? '') === (string)$cur
++            || (string)($outcome['handoff_hold_dedupe_key'] ?? '') === '') {
++            $out['note'] = 'outcome settlement billing lain untuk receipt ini tidak terbukti di audit bersama — closure hold ditolak (audit85)';
++            return $out;
++        }
++        $logId = (int)$logId;
++        $st = $db->prepare('SELECT id, amount, match_status, matched_id_payment, matched_id_pelanggan, applied_at, dedupe_key, apply_note FROM paylist_log WHERE id = ?');
++        $st->bind_param('i', $logId);
++        $st->execute();
++        $log = $st->get_result()->fetch_assoc();
++        $st->close();
++        if (!$log || $log['applied_at'] !== null
++            || $log['matched_id_payment'] !== null
++            || (string)$log['dedupe_key'] !== (string)$outcome['handoff_hold_dedupe_key']
++            || (int)$log['amount'] !== (int)($outcome['amount'] ?? 0)
++            || !paylist_fd_is_cross_billing_note($log['apply_note'] ?? '')) {
++            $out['note'] = 'baris hold asal tidak persis linkage outcome (dedupe/nominal/tak terikat/belum diterapkan) — closure ditolak (audit85)';
++            return $out;
++        }
++        $note = 'audit85 handoff-closed: hold asal ditutup tanpa replay; '
++            . 'penyelesaian billing=' . (string)$outcome['billing']
++            . ' payment=' . (int)($outcome['payment_id'] ?? 0)
++            . ' evidence_sha256=' . $evidenceSha
++            . ' aktor=' . $actor . '; nol kredit di billing asal';
++        $note = mb_substr($note, 0, 255);
++        $oldNote = $log['apply_note'];
++        $upd = $db->prepare(
++            "UPDATE paylist_log SET apply_note = ? WHERE id = ? "
++            . "AND applied_at IS NULL AND matched_id_payment IS NULL "
++            . "AND matched_id_pelanggan IS NULL AND apply_note <=> ?");
++        $upd->bind_param('sis', $note, $logId, $oldNote);
++        if (!$upd->execute() || $upd->affected_rows !== 1) {
++            $upd->close();
++            $out['note'] = 'transisi closure hold kalah CAS — ditolak (audit85)';
++            return $out;
++        }
++        $upd->close();
++        $auditOk = paylist_release_authority_audit_append(
++            (string)$cfg['audit_log_path'], [
++                'kind' => 'handoff_hold_closed',
++                'checked_at' => date('Y-m-d H:i:s'),
++                'actor' => $actor, 'actor_role' => $cfg['_active_role'],
++                'billing' => $cur,
++                'settled_billing' => (string)$outcome['billing'],
++                'hold_log_id' => $logId,
++                'hold_dedupe_key' => (string)$log['dedupe_key'],
++                'evidence_sha256' => $evidenceSha,
++                'amount' => (int)$log['amount'],
++                'lock_wait_ms' => $waitMs,
++            ]);
++        $out['ok'] = true;
++        $out['note'] = 'hold asal ditutup tanpa replay, nol kredit billing asal (audit85)'
++            . ($auditOk ? '' : ' [audit closure gagal tertulis — rekonsiliasi operator wajib]');
++        $out['authority_outcome_audited'] = $auditOk;
++        return $out;
++    } catch (Throwable $e) {
++        $out['note'] = 'closure hold gagal: ' . $e->getMessage() . ' (audit85)';
++        return $out;
++    } finally {
++        paylist_release_authority_unlock($lockFh);
++    }
++}
++
++// Rekonsiliasi handoff: settlement di billing INI atas hold
++// asal billing lain, tanpa posting ulang event. Operator
++// menyatakan dedupe hold asal; baris hold dibaca read-only
++// dari DB lain pin config, baris rekonsiliasi lokal dibuat
++// idempoten berlinkage durabel (payload audit85_handoff),
++// lalu release berjalan lewat otoritas yang sama ($releaseFn
++// = paylist_containment_b_release). Closure hold asal
++// langkah terpisah di billing asal (paylist_release_
++// handoff_close) sesudah outcome terbukti.
++function paylist_release_handoff_reconcile(mysqli $db, $holdDedupe, $paymentId, $actor, $evidenceRef, $paidAt, $target, $provider, callable $releaseFn) {
++    $out = ['ok' => false, 'applied' => false, 'note' => ''];
++    $actor = mb_substr(trim((string)$actor), 0, 64);
++    $holdDedupe = trim((string)$holdDedupe);
++    if ($holdDedupe === '' || (int)$paymentId <= 0 || trim((string)$target) === '') {
++        $out['note'] = 'hold-dedupe/payment/target wajib lengkap — handoff ditolak (audit85)';
++        return $out;
++    }
++    [$cfg, $cfgErr] = paylist_release_authority_config();
++    if ($cfg === null) { $out['note'] = $cfgErr; return $out; }
++    if ($actor !== $cfg['_active_actor']) {
++        $out['note'] = 'aktor bukan operator/backup terdaftar yang sedang bertugas — handoff ditolak (audit85)';
++        return $out;
++    }
++    [$providerNorm, $evidenceKey, $verr] = paylist_release_validate_input(
++        $actor, trim((string)$evidenceRef), $provider, $paidAt);
++    if ($verr !== null) { $out['note'] = $verr . ' — handoff ditolak (audit85)'; return $out; }
++    $localLogId = 0;
++    $holdInfo = ['from_billing' => null, 'hold_log_id' => 0];
++    $prepare = function () use ($db, $cfg, $holdDedupe, $actor, $evidenceKey, &$localLogId, &$holdInfo) {
++        [$cur, $other, $otherPin, $berr] = paylist_release_authority_billings($db, $cfg);
++        if ($berr !== null) return [0, $berr];
++        [$otherConn, $otherSchema, $oerr, $closeAfter] =
++            paylist_release_authority_other_conn($db, $cfg, $other, $otherPin);
++        if ($oerr !== null) return [0, $oerr];
++        try {
++            $st = $otherConn->prepare(
++                "SELECT id, device, source_pkg, amount, raw_title, raw_text, notif_time, "
++                . "match_status, matched_id_payment, applied_at, dedupe_key, apply_note "
++                . "FROM `$otherSchema`.`paylist_log` WHERE dedupe_key = ? LIMIT 1");
++            $st->bind_param('s', $holdDedupe);
++            $st->execute();
++            $hold = $st->get_result()->fetch_assoc();
++            $st->close();
++        } catch (Throwable $e) { $hold = null; }
++        if ($closeAfter) $otherConn->close();
++        if (!$hold || $hold['applied_at'] !== null
++            || $hold['matched_id_payment'] !== null
++            || (int)($hold['amount'] ?? 0) <= 0
++            || !paylist_fd_is_cross_billing_note($hold['apply_note'] ?? '')) {
++            return [0, 'hold asal billing lain tidak terbukti route-hold/jeda tak terikat belum diterapkan — handoff ditolak tanpa replay (audit85)'];
++        }
++        $localDedupe = 'audit85-handoff:' . hash('sha256',
++            $other . '|' . $holdDedupe . '|' . hash('sha256', $evidenceKey));
++        $payload = json_encode(['audit85_handoff' => [
++            'from_billing' => $other,
++            'hold_log_id' => (int)$hold['id'],
++            'hold_dedupe_key' => $holdDedupe,
++            'evidence_sha256' => hash('sha256', $evidenceKey),
++            'reconciled_by' => $actor,
++        ]], JSON_UNESCAPED_SLASHES);
++        $ins = $db->prepare(
++            "INSERT INTO paylist_log (device, source_pkg, amount, raw_title, raw_text, "
++            . "notif_time, dedupe_key, match_status, payload_json) "
++            . "VALUES (?, ?, ?, ?, ?, ?, ?, 'logged', ?) "
++            . "ON DUPLICATE KEY UPDATE id = id");
++        $device = (string)($hold['device'] ?? 'operator-handoff');
++        $pkg = (string)($hold['source_pkg'] ?? '');
++        $amount = (int)$hold['amount'];
++        $title = (string)($hold['raw_title'] ?? '');
++        $text = (string)($hold['raw_text'] ?? '');
++        $notifTime = $hold['notif_time'] ?? null;
++        $ins->bind_param('ssisssss', $device, $pkg, $amount, $title, $text,
++            $notifTime, $localDedupe, $payload);
++        if (!$ins->execute()) {
++            $ins->close();
++            return [0, 'baris rekonsiliasi handoff gagal dibuat — ditolak (audit85)'];
++        }
++        $ins->close();
++        $sel = $db->prepare('SELECT id FROM paylist_log WHERE dedupe_key = ? LIMIT 1');
++        $sel->bind_param('s', $localDedupe);
++        $sel->execute();
++        $local = $sel->get_result()->fetch_assoc();
++        $sel->close();
++        if (!$local) return [0, 'baris rekonsiliasi handoff tidak terbaca — ditolak (audit85)'];
++        $localLogId = (int)$local['id'];
++        $holdInfo = ['from_billing' => $other, 'hold_log_id' => (int)$hold['id']];
++        return [$localLogId, null];
++    };
++    $res = paylist_release_authority_run($db, [
++        'actor' => $actor, 'evidence' => $evidenceRef,
++        'provider' => $providerNorm, 'paid_at' => $paidAt,
++        'log_id' => 0, 'payment_id' => (int)$paymentId,
++        'action' => 'handoff-reconcile', 'prepare' => $prepare,
++        'result_base' => $out,
++    ], function () use ($db, $paymentId, $actor, $evidenceRef, $paidAt, $target, $providerNorm, $releaseFn, &$localLogId) {
++        return $releaseFn($db, $localLogId, (int)$paymentId, $actor,
++            $evidenceRef, $paidAt, $target, $providerNorm);
++    });
++    $res['handoff_local_log_id'] = $localLogId;
++    $res['handoff_from_billing'] = $holdInfo['from_billing'];
++    $res['handoff_hold_log_id'] = $holdInfo['hold_log_id'];
++    return $res;
++}
+diff -ruN ../audit84-final/final/paylist/route_inventory.php final/paylist/route_inventory.php
+--- ../audit84-final/final/paylist/route_inventory.php	2026-12-17 16:22:39.984066238 +0000
++++ final/paylist/route_inventory.php	2026-12-17 16:49:30.685688393 +0000
+@@ -36,6 +36,7 @@
+     'paylist/first_delivery_guard.php', 'paylist/disburse_guard.php',
+     'paylist/c2_fence.php', 'paylist/cross_receipt_guard.php',
+     'paylist/cross_receipt_check.php', 'paylist/route_inventory.php',
++    'paylist/release_authority.php',
+     'paylist/catat.php', 'payment/index.php',
+     'bayarQR/notify.php', 'bayarQR/qris_match.php',
+     'bayarQR/containment_b.php', 'bayarQR/containment_release.php',
+@@ -52,6 +53,12 @@
+           'bayarQR/C2_FENCE', 'bayarQR/LEGACY_PAUSE'] as $rel) {
+     $markers[$rel] = file_exists($root . '/' . $rel) ? 'PRESENT' : 'ABSENT';
+ }
++// Audit85: penanda/config otoritas di luar webroot hanya
++// keberadaannya (isi config/secret tidak pernah dicetak).
++$markers['../PAYLIST_INGRESS_HOLD'] =
++    file_exists(dirname($root) . '/PAYLIST_INGRESS_HOLD') ? 'PRESENT' : 'ABSENT';
++$markers['../paylist-release-authority.json'] =
++    is_file(dirname($root) . '/paylist-release-authority.json') ? 'PRESENT' : 'ABSENT';
+ function a84_marker_count($root, $rel, $needle) {
+     $full = $root . '/' . $rel;
+     if (!is_file($full)) return null;
+@@ -69,7 +76,8 @@
+     && ($codeMarkers['jeda legacy'] ?? 0) > 0
+     && ($codeMarkers['first_delivery'] ?? 0) > 0
+     && $files['paylist/first_delivery_guard.php'] !== 'ABSENT'
+-    && $files['paylist/cross_receipt_guard.php'] !== 'ABSENT';
++    && $files['paylist/cross_receipt_guard.php'] !== 'ABSENT'
++    && $files['paylist/release_authority.php'] !== 'ABSENT';
+ 
+ $out = [
+     'label' => $label,
+@@ -90,8 +98,11 @@
+ if ($db instanceof mysqli) {
+     $dbOut = ['reachable' => true];
+     try {
+-        $r = $db->query('SELECT DATABASE() AS d');
+-        $dbOut['database'] = $r ? (string)($r->fetch_assoc()['d'] ?? '') : '';
++        $r = $db->query('SELECT DATABASE() AS d, @@server_id AS sid, @@hostname AS hn');
++        $idRow = $r ? $r->fetch_assoc() : null;
++        $dbOut['database'] = (string)($idRow['d'] ?? '');
++        $dbOut['server_id'] = (int)($idRow['sid'] ?? 0);
++        $dbOut['hostname'] = (string)($idRow['hn'] ?? '');
+         // Tabel log: paylist_log (WG) atau qris_notif_log (v2New).
+         $logTable = null;
+         foreach (['paylist_log', 'qris_notif_log'] as $t) {
