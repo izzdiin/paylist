@@ -1,0 +1,156 @@
+--- marker_guard_trigger-audit94.sql	2026-12-18 23:41:12.752304592 +0000
++++ marker_guard_trigger.sql	2026-12-18 23:50:35.857959927 +0000
+@@ -1,42 +1,41 @@
+--- Audit94-A: penulis marker eksklusif tingkat DB, perbaikan
+--- re-audit audit93 #7847884031 butir 1 (staging iso teruji;
+--- produksi = DDL provisi owner, BELUM dijalankan).
+--- Celah audit93: trigger UPDATE baris marker hanya menjaga
+--- apply_note/dedupe_key/payload_json/amount, padahal principal
+--- notify memegang grant UPDATE id/match_status/matched_*/
+--- applied_at/spent_of_log_id/receipt_ref/rematch_* sehingga
+--- bisa mengubah identitas/state/settlement marker tanpa
+--- menyentuh empat kolom itu.
+--- Perbaikan: pada baris marker (OLD atau NEW cocok pola
+--- handoff 85/86/87), non-writer hanya boleh UPDATE no-op
+--- persis NULL-safe atas SELURUH kolom log (identitas +
+--- settlement + state + rematch); perubahan nyata kolom apa
+--- pun ditolak SIGNAL. Baris biasa tidak berubah perilakunya:
+--- matcher/apply notify tetap boleh transisi state kandidat
+--- biasa; seluruh kolom identitas (id/received_at/device/
+--- source_pkg/amount/raw_*/notif_time/dedupe_key/payload_json)
+--- immutable non-writer di SEMUA baris. Grant UPDATE kolom
+--- insert principal notify tetap diperlukan cek privilege
+--- ON DUPLICATE KEY UPDATE MariaDB (iso audit94 run2: tanpa
+--- grant itu ingress biasa gagal), trigger inilah yang
+--- menolak perubahan nyatanya; no-op id=id tetap lolos.
+--- No-op persis wajib lolos agar duplikat ingress
+--- ON DUPLICATE KEY UPDATE id=id atas baris origin yang sudah
+--- bermarker origin-pending/handoff-closed tidak gagal.
+--- USER() (bukan CURRENT_USER()): di dalam trigger
+--- CURRENT_USER() = definer trigger, bukan pemanggil.
+--- Konsekuensi provisi wajib: username writer unik di semua
+--- host (tidak ada akun '<writer_user>'@host-lain/%/anonim),
+--- grant host writer dibatasi + REQUIRE SSL, pool web/notify
+--- tidak pernah memakai username writer, dan tidak ada
+--- principal non-writer bergrant DELETE/REPLACE/DDL atas log
+--- (trigger UPDATE tidak menghentikan DELETE; itu gerbang
+--- grant provisi, diverifikasi SHOW GRANTS saat preflight).
+--- Root/admin provisi di luar cakupan (admin terpisah gerbang
+--- owner). Prasyarat skema: kolom log bentuk staging/deV2
+--- lengkap (received_at, spent_of_log_id, rematch_*,
+--- receipt_ref ada); pasang hanya sesudah DDL migrasi kolom
+--- itu + verifikasi information_schema, selain itu BLOCK.
++-- Audit95-C: byte equality marker/identitas, perbaikan
++-- addendum re-audit audit94 PR #8 7856416529 (staging iso
++-- teruji; produksi = DDL provisi owner, BELUM dijalankan).
++-- Celah audit94: perbandingan no-op NEW.x <=> OLD.x untuk
++-- kolom tekstual mengikuti collation kolom. Skema tercatat
++-- (audit68): kedua tabel log utf8mb4_general_ci (case- dan
++-- accent-insensitive, PAD SPACE), payload_json v2
++-- utf8mb4_bin, payload_json wg mewarisi general_ci. Maka
++-- non-writer bisa mengubah byte tersimpan tanpa memicu
++-- trigger: ganti case, hilangkan aksen, tambah spasi ekor
++-- pada device/source_pkg/raw_*/notif_time/dedupe_key/
++-- apply_note/rematched_by/receipt_ref (+payload_json wg),
++-- di baris marker maupun identitas baris biasa.
++-- Perbaikan minimal: kolom tekstual dibandingkan
++-- BINARY NEW.x <=> BINARY OLD.x (null-safe, byte persis,
++-- bebas collation). Operator BINARY dipilih atas
++-- CAST(x AS BINARY) agar tak bergantung semantik panjang
++-- CAST; probe iso audit95: keduanya 500 byte untuk
++-- REPEAT('a',500) di MariaDB 10.11.14.
++-- Kolom numerik/waktu tidak berubah (<=> biasa).
++-- Pengenalan marker (LIKE dedupe/note/payload) TIDAK
++-- diubah: di collation ci ia lebih luas dari byte persis
++-- (varian case marker palsu ikut ditolak), selaras dengan
++-- pengenalan hilir yang memakai collation kolom yang sama;
++-- sesudah patch non-writer tak bisa lagi mengubah case
++-- marker yang sudah ada. match_status ENUM: nilai tersimpan
++-- kanonis dari daftar enum, BINARY membandingkan label
++-- kanonis; mutasi case enum tidak mengubah byte tersimpan
++-- (dibuktikan iso) dan tetap lolos sebagai no-op byte.
++-- Sisa invarian audit94 dipertahankan utuh: no-op persis
++-- + duplikat ODKU id=id lolos, transisi matcher/apply
++-- kandidat biasa lolos, writer insert/closure marker,
++-- USER() bukan CURRENT_USER(), username writer unik semua
++-- host + host grant terbatas + REQUIRE SSL, tanpa grant
++-- DELETE/REPLACE/DDL non-writer (gerbang provisi SHOW
++-- GRANTS), prasyarat kolom staging/deV2 lengkap +
++-- verifikasi information_schema (termasuk collation kolom
++-- aktual) sebelum pasang, selain itu BLOCK.
+ -- Ganti <schema>/<log>/<matched_id>/<writer_user> per billing:
+ -- paylist_log + matched_id_payment (WG) /
+ -- qris_notif_log + matched_id_proforma (v2).
+@@ -58,7 +57,7 @@
+        OR NEW.payload_json LIKE '%audit86_handoff%'
+        OR NEW.payload_json LIKE '%audit87_handoff%') THEN
+     SIGNAL SQLSTATE '45000'
+-      SET MESSAGE_TEXT = 'marker handoff hanya writer otoritas (audit94)';
++      SET MESSAGE_TEXT = 'marker handoff hanya writer otoritas (audit95)';
+   END IF;
+ END//
+ CREATE TRIGGER `<schema>`.paylist_marker_guard_upd
+@@ -71,16 +70,16 @@
+   IF SUBSTRING_INDEX(USER(), '@', 1) <> '<writer_user>'
+      AND NOT (NEW.id <=> OLD.id
+        AND NEW.received_at <=> OLD.received_at
+-       AND NEW.device <=> OLD.device
+-       AND NEW.source_pkg <=> OLD.source_pkg
++       AND BINARY NEW.device <=> BINARY OLD.device
++       AND BINARY NEW.source_pkg <=> BINARY OLD.source_pkg
+        AND NEW.amount <=> OLD.amount
+-       AND NEW.raw_title <=> OLD.raw_title
+-       AND NEW.raw_text <=> OLD.raw_text
+-       AND NEW.notif_time <=> OLD.notif_time
+-       AND NEW.dedupe_key <=> OLD.dedupe_key
+-       AND NEW.payload_json <=> OLD.payload_json) THEN
++       AND BINARY NEW.raw_title <=> BINARY OLD.raw_title
++       AND BINARY NEW.raw_text <=> BINARY OLD.raw_text
++       AND BINARY NEW.notif_time <=> BINARY OLD.notif_time
++       AND BINARY NEW.dedupe_key <=> BINARY OLD.dedupe_key
++       AND BINARY NEW.payload_json <=> BINARY OLD.payload_json) THEN
+     SIGNAL SQLSTATE '45000'
+-      SET MESSAGE_TEXT = 'identitas log immutable non-writer (audit94)';
++      SET MESSAGE_TEXT = 'identitas log immutable non-writer (audit95)';
+   END IF;
+   -- Baris marker: SELURUH kolom identitas/settlement/state
+   -- immutable bagi non-writer; hanya no-op persis NULL-safe
+@@ -108,26 +107,26 @@
+        OR NEW.payload_json LIKE '%audit87_handoff%')
+      AND NOT (NEW.id <=> OLD.id
+        AND NEW.received_at <=> OLD.received_at
+-       AND NEW.device <=> OLD.device
+-       AND NEW.source_pkg <=> OLD.source_pkg
++       AND BINARY NEW.device <=> BINARY OLD.device
++       AND BINARY NEW.source_pkg <=> BINARY OLD.source_pkg
+        AND NEW.amount <=> OLD.amount
+-       AND NEW.raw_title <=> OLD.raw_title
+-       AND NEW.raw_text <=> OLD.raw_text
+-       AND NEW.notif_time <=> OLD.notif_time
+-       AND NEW.dedupe_key <=> OLD.dedupe_key
+-       AND NEW.match_status <=> OLD.match_status
++       AND BINARY NEW.raw_title <=> BINARY OLD.raw_title
++       AND BINARY NEW.raw_text <=> BINARY OLD.raw_text
++       AND BINARY NEW.notif_time <=> BINARY OLD.notif_time
++       AND BINARY NEW.dedupe_key <=> BINARY OLD.dedupe_key
++       AND BINARY NEW.match_status <=> BINARY OLD.match_status
+        AND NEW.matched_id_pelanggan <=> OLD.matched_id_pelanggan
+        AND NEW.`<matched_id>` <=> OLD.`<matched_id>`
+        AND NEW.applied_at <=> OLD.applied_at
+        AND NEW.spent_of_log_id <=> OLD.spent_of_log_id
+-       AND NEW.apply_note <=> OLD.apply_note
+-       AND NEW.payload_json <=> OLD.payload_json
++       AND BINARY NEW.apply_note <=> BINARY OLD.apply_note
++       AND BINARY NEW.payload_json <=> BINARY OLD.payload_json
+        AND NEW.rematch_count <=> OLD.rematch_count
+        AND NEW.last_rematch_at <=> OLD.last_rematch_at
+-       AND NEW.rematched_by <=> OLD.rematched_by
+-       AND NEW.receipt_ref <=> OLD.receipt_ref) THEN
++       AND BINARY NEW.rematched_by <=> BINARY OLD.rematched_by
++       AND BINARY NEW.receipt_ref <=> BINARY OLD.receipt_ref) THEN
+     SIGNAL SQLSTATE '45000'
+-      SET MESSAGE_TEXT = 'marker handoff hanya writer otoritas (audit94)';
++      SET MESSAGE_TEXT = 'marker handoff hanya writer otoritas (audit95)';
+   END IF;
+ END//
+ DELIMITER ;
