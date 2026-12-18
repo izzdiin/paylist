@@ -1,0 +1,495 @@
+# Audit91 CLI patch: release_authority+containment_release vs final anchor audit91 (b37b2786/dc0729fe/707f0d3b); containment_b vs audit89 final
+--- a/final/bayarQR/release_authority.php
++++ b/final/bayarQR/release_authority.php
+@@ -1,4 +1,13 @@
+ <?php
++// Audit91 CLI staging: entry otoritas CLI = koneksi RO
++// eksekutor terpin config (executor_billing, scoped SELECT-
++// only/TLS/pin), bukan writer billing tree hardcoded dan
++// bukan db_config web; destination+callback dialek tujuan
++// divalidasi sebelum divergensi/writer/reservasi (mismatch
++// = BLOCK_DIALECT_MISMATCH nol kredit), writer tujuan
++// scoped dibuka otoritas, --list RO per tree. Pin eksekutor
++// tidak dilemahkan: entry non-eksekutor tetap
++// BLOCK_NON_EXECUTOR. Produksi tidak disentuh.
+ // Audit91-anchor staging: freshness anchor recovery.
+ // Provisioning anchor satu kali (A89->A90; config
+ // journal_anchor_provisioned belum true) dipisah total
+@@ -844,6 +853,18 @@
+ function paylist_release_journal_anchor_path(array $cfg) {
+     return (string)$cfg['audit_log_path'] . '.head-anchor.json';
+ }
++function paylist_release_journal_anchor_file_ok(array $cfg, $path) {
++    if (is_link($path) || !is_file($path)) return false;
++    $st = @stat($path);
++    if ($st === false || (($st['mode'] & 0007)) !== 0) return false;
++    if ((int)$st['gid'] !== (int)$cfg['trusted_group_gid']
++        || ((($st['mode'] & 0070)) & ~0060) !== 0) return false;
++    $owners91 = array_merge(
++        [(int)$cfg['trusted_owner_uid']],
++        $cfg['cli_actor_uids'][$cfg['actors']['operator']] ?? [],
++        $cfg['cli_actor_uids'][$cfg['actors']['backup']] ?? []);
++    return in_array((int)$st['uid'], $owners91, true);
++}
+ function paylist_release_journal_anchor_read(array $cfg) {
+     // [anchor|null, errorNote|null, missingBool]
+     $path = paylist_release_journal_anchor_path($cfg);
+@@ -852,7 +873,7 @@
+     }
+     if (is_link($path) || !is_file($path)
+         || !paylist_release_authority_parent_ok($path, $cfg['trusted_owner_uid'], $cfg['trusted_group_gid'], true)
+-        || !paylist_release_authority_file_ok($path, $cfg['trusted_owner_uid'], true, $cfg['trusted_group_gid'], true)) {
++        || !paylist_release_journal_anchor_file_ok($cfg, $path)) {
+         return [null, 'anchor head journal ownership/mode/symlink/parent tidak aman — BLOCK (audit90)', false];
+     }
+     $size = @filesize($path);
+@@ -2023,11 +2044,23 @@
+     }
+     return [true, null, null, $cfg];
+ }
+-// Audit90: koneksi CLI operator/backup dari config otoritas
+-// (RO untuk antrean, writer billing tree untuk release) —
+-// CLI tidak membaca db_config primer web, sehingga backup
+-// uid berbeda tidak perlu akses kredensial web dan web uid
+-// tidak bisa membuka koneksi ini (config tak terbaca web).
++// Audit91: dialek callback release dari nama fungsi tree.
++// qris_* hanya untuk billing dialek qris, paylist_* hanya
++// dialek paylist; closure/tidak dikenal = null (tanpa klaim
++// dialek, jalur CLI selalu nama fungsi tree eksplisit).
++function paylist_release_authority_callback_dialect($releaseFn) {
++    if (!is_string($releaseFn)) return null;
++    if (strpos($releaseFn, 'qris_') === 0) return 'qris';
++    if (strpos($releaseFn, 'paylist_') === 0) return 'paylist';
++    return null;
++}
++// Audit90/91: koneksi CLI operator/backup dari config
++// otoritas — CLI tidak membaca db_config primer web, sehingga
++// backup uid berbeda tidak perlu akses kredensial web dan
++// web uid tidak bisa membuka koneksi ini (config tak terbaca
++// web). Audit91: uid wajib operator/backup terdaftar (union,
++// bukan hanya peran aktif — aktor peran non-aktif ditolak
++// otoritas aktor, bukan di gerbang koneksi), bukan uid web.
+ // [mysqli|null, errorNote|null]
+ function paylist_release_authority_cli_conn($billing, $kind) {
+     if (php_sapi_name() !== 'cli') {
+@@ -2035,9 +2068,16 @@
+     }
+     [$cfg, $err] = paylist_release_authority_config(['allow_disabled' => true]);
+     if ($cfg === null) return [null, $err];
+-    if (paylist_release_authority_euid() === (int)($cfg['_web_uid'] ?? -1)) {
++    $uid91 = paylist_release_authority_euid();
++    if ($uid91 === (int)($cfg['_web_uid'] ?? -1)) {
+         return [null, 'uid CLI adalah uid web terpin — koneksi otoritas ditolak (audit90)'];
+     }
++    $union91 = array_merge(
++        $cfg['cli_actor_uids'][$cfg['actors']['operator']] ?? [],
++        $cfg['cli_actor_uids'][$cfg['actors']['backup']] ?? []);
++    if ($uid91 <= 0 || !in_array($uid91, $union91, true)) {
++        return [null, 'uid CLI bukan operator/backup terdaftar — koneksi otoritas ditolak (audit91)'];
++    }
+     if (!isset($cfg['billings'][$billing])) {
+         return [null, 'billing CLI tidak terdaftar config — BLOCK (audit90)'];
+     }
+@@ -2045,6 +2085,43 @@
+     if ($cerr !== null) return [null, $cerr];
+     return [$conn, null];
+ }
++// Audit91: koneksi ENTRY otoritas CLI release/handoff/closure.
++// Selalu billing eksekutor terpin config (executor_billing),
++// kind RO scoped (SELECT-only skema eksekutor, TLS, pin
++// schema/server_id/hostname, CURRENT_USER, sesi read-only):
++// otoritas hanya membaca identitas pin dari entry, writer
++// tujuan/origin scoped dibuka sendiri per destination/origin
++// di bawah lock. Bukan writer billing tree (regresi audit90
++// bayarQR=v2new -> BLOCK_NON_EXECUTOR), bukan db_config web,
++// tidak bergantung peran aktif. Pin eksekutor tidak
++// dilemahkan: entry billing lain tetap BLOCK_NON_EXECUTOR di
++// run/closure, entry host/pin salah BLOCK di sini.
++// [mysqli|null, executorBilling|null, errorNote|null, decision|null]
++function paylist_release_authority_cli_executor_conn() {
++    if (php_sapi_name() !== 'cli') {
++        return [null, null, 'entry CLI otoritas hanya CLI host eksekutor — BLOCK_CLI_ONLY (audit91)', 'BLOCK_CLI_ONLY'];
++    }
++    [$cfg, $err] = paylist_release_authority_config(['allow_disabled' => true]);
++    if ($cfg === null) return [null, null, $err, 'BLOCK_DISABLED'];
++    $uid91 = paylist_release_authority_euid();
++    if ($uid91 === (int)($cfg['_web_uid'] ?? -1)) {
++        return [null, null, 'uid CLI adalah uid web terpin — entry otoritas ditolak (audit91)', 'BLOCK_ACTOR'];
++    }
++    $union91 = array_merge(
++        $cfg['cli_actor_uids'][$cfg['actors']['operator']] ?? [],
++        $cfg['cli_actor_uids'][$cfg['actors']['backup']] ?? []);
++    if ($uid91 <= 0 || !in_array($uid91, $union91, true)) {
++        return [null, null, 'uid CLI bukan operator/backup terdaftar — entry otoritas ditolak (audit91)', 'BLOCK_ACTOR'];
++    }
++    $executor91 = (string)$cfg['executor_billing'];
++    [$conn, $schema, $cerr] = paylist_release_authority_billing_conn($cfg, $executor91, 'ro');
++    if ($cerr !== null) {
++        $dec91 = strpos((string)$cerr, 'pin') !== false
++            ? 'BLOCK_PIN_MISMATCH' : 'BLOCK_UNVERIFIABLE';
++        return [null, $executor91, $cerr, $dec91];
++    }
++    return [$conn, $executor91, null, null];
++}
+ 
+ // Lock eksklusif timeout fail-closed + instrumentasi wait.
+ function paylist_release_authority_lock(array $cfg) {
+@@ -2886,6 +2963,21 @@
+             return paylist_release_authority_fail($ctx, 'BLOCK_UNVERIFIABLE',
+                 'destination_billing tidak terdaftar config — BLOCK (audit87)');
+         }
++        // Audit91: callback wajib dialek billing tujuan persis.
++        // Tree bayarQR (qris_*) tidak boleh menjalankan tabel
++        // qris atas writer warganet dan sebaliknya; mismatch
++        // ditolak sebelum divergensi/writer/prepare/reservasi,
++        // nol kredit, journal tidak bergerak. Gunakan CLI tree
++        // dialek tujuan di host eksekutor yang sama.
++        $cbDialect91 = trim((string)($ctx['callback_dialect'] ?? ''));
++        if ($cbDialect91 !== ''
++            && $cbDialect91 !== paylist_release_authority_dialect($cfg, $destination)) {
++            $out = paylist_release_authority_fail($ctx, 'BLOCK_DIALECT_MISMATCH',
++                "callback dialek '$cbDialect91' tidak persis dialek billing tujuan '$destination' — gunakan CLI tree dialek tujuan di host eksekutor, nol kredit (audit91)");
++            $out['destination_billing'] = $destination;
++            $out['authority_lock_wait_ms'] = $waitMs;
++            return $out;
++        }
+         if (empty($cfg['destination_release_enabled'][$destination])) {
+             $out = paylist_release_authority_fail($ctx, 'BLOCK_DESTINATION_DISABLED',
+                 "release tujuan '$destination' disabled eksplisit config — event tetap karantina durabel antrean operator, nol kredit, SLA review <=24 jam; aktifkan hanya sesudah writer/RO/TLS tujuan terprovisi terbukti (audit87)");
+@@ -3902,6 +3994,7 @@
+         'log_id' => 0, 'payment_id' => (int)$paymentId,
+         'target' => (string)$target,
+         'action' => 'handoff-reconcile', 'prepare' => $prepare,
++        'callback_dialect' => paylist_release_authority_callback_dialect($releaseFn),
+         'result_base' => $out,
+     ];
+     if (trim((string)$destinationBilling) !== '') {
+@@ -3930,6 +4023,7 @@
+         'log_id' => (int)$logId, 'payment_id' => (int)$paymentId,
+         'target' => (string)$target,
+         'destination_billing' => trim((string)$destinationBilling),
++        'callback_dialect' => paylist_release_authority_callback_dialect($releaseFn),
+         'action' => 'destination-direct', 'result_base' => $out,
+     ], function ($destConn) use ($logId, $paymentId, $actor, $evidenceRef, $paidAt, $target, $provider, $releaseFn) {
+         return $releaseFn($destConn, (int)$logId, (int)$paymentId, $actor,
+--- a/final/bayarQR/containment_release.php
++++ b/final/bayarQR/containment_release.php
+@@ -54,9 +54,16 @@
+ }
+ error_reporting(E_ALL & ~E_DEPRECATED);
+ require_once __DIR__ . '/containment_b.php';
+-// Audit90: billing tree ini untuk koneksi CLI otoritas
+-// (RO antrean / writer release), bukan db_config web.
+-$treeBilling90 = 'v2new';
++// Audit91: billing tree ini hanya untuk --list RO antrean
++// tree + destination/origin default + dialek callback.
++// Entry release/handoff/closure = koneksi RO eksekutor
++// terpin config otoritas (bukan writer tree hardcoded
++// audit90 yang memicu BLOCK_NON_EXECUTOR di bayarQR, bukan
++// db_config primer web); writer tujuan scoped dibuka
++// otoritas per destination.
++$treeBilling91 = 'v2new';
++$treeDialect91 = 'qris';
++$treeCallback91 = 'qris_containment_b_release';
+ $db = null;
+ 
+ foreach ($argv as $arg) {
+@@ -84,7 +91,7 @@
+ }
+ $opts = getopt('', array('list', 'limit:', 'offset:', 'log:', 'payment:', 'proforma:', 'actor:', 'evidence:', 'paid-at:', 'target:', 'provider:', 'handoff-hold-dedupe:', 'close-hold', 'destination-billing:', 'origin-billing:', 'init-journal', 'journal-identity', 'journal-backup:', 'journal-restore:', 'journal-reconcile', 'journal-anchor-provision', 'journal-anchor-recover', 'trusted-recorded-seq:', 'trusted-recorded-head:'));
+ if (isset($opts['list'])) {
+-    [$db, $connErr90] = paylist_release_authority_cli_conn($treeBilling90, 'ro');
++    [$db, $connErr90] = paylist_release_authority_cli_conn($treeBilling91, 'ro');
+     if (!($db instanceof mysqli)) {
+         echo json_encode(['ok' => false, 'applied' => false,
+             'authority_decision' => 'BLOCK_DISABLED', 'note' => $connErr90],
+@@ -119,10 +126,15 @@
+     || isset($opts['journal-anchor-provision'])
+     || isset($opts['journal-anchor-recover']);
+ if (!$journalMode90) {
+-    [$db, $connErr90] = paylist_release_authority_cli_conn($treeBilling90, 'writer');
++    // Audit91: entry eksekutor terpin RO (executor_billing
++    // config), apa pun tree CLI ini; destination/origin +
++    // writer scoped ditentukan otoritas di bawah lock.
++    [$db, $executor91, $connErr91, $connDec91] =
++        paylist_release_authority_cli_executor_conn();
+     if (!($db instanceof mysqli)) {
+         echo json_encode(['ok' => false, 'applied' => false,
+-            'authority_decision' => 'BLOCK_DISABLED', 'note' => $connErr90],
++            'authority_decision' => $connDec91 ?? 'BLOCK_DISABLED',
++            'note' => $connErr91],
+             JSON_UNESCAPED_SLASHES) . "\n";
+         exit(1);
+     }
+@@ -160,8 +172,8 @@
+         (int)($opts['proforma'] ?? $opts['payment'] ?? 0), (string)($opts['actor'] ?? ''),
+         (string)($opts['evidence'] ?? ''), (string)($opts['paid-at'] ?? ''),
+         (string)($opts['target'] ?? ''), (string)($opts['provider'] ?? ''),
+-        'qris_containment_b_release',
+-        (string)($opts['destination-billing'] ?? ''),
++        $treeCallback91,
++        (string)($opts['destination-billing'] ?? $treeBilling91),
+         (string)($opts['origin-billing'] ?? ''));
+ } elseif (trim((string)($opts['destination-billing'] ?? '')) !== '') {
+     // Audit87: invoice sah billing tujuan diproses host
+--- a/final/bayarQR/containment_b.php
++++ b/final/bayarQR/containment_b.php
+@@ -150,6 +150,11 @@
+             'provider' => $provider, 'paid_at' => $paidAt,
+             'log_id' => $logId, 'payment_id' => $paymentId,
+             'target' => $targetIdPelanggan,
++            // Audit91: destination eksplisit billing tree ini +
++            // dialek callback; entry otoritas adalah eksekutor
++            // terpin, writer tujuan scoped dibuka otoritas.
++            'destination_billing' => 'v2new',
++            'callback_dialect' => 'qris',
+             'action' => 'containment', 'result_base' => $out,
+         ], function ($destConn) use ($logId, $paymentId, $actor, $evidenceRef, $paidAt, $targetIdPelanggan, $provider) {
+             return qris_containment_b_release($destConn, $logId, $paymentId, $actor,
+--- a/final/paylist/release_authority.php
++++ b/final/paylist/release_authority.php
+@@ -1,4 +1,13 @@
+ <?php
++// Audit91 CLI staging: entry otoritas CLI = koneksi RO
++// eksekutor terpin config (executor_billing, scoped SELECT-
++// only/TLS/pin), bukan writer billing tree hardcoded dan
++// bukan db_config web; destination+callback dialek tujuan
++// divalidasi sebelum divergensi/writer/reservasi (mismatch
++// = BLOCK_DIALECT_MISMATCH nol kredit), writer tujuan
++// scoped dibuka otoritas, --list RO per tree. Pin eksekutor
++// tidak dilemahkan: entry non-eksekutor tetap
++// BLOCK_NON_EXECUTOR. Produksi tidak disentuh.
+ // Audit91-anchor staging: freshness anchor recovery.
+ // Provisioning anchor satu kali (A89->A90; config
+ // journal_anchor_provisioned belum true) dipisah total
+@@ -844,6 +853,18 @@
+ function paylist_release_journal_anchor_path(array $cfg) {
+     return (string)$cfg['audit_log_path'] . '.head-anchor.json';
+ }
++function paylist_release_journal_anchor_file_ok(array $cfg, $path) {
++    if (is_link($path) || !is_file($path)) return false;
++    $st = @stat($path);
++    if ($st === false || (($st['mode'] & 0007)) !== 0) return false;
++    if ((int)$st['gid'] !== (int)$cfg['trusted_group_gid']
++        || ((($st['mode'] & 0070)) & ~0060) !== 0) return false;
++    $owners91 = array_merge(
++        [(int)$cfg['trusted_owner_uid']],
++        $cfg['cli_actor_uids'][$cfg['actors']['operator']] ?? [],
++        $cfg['cli_actor_uids'][$cfg['actors']['backup']] ?? []);
++    return in_array((int)$st['uid'], $owners91, true);
++}
+ function paylist_release_journal_anchor_read(array $cfg) {
+     // [anchor|null, errorNote|null, missingBool]
+     $path = paylist_release_journal_anchor_path($cfg);
+@@ -852,7 +873,7 @@
+     }
+     if (is_link($path) || !is_file($path)
+         || !paylist_release_authority_parent_ok($path, $cfg['trusted_owner_uid'], $cfg['trusted_group_gid'], true)
+-        || !paylist_release_authority_file_ok($path, $cfg['trusted_owner_uid'], true, $cfg['trusted_group_gid'], true)) {
++        || !paylist_release_journal_anchor_file_ok($cfg, $path)) {
+         return [null, 'anchor head journal ownership/mode/symlink/parent tidak aman — BLOCK (audit90)', false];
+     }
+     $size = @filesize($path);
+@@ -2023,11 +2044,23 @@
+     }
+     return [true, null, null, $cfg];
+ }
+-// Audit90: koneksi CLI operator/backup dari config otoritas
+-// (RO untuk antrean, writer billing tree untuk release) —
+-// CLI tidak membaca db_config primer web, sehingga backup
+-// uid berbeda tidak perlu akses kredensial web dan web uid
+-// tidak bisa membuka koneksi ini (config tak terbaca web).
++// Audit91: dialek callback release dari nama fungsi tree.
++// qris_* hanya untuk billing dialek qris, paylist_* hanya
++// dialek paylist; closure/tidak dikenal = null (tanpa klaim
++// dialek, jalur CLI selalu nama fungsi tree eksplisit).
++function paylist_release_authority_callback_dialect($releaseFn) {
++    if (!is_string($releaseFn)) return null;
++    if (strpos($releaseFn, 'qris_') === 0) return 'qris';
++    if (strpos($releaseFn, 'paylist_') === 0) return 'paylist';
++    return null;
++}
++// Audit90/91: koneksi CLI operator/backup dari config
++// otoritas — CLI tidak membaca db_config primer web, sehingga
++// backup uid berbeda tidak perlu akses kredensial web dan
++// web uid tidak bisa membuka koneksi ini (config tak terbaca
++// web). Audit91: uid wajib operator/backup terdaftar (union,
++// bukan hanya peran aktif — aktor peran non-aktif ditolak
++// otoritas aktor, bukan di gerbang koneksi), bukan uid web.
+ // [mysqli|null, errorNote|null]
+ function paylist_release_authority_cli_conn($billing, $kind) {
+     if (php_sapi_name() !== 'cli') {
+@@ -2035,9 +2068,16 @@
+     }
+     [$cfg, $err] = paylist_release_authority_config(['allow_disabled' => true]);
+     if ($cfg === null) return [null, $err];
+-    if (paylist_release_authority_euid() === (int)($cfg['_web_uid'] ?? -1)) {
++    $uid91 = paylist_release_authority_euid();
++    if ($uid91 === (int)($cfg['_web_uid'] ?? -1)) {
+         return [null, 'uid CLI adalah uid web terpin — koneksi otoritas ditolak (audit90)'];
+     }
++    $union91 = array_merge(
++        $cfg['cli_actor_uids'][$cfg['actors']['operator']] ?? [],
++        $cfg['cli_actor_uids'][$cfg['actors']['backup']] ?? []);
++    if ($uid91 <= 0 || !in_array($uid91, $union91, true)) {
++        return [null, 'uid CLI bukan operator/backup terdaftar — koneksi otoritas ditolak (audit91)'];
++    }
+     if (!isset($cfg['billings'][$billing])) {
+         return [null, 'billing CLI tidak terdaftar config — BLOCK (audit90)'];
+     }
+@@ -2045,6 +2085,43 @@
+     if ($cerr !== null) return [null, $cerr];
+     return [$conn, null];
+ }
++// Audit91: koneksi ENTRY otoritas CLI release/handoff/closure.
++// Selalu billing eksekutor terpin config (executor_billing),
++// kind RO scoped (SELECT-only skema eksekutor, TLS, pin
++// schema/server_id/hostname, CURRENT_USER, sesi read-only):
++// otoritas hanya membaca identitas pin dari entry, writer
++// tujuan/origin scoped dibuka sendiri per destination/origin
++// di bawah lock. Bukan writer billing tree (regresi audit90
++// bayarQR=v2new -> BLOCK_NON_EXECUTOR), bukan db_config web,
++// tidak bergantung peran aktif. Pin eksekutor tidak
++// dilemahkan: entry billing lain tetap BLOCK_NON_EXECUTOR di
++// run/closure, entry host/pin salah BLOCK di sini.
++// [mysqli|null, executorBilling|null, errorNote|null, decision|null]
++function paylist_release_authority_cli_executor_conn() {
++    if (php_sapi_name() !== 'cli') {
++        return [null, null, 'entry CLI otoritas hanya CLI host eksekutor — BLOCK_CLI_ONLY (audit91)', 'BLOCK_CLI_ONLY'];
++    }
++    [$cfg, $err] = paylist_release_authority_config(['allow_disabled' => true]);
++    if ($cfg === null) return [null, null, $err, 'BLOCK_DISABLED'];
++    $uid91 = paylist_release_authority_euid();
++    if ($uid91 === (int)($cfg['_web_uid'] ?? -1)) {
++        return [null, null, 'uid CLI adalah uid web terpin — entry otoritas ditolak (audit91)', 'BLOCK_ACTOR'];
++    }
++    $union91 = array_merge(
++        $cfg['cli_actor_uids'][$cfg['actors']['operator']] ?? [],
++        $cfg['cli_actor_uids'][$cfg['actors']['backup']] ?? []);
++    if ($uid91 <= 0 || !in_array($uid91, $union91, true)) {
++        return [null, null, 'uid CLI bukan operator/backup terdaftar — entry otoritas ditolak (audit91)', 'BLOCK_ACTOR'];
++    }
++    $executor91 = (string)$cfg['executor_billing'];
++    [$conn, $schema, $cerr] = paylist_release_authority_billing_conn($cfg, $executor91, 'ro');
++    if ($cerr !== null) {
++        $dec91 = strpos((string)$cerr, 'pin') !== false
++            ? 'BLOCK_PIN_MISMATCH' : 'BLOCK_UNVERIFIABLE';
++        return [null, $executor91, $cerr, $dec91];
++    }
++    return [$conn, $executor91, null, null];
++}
+ 
+ // Lock eksklusif timeout fail-closed + instrumentasi wait.
+ function paylist_release_authority_lock(array $cfg) {
+@@ -2886,6 +2963,21 @@
+             return paylist_release_authority_fail($ctx, 'BLOCK_UNVERIFIABLE',
+                 'destination_billing tidak terdaftar config — BLOCK (audit87)');
+         }
++        // Audit91: callback wajib dialek billing tujuan persis.
++        // Tree bayarQR (qris_*) tidak boleh menjalankan tabel
++        // qris atas writer warganet dan sebaliknya; mismatch
++        // ditolak sebelum divergensi/writer/prepare/reservasi,
++        // nol kredit, journal tidak bergerak. Gunakan CLI tree
++        // dialek tujuan di host eksekutor yang sama.
++        $cbDialect91 = trim((string)($ctx['callback_dialect'] ?? ''));
++        if ($cbDialect91 !== ''
++            && $cbDialect91 !== paylist_release_authority_dialect($cfg, $destination)) {
++            $out = paylist_release_authority_fail($ctx, 'BLOCK_DIALECT_MISMATCH',
++                "callback dialek '$cbDialect91' tidak persis dialek billing tujuan '$destination' — gunakan CLI tree dialek tujuan di host eksekutor, nol kredit (audit91)");
++            $out['destination_billing'] = $destination;
++            $out['authority_lock_wait_ms'] = $waitMs;
++            return $out;
++        }
+         if (empty($cfg['destination_release_enabled'][$destination])) {
+             $out = paylist_release_authority_fail($ctx, 'BLOCK_DESTINATION_DISABLED',
+                 "release tujuan '$destination' disabled eksplisit config — event tetap karantina durabel antrean operator, nol kredit, SLA review <=24 jam; aktifkan hanya sesudah writer/RO/TLS tujuan terprovisi terbukti (audit87)");
+@@ -3902,6 +3994,7 @@
+         'log_id' => 0, 'payment_id' => (int)$paymentId,
+         'target' => (string)$target,
+         'action' => 'handoff-reconcile', 'prepare' => $prepare,
++        'callback_dialect' => paylist_release_authority_callback_dialect($releaseFn),
+         'result_base' => $out,
+     ];
+     if (trim((string)$destinationBilling) !== '') {
+@@ -3930,6 +4023,7 @@
+         'log_id' => (int)$logId, 'payment_id' => (int)$paymentId,
+         'target' => (string)$target,
+         'destination_billing' => trim((string)$destinationBilling),
++        'callback_dialect' => paylist_release_authority_callback_dialect($releaseFn),
+         'action' => 'destination-direct', 'result_base' => $out,
+     ], function ($destConn) use ($logId, $paymentId, $actor, $evidenceRef, $paidAt, $target, $provider, $releaseFn) {
+         return $releaseFn($destConn, (int)$logId, (int)$paymentId, $actor,
+--- a/final/paylist/containment_release.php
++++ b/final/paylist/containment_release.php
+@@ -51,9 +51,16 @@
+ }
+ error_reporting(E_ALL & ~E_DEPRECATED);
+ require_once __DIR__ . '/containment_b.php';
+-// Audit90: billing tree ini untuk koneksi CLI otoritas
+-// (RO antrean / writer release), bukan db_config web.
+-$treeBilling90 = 'warganet';
++// Audit91: billing tree ini hanya untuk --list RO antrean
++// tree + destination/origin default + dialek callback.
++// Entry release/handoff/closure = koneksi RO eksekutor
++// terpin config otoritas (bukan writer tree hardcoded
++// audit90 yang memicu BLOCK_NON_EXECUTOR di bayarQR, bukan
++// db_config primer web); writer tujuan scoped dibuka
++// otoritas per destination.
++$treeBilling91 = 'warganet';
++$treeDialect91 = 'paylist';
++$treeCallback91 = 'paylist_containment_b_release';
+ $db = null;
+ 
+ foreach ($argv as $arg) {
+@@ -81,7 +88,7 @@
+ }
+ $opts = getopt('', array('list', 'limit:', 'offset:', 'log:', 'payment:', 'actor:', 'evidence:', 'paid-at:', 'target:', 'provider:', 'handoff-hold-dedupe:', 'close-hold', 'destination-billing:', 'origin-billing:', 'init-journal', 'journal-identity', 'journal-backup:', 'journal-restore:', 'journal-reconcile', 'journal-anchor-provision', 'journal-anchor-recover', 'trusted-recorded-seq:', 'trusted-recorded-head:'));
+ if (isset($opts['list'])) {
+-    [$db, $connErr90] = paylist_release_authority_cli_conn($treeBilling90, 'ro');
++    [$db, $connErr90] = paylist_release_authority_cli_conn($treeBilling91, 'ro');
+     if (!($db instanceof mysqli)) {
+         echo json_encode(['ok' => false, 'applied' => false,
+             'authority_decision' => 'BLOCK_DISABLED', 'note' => $connErr90],
+@@ -116,10 +123,15 @@
+     || isset($opts['journal-anchor-provision'])
+     || isset($opts['journal-anchor-recover']);
+ if (!$journalMode90) {
+-    [$db, $connErr90] = paylist_release_authority_cli_conn($treeBilling90, 'writer');
++    // Audit91: entry eksekutor terpin RO (executor_billing
++    // config), apa pun tree CLI ini; destination/origin +
++    // writer scoped ditentukan otoritas di bawah lock.
++    [$db, $executor91, $connErr91, $connDec91] =
++        paylist_release_authority_cli_executor_conn();
+     if (!($db instanceof mysqli)) {
+         echo json_encode(['ok' => false, 'applied' => false,
+-            'authority_decision' => 'BLOCK_DISABLED', 'note' => $connErr90],
++            'authority_decision' => $connDec91 ?? 'BLOCK_DISABLED',
++            'note' => $connErr91],
+             JSON_UNESCAPED_SLASHES) . "\n";
+         exit(1);
+     }
+@@ -157,8 +169,8 @@
+         (int)($opts['payment'] ?? 0), (string)($opts['actor'] ?? ''),
+         (string)($opts['evidence'] ?? ''), (string)($opts['paid-at'] ?? ''),
+         (string)($opts['target'] ?? ''), (string)($opts['provider'] ?? ''),
+-        'paylist_containment_b_release',
+-        (string)($opts['destination-billing'] ?? ''),
++        $treeCallback91,
++        (string)($opts['destination-billing'] ?? $treeBilling91),
+         (string)($opts['origin-billing'] ?? ''));
+ } elseif (trim((string)($opts['destination-billing'] ?? '')) !== '') {
+     // Audit87: invoice sah billing tujuan diproses host
+--- a/final/paylist/containment_b.php
++++ b/final/paylist/containment_b.php
+@@ -147,6 +147,11 @@
+             'provider' => $provider, 'paid_at' => $paidAt,
+             'log_id' => $logId, 'payment_id' => $paymentId,
+             'target' => $targetIdPelanggan,
++            // Audit91: destination eksplisit billing tree ini +
++            // dialek callback; entry otoritas adalah eksekutor
++            // terpin, writer tujuan scoped dibuka otoritas.
++            'destination_billing' => 'warganet',
++            'callback_dialect' => 'paylist',
+             'action' => 'containment', 'result_base' => $out,
+         ], function ($destConn) use ($logId, $paymentId, $actor, $evidenceRef, $paidAt, $targetIdPelanggan, $provider) {
+             return paylist_containment_b_release($destConn, $logId, $paymentId, $actor,
