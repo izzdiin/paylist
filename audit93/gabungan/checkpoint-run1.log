@@ -1,0 +1,17 @@
+modul checkpoint: /home/hatch/workspace/pl28d-work/mvp-p1/audit92-work/recovery
+checkpoint_sink.py sha256=aa9e3979c2213ec73ea3f8faa09a51892b3562d31cdd9cd67df1cd4f6098b55a
+checkpoint_client.py sha256=7adc8b46b44fce24cd59b712c4fd7c609d34002af2d59251385587e81d417c1f
+PASS K1 genesis seq0 + reservasi seq1 ack codes=200,200
+FAIL K2 seq lebih tinggi cabang lain/expected-prev salah ditolak CAS code=200 body={'ack': 'appended', 'seq': 2, 'head_sha256': '5208718ad875b72c36df54e17592cde4086b1f150d064b741e8d3d163d6fba8c', 'checkpoint_sha256': '520d19f061aa050cc4ea789bccc43e1ed8fd479a338e2e6117b46b2a9a949d61'}
+PASS K5 retry identik dedupe ack tanpa append kedua code=200 body={'ack': 'duplicate', 'seq': 1, 'head_sha256': '656bb4186bfd3e7f17069a09a7efa19a91763cc76dbe3160e31bf48b93fc6c8e', 'checkpoint_sha256': 'a6db9e06b1bd57c03044385b603d17f954f5adffa85f72a0f33b2b967e43fcdb'}
+PASS K6 fork seq sama head beda ditolak code=409
+FAIL K3 dua Sink writer basi seq sama: tepat satu ack (ownership/CAS) codes=200,200
+FAIL K3b restart sesudah writer bersamaan: rantai utuh, bukan BLOCK 
+FAIL K4 kind receipt_check diterima protokol checkpoint BLOCK_CHECKPOINT_KIND
+FAIL K4b sink menerima checkpoint receipt_check seq berurutan code=400 body={'error': 'BLOCK_CHECKPOINT_INVALID'}
+PASS K7 sink tak terjangkau: client BLOCK fail-closed 
+PASS K8 restart latest lestari seq/head persis 
+PASS K8b store tamper: load BLOCK 
+PASS K9 partial-write terpotong: load BLOCK 
+FAIL K10 checkpoint terintegrasi authority PHP final (pre/post-effect gate) grep checkpoint authority final: tidak ada
+AUDIT93 checkpoint PASS=7 FAIL=6

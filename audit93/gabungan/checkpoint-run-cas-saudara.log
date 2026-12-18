@@ -1,0 +1,17 @@
+modul checkpoint: /home/hatch/workspace/pl28d-work/mvp-p1/audit93-work/checkpoint
+checkpoint_sink.py sha256=cd530dd796654eb3cb2853f701301f7c405f850e4e2b4663edfc12201bd827c4
+checkpoint_client.py sha256=be79ae7fe9a16b8ec9939b2a4205bc6e81d159c02a0f95bc837a5cba3457402e
+PASS K1 genesis seq0 + reservasi seq1 ack codes=200,200
+PASS K2 seq lebih tinggi cabang lain/expected-prev salah ditolak CAS code=409 body={'error': 'BLOCK_CHECKPOINT_CAS_ANCESTRY', 'latest_seq': 1, 'latest_head_sha256': '656bb4186bfd3e7f17069a09a7efa19a91763cc76dbe3160e31bf48b93fc6c8e', 'latest_checkpoint_sha256': '5a886989d69a0e1edc7c703873e943a07eeef2e45ddfb8d2056c3208106fa493'}
+PASS K5 retry identik dedupe ack tanpa append kedua code=200 body={'ack': 'duplicate', 'seq': 1, 'head_sha256': '656bb4186bfd3e7f17069a09a7efa19a91763cc76dbe3160e31bf48b93fc6c8e', 'checkpoint_sha256': '5a886989d69a0e1edc7c703873e943a07eeef2e45ddfb8d2056c3208106fa493', 'prev_checkpoint_sha256': 'fe5b953a027f8c55d5e135b002ebc2d3bd0623e908b53b07c83137f8ad042529', 'hmac': '7d7b826afdc19f2a57250677db47fcbf187d084a76c29d6b2c103937b8ac46b7'}
+PASS K6 fork seq sama head beda ditolak code=409
+PASS K3 dua Sink writer basi seq sama: tepat satu ack (ownership/CAS) writer kedua BLOCK saat start: checkpoint store sudah dimiliki writer lain: BLOCK
+PASS K3b restart sesudah writer bersamaan: rantai utuh, bukan BLOCK 
+PASS K4 kind receipt_check diterima protokol checkpoint BLOCK_CHECKPOINT_UNKNOWN URLError
+PASS K4b sink menerima checkpoint receipt_check seq berurutan code=200 body={'ack': 'appended', 'seq': 2, 'head_sha256': 'f7c268cd4b1b720b6909c397a8fb336a299c1e070efe569f20331c95346c11c6', 'checkpoint_sha256': '16e77b97b98bce1c468b7cd131b3a058caf55cd5da92007286f9c0867cc57cd6', 'prev_checkpoint_sha256': '5a886989d69a0e1edc7c703873e943a07eeef2e45ddfb8d2056c3208106fa493', 'hmac': '445c7faff399d86ac1367b2c16ef430844d4f1d172226a559f380ebf307e8f97'}
+PASS K7 sink tak terjangkau: client BLOCK fail-closed 
+PASS K8 restart latest lestari seq/head persis 
+PASS K8b store tamper: load BLOCK 
+PASS K9 partial-write terpotong: load BLOCK 
+FAIL K10 checkpoint terintegrasi authority PHP final (pre/post-effect gate) grep checkpoint authority final: tidak ada
+AUDIT93 checkpoint PASS=12 FAIL=1

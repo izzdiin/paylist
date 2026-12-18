@@ -1,0 +1,651 @@
+--- /home/hatch/workspace/pl28d-work/mvp-p1/audit92-work/takeover/merged-final/paylist/release_authority.php	2026-12-18 13:11:39.896807886 +0000
++++ merged-final/paylist/release_authority.php	2026-12-18 14:56:55.929296557 +0000
+@@ -1,4 +1,19 @@
+ <?php
++// Audit93 checkpoint integrasi P0 staging (re-audit audit92
++// 7842318680): checkpoint off-host CAS single-writer untuk
++// SETIAP append journal termasuk receipt_check, di choke-point
++// audit_append di bawah lock otoritas. Pre-gate latest sink
++// persis tail sebelum append (nol efek ekonomi bila BLOCK);
++// ack CAS prev seq/head/checkpoint wajib sesudah journal+anchor
++// sebelum langkah berikut; ack hilang diulang identik (dedupe
++// sink), gagal persisten = suffix tertunda, append baru BLOCK
++// sampai --checkpoint-recover disabled operator memverifikasi
++// rantai+divergensi lalu mendorong suffix berurutan + anchor.
++// release_enabled=true tanpa config checkpoint valid = BLOCK.
++// Scan divergensi: snapshot RO konsisten per DB + dedupe
++// audit85-handoff ikut scan + marker legacy 85/86 BLOCK
++// rekonsiliasi owner (tidak dihapus/di-replay). Produksi tidak
++// disentuh, release OFF sampai provisi sink/principal + GO owner.
+ // Audit91 CLI staging: entry otoritas CLI = koneksi RO
+ // eksekutor terpin config (executor_billing, scoped SELECT-
+ // only/TLS/pin), bukan writer billing tree hardcoded dan
+@@ -576,6 +591,16 @@
+         && !is_bool($cfg['allow_fault_injection'])) {
+         return [null, 'allow_fault_injection config wajib bool — release disabled fail-closed (audit86)'];
+     }
++    // Audit93: checkpoint wajib valid bila release enabled;
++    // config checkpoint ada-tetapi-invalid selalu BLOCK.
++    [$cpOk, $cpConfigured, $cpErr] =
++        paylist_checkpoint_config_validate($cfg);
++    if (!$cpOk) return [null, $cpErr];
++    if (($cfg['release_enabled'] ?? null) === true
++        && !$cpConfigured && empty($opts['allow_disabled'])) {
++        return [null, 'checkpoint off-host belum terkonfigurasi terpin owner — release_enabled=true BLOCK sampai sink CAS terprovisi + genesis tercheckpoint (audit93)'];
++    }
++    $cfg['_checkpoint_configured'] = $cpConfigured;
+     $cfg['_environment'] = $environment;
+     $cfg['_active_actor'] = trim((string)$actors[$activeRole]);
+     $cfg['_active_role'] = $activeRole;
+@@ -1078,12 +1103,454 @@
+     }
+     return [$records, null];
+ }
++// --- Audit93 checkpoint off-host CAS (klien otoritas) ---
++function paylist_checkpoint_kinds() {
++    return ['authority_genesis', 'origin_reservation',
++        'origin_takeover', 'release_decision', 'release_outcome',
++        'receipt_check', 'handoff_hold_closed'];
++}
++function paylist_checkpoint_configured(array $cfg) {
++    return !empty($cfg['_checkpoint_configured']);
++}
++// [ok, configured, errorNote|null]; dipanggil config() sesudah
++// environment/trusted uid/gid terbaca. Config checkpoint yang
++// ada tetapi tidak valid selalu BLOCK (tidak diabaikan diam).
++function paylist_checkpoint_config_validate(array $cfg) {
++    if (!array_key_exists('checkpoint', $cfg)) {
++        return [true, false, null];
++    }
++    $cp = $cfg['checkpoint'];
++    $bad = [false, true,
++        'config checkpoint tidak valid (url https, key_file 0600 '
++        . 'luar webroot, ca_file terpin, timeout 1..10) — release '
++        . 'BLOCK fail-closed (audit93)'];
++    if (!is_array($cp)) return $bad;
++    $url = trim((string)($cp['url'] ?? ''));
++    $parts = parse_url($url);
++    if (!is_array($parts) || empty($parts['host'])
++        || isset($parts['user']) || isset($parts['pass'])
++        || isset($parts['query']) || isset($parts['fragment'])) {
++        return $bad;
++    }
++    $scheme = strtolower((string)($parts['scheme'] ?? ''));
++    $httpStaging = $scheme === 'http'
++        && ($cfg['environment'] ?? '') === 'staging'
++        && ($cp['allow_http_staging'] ?? null) === true;
++    if ($scheme !== 'https' && !$httpStaging) return $bad;
++    if (isset($cp['allow_http_staging'])
++        && !is_bool($cp['allow_http_staging'])) return $bad;
++    $keyFile = (string)($cp['key_file'] ?? '');
++    if ($keyFile === '' || $keyFile[0] !== '/' || is_link($keyFile)
++        || !is_file($keyFile)
++        || !paylist_release_authority_parent_ok($keyFile,
++            (int)$cfg['trusted_owner_uid'],
++            (int)$cfg['trusted_group_gid'], true)) {
++        return $bad;
++    }
++    $kst = @stat($keyFile);
++    if ($kst === false || (($kst['mode'] & 0077)) !== 0
++        || !in_array((int)$kst['uid'],
++            [(int)$cfg['trusted_owner_uid'],
++             paylist_release_authority_euid()], true)) {
++        return $bad;
++    }
++    $caFile = trim((string)($cp['ca_file'] ?? ''));
++    if ($scheme === 'https') {
++        if ($caFile === '' || !paylist_release_authority_ca_ok(
++                $caFile, (int)$cfg['trusted_owner_uid'],
++                (int)$cfg['trusted_group_gid'])) {
++            return $bad;
++        }
++    } elseif ($caFile !== '') {
++        return $bad;
++    }
++    $t = $cp['timeout_seconds'] ?? 3;
++    if (!is_int($t) || $t < 1 || $t > 10) return $bad;
++    return [true, true, null];
++}
++function paylist_checkpoint_key(array $cfg) {
++    $keyHex = trim((string)@file_get_contents(
++        (string)$cfg['checkpoint']['key_file']));
++    return preg_match('/^[0-9a-f]{64}$/', $keyHex) === 1
++        ? $keyHex : null;
++}
++function paylist_checkpoint_hmac($keyHex, array $body) {
++    $canon = json_encode(paylist_release_journal_canonical($body),
++        JSON_UNESCAPED_SLASHES);
++    return $canon === false ? ''
++        : hash_hmac('sha256', $canon, hex2bin($keyHex));
++}
++// [status|null, body|null]; null = transport unknown/tak terbukti.
++function paylist_checkpoint_call(array $cfg, $method, $path,
++                                 $payload, $headers = []) {
++    $cp = $cfg['checkpoint'];
++    $ch = curl_init(rtrim((string)$cp['url'], '/') . $path);
++    if ($ch === false) return [null, null];
++    $timeout = (int)($cp['timeout_seconds'] ?? 3);
++    $opts = [CURLOPT_RETURNTRANSFER => true,
++        CURLOPT_TIMEOUT => $timeout,
++        CURLOPT_CONNECTTIMEOUT => $timeout,
++        CURLOPT_CUSTOMREQUEST => $method];
++    if (strpos((string)$cp['url'], 'https://') === 0) {
++        $opts[CURLOPT_CAINFO] = (string)$cp['ca_file'];
++        $opts[CURLOPT_SSL_VERIFYPEER] = true;
++        $opts[CURLOPT_SSL_VERIFYHOST] = 2;
++    }
++    $hdrs = $headers;
++    if ($payload !== null) {
++        $json = json_encode($payload, JSON_UNESCAPED_SLASHES);
++        if ($json === false) { curl_close($ch); return [null, null]; }
++        $opts[CURLOPT_POSTFIELDS] = $json;
++        $hdrs[] = 'Content-Type: application/json';
++    }
++    if ($hdrs) $opts[CURLOPT_HTTPHEADER] = $hdrs;
++    curl_setopt_array($ch, $opts);
++    $raw = curl_exec($ch);
++    $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
++    curl_close($ch);
++    $body = is_string($raw) ? json_decode($raw, true) : null;
++    if (!is_array($body) || $status === 0) return [null, null];
++    return [$status, $body];
++}
++// [latest|null, errorNote|null, emptyBool]; latest terverifikasi
++// HMAC dua arah. empty hanya terbukti bila sink menjawab 409
++// bertanda sah (jalur recovery genesis).
++function paylist_checkpoint_latest(array $cfg) {
++    if (!paylist_checkpoint_configured($cfg)) {
++        return [null, 'checkpoint belum terkonfigurasi — BLOCK (audit93)', false];
++    }
++    $keyHex = paylist_checkpoint_key($cfg);
++    if ($keyHex === null) {
++        return [null, 'kunci checkpoint tidak terbaca valid — BLOCK (audit93)', false];
++    }
++    $status = null; $body = null; $ts = 0;
++    for ($i = 0; $i < 3; $i++) {
++        $ts = time();
++        $auth = paylist_checkpoint_hmac($keyHex, [
++            'op' => 'latest',
++            'authority_id' => (string)$cfg['authority_id'],
++            'genesis_sha256' =>
++                (string)$cfg['journal_identity']['genesis_sha256'],
++            'ts' => $ts]);
++        [$status, $body] = paylist_checkpoint_call($cfg, 'GET',
++            '/latest', null,
++            ['X-CP-Ts: ' . $ts, 'X-CP-Auth: ' . $auth]);
++        if ($status !== null) break;
++    }
++    if ($status === null || $body === null) {
++        return [null, 'sink checkpoint tak terjangkau/ack hilang — BLOCK fail-closed (audit93)', false];
++    }
++    $signed = ['authority_id' => $body['authority_id'] ?? null,
++        'genesis_sha256' => $body['genesis_sha256'] ?? null,
++        'seq' => $body['seq'] ?? null,
++        'head_sha256' => $body['head_sha256'] ?? null,
++        'kind' => $body['kind'] ?? null,
++        'checkpoint_sha256' => $body['checkpoint_sha256'] ?? null,
++        'ts' => $body['ts'] ?? null];
++    if (($body['authority_id'] ?? '') !== (string)$cfg['authority_id']
++        || ($body['genesis_sha256'] ?? '')
++            !== (string)$cfg['journal_identity']['genesis_sha256']
++        || ($body['ts'] ?? null) !== $ts
++        || !hash_equals(paylist_checkpoint_hmac($keyHex, $signed),
++            (string)($body['hmac'] ?? ''))) {
++        return [null, 'respons latest sink tidak terautentikasi HMAC persis authority/genesis — BLOCK (audit93)', false];
++    }
++    if ($status === 409
++        && ($body['error'] ?? '') === 'BLOCK_CHECKPOINT_EMPTY') {
++        return [null, 'sink checkpoint kosong, genesis belum tercheckpoint — BLOCK sampai checkpoint-recover disabled (audit93)', true];
++    }
++    if ($status !== 200 || !is_int($body['seq'] ?? null)
++        || preg_match('/^[0-9a-f]{64}$/',
++            (string)($body['head_sha256'] ?? '')) !== 1
++        || preg_match('/^[0-9a-f]{64}$/',
++            (string)($body['checkpoint_sha256'] ?? '')) !== 1
++        || !in_array($body['kind'] ?? '',
++            paylist_checkpoint_kinds(), true)) {
++        return [null, 'latest sink checkpoint tidak valid (' . (string)($body['error'] ?? $status) . ') — BLOCK (audit93)', false];
++    }
++    return [$body, null, false];
++}
++// [latest|null, errorNote|null] pre-gate exact tail journal.
++function paylist_checkpoint_assert_exact_tail(array $cfg,
++                                              array $records) {
++    $tail = $records[count($records) - 1];
++    [$latest, $err] = paylist_checkpoint_latest($cfg);
++    if ($latest === null) return [null, $err];
++    if ((int)$latest['seq'] !== (int)$tail['seq']
++        || (string)$latest['head_sha256']
++            !== (string)$tail['record_sha256']
++        || (string)$latest['kind'] !== (string)$tail['kind']) {
++        return [null, 'latest sink seq ' . (int)$latest['seq']
++            . ' tidak persis tail journal seq ' . (int)$tail['seq']
++            . ' (suffix tertunda/fork/rollback) — BLOCK sebelum '
++            . 'append/efek ekonomi; pulihkan hanya '
++            . '--checkpoint-recover release_enabled=false (audit93)'];
++    }
++    return [$latest, null];
++}
++// Checkpoint satu record journal dengan CAS prev persis.
++// Transport unknown diulang identik maks 3x (dedupe sink);
++// 409/500 definitif langsung false (suffix tertunda).
++function paylist_checkpoint_append_record(array $cfg, array $record,
++        $prevSeq, $prevHead, $prevCheckpoint) {
++    $keyHex = paylist_checkpoint_key($cfg);
++    if ($keyHex === null
++        || !in_array($record['kind'] ?? '',
++            paylist_checkpoint_kinds(), true)) {
++        return false;
++    }
++    $req = ['v' => 2,
++        'authority_id' => (string)$cfg['authority_id'],
++        'genesis_sha256' =>
++            (string)$cfg['journal_identity']['genesis_sha256'],
++        'seq' => (int)$record['seq'],
++        'head_sha256' => (string)$record['record_sha256'],
++        'kind' => (string)$record['kind'],
++        'prev_seq' => (int)$prevSeq,
++        'prev_head_sha256' => (string)$prevHead,
++        'prev_checkpoint_sha256' => (string)$prevCheckpoint];
++    $req['hmac'] = paylist_checkpoint_hmac($keyHex, $req);
++    for ($i = 0; $i < 3; $i++) {
++        [$status, $body] = paylist_checkpoint_call($cfg, 'POST',
++            '/checkpoint', $req);
++        if ($status === null) continue;
++        if ($status !== 200 || $body === null) return false;
++        $signed = ['ack' => $body['ack'] ?? null,
++            'seq' => $body['seq'] ?? null,
++            'head_sha256' => $body['head_sha256'] ?? null,
++            'checkpoint_sha256' => $body['checkpoint_sha256'] ?? null,
++            'prev_checkpoint_sha256' =>
++                $body['prev_checkpoint_sha256'] ?? null];
++        return in_array($body['ack'] ?? '',
++                ['appended', 'duplicate'], true)
++            && ($body['seq'] ?? null) === (int)$record['seq']
++            && ($body['head_sha256'] ?? '')
++                === (string)$record['record_sha256']
++            && ($body['prev_checkpoint_sha256'] ?? '')
++                === (string)$prevCheckpoint
++            && preg_match('/^[0-9a-f]{64}$/',
++                (string)($body['checkpoint_sha256'] ?? '')) === 1
++            && hash_equals(paylist_checkpoint_hmac($keyHex, $signed),
++                (string)($body['hmac'] ?? ''));
++    }
++    return false;
++}
++// Audit93 recovery suffix tertunda: HANYA CLI operator,
++// release_enabled=false, di bawah lock otoritas. Verifikasi
++// rantai journal penuh + divergensi DB, latest sink wajib
++// persis prefix journal (atau kosong untuk genesis), dorong
++// suffix berurutan CAS, perbaiki anchor, verifikasi exact.
++// Ancestry/freshness tak terbukti = BLOCK, artefak dipreservasi,
++// nol kredit baru, tidak enable.
++function paylist_release_authority_checkpoint_recover($actor) {
++    $out = ['ok' => false, 'applied' => false, 'note' => '',
++        'read_only' => false];
++    [$cfg, $err] = paylist_release_authority_config(
++        ['allow_disabled' => true]);
++    if ($cfg === null) {
++        $out['note'] = $err;
++        $out['authority_decision'] = 'BLOCK_DISABLED';
++        return $out;
++    }
++    if (!empty($cfg['_release_enabled'])) {
++        $out['note'] = 'checkpoint-recover hanya release_enabled=false (hentikan release dulu) — BLOCK, journal/anchor/sink tidak disentuh (audit93)';
++        $out['authority_decision'] = 'BLOCK_CHECKPOINT_RECOVER';
++        return $out;
++    }
++    if (!paylist_checkpoint_configured($cfg)) {
++        $out['note'] = 'checkpoint belum terkonfigurasi terpin owner — recovery BLOCK, provisi sink+kunci wajib dulu (audit93)';
++        $out['authority_decision'] = 'BLOCK_CHECKPOINT_RECOVER';
++        return $out;
++    }
++    [$okA, $errA, $decA] = paylist_release_journal_actor_ok(
++        $cfg, $actor, true);
++    if (!$okA) {
++        $out['note'] = $errA;
++        $out['authority_decision'] = $decA;
++        return $out;
++    }
++    [$lockFh, $waitMs, $lockErr] =
++        paylist_release_authority_lock($cfg);
++    if ($lockFh === null) {
++        $out['note'] = $lockErr;
++        $out['authority_decision'] = 'BLOCK_LOCK_BUSY';
++        return $out;
++    }
++    try {
++        [$cfg2] = paylist_release_authority_config(
++            ['allow_disabled' => true]);
++        if ($cfg2 === null || $cfg2['_digest'] !== $cfg['_digest']
++            || !empty($cfg2['_release_enabled'])
++            || !paylist_checkpoint_configured($cfg2)) {
++            $out['note'] = 'config berubah/release aktif/checkpoint hilang di bawah lock — checkpoint-recover BLOCK (audit93)';
++            $out['authority_decision'] = 'BLOCK_CONFIG_CHANGED';
++            return $out;
++        }
++        $cfg = $cfg2;
++        [$records, $rerr] = paylist_release_authority_audit_read(
++            $cfg, 'reconcile');
++        if ($rerr !== null) {
++            $out['note'] = $rerr;
++            $out['authority_decision'] = 'BLOCK_JOURNAL';
++            return $out;
++        }
++        $tail = $records[count($records) - 1];
++        [$status, $anchor, $statusErr] =
++            paylist_release_journal_anchor_status($cfg, $records);
++        $out['anchor_status_before'] = $status;
++        $out['seq'] = (int)$tail['seq'];
++        $out['head_sha256'] = (string)$tail['record_sha256'];
++        $out['release_enabled'] = false;
++        if ($status === 'ahead' || $status === 'diverged') {
++            $out['note'] = $statusErr;
++            $out['authority_decision'] = 'BLOCK_JOURNAL_STALE';
++            return $out;
++        }
++        [$divDec, $divNote, $divStats] =
++            paylist_release_authority_journal_db_divergence_records(
++                $cfg, $records);
++        $out['journal_scan'] = $divStats;
++        if ($divDec !== null) {
++            $out['note'] = $divNote
++                . ' — checkpoint-recover BLOCK tanpa mendorong suffix (audit93)';
++            $out['authority_decision'] = $divDec;
++            return $out;
++        }
++        [$latest, $lerr, $empty] = paylist_checkpoint_latest($cfg);
++        if ($latest === null && !$empty) {
++            $out['note'] = $lerr;
++            $out['authority_decision'] = 'BLOCK_CHECKPOINT';
++            return $out;
++        }
++        $startSeq = 0;
++        $prevSeq = -1;
++        $prevHead = str_repeat('0', 64);
++        $prevCp = str_repeat('0', 64);
++        if (!$empty) {
++            $lseq = (int)$latest['seq'];
++            if ($lseq > (int)$tail['seq']
++                || (string)$records[$lseq]['record_sha256']
++                    !== (string)$latest['head_sha256']
++                || (string)$records[$lseq]['kind']
++                    !== (string)$latest['kind']) {
++                $out['note'] = 'latest sink seq ' . $lseq
++                    . ' bukan prefix persis journal seq '
++                    . (int)$tail['seq']
++                    . ' (fork/di depan/cabang) — BLOCK, artefak '
++                    . 'dipreservasi, rekonsiliasi owner wajib (audit93)';
++                $out['authority_decision'] = 'BLOCK_CHECKPOINT';
++                return $out;
++            }
++            $startSeq = $lseq + 1;
++            $prevSeq = $lseq;
++            $prevHead = (string)$latest['head_sha256'];
++            $prevCp = (string)$latest['checkpoint_sha256'];
++        }
++        $out['checkpoint_seq_before'] = $prevSeq;
++        $pushed = 0;
++        for ($i = $startSeq; $i < count($records); $i++) {
++            $rec = $records[$i];
++            if (!paylist_checkpoint_append_record($cfg, $rec,
++                    $prevSeq, $prevHead, $prevCp)) {
++                $out['note'] = 'dorong suffix checkpoint gagal pada seq '
++                    . (int)$rec['seq'] . ' sesudah ' . $pushed
++                    . ' record ter-ack — BLOCK, suffix sisa tetap '
++                    . 'tertunda, ulangi checkpoint-recover disabled '
++                    . 'yang sama sesudah sebab diperbaiki (audit93)';
++                $out['authority_decision'] = 'BLOCK_CHECKPOINT';
++                $out['checkpoint_pushed'] = $pushed;
++                return $out;
++            }
++            // Ack terverifikasi; checkpoint hash record ini
++            // diambil dari latest untuk CAS berikutnya.
++            [$now, $nerr] = paylist_checkpoint_latest($cfg);
++            if ($now === null
++                || (int)$now['seq'] !== (int)$rec['seq']
++                || (string)$now['head_sha256']
++                    !== (string)$rec['record_sha256']) {
++                $out['note'] = 'latest sink sesudah ack seq '
++                    . (int)$rec['seq'] . ' tidak persis — BLOCK (audit93)';
++                $out['authority_decision'] = 'BLOCK_CHECKPOINT';
++                $out['checkpoint_pushed'] = $pushed;
++                return $out;
++            }
++            $prevSeq = (int)$rec['seq'];
++            $prevHead = (string)$rec['record_sha256'];
++            $prevCp = (string)$now['checkpoint_sha256'];
++            $pushed++;
++        }
++        $out['checkpoint_pushed'] = $pushed;
++        if ($status !== 'exact') {
++            if ($status === 'corrupt') {
++                $anchorPath =
++                    paylist_release_journal_anchor_path($cfg);
++                $quar = $anchorPath . '.corrupt-'
++                    . date('YmdHis') . '-' . getmypid();
++                if (file_exists($quar) || is_link($quar)
++                    || !@rename($anchorPath, $quar)
++                    || !paylist_release_authority_fsync_dir(
++                        dirname($anchorPath))) {
++                    $out['note'] = 'karantina anchor korup gagal — checkpoint-recover BLOCK, suffix sudah tercheckpoint, anchor dipreservasi (audit93)';
++                    $out['authority_decision'] =
++                        'BLOCK_CHECKPOINT_RECOVER';
++                    return $out;
++                }
++                $out['anchor_quarantine_path'] = $quar;
++            }
++            $prov = ['anchor_established_via' =>
++                    'checkpoint-recover',
++                'anchor_established_by' => trim((string)$actor),
++                'anchor_established_at' => date('Y-m-d H:i:s'),
++                'trusted_recorded_seq' => (int)$tail['seq'],
++                'trusted_recorded_head_sha256' =>
++                    (string)$tail['record_sha256']];
++            if (!paylist_release_journal_anchor_write(
++                    $cfg, $records, $prov)) {
++                $out['note'] = 'tulis anchor sesudah suffix tercheckpoint gagal — BLOCK, ulangi checkpoint-recover disabled yang sama (audit93)';
++                $out['authority_decision'] =
++                    'BLOCK_CHECKPOINT_RECOVER';
++                return $out;
++            }
++        }
++        [$vLatest, $vErr] = paylist_checkpoint_assert_exact_tail(
++            $cfg, $records);
++        [$vStatus] = paylist_release_journal_anchor_status(
++            $cfg, $records);
++        if ($vLatest === null || $vStatus !== 'exact') {
++            $out['note'] = 'verifikasi akhir checkpoint/anchor tidak exact — BLOCK, release tetap disabled (audit93)';
++            $out['authority_decision'] = 'BLOCK_CHECKPOINT_RECOVER';
++            return $out;
++        }
++        $out['ok'] = true;
++        $out['checkpoint_seq'] = (int)$vLatest['seq'];
++        $out['checkpoint_head_sha256'] =
++            (string)$vLatest['head_sha256'];
++        $out['checkpoint_sha256'] =
++            (string)$vLatest['checkpoint_sha256'];
++        $out['anchor_status'] = 'exact';
++        $out['note'] = 'suffix checkpoint tertunda pulih berurutan CAS '
++            . $pushed . ' record, anchor+latest sink persis tail '
++            . 'journal; reconcile read-only lulus + keputusan '
++            . 'enable owner terpisah wajib, release tetap disabled (audit93)';
++        return $out;
++    } finally {
++        paylist_release_authority_unlock($lockFh);
++    }
++}
++
+ // Append JSONL durabel berantai: verifikasi rantai dulu di
+ // bawah lock otoritas pemanggil, seq/prev/hash diisi di sini,
+ // json_encode dicek, fwrite penuh, fflush, fsync WAJIB,
+ // readback persis. Berkas wajib pra-provisi identitas terpin.
+ function paylist_release_authority_audit_append(array $cfg, array $record) {
+     if (!function_exists('fsync')) return false;
++    // Audit93: setiap append journal (termasuk receipt_check)
++    // tercheckpoint; tanpa config checkpoint append BLOCK.
++    if (!paylist_checkpoint_configured($cfg)
++        || !in_array($record['kind'] ?? '',
++            paylist_checkpoint_kinds(), true)) {
++        return false;
++    }
+     $path = (string)$cfg['audit_log_path'];
+     if (!paylist_release_authority_parent_ok($path, $cfg['trusted_owner_uid'], $cfg['trusted_group_gid'], true)
+         || !paylist_release_authority_file_ok($path, $cfg['trusted_owner_uid'], true, $cfg['trusted_group_gid'], true)) {
+@@ -1092,6 +1559,12 @@
+     [$records, $err] = paylist_release_authority_audit_read($cfg);
+     if ($err !== null) return false;
+     $tail = $records[count($records) - 1];
++    // Audit93 pre-gate: latest sink persis tail sebelum
++    // append; suffix tertunda/fork/sink mati = BLOCK nol
++    // append baru, nol efek ekonomi sesudahnya.
++    [$cpLatest, $cpErr] =
++        paylist_checkpoint_assert_exact_tail($cfg, $records);
++    if ($cpLatest === null) return false;
+     $record['authority_id'] = (string)$cfg['authority_id'];
+     $record['seq'] = count($records);
+     $record['prev_sha256'] = (string)$tail['record_sha256'];
+@@ -1142,7 +1615,17 @@
+     // pemulihan hanya anchor-recover release_enabled=false
+     // + trusted recorded head/seq persis tail, audit91).
+     $records[] = $record;
+-    return paylist_release_journal_anchor_write($cfg, $records);
++    if (!paylist_release_journal_anchor_write($cfg, $records)) {
++        return false;
++    }
++    // Audit93: ack checkpoint CAS record baru wajib sebelum
++    // langkah berikut (apply ekonomi untuk reservasi/
++    // decision; release baru untuk outcome). Gagal persisten
++    // = record durabel suffix tertunda, append berikutnya
++    // BLOCK pre-gate sampai checkpoint-recover disabled.
++    return paylist_checkpoint_append_record($cfg, $record,
++        (int)$tail['seq'], (string)$tail['record_sha256'],
++        (string)$cpLatest['checkpoint_sha256']);
+ }
+ 
+ // Audit89/90: verifikasi berkas journal kandidat
+@@ -1254,6 +1737,18 @@
+             $out['authority_decision'] = 'BLOCK_JOURNAL'; return $out;
+         }
+         $tail = $records[count($records) - 1];
++        // Audit93: manifest backup hanya dari tail yang
++        // persis latest sink checkpoint (freshness off-host).
++        $cpLatest93 = null;
++        if (paylist_checkpoint_configured($cfg)) {
++            [$cpLatest93, $cpErr93] =
++                paylist_checkpoint_assert_exact_tail($cfg, $records);
++            if ($cpLatest93 === null) {
++                $out['note'] = $cpErr93 . ' — backup BLOCK (audit93)';
++                $out['authority_decision'] = 'BLOCK_CHECKPOINT';
++                return $out;
++            }
++        }
+         $fh = @fopen($dest, 'xb');
+         if ($fh === false) {
+             $out['note'] = 'backup journal gagal dibuat eksklusif — BLOCK (audit89)';
+@@ -1303,7 +1798,9 @@
+             // membuktikan freshness satu sama lain.
+             'trusted_record' => ['seq' => (int)$tail['seq'],
+                 'head_sha256' => (string)$tail['record_sha256'],
+-                'source' => 'journal_backup_manifest']];
++                'source' => 'journal_backup_manifest'],
++            'checkpoint_sha256' => $cpLatest93 !== null
++                ? (string)$cpLatest93['checkpoint_sha256'] : null];
+         $mj = json_encode($manifest, JSON_UNESCAPED_SLASHES);
+         $mfh = $mj === false ? false : @fopen($dest . '.manifest.json', 'xb');
+         $mok = false;
+@@ -1689,6 +2186,28 @@
+                 . ' Scan divergensi lulus tetapi tidak membuktikan freshness; anchor TIDAK ditulis reconcile read-only (audit91)';
+             $out['authority_decision'] = 'BLOCK_JOURNAL_STALE'; return $out;
+         }
++        // Audit93: latest sink wajib persis tail; suffix
++        // tertunda = BLOCK sampai checkpoint-recover disabled.
++        $out['checkpoint_configured'] =
++            paylist_checkpoint_configured($cfg);
++        if (!empty($cfg['_release_enabled'])
++            && !paylist_checkpoint_configured($cfg)) {
++            $out['note'] = 'release enabled tanpa checkpoint off-host terkonfigurasi — BLOCK (audit93)';
++            $out['authority_decision'] = 'BLOCK_CHECKPOINT';
++            return $out;
++        }
++        if (paylist_checkpoint_configured($cfg)) {
++            [$cpLatest93, $cpErr93] =
++                paylist_checkpoint_assert_exact_tail($cfg, $records);
++            if ($cpLatest93 === null) {
++                $out['note'] = $cpErr93;
++                $out['authority_decision'] = 'BLOCK_CHECKPOINT';
++                return $out;
++            }
++            $out['checkpoint_seq'] = (int)$cpLatest93['seq'];
++            $out['checkpoint_sha256'] =
++                (string)$cpLatest93['checkpoint_sha256'];
++        }
+         $out['ok'] = true;
+         $out['note'] = 'journal rantai+identitas terpin+anchor exact+divergensi DB lulus reconcile read-only; enable hanya keputusan owner terpisah (audit91)';
+         return $out;
+@@ -2468,6 +2987,21 @@
+         [$conn, $schema, $cerr] = paylist_release_authority_billing_conn($cfg, $billing, 'ro');
+         if ($cerr !== null) return ['BLOCK_PIN_MISMATCH', $cerr, $stats];
+         try {
++            // Audit93: snapshot RO konsisten per DB (sesi RO
++            // terverifikasi billing_conn); seluruh COUNT +
++            // paging marker/ops billing ini satu snapshot
++            // InnoDB. Lintas DB tidak atomik: pemanggil
++            // memegang lock otoritas, marker hanya ditulis
++            // writer otoritas (trigger eksklusif + grant
++            // notify tanpa tulis marker/ops, audit93);
++            // snapshot sendiri tidak diklaim memblokir
++            // mutasi tak sah konkuren. Sukses COMMIT
++            // eksplisit; divergensi menutup koneksi = rollback
++            // RO implisit; exception rollback eksplisit.
++            if (!$conn->query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ')
++                || !$conn->query('START TRANSACTION WITH CONSISTENT SNAPSHOT')) {
++                throw new RuntimeException('snapshot RO konsisten gagal dimulai');
++            }
+             $tb = paylist_release_authority_tables($cfg, $billing);
+             // --- Scan log marker: keyset id ASC tuntas ---
+             $logWhere = "(apply_note LIKE 'audit87 origin-pending:%'"
+@@ -2478,7 +3012,8 @@
+                 . " OR payload_json LIKE '%audit86!_handoff%' ESCAPE '!'"
+                 . " OR payload_json LIKE '%audit85!_handoff%' ESCAPE '!'"
+                 . " OR dedupe_key LIKE 'audit87-handoff:%'"
+-                . " OR dedupe_key LIKE 'audit86-handoff:%')";
++                . " OR dedupe_key LIKE 'audit86-handoff:%'"
++                . " OR dedupe_key LIKE 'audit85-handoff:%')";
+             $countOf = function ($table, $where) use ($conn, $schema) {
+                 $r = $conn->query("SELECT COUNT(*) AS n FROM `$schema`.`$table` WHERE $where");
+                 if (!$r) throw new RuntimeException('count scan gagal');
+@@ -2509,6 +3044,18 @@
+                     $scannedLog++; $stats['scanned_log']++;
+                     $lastId = (int)$row['id'];
+                     $note = (string)($row['apply_note'] ?? '');
++                    // Audit93: marker legacy 85/86 (note/dedupe/
++                    // payload) = rekonsiliasi owner tertunda,
++                    // BLOCK divergensi; tidak dihapus/di-replay/
++                    // diberkati scan walau hash ada di journal.
++                    $payloadRaw93 = (string)($row['payload_json'] ?? '');
++                    if (preg_match('/^audit(85|86) handoff-closed:/', $note) === 1
++                        || preg_match('/^audit(85|86)-handoff:/', (string)$row['dedupe_key']) === 1
++                        || strpos($payloadRaw93, 'audit85_handoff') !== false
++                        || strpos($payloadRaw93, 'audit86_handoff') !== false) {
++                        $conn->close();
++                        return $diverged("marker legacy 85/86 billing '$billing' log " . (int)$row['id'] . " rekonsiliasi owner tertunda sebelum enable");
++                    }
+                     $markers = 0;
+                     // Marker note origin-pending / handoff-closed
+                     if (strpos($note, 'audit87 origin-pending:') === 0) {
+@@ -2691,9 +3238,14 @@
+                 return ['BLOCK_UNVERIFIABLE', "scan divergensi journal-DB billing '$billing' ops tidak tuntas (discan $scannedOps dari $expectedOps / berubah saat scan) — BLOCK fail-closed (audit90)", $stats];
+             }
+         } catch (Throwable $e) {
++            try { $conn->rollback(); } catch (Throwable $i) {}
+             try { $conn->close(); } catch (Throwable $i) {}
+             return ['BLOCK_UNVERIFIABLE', "scan divergensi journal-DB billing '$billing' gagal — BLOCK fail-closed (audit90)", $stats];
+         }
++        if (!$conn->commit()) {
++            $conn->close();
++            return ['BLOCK_UNVERIFIABLE', "scan divergensi journal-DB billing '$billing' snapshot RO gagal COMMIT — BLOCK fail-closed (audit93)", $stats];
++        }
+         $conn->close();
+     }
+     return [null, null, $stats];
