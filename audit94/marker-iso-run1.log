@@ -1,0 +1,9 @@
+marker_guard_trigger.sql sha256=c328490dd1cbb01dd7861bd72678693482788319d523ba85e7fc3d0c456d0c1b
+marker_guard_trigger-audit93.sql sha256=b52f08d2ab745bc9c8d8320c3210cb7c335a0f3f75f14400bf4dc552a027f8ef
+notify_principal.sql sha256=e8a187e8102ae62a0b03d185b1ba31b8abe09522c0dedc2d3d10111837ab0d48
+marker-iso-harness.py sha256=6bc4ad57108523b5df344457c11daa25377294dd2a423d0e6729dae16c72282f
+AUDIT94-A marker iso mulai waktu=2026-12-19T00:27:01+07:00 host=laptopgrt2
+PASS TLS iso dibuat
+PASS DB iso TLS hidup 172.30.94.10 versi=Error response from daemon: container 092665bc40751a87043a59e45cbf2257f4361ec7428db1c973f173b23d9aefca is not running
+Error response from daemon: container 092665bc40751a87043a59e45cbf2257f4361ec7428db1c973f173b23d9aefca is not running
+SSH_RC=2

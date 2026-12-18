@@ -1,0 +1,217 @@
+{
+ "pass": 42,
+ "fail": 0,
+ "results": [
+  {
+   "name": "baseline hold-OFF notify applied once",
+   "pass": true,
+   "detail": "st=200 effects=1"
+  },
+  {
+   "name": "install hold ON + idempotent re-install",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "name": "hold host variant billing-utama.iso",
+   "pass": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "hold host variant fallback.iso",
+   "pass": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "hold host variant unknown-host.iso",
+   "pass": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "hold host variant 127.0.0.1",
+   "pass": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "hold host variant BILLING-UTAMA.ISO",
+   "pass": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "hold host variant billing-utama.iso.",
+   "pass": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "hold host variant fallback.iso:8443",
+   "pass": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "hold path variant /notify.php",
+   "pass": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "hold path variant //notify.php",
+   "pass": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "hold path variant /./notify.php",
+   "pass": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "hold path variant /x/../notify.php",
+   "pass": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "hold path variant /%6eotify.php",
+   "pass": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "hold path variant /notify.php/",
+   "pass": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "hold path variant /NOTIFY.PHP",
+   "pass": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "hold path variant /notify.php?src=retry",
+   "pass": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "hold path variant /index.php?route=notify",
+   "pass": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "hold path variant /notify.php;jsessionid=abc",
+   "pass": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "hold path variant /callback.php",
+   "pass": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "hold path variant /webhook.php",
+   "pass": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "hold method PUT on mutating path",
+   "pass": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "hold method PATCH on mutating path",
+   "pass": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "hold method DELETE on mutating path",
+   "pass": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "hold method GET on mutating path",
+   "pass": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "health GET allowed during hold",
+   "pass": true,
+   "detail": "st=200"
+  },
+  {
+   "name": "unknown path not proxied (404, no origin effect)",
+   "pass": true,
+   "detail": "st=404"
+  },
+  {
+   "name": "zero origin mutation during hold",
+   "pass": true,
+   "detail": "effects 1->1"
+  },
+  {
+   "name": "direct origin denied (no token)",
+   "pass": true,
+   "detail": "st=403"
+  },
+  {
+   "name": "direct origin denied (wrong token)",
+   "pass": true,
+   "detail": "st=403"
+  },
+  {
+   "name": "direct origin zero effect",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "name": "corrupt config fail-closed 503",
+   "pass": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "rollback config byte-identical baseline",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "name": "rollback preserves held journal",
+   "pass": true,
+   "detail": "queued=24"
+  },
+  {
+   "name": "rollback idempotent",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "name": "traffic flows after rollback",
+   "pass": true,
+   "detail": "st=200"
+  },
+  {
+   "name": "resume crash+restart completes queue",
+   "pass": true,
+   "detail": "first=5 rest=19 queued=24"
+  },
+  {
+   "name": "resume exactly-once effect per key",
+   "pass": true,
+   "detail": "effects=26 unique=26"
+  },
+  {
+   "name": "sender retry post-resume deduped",
+   "pass": true,
+   "detail": "effects=26"
+  },
+  {
+   "name": "second resume no-op",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "name": "journal fully marked done",
+   "pass": true,
+   "detail": "recs=24"
+  },
+  {
+   "name": "second install/hold/rollback cycle",
+   "pass": true,
+   "detail": "hold=503 after=200"
+  }
+ ],
+ "topup": "UNKNOWN NOT RUN"
+}

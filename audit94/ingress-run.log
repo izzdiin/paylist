@@ -1,0 +1,45 @@
+PASS baseline hold-OFF notify applied once :: st=200 effects=1
+PASS install hold ON + idempotent re-install
+PASS hold host variant billing-utama.iso :: st=503
+PASS hold host variant fallback.iso :: st=503
+PASS hold host variant unknown-host.iso :: st=503
+PASS hold host variant 127.0.0.1 :: st=503
+PASS hold host variant BILLING-UTAMA.ISO :: st=503
+PASS hold host variant billing-utama.iso. :: st=503
+PASS hold host variant fallback.iso:8443 :: st=503
+PASS hold path variant /notify.php :: st=503
+PASS hold path variant //notify.php :: st=503
+PASS hold path variant /./notify.php :: st=503
+PASS hold path variant /x/../notify.php :: st=503
+PASS hold path variant /%6eotify.php :: st=503
+PASS hold path variant /notify.php/ :: st=503
+PASS hold path variant /NOTIFY.PHP :: st=503
+PASS hold path variant /notify.php?src=retry :: st=503
+PASS hold path variant /index.php?route=notify :: st=503
+PASS hold path variant /notify.php;jsessionid=abc :: st=503
+PASS hold path variant /callback.php :: st=503
+PASS hold path variant /webhook.php :: st=503
+PASS hold method PUT on mutating path :: st=503
+PASS hold method PATCH on mutating path :: st=503
+PASS hold method DELETE on mutating path :: st=503
+PASS hold method GET on mutating path :: st=503
+PASS health GET allowed during hold :: st=200
+PASS unknown path not proxied (404, no origin effect) :: st=404
+PASS zero origin mutation during hold :: effects 1->1
+PASS direct origin denied (no token) :: st=403
+PASS direct origin denied (wrong token) :: st=403
+PASS direct origin zero effect
+PASS corrupt config fail-closed 503 :: st=503
+PASS rollback config byte-identical baseline
+PASS rollback preserves held journal :: queued=24
+PASS rollback idempotent
+PASS traffic flows after rollback :: st=200
+PASS resume crash+restart completes queue :: first=5 rest=19 queued=24
+PASS resume exactly-once effect per key :: effects=26 unique=26
+PASS sender retry post-resume deduped :: effects=26
+PASS second resume no-op
+PASS journal fully marked done :: recs=24
+PASS second install/hold/rollback cycle :: hold=503 after=200
+
+TOTAL 42/42 pass, 0 fail
+TOPUP: UNKNOWN NOT RUN (not exercised)

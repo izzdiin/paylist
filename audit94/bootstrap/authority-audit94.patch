@@ -1,0 +1,149 @@
+--- audit93-work/checkpoint/merged-final/paylist/release_authority.php	2026-12-18 15:41:51.280593995 +0000
++++ audit94-work/bootstrap/merged-final/paylist/release_authority.php	2026-12-18 17:25:26.583925101 +0000
+@@ -1,4 +1,15 @@
+ <?php
++// Audit94-B bootstrap BLOCK staging (re-audit audit93
++// 7847884031 gate 2): provisioning checkpoint eksplisit satu
++// kali terpin identitas (mode bootstrap_genesis|established +
++// provision_id + authority/genesis persis) wajib di config —
++// config lama tanpa pin BLOCK walau release_enabled=true.
++// Sink kosong hanya boleh diisi genesis seq0 pada bootstrap
++// eksplisit; store established hilang/kosong dan kandidat
++// journal lama tail>0 ke sink kosong = BLOCK nol kredit,
++// bukan re-bootstrap (pulihkan riwayat tepercaya off-host).
++// CAS mempercayai predecessor eksekutor terautentikasi, bukan
++// verifikasi independen isi journal thd pemegang kunci jahat.
+ // Audit93 checkpoint integrasi P0 staging (re-audit audit92
+ // 7842318680): checkpoint off-host CAS single-writer untuk
+ // SETIAP append journal termasuk receipt_check, di choke-point
+@@ -1176,8 +1187,49 @@
+     }
+     $t = $cp['timeout_seconds'] ?? 3;
+     if (!is_int($t) || $t < 1 || $t > 10) return $bad;
++    // Audit94-B pin identitas provisi: wajib, persis authority
++    // + genesis config. Config lama tanpa pin = BLOCK (juga
++    // saat release_enabled=true; validate dipanggil selalu
++    // bila blok checkpoint ada, absen+enabled BLOCK audit93).
++    $prov = $cp['provisioning'] ?? null;
++    if (!is_array($prov)
++        || !in_array($prov['mode'] ?? '',
++            ['bootstrap_genesis', 'established'], true)
++        || preg_match('/^[A-Za-z0-9_-]{16,64}$/',
++            (string)($prov['provision_id'] ?? '')) !== 1
++        || ($prov['authority_id'] ?? '')
++            !== (string)($cfg['authority_id'] ?? '')
++        || ($prov['genesis_sha256'] ?? '')
++            !== (string)($cfg['journal_identity']['genesis_sha256']
++                ?? '')) {
++        return $bad;
++    }
+     return [true, true, null];
+ }
++// Audit94-B gerbang sink kosong (murni, teruji unit): null =
++// boleh genesis; selain itu error BLOCK. Sink kosong hanya
++// bootstrap_genesis eksplisit + journal tail seq0 persis.
++// Established kosong/hilang dan kandidat lama tail>0 tidak
++// pernah di-re-bootstrap/dibenarkan dari sink kosong.
++function paylist_checkpoint_empty_sink_gate(array $cfg, $tailSeq) {
++    $mode = (string)($cfg['checkpoint']['provisioning']['mode']
++        ?? '');
++    if ($mode !== 'bootstrap_genesis') {
++        return 'sink checkpoint established kosong/hilang — '
++            . 'BLOCK, tidak re-bootstrap; pulihkan riwayat '
++            . 'tepercaya off-host + mode established, nol kredit '
++            . '(audit94)';
++    }
++    if ((int)$tailSeq !== 0) {
++        return 'sink checkpoint kosong tetapi kandidat journal '
++            . 'tail seq ' . (int)$tailSeq . ' bukan genesis — '
++            . 'BLOCK kandidat lama tidak dibenarkan dari sink '
++            . 'kosong, nol kredit; migrasi journal existing '
++            . 'hanya restore riwayat tepercaya teratestasi owner '
++            . '(audit94)';
++    }
++    return null;
++}
+ function paylist_checkpoint_key(array $cfg) {
+     $keyHex = trim((string)@file_get_contents(
+         (string)$cfg['checkpoint']['key_file']));
+@@ -1256,18 +1308,37 @@
+         'head_sha256' => $body['head_sha256'] ?? null,
+         'kind' => $body['kind'] ?? null,
+         'checkpoint_sha256' => $body['checkpoint_sha256'] ?? null,
+-        'ts' => $body['ts'] ?? null];
++        'ts' => $body['ts'] ?? null,
++        'provision_mode' => $body['provision_mode'] ?? null,
++        'provision_id' => $body['provision_id'] ?? null,
++        'established' => $body['established'] ?? null];
++    $prov = $cfg['checkpoint']['provisioning'] ?? [];
+     if (($body['authority_id'] ?? '') !== (string)$cfg['authority_id']
+         || ($body['genesis_sha256'] ?? '')
+             !== (string)$cfg['journal_identity']['genesis_sha256']
++        || ($body['provision_id'] ?? '')
++            !== (string)($prov['provision_id'] ?? '')
++        || !in_array($body['provision_mode'] ?? '',
++            ['bootstrap_genesis', 'established'], true)
++        || !is_bool($body['established'] ?? null)
+         || ($body['ts'] ?? null) !== $ts
+         || !hash_equals(paylist_checkpoint_hmac($keyHex, $signed),
+             (string)($body['hmac'] ?? ''))) {
+-        return [null, 'respons latest sink tidak terautentikasi HMAC persis authority/genesis — BLOCK (audit93)', false];
++        return [null, 'respons latest sink tidak terautentikasi HMAC persis authority/genesis/pin provisi — BLOCK (audit94)', false];
+     }
+     if ($status === 409
+         && ($body['error'] ?? '') === 'BLOCK_CHECKPOINT_EMPTY') {
+-        return [null, 'sink checkpoint kosong, genesis belum tercheckpoint — BLOCK sampai checkpoint-recover disabled (audit93)', true];
++        // Signed-empty hanya bootstrap eksplisit belum
++        // established di kedua sisi; selain itu established
++        // hilang/kosong = BLOCK keras, empty=false agar
++        // recovery tidak pernah mendorong kandidat apa pun.
++        if (($prov['mode'] ?? '') === 'bootstrap_genesis'
++            && ($body['provision_mode'] ?? '')
++                === 'bootstrap_genesis'
++            && ($body['established'] ?? null) === false) {
++            return [null, 'sink checkpoint kosong bootstrap, genesis belum tercheckpoint — BLOCK sampai checkpoint-recover disabled genesis seq0 (audit94)', true];
++        }
++        return [null, 'sink checkpoint established kosong/hilang — BLOCK, tidak re-bootstrap; pulihkan riwayat tepercaya off-host, nol kredit (audit94)', false];
+     }
+     if ($status !== 200 || !is_int($body['seq'] ?? null)
+         || preg_match('/^[0-9a-f]{64}$/',
+@@ -1330,9 +1401,17 @@
+             'head_sha256' => $body['head_sha256'] ?? null,
+             'checkpoint_sha256' => $body['checkpoint_sha256'] ?? null,
+             'prev_checkpoint_sha256' =>
+-                $body['prev_checkpoint_sha256'] ?? null];
++                $body['prev_checkpoint_sha256'] ?? null,
++            'provision_id' => $body['provision_id'] ?? null,
++            'established' => $body['established'] ?? null];
+         return in_array($body['ack'] ?? '',
+                 ['appended', 'duplicate'], true)
++            && ($body['provision_id'] ?? '')
++                === (string)($cfg['checkpoint']['provisioning']
++                    ['provision_id'] ?? '')
++            && is_bool($body['established'] ?? null)
++            && ((int)$record['seq'] !== 0
++                || ($body['established'] ?? null) === true)
+             && ($body['seq'] ?? null) === (int)$record['seq']
+             && ($body['head_sha256'] ?? '')
+                 === (string)$record['record_sha256']
+@@ -1432,6 +1511,20 @@
+             $out['authority_decision'] = 'BLOCK_CHECKPOINT';
+             return $out;
+         }
++        if ($empty) {
++            // Audit94-B: sink kosong hanya genesis seq0 pada
++            // bootstrap eksplisit. Kandidat lama/established
++            // BLOCK sebelum push apa pun, nol kredit.
++            $gateErr = paylist_checkpoint_empty_sink_gate(
++                $cfg, (int)$tail['seq']);
++            if ($gateErr !== null) {
++                $out['note'] = $gateErr;
++                $out['authority_decision'] =
++                    'BLOCK_CHECKPOINT_BOOTSTRAP';
++                $out['checkpoint_pushed'] = 0;
++                return $out;
++            }
++        }
+         $startSeq = 0;
+         $prevSeq = -1;
+         $prevHead = str_repeat('0', 64);

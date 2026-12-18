@@ -1,0 +1,303 @@
+--- audit93-work/checkpoint/checkpoint_sink.py	2026-12-18 14:56:03.303282825 +0000
++++ audit94-work/bootstrap/checkpoint_sink.py	2026-12-18 17:24:56.006926132 +0000
+@@ -1,5 +1,29 @@
+ #!/usr/bin/env python3
+-"""Audit93 staging: off-host append-only checkpoint sink v2 (CAS).
++"""Audit94-B staging: off-host append-only checkpoint sink v2 (CAS)
+++ bootstrap BLOCK (re-audit audit93 7847884031 gate 2).
++
++- Provisioning eksplisit satu kali terpin identitas di config
++  sink (admin sink, di luar eksekutor): provisioning.mode
++  bootstrap_genesis|established + provision_id + authority_id +
++  genesis_sha256 persis. Config lama tanpa pin = BLOCK start.
++- bootstrap_genesis: store hilang/kosong hanya untuk genesis
++  seq0; ack genesis menulis marker established persisten
++  (<store>.established.json, 0600, fsync) sebelum ack, jadi
++  bootstrap terkonsumsi satu kali walau config belum dibalik.
++- established (mode config ATAU marker ada): store hilang/kosong
++  = BLOCK start, TIDAK auto-create, tidak re-bootstrap; pulihkan
++  riwayat tepercaya off-host lalu mode established. Kandidat
++  journal lama tidak pernah dibenarkan dari sink kosong:
++  recovery eksekutor hanya genesis seq0 (lihat authority PHP).
++- Direktori store wajib 0700, store/lock/marker reguler bukan
++  symlink mode tanpa bit grup/other. Migrasi journal existing
++  TIDAK diimplementasikan sebagai jalur otomatis: restore
++  riwayat tepercaya + established, atau BLOCK.
++- CAS mempercayai predecessor yang disuplai eksekutor
++  terautentikasi HMAC; bukan verifikasi independen isi journal
++  penuh terhadap pemegang kunci jahat (dinyatakan apa adanya).
++
++Audit93 basis:
+ 
+ Menjawab re-audit audit92 (7842318680) P0 checkpoint:
+ - CAS ancestry terautentikasi: tiap append wajib menyebut
+@@ -25,7 +49,7 @@
+ append-only storage chattr/object-lock, rotasi kunci) tetap
+ gerbang provisi, TIDAK dilakukan di sini. Release OFF.
+ """
+-import fcntl, hashlib, hmac, json, os, sys, threading, time
++import fcntl, hashlib, hmac, json, os, re, stat, sys, threading, time
+ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+ 
+ JOURNAL_KINDS = {"authority_genesis", "origin_reservation",
+@@ -53,12 +77,14 @@
+ 
+ def sign_ack(key_hex, ack):
+     body = {k: ack[k] for k in ("ack", "seq", "head_sha256",
+-            "checkpoint_sha256", "prev_checkpoint_sha256")}
++            "checkpoint_sha256", "prev_checkpoint_sha256",
++            "provision_id", "established")}
+     return _hmac(key_hex, body)
+ 
+ def sign_latest(key_hex, body):
+     keys = ("authority_id", "genesis_sha256", "seq", "head_sha256",
+-            "kind", "checkpoint_sha256", "ts")
++            "kind", "checkpoint_sha256", "ts", "provision_mode",
++            "provision_id", "established")
+     return _hmac(key_hex, {k: body.get(k) for k in keys})
+ 
+ def latest_auth(key_hex, authority_id, genesis, ts):
+@@ -70,6 +96,30 @@
+     return isinstance(s, str) and len(s) == 64 and \
+         all(c in "0123456789abcdef" for c in s)
+ 
++PROVISION_MODES = ("bootstrap_genesis", "established")
++PROVISION_ID_RE = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
++
++def _fsync_dir(path):
++    dfd = os.open(os.path.dirname(path) or ".", os.O_RDONLY)
++    try:
++        os.fsync(dfd)
++    finally:
++        os.close(dfd)
++
++def _restricted_file(path, what):
++    """Lstat berkas ada: reguler, bukan symlink, tanpa bit
++    grup/other. Return stat atau SystemExit BLOCK."""
++    try:
++        st = os.lstat(path)
++    except OSError:
++        raise SystemExit("checkpoint %s tidak terbaca: BLOCK" % what)
++    if (not stat.S_ISREG(st.st_mode)
++            or (st.st_mode & 0o777) & 0o077):
++        raise SystemExit(
++            "checkpoint %s bukan reguler 0600/bukan symlink: BLOCK"
++            % what)
++    return st
++
+ class Sink:
+     def __init__(self, cfg):
+         self.authority_id = cfg["authority_id"]
+@@ -79,34 +129,156 @@
+         self.lock = threading.Lock()
+         self.records = []
+         self.poisoned = False
++        self._lock_fd = None
++        # Pin identitas provisi (audit94-B): config lama tanpa
++        # pin, mode asing, atau identitas tak persis = BLOCK.
++        prov = cfg.get("provisioning")
++        if (not isinstance(prov, dict)
++                or prov.get("mode") not in PROVISION_MODES
++                or not isinstance(prov.get("provision_id"), str)
++                or not PROVISION_ID_RE.match(prov["provision_id"])
++                or prov.get("authority_id") != self.authority_id
++                or prov.get("genesis_sha256") != self.genesis
++                or not _is_hash(self.genesis)):
++            raise SystemExit(
++                "checkpoint provisioning pin tidak valid/hilang "
++                "(mode+provision_id+authority+genesis persis): BLOCK")
++        self.provision_mode = prov["mode"]
++        self.provision_id = prov["provision_id"]
++        self.marker_path = self.path + ".established.json"
++        # Direktori store/lock/marker terbatas 0700, bukan symlink.
++        parent = os.path.dirname(self.path) or "."
++        try:
++            pst = os.lstat(parent)
++        except OSError:
++            raise SystemExit(
++                "checkpoint store directory hilang: BLOCK")
++        if (not stat.S_ISDIR(pst.st_mode)
++                or (pst.st_mode & 0o777) != 0o700):
++            raise SystemExit(
++                "checkpoint store directory wajib 0700 bukan "
++                "symlink: BLOCK")
++        # Marker established persisten di luar eksekutor: ada =
++        # established apa pun mode config (bootstrap terkonsumsi).
++        self.established = self._read_marker()
++        # Pre-check sebelum membuat berkas apa pun: established
++        # hilang/kosong BLOCK tanpa auto-create store/lock baru.
++        self._check_store_state()
+         # Single-writer: flock eksklusif lockfile seumur proses.
++        if os.path.lexists(self.path + ".lock"):
++            _restricted_file(self.path + ".lock", "lockfile")
+         self._lock_fd = os.open(self.path + ".lock",
+                                 os.O_WRONLY | os.O_CREAT, 0o600)
+         try:
+             fcntl.flock(self._lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+         except OSError:
+             os.close(self._lock_fd)
++            self._lock_fd = None
+             raise SystemExit(
+                 "checkpoint store sudah dimiliki writer lain: BLOCK")
+-        if os.path.exists(self.path):
+-            with open(self.path, "rb") as fh:
+-                raw = fh.read()
+-            if raw and not raw.endswith(b"\n"):
+-                raise SystemExit("checkpoint store truncated: BLOCK")
+-            for line in raw.decode().splitlines():
+-                if not line.strip():
+-                    raise SystemExit("checkpoint store blank line: BLOCK")
+-                self.records.append(json.loads(line))
+-            self._verify_chain()
+-        else:
+-            fd = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_EXCL,
+-                         0o600)
++        try:
++            # Ulangi di bawah flock (keadaan bisa berubah).
++            self.established = self._read_marker()
++            state = self._check_store_state()
++            if state == "missing":
++                # Hanya bootstrap_genesis eksplisit belum
++                # established yang boleh membuat store kosong.
++                fd = os.open(self.path,
++                             os.O_WRONLY | os.O_CREAT | os.O_EXCL,
++                             0o600)
++                os.close(fd)
++                _fsync_dir(self.path)
++            elif state == "present":
++                with open(self.path, "rb") as fh:
++                    raw = fh.read()
++                if raw and not raw.endswith(b"\n"):
++                    raise SystemExit(
++                        "checkpoint store truncated: BLOCK")
++                for line in raw.decode().splitlines():
++                    if not line.strip():
++                        raise SystemExit(
++                            "checkpoint store blank line: BLOCK")
++                    self.records.append(json.loads(line))
++                self._verify_chain()
++                if self.records and not self.established:
++                    # Genesis sudah ter-append run sebelumnya
++                    # (marker gagal/terputus) atau admin membalik
++                    # config ke established sesudah restore
++                    # riwayat tepercaya: pin established sebelum
++                    # melayani apa pun.
++                    self._write_marker(
++                        self.records[0]["checkpoint_sha256"])
++            # state empty + bootstrap: store kosong pra-provisi,
++            # genesis-only; established kosong sudah BLOCK di
++            # _check_store_state.
++        except BaseException:
++            self.close()
++            raise
++
++    def _read_marker(self):
++        if not os.path.lexists(self.marker_path):
++            return False
++        _restricted_file(self.marker_path, "established marker")
++        try:
++            with open(self.marker_path, "rb") as fh:
++                m = json.loads(fh.read())
++        except (OSError, ValueError):
++            raise SystemExit(
++                "checkpoint established marker korup: BLOCK")
++        if (not isinstance(m, dict)
++                or m.get("state") != "established"
++                or m.get("provision_id") != self.provision_id
++                or m.get("authority_id") != self.authority_id
++                or m.get("genesis_sha256") != self.genesis
++                or not _is_hash(m.get("genesis_checkpoint_sha256"))):
++            raise SystemExit(
++                "checkpoint established marker identitas tidak "
++                "persis pin provisi: BLOCK")
++        return True
++
++    def _write_marker(self, genesis_checkpoint):
++        body = {"state": "established",
++                "provision_id": self.provision_id,
++                "authority_id": self.authority_id,
++                "genesis_sha256": self.genesis,
++                "genesis_checkpoint_sha256": genesis_checkpoint}
++        fd = os.open(self.marker_path,
++                     os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
++        try:
++            data = canonical(body) + b"\n"
++            off = 0
++            while off < len(data):
++                n = os.write(fd, data[off:])
++                if n <= 0:
++                    raise OSError("short write marker")
++                off += n
++            os.fsync(fd)
++        finally:
+             os.close(fd)
+-            dfd = os.open(os.path.dirname(self.path) or ".", os.O_RDONLY)
+-            try:
+-                os.fsync(dfd)
+-            finally:
+-                os.close(dfd)
++        _fsync_dir(self.marker_path)
++        self.established = True
++
++    def _check_store_state(self):
++        """missing|empty|present; established hilang/kosong
++        SystemExit BLOCK (bukan re-bootstrap)."""
++        established = self.established \
++            or self.provision_mode == "established"
++        if not os.path.lexists(self.path):
++            if established:
++                raise SystemExit(
++                    "checkpoint store established hilang: BLOCK, "
++                    "tidak auto-create/re-bootstrap; pulihkan "
++                    "riwayat tepercaya off-host")
++            return "missing"
++        st = _restricted_file(self.path, "store")
++        if st.st_size == 0:
++            if established:
++                raise SystemExit(
++                    "checkpoint store established kosong: BLOCK, "
++                    "tidak re-bootstrap; pulihkan riwayat "
++                    "tepercaya off-host")
++            return "empty"
++        return "present"
+ 
+     def close(self):
+         if getattr(self, "_lock_fd", None) is not None:
+@@ -142,7 +314,9 @@
+                 "head_sha256": rec["head_sha256"],
+                 "checkpoint_sha256": rec["checkpoint_sha256"],
+                 "prev_checkpoint_sha256":
+-                    rec["prev_checkpoint_sha256"]}
++                    rec["prev_checkpoint_sha256"],
++                "provision_id": self.provision_id,
++                "established": self.established}
+         body["hmac"] = sign_ack(self.key_hex, body)
+         return 200, body
+ 
+@@ -218,12 +392,26 @@
+                 self.poisoned = True
+                 return 500, {"error": "BLOCK_CHECKPOINT_WRITE"}
+             self.records.append(rec)
++            if rec["seq"] == 0 and not self.established:
++                # Bootstrap terkonsumsi: marker established
++                # persisten SEBELUM ack genesis. Gagal marker =
++                # poisoned, tidak ack; restart verifikasi rantai
++                # + tulis marker, retry persis dedupe.
++                try:
++                    self._write_marker(rec["checkpoint_sha256"])
++                except OSError:
++                    self.poisoned = True
++                    return 500, {
++                        "error": "BLOCK_CHECKPOINT_ESTABLISH"}
+             return self._ack("appended", rec)
+ 
+     def latest_body(self, ts):
+         last = self.latest()
+         body = {"authority_id": self.authority_id,
+                 "genesis_sha256": self.genesis, "ts": ts,
++                "provision_mode": self.provision_mode,
++                "provision_id": self.provision_id,
++                "established": self.established,
+                 "seq": None if last is None else last["seq"],
+                 "head_sha256":
+                     None if last is None else last["head_sha256"],
