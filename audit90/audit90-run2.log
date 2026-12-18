@@ -1,0 +1,15 @@
+AUDIT90-A mulai waktu=2026-12-18T14:13:56+07:00 host=laptopgrt2
+network iso a90a-net 172.25.0.0/16 dibuat (staging-net tidak diubah)
+TLS ca_fp=8A:C8:06:49:84:8E:7D:C5:3E:C9:1E:84:8B:15:FB:E7:8E:6D:6E:90:C1:91:00:83:15:A1:AF:D8:04:C9:63:7A
+PASS DB iso TLS hidup 172.25.0.90 server_id9001
+PASS skema iso sintetis + user scoped RO/writer REQUIRE SSL + web primer tabel notify saja
+mounts exec=[] db=[{"Type":"bind","Source":"/root/audit90-work/tls","Destination":"/tls","Mode":"ro","RW":false,"Propagation":"rprivate"},{"Type":"volume","Name":"202182334f16d39aea3eeb4625f5202ba5d66cc08f2ef3877c2d816a9111153c","Source":"/var/lib/docker/volumes/202182334f16d39aea3eeb4625f5202ba5d66cc08f2ef3877c2d816a9111153c/_data","Destination":"/var/lib/mysql","Driver":"local","Mode":"","RW":true,"Propagation":""}]
+PASS provisi OS web1002/1006 operator1000 backup1001 grup authority1005 perms strict
+lint PHP tree+harness:
+lint_fail=0
+PASS lint PHP tree audit90+harness
+init-journal operator uid1000 (release_enabled=false): 
+Warning: mysqli::__construct(): (HY000/1045): Access denied for user 'a90_web_v2'@'172.25.0.100' (using password: YES) in /srv/a90/html/db_config.php on line 8
+db iso gagal
+FAIL genesis journal+anchor operator config disabled web_identity terpin
+RUNNER_EXIT=2
