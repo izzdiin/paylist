@@ -1,0 +1,58 @@
+--- paylist_apply.orig.php	2026-12-18 13:11:26.365716737 +0000
++++ final/paylist/paylist_apply.php	2026-12-18 13:11:32.278487785 +0000
+@@ -68,6 +68,14 @@
+     while (true) {
+         $percobaan++;
+         $hasil = paylist_apply_payment_once($db, $logId, $operatorOverride);
++        // Audit92: UNKNOWN commit ekonomi (applied=null) tidak
++        // pernah di-retry sebagai deadlock/transaksi utuh —
++        // ekonomi mungkin sudah commit; rekonsiliasi tuple
++        // persis oleh otoritas/backup, bukan kredit kedua.
++        if (array_key_exists('applied', $hasil) && $hasil['applied'] === null) {
++            $hasil['attempts'] = $percobaan;
++            return $hasil;
++        }
+         $note = (string)($hasil['note'] ?? '');
+         $deadlock = !empty($hasil['applied']) === false
+             && (strpos($note, 'deadlock-1213') !== false
+@@ -571,9 +579,20 @@
+             $db->commit();
+         }
+     } catch (Throwable $e) {
+-        // Audit87: ack commit/koneksi hilang = UNKNOWN, jangan
+-        // ditelan jadi applied=false/nol kredit.
+-        if ($e instanceof PaylistCommitUnknownException) throw $e;
++        // Audit92 (port qris_apply audit91-composed): ack hilang
++        // sesudah commit EKONOMI otoritas = UNKNOWN tri-state
++        // applied=null, bukan throw yang bisa ditelan pemanggil
++        // jadi applied=false/nol kredit, dan bukan rollback.
++        // Kelas hanya ada bila otoritas dimuat; jalur web
++        // non-otoritas tidak pernah melemparnya (commit biasa).
++        if (class_exists('PaylistCommitUnknownException')
++            && $e instanceof PaylistCommitUnknownException) {
++            $out['applied'] = null;
++            $out['commit_status'] = 'UNKNOWN';
++            $out['authority_decision'] = 'UNKNOWN_COMMIT';
++            $out['note'] = 'UNKNOWN commit ekonomi: ' . $e->getMessage();
++            return $out;
++        }
+         // Audit41: rollback eksplisit SEBELUM retry transaksi utuh
+         // (1213/1205/1020) — snapshot/kunci percobaan gagal tidak
+         // boleh terbawa; retry menilai ulang dari keadaan segar.
+@@ -776,7 +795,15 @@
+             $db->commit();
+         }
+     } catch (Throwable $e) {
+-        if ($e instanceof PaylistCommitUnknownException) throw $e;
++        // Audit92: UNKNOWN commit ekonomi topup, pola cabang reguler.
++        if (class_exists('PaylistCommitUnknownException')
++            && $e instanceof PaylistCommitUnknownException) {
++            $out['applied'] = null;
++            $out['commit_status'] = 'UNKNOWN';
++            $out['authority_decision'] = 'UNKNOWN_COMMIT';
++            $out['note'] = 'UNKNOWN commit ekonomi: ' . $e->getMessage();
++            return $out;
++        }
+         try { $db->rollback(); } catch (Throwable $ignored) {}
+         $errnoA41 = (int)$e->getCode();
+         $out['note'] = 'gagal: ' . $e->getMessage()

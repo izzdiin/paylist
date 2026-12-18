@@ -1,0 +1,32 @@
+PASS latest kosong = BLOCK
+PASS checkpoint non-genesis pertama ditolak
+PASS genesis checkpoint ack
+PASS exact tail genesis lulus
+PASS reservasi checkpoint ack
+PASS retry identik dedupe (ack hilang)
+PASS tail di depan checkpoint = BLOCK (belum terbukti)
+PASS rollback seq lama ditolak
+PASS fork seq sama head beda ditolak
+PASS outcome checkpoint ack
+PASS HMAC salah ditolak
+PASS authority lain ditolak
+PASS kind non-kritis ditolak klien
+PASS rute PUT tidak ada (501)
+PASS rute PATCH tidak ada (501)
+PASS rute DELETE tidak ada (501)
+PASS sink tak terjangkau = BLOCK
+PASS restart latest lestari seq5
+PASS store ditamper = BLOCK load
+PASS marker 87 sah terhitung
+PASS legacy closed 86 terinventaris
+PASS dedupe 85 tak terscan terinventaris
+PASS payload/dedupe 86 terinventaris
+PASS marker tanpa reservasi journal = blocker
+PASS marker korup = blocker
+PASS total blocker inventaris
+PASS patch scan snapshot konsisten
+PASS patch scan hanya fungsi divergensi (49 baris)
+PASS SQL inventaris RO + dedupe85 ikut
+PASS SQL notify tanpa DELETE/DDL/ops
+PASS klien PHP gate exact-tail + TLS verify
+TOTAL 31/0

@@ -1,0 +1,58 @@
+--- a/merged-final/paylist/release_authority.php
++++ b/merged-final/paylist/release_authority.php
+@@ -3213,18 +3213,53 @@
+             $freshHandoff = $freshLog
+                 ? paylist_release_authority_handoff_payload($freshLog['payload_json'] ?? '')
+                 : null;
+-            if (!$freshLog || (int)$freshLog['amount'] !== (int)$tuple['amount']
++            // Audit92 takeover deferred: baris tujuan terbuat
++            // (atau sudah ada dari percobaan sebelum crash)
++            // wajib terverifikasi persis origin/payment/target/
++            // evidence/dialek + linkage aktor sebelum binding
++            // takeover diikat ke ID-nya dan inner berjalan.
++            // reconciled_by payload = aktor pembuat baris,
++            // wajib operator/backup terdaftar (retry arah
++            // sebaliknya sesudah takeover sah); selain itu BLOCK.
++            $takeGlobal = $GLOBALS['paylist_release_authority_takeover'] ?? null;
++            if (!$freshLog || (int)$freshLog['id'] !== $logId
++                || (string)($freshLog['dedupe_key'] ?? '')
++                    !== 'audit87-handoff:' . $originHash
++                || (int)$freshLog['amount'] !== (int)$tuple['amount']
++                || (int)$tuple['destination_payment_id'] !== $paymentId
++                || (string)$tuple['destination_target'] !== $target
++                || (string)$tuple['destination_billing'] !== $destination
++                || ($cbDialect91 !== ''
++                    && $cbDialect91 !== paylist_release_authority_dialect($cfg, $destination))
+                 || !$freshHandoff
+                 || (string)($freshHandoff['origin_hash'] ?? '') !== $originHash
+                 || (string)($freshHandoff['from_billing'] ?? '') !== $origin['billing']
+                 || (int)($freshHandoff['hold_log_id'] ?? 0) !== $origin['log_id']
+-                || (string)($freshHandoff['hold_dedupe_key'] ?? '') !== $origin['dedupe_key']) {
++                || (string)($freshHandoff['hold_dedupe_key'] ?? '') !== $origin['dedupe_key']
++                || (string)($freshHandoff['evidence_sha256'] ?? '')
++                    !== (string)$tuple['evidence_sha256']
++                || !in_array((string)($freshHandoff['reconciled_by'] ?? ''),
++                    [(string)$cfg['actors']['operator'],
++                     (string)$cfg['actors']['backup']], true)
++                || ($takeover && (!is_array($takeGlobal)
++                    || (string)($takeGlobal['original_actor'] ?? '') !== $originalActor
++                    || (string)($takeGlobal['acting_actor'] ?? '') !== $actor
++                    || (string)($takeGlobal['origin_hash'] ?? '') !== $originHash
++                    || !in_array((int)($takeGlobal['log_id'] ?? -1), [0, $logId], true)))) {
+                 $out = paylist_release_authority_fail($ctx, 'BLOCK_UNVERIFIABLE',
+                     'log handoff tujuan sesudah reservasi tidak persis origin/tuple — BLOCK, retry tuple identik/rekonsiliasi operator (audit91)');
+                 $out['origin_hash'] = $originHash;
+                 $out['destination_billing'] = $destination;
+                 return $out;
+             }
++            // Binding takeover global (semula log_id=0 pra-create)
++            // diikat ke ID tujuan terverifikasi di bawah lock
++            // yang sama, sebelum inner reserve/apply: tuple DB
++            // tetap aktor asli, acting backup tercatat journal.
++            if ($takeover) {
++                $GLOBALS['paylist_release_authority_takeover']['log_id'] = $logId;
++            }
++            $meta['log_id'] = $logId;
+             $log = $freshLog;
+         }
+         // Origin-pending ingress-visible sebelum settlement.
