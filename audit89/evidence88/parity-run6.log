@@ -1,0 +1,7 @@
+CA fixture dibuat waktu=2026-12-18T09:19:18+07:00
+DB iso hidup 172.21.0.88:3306 waktu=2026-12-18T09:20:44+07:00
+--------------
+GRANT ALL PRIVILEGES ON a88p_v2_iso.* TO 'a88p_admin'@'172.%'
+--------------
+
+ERROR 2013 (HY000) at line 5: Lost connection to server during query
