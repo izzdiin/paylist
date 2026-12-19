@@ -1,0 +1,102 @@
+AUDIT91-ANCHOR mulai waktu=2026-12-18T19:09:56+07:00 host=laptopgrt2
+hash final teruji:
+3a507f5afec0dd690435afd857b1fe5a921bf97e3809831bc1bd0d1b88a1d3e2  /root/audit91-anchor-work/final/bayarQR/release_authority.php
+3a507f5afec0dd690435afd857b1fe5a921bf97e3809831bc1bd0d1b88a1d3e2  /root/audit91-anchor-work/final/paylist/release_authority.php
+ac383020d2d38edfc2624dccd79fe0142d84a685071155752065c2251f8642a4  /root/audit91-anchor-work/final/bayarQR/containment_release.php
+8679518557f894eb94c6632a3c4d88afff0d1a9c2e121521804bd6c24c0ac119  /root/audit91-anchor-work/final/paylist/containment_release.php
+network iso a91a-net 172.28.0.0/16 dibuat (staging-net tidak diubah)
+TLS ca_fp=DC:D5:DE:83:EE:C8:5D:F3:69:19:E8:AB:A8:D6:79:C0:1D:87:35:8E:FF:E9:2B:AE:CC:9D:D4:1C:75:07:8D:F7
+PASS DB iso TLS hidup 172.28.0.90 server_id9101
+PASS skema iso sintetis + user scoped RO/writer REQUIRE SSL
+mounts exec=[] db=[{"Type":"bind","Source":"/root/audit91-anchor-work/tls","Destination":"/tls","Mode":"ro","RW":false,"Propagation":"rprivate"},{"Type":"volume","Name":"7121dba17a2cdb5e16df9b12260da5a03958b8d0d1c9f83c7fdd1e320d96d6ae","Source":"/var/lib/docker/volumes/7121dba17a2cdb5e16df9b12260da5a03958b8d0d1c9f83c7fdd1e320d96d6ae/_data","Destination":"/var/lib/mysql","Driver":"local","Mode":"","RW":true,"Propagation":""}]
+PASS provisi OS web1002/1006 operator1000 backup1001 grup authority1005
+lint PHP tree+harness:
+lint_fail=0
+PASS lint PHP tree audit91-anchor+harness
+init-journal operator uid1000 (release_enabled=false flag=false): {"ok":true,"applied":false,"note":"genesis journal+anchor terprovisi; owner pin journal_identity+lock_identity+journal_anchor_provisioned=true ke config + reconcile read-only lulus sebelum keputusan enable terpisah (audit91)","journal_identity":{"device":154,"inode":11142254,"genesis_sha256":"408f014e2b570f0605739fd45168b74b880d21a9f5579a735ce6223f017d4af9"},"lock_identity":{"device":154,"inode":11142252}}
+PASS genesis journal+anchor operator config disabled
+stat provisi (mode uid gid path):
+751 1000 1005 /srv/a91
+770 1000 1005 /srv/a91/authority
+640 1000 1005 /srv/a91/paylist-release-authority.json
+660 1000 1005 /srv/a91/authority/release.lock
+660 1000 1005 /srv/a91/authority/cross-audit.jsonl
+660 1000 1005 /srv/a91/authority/cross-audit.jsonl.head-anchor.json
+644 1000 1005 /srv/a91/authority/ca.pem
+== Provisioning satu kali A89->A90 (flag belum true) ==
+PASS identity awal exact flag provisioning false release false
+PASS reservasi journal-only R1 seq1 anchor maju
+PASS backup b0 manifest trusted_record seq1 persis anchor
+PASS reconcile read-only anchor missing BLOCK scan lulus tanpa re-anchor
+PASS reconcile read-only backup aktor missing BLOCK tanpa tulis
+PASS recover established ditolak flag belum true (bukan provision)
+PASS provision tanpa trusted record BLOCK tanpa re-anchor
+PASS provision trusted tertinggal seq0 BLOCK tanpa re-anchor
+PASS provision aktor backup ditolak operator-only
+PASS direct CLI web ditolak: --journal-anchor-provision
+PASS direct CLI web ditolak: --journal-anchor-recover
+PASS direct CLI web ditolak: --journal-reconcile
+PASS direct CLI web ditolak: --journal-identity
+PASS provision saat release_enabled=true BLOCK disabled wajib dulu
+PASS jalur release BLOCK flag provisioning belum true walau enabled
+PASS provision gagal tulis anchor BLOCK journal utuh anchor absen
+PASS provision satu kali PASS trusted persis provenance tercatat
+PASS provision ulang anchor exact ditolak tidak ditulis ulang
+PASS release tetap BLOCK sebelum owner pin flag true
+PASS release config lulus sesudah owner pin flag true
+PASS reconcile read-only exact PASS flag true enabled
+== Established: lost anchor + truncated valid prefix journal-only ==
+PASS reservasi journal-only R2 seq2 tanpa marker DB
+PASS backup b1 trusted_record seq2 head R2
+PASS fixture truncasi prefix seq1 inode sama anchor hilang
+PASS reconcile read-only prefix terpotong+anchor hilang BLOCK tanpa re-anchor
+PASS recover saat release_enabled=true BLOCK disabled wajib dulu
+PASS recover established tanpa trusted BLOCK tanpa re-anchor
+PASS recover trusted seq2 di depan prefix seq1 BLOCK tail-loss no re-anchor
+PASS provision ulang established ditolak flag true walau trusted prefix
+PASS retry konflik reservasi R2 ditolak journal prefix utuh
+PASS restore backup stale b0 vs trusted seq2 BLOCK tanpa swap
+PASS restore segar b1 tanpa trusted+anchor hilang BLOCK freshness
+PASS restore segar b1 persis trusted PASS karantina prefix anchor exact
+PASS re-pin inode restore + reconcile read-only PASS disabled
+== Anchor behind: gagal tulis anchor sesudah append ==
+PASS append R3 gagal tulis anchor dilaporkan gagal anchor behind seq2
+PASS journal tail seq3 durabel walau anchor gagal
+PASS reconcile read-only anchor behind BLOCK tanpa menulis anchor
+PASS recover behind saat enabled BLOCK disabled wajib dulu
+PASS recover behind tanpa trusted BLOCK anchor utuh
+PASS recover behind trusted tertinggal seq2 BLOCK anchor utuh
+PASS recover behind gagal tulis anchor BLOCK anchor behind utuh
+PASS recover behind PASS trusted seq3 provenance recover-established
+PASS reconcile PASS sesudah recover behind
+== Anchor korup established ==
+PASS backup b2 trusted seq3
+PASS reconcile read-only anchor korup BLOCK tanpa menulis
+PASS recover korup tanpa trusted BLOCK anchor korup utuh
+PASS recover korup PASS trusted seq3 anchor korup dikarantina
+PASS reconcile PASS sesudah recover korup disabled
+== Anchor ahead: truncasi prefix anchor tetap ada ==
+PASS reservasi R4 seq4
+PASS backup b3 trusted seq4
+PASS reconcile anchor ahead seq4 vs journal seq3 BLOCK tail-loss
+PASS recover anchor ahead BLOCK no re-anchor anchor utuh
+PASS restore b3 persis anchor+trusted PASS sesudah truncasi
+PASS reconcile PASS sesudah restore ahead disabled
+== Gagal restore + lock-loss (release OFF) ==
+PASS restore gagal tulis temp BLOCK journal+anchor utuh disabled
+PASS reconcile PASS sesudah gagal restore
+PASS lock-loss reconcile BLOCK identitas lock tidak persis pin
+PASS lock-loss anchor repair BLOCK tanpa re-anchor
+PASS lock-loss identity BLOCK read-only
+PASS lock asli dipulihkan reconcile PASS release tetap OFF
+== Invarian akhir ==
+PASS append R5 seq5 anchor exact provenance restore dipertahankan
+PASS seed 918/919/920 lestari a91_wg_iso.paylist_log
+PASS seed 918/919/920 lestari a91_v2_iso.qris_notif_log
+PASS identity akhir exact provisioned enabled seq5
+PASS reconcile akhir backup aktor read-only PASS
+AUDIT91-ANCHOR-HARNESS PASS=65 FAIL=0
+harness_rc=0 waktu=2026-12-18T19:13:06+07:00
+container iso sisa=0 network iso sisa=0 berkas secret/tls sisa=0 (wajib 0)
+PASS cleanup container+network+secret iso terverifikasi
+AUDIT91-ANCHOR runner PASS=6 FAIL=0 harness_rc=0 waktu=2026-12-18T19:13:14+07:00

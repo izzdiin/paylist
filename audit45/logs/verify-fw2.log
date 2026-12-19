@@ -1,0 +1,31 @@
+active
+== retest negatif host-IP + lain ==
+172.17.0.1:4660 ditolak errno=111 0.01s
+192.168.11.5:7557 ditolak errno=111 0.01s
+172.20.0.1:4660 ditolak errno=111 0.01s
+172.20.0.1:3400 ditolak errno=111 0.01s
+172.20.0.1:22 ditolak errno=111 0.01s
+192.168.11.1:7128 ditolak errno=111 0.01s
+172.20.0.2:80 ditolak errno=111 1.04s
+1.1.1.1:443 ditolak errno=111 1.05s
+== smoke+DB sesudah INPUT ==
+root 302
+root-direct-ip 302
+918-920 logged=3/3
+Chain INPUT (policy ACCEPT 3574K packets, 1630M bytes)
+num   pkts bytes target     prot opt in     out     source               destination         
+1       30  2950 ACCEPT     all  --  *      *       172.20.0.4           0.0.0.0/0            ctstate RELATED,ESTABLISHED /* dev2-egress-a45 */
+2        3   180 ACCEPT     tcp  --  *      *       172.20.0.4           0.0.0.0/0            tcp dpt:3307 /* dev2-egress-a45 */
+3        5   300 LOG        all  --  *      *       172.20.0.4           0.0.0.0/0            limit: avg 5/min burst 10 /* dev2-egress-a45 */ LOG flags 0 level 4 prefix "DEV2-EGRESS-DENY-IN:"
+4        5   300 REJECT     all  --  *      *       172.20.0.4           0.0.0.0/0            /* dev2-egress-a45 */ reject-with icmp-port-unreachable
+5     154K   28M ACCEPT     tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            tcp dpt:22
+Chain DOCKER-USER (1 references)
+num   pkts bytes target     prot opt in     out     source               destination         
+1        0     0 ACCEPT     all  --  *      *       172.20.0.4           0.0.0.0/0            ctstate RELATED,ESTABLISHED /* dev2-egress-a45 */
+2        0     0 ACCEPT     tcp  --  *      *       172.20.0.4           172.20.0.1           tcp dpt:3307 /* dev2-egress-a45 */
+3        0     0 ACCEPT     tcp  --  *      *       172.20.0.4           172.20.0.5           tcp dpt:3306 /* dev2-egress-a45 */
+4        0     0 ACCEPT     tcp  --  *      *       172.20.0.4           172.20.0.250         multiport dports 80,443,465,587,53 /* dev2-egress-a45 */
+5        0     0 ACCEPT     udp  --  *      *       172.20.0.4           172.20.0.250         udp dpt:53 /* dev2-egress-a45 */
+6        5   300 LOG        all  --  *      *       172.20.0.4           0.0.0.0/0            limit: avg 5/min burst 10 /* dev2-egress-a45 */ LOG flags 0 level 4 prefix "DEV2-EGRESS-DENY:"
+7        5   300 REJECT     all  --  *      *       172.20.0.4           0.0.0.0/0            /* dev2-egress-a45 */ reject-with icmp-port-unreachable
+8     238K  178M RETURN     all  --  *      *       0.0.0.0/0            0.0.0.0/0           

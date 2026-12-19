@@ -1,0 +1,99 @@
+sha sebelum: ed4107331b4f231b3dc6f61907ce4a322d4e10b41305d3e45c2a3943ddcbbfe0
+backup: /usr/local/app/app-warganet-staging/backup-audit50-20261213 (700) berkas 600
+
+Fatal error: Uncaught mysqli_sql_exception: You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near 'challenge berumur 300 detik)
+CREATE TABLE IF NOT EXISTS member_otp_challenge ...' at line 1 in Command line code:1
+Stack trace:
+#0 Command line code(1): mysqli->query('(challenge beru...')
+#1 {main}
+  thrown in Command line code on line 1
+sha sesudah: d474cfde2b0a9c2a771563014a30dfaa19349ec2ea1451c81e5a72612d97b91f
+mode 644 warganet:www-data /usr/local/app/app-warganet-staging/html/member/login_otp.php
+No syntax errors detected in /var/www/html/member/login_otp.php
+No syntax errors detected in /tmp/a50-stub.php
+No syntax errors detected in /tmp/a50-harness.php
+PAYLIST-WA-STUB-IDENTITY-v1 <- identitas stub
+=== fase setup ===
+
+Fatal error: Uncaught mysqli_sql_exception: Table 'warganet_staging.member_otp_challenge' doesn't exist in /tmp/a50-harness.php:93
+Stack trace:
+#0 /tmp/a50-harness.php(93): mysqli->query('DELETE FROM mem...')
+#1 /tmp/a50-harness.php(100): resetChallenge(Object(mysqli), '6289900000501')
+#2 {main}
+  thrown in /tmp/a50-harness.php on line 93
+fase setup rc=255
+=== fase deny tanpa-env-gateway ===
+
+Fatal error: Uncaught mysqli_sql_exception: Table 'warganet_staging.member_otp_challenge' doesn't exist in /tmp/a50-harness.php:93
+Stack trace:
+#0 /tmp/a50-harness.php(93): mysqli->query('DELETE FROM mem...')
+#1 /tmp/a50-harness.php(118): resetChallenge(Object(mysqli), '6289900000501')
+#2 {main}
+  thrown in /tmp/a50-harness.php on line 93
+fase deny rc=255
+=== fase deny env-url-live ===
+
+Fatal error: Uncaught mysqli_sql_exception: Table 'warganet_staging.member_otp_challenge' doesn't exist in /tmp/a50-harness.php:93
+Stack trace:
+#0 /tmp/a50-harness.php(93): mysqli->query('DELETE FROM mem...')
+#1 /tmp/a50-harness.php(118): resetChallenge(Object(mysqli), '6289900000501')
+#2 {main}
+  thrown in /tmp/a50-harness.php on line 93
+fase deny rc=255
+=== fase main ===
+PASS GET login_otp 200 + form nomor/OTP/2 tombol
+PASS cookie sesi HttpOnly
+
+Fatal error: Uncaught mysqli_sql_exception: Table 'warganet_staging.member_otp_challenge' doesn't exist in /tmp/a50-harness.php:11
+Stack trace:
+#0 /tmp/a50-harness.php(11): mysqli->query('SELECT * FROM m...')
+#1 /tmp/a50-harness.php(90): q1(Object(mysqli), 'SELECT * FROM m...')
+#2 /tmp/a50-harness.php(138): challenge(Object(mysqli), '6289900000599')
+#3 {main}
+  thrown in /tmp/a50-harness.php on line 11
+
+Fatal error: Uncaught mysqli_sql_exception: Table 'warganet_staging.member_otp_challenge' doesn't exist in /tmp/a50-harness.php:84
+Stack trace:
+#0 /tmp/a50-harness.php(84): mysqli->query('DELETE FROM mem...')
+#1 [internal function]: {closure:/tmp/a50-harness.php:81}()
+#2 {main}
+  thrown in /tmp/a50-harness.php on line 84
+fase main rc=255
+=== fase isolated /tmp/a50-sess-4abe5ec8117c2e1c ===
+PASS direktori sesi terisolasi ada + mode 700
+
+Fatal error: Uncaught mysqli_sql_exception: Table 'warganet_staging.member_otp_challenge' doesn't exist in /tmp/a50-harness.php:93
+Stack trace:
+#0 /tmp/a50-harness.php(93): mysqli->query('DELETE FROM mem...')
+#1 /tmp/a50-harness.php(357): resetChallenge(Object(mysqli), '6289900000501')
+#2 {main}
+  thrown in /tmp/a50-harness.php on line 93
+
+Fatal error: Uncaught mysqli_sql_exception: Table 'warganet_staging.member_otp_challenge' doesn't exist in /tmp/a50-harness.php:84
+Stack trace:
+#0 /tmp/a50-harness.php(84): mysqli->query('DELETE FROM mem...')
+#1 [internal function]: {closure:/tmp/a50-harness.php:81}()
+#2 {main}
+  thrown in /tmp/a50-harness.php on line 84
+fase isolated rc=255
+=== fase cleanup-selftest (rc 1 diharapkan) ===
+selftest berkas sesi dibuat: /tmp/a50-sess-4abe5ec8117c2e1c/sess_a50c772bc6e42631480 mode 600
+selftest sengaja gagal untuk membuktikan cleanup shutdown
+cleanup-selftest rc=1 (diharapkan 1)
+PASS cleanup saat gagal: berkas sesi selftest terhapus shutdown
+=== fase final ===
+PASS final 918/919/920 logged applied NULL 3/3
+FAIL final klaim nonfixture + otp legacy utuh (spent/receipt/otp sama baseline)
+
+Fatal error: Uncaught mysqli_sql_exception: Table 'warganet_staging.member_otp_challenge' doesn't exist in /tmp/a50-harness.php:11
+Stack trace:
+#0 /tmp/a50-harness.php(11): mysqli->query('SELECT (SELECT ...')
+#1 /tmp/a50-harness.php(407): q1(Object(mysqli), 'SELECT (SELECT ...')
+#2 {main}
+  thrown in /tmp/a50-harness.php on line 11
+fase final rc=255
+htaccess pulih sha cocok backup: ya
+0
+0 baris A50_ di htaccess pulih
+GET login_otp sesudah pulih: 200
+RUNNER RC=1

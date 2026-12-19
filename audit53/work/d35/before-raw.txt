@@ -1,0 +1,322 @@
+No syntax errors detected in /tmp/a53-d35-probe.php
+{
+    "ts": "2026-12-14T07:07:49+07:00",
+    "config": [
+        {
+            "id": 1,
+            "enabled": 1,
+            "wa_len": 13,
+            "wa_sha256": "76b0002f6d780cef88fb02342701ac4abe821f1ed4f46216a90d01bb57275483"
+        }
+    ],
+    "outbox_columns": [
+        "id",
+        "log_id",
+        "wa_number",
+        "message",
+        "status",
+        "attempts",
+        "last_error",
+        "message_id",
+        "created_at",
+        "sent_at",
+        "claimed_at",
+        "claim_token"
+    ],
+    "outbox_counts": {
+        "failed": 6,
+        "cancelled": 32
+    },
+    "outbox_total": 38,
+    "outbox_max_id": 63,
+    "outbox_digest_all": "eb966e505a506c54293989cd7f3831f4cac8f1db788a46d6f23e0b20ed863d86",
+    "outbox_per_row": [
+        {
+            "id": 20,
+            "log_id": 2972,
+            "status": "failed",
+            "attempts": 5,
+            "sha256": "40febc9636c32c755036ac6dd99c7b3ac6eed9a6cf298d311a8f1e751a7d5d10"
+        },
+        {
+            "id": 24,
+            "log_id": 3005,
+            "status": "failed",
+            "attempts": 5,
+            "sha256": "f1cdb52029859233d80c6fe890fe2437597be9853308cf8dfb47026690384b98"
+        },
+        {
+            "id": 25,
+            "log_id": 3014,
+            "status": "failed",
+            "attempts": 5,
+            "sha256": "0c2658f93a0d437673d71c448d831b130808bd0dae0d4bce4a0ad967debede63"
+        },
+        {
+            "id": 28,
+            "log_id": 3051,
+            "status": "failed",
+            "attempts": 5,
+            "sha256": "5c96a7be82d09e9492fb2c0d37a7b87a59fe1f283bbbc34eb26b38788a2257f5"
+        },
+        {
+            "id": 30,
+            "log_id": 3121,
+            "status": "failed",
+            "attempts": 5,
+            "sha256": "4c443a1cc13d29cdcfb7a7eefe0054465884111e6633a52791ff7e39a70f254f"
+        },
+        {
+            "id": 31,
+            "log_id": 3348,
+            "status": "failed",
+            "attempts": 5,
+            "sha256": "f7a86e7ecb6fec24d2707d89eea4d801acc1f89d9ece8cd91731d20ec93e9845"
+        },
+        {
+            "id": 32,
+            "log_id": 3449,
+            "status": "cancelled",
+            "attempts": 1,
+            "sha256": "7740fd37eef9ea254da8f55166ccae5b4d8b02ee25172711fe9459cdc073cd8e"
+        },
+        {
+            "id": 33,
+            "log_id": 3846,
+            "status": "cancelled",
+            "attempts": 1,
+            "sha256": "cb82f9189f19a0f3af8459bd791260dc66059e2508207b9babceef0dfa79632d"
+        },
+        {
+            "id": 34,
+            "log_id": 3847,
+            "status": "cancelled",
+            "attempts": 1,
+            "sha256": "127dc68e6b288bd37e267efdfb9b34afd2cb672cfc12cd198843019b51611e4c"
+        },
+        {
+            "id": 35,
+            "log_id": 3879,
+            "status": "cancelled",
+            "attempts": 1,
+            "sha256": "9b3615defdf1d26a682ae919c2aa8f324003e2424d7f3f1f85acbcf9709a3a41"
+        },
+        {
+            "id": 36,
+            "log_id": 3880,
+            "status": "cancelled",
+            "attempts": 1,
+            "sha256": "7ee6ab3a3380ac726968567de5b3b9d1cc23b4ac5dffffa127c9ad1c8b959fc4"
+        },
+        {
+            "id": 37,
+            "log_id": 3912,
+            "status": "cancelled",
+            "attempts": 1,
+            "sha256": "d96582c78b9442fb7389a4ff67c00db6454fa5fbba783200b369785387309930"
+        },
+        {
+            "id": 38,
+            "log_id": 3913,
+            "status": "cancelled",
+            "attempts": 1,
+            "sha256": "38566cd11c2872ec376d486cab607234afbccadc7114e0934f685c091a147414"
+        },
+        {
+            "id": 39,
+            "log_id": 3998,
+            "status": "cancelled",
+            "attempts": 5,
+            "sha256": "4b0a86dc8672dfca09762f8c6978da5d8f6516bd6fc5148a5213659f00037f55"
+        },
+        {
+            "id": 40,
+            "log_id": 4106,
+            "status": "cancelled",
+            "attempts": 1,
+            "sha256": "e76aeb1ba96e52226c6d86a91eda6644e87670b494e3a219569c12e8ccb15a82"
+        },
+        {
+            "id": 41,
+            "log_id": 4139,
+            "status": "cancelled",
+            "attempts": 1,
+            "sha256": "36cf82c96a6f45434d3c5093fb4191f23ebc3793b9acdaf958b01dced58b4355"
+        },
+        {
+            "id": 42,
+            "log_id": 4140,
+            "status": "cancelled",
+            "attempts": 1,
+            "sha256": "112ac7e395f1758f11173c027958127c2bc87fe4462a3c88b1c5bba0416cf552"
+        },
+        {
+            "id": 43,
+            "log_id": 4411,
+            "status": "cancelled",
+            "attempts": 1,
+            "sha256": "c28d2ce8e6acad68615a5dd259f188682649a8ac2949a3a12578fb7f0d1e874f"
+        },
+        {
+            "id": 44,
+            "log_id": 4412,
+            "status": "cancelled",
+            "attempts": 1,
+            "sha256": "7695f4aa31295b07141df89d38e04412283a8d8123cc4ac875fb159694a9098a"
+        },
+        {
+            "id": 45,
+            "log_id": 4522,
+            "status": "cancelled",
+            "attempts": 1,
+            "sha256": "64de0dd195657f790c27be141e16161354f8fd0924ada2e67fb5a7bc8f96e301"
+        },
+        {
+            "id": 46,
+            "log_id": 4523,
+            "status": "cancelled",
+            "attempts": 1,
+            "sha256": "3433dd284a2def361890d0f6b39a0ed9c92833b38ca34a6b1ef7dc8402c7477c"
+        },
+        {
+            "id": 47,
+            "log_id": 4613,
+            "status": "cancelled",
+            "attempts": 1,
+            "sha256": "79dafba7ba7f3da5703f2721457891ec55b61af75db2e0739371d2a3ddb33d9d"
+        },
+        {
+            "id": 48,
+            "log_id": 4643,
+            "status": "cancelled",
+            "attempts": 1,
+            "sha256": "0db05db4454b37f45a8065a6b5b2e6f0854981f64ace95ed77118a45fcfe7428"
+        },
+        {
+            "id": 49,
+            "log_id": 4644,
+            "status": "cancelled",
+            "attempts": 1,
+            "sha256": "a5c29e732dbdd45de1b41cde61f18ce38b5a113bea34a2114c857dbb13c0ca19"
+        },
+        {
+            "id": 50,
+            "log_id": 4754,
+            "status": "cancelled",
+            "attempts": 1,
+            "sha256": "cdabbb653d6a187be3b89a3bcf40388c2f27151f758966a5f648d6ca5fc4c2ba"
+        },
+        {
+            "id": 51,
+            "log_id": 4755,
+            "status": "cancelled",
+            "attempts": 1,
+            "sha256": "308100a2901ea30049f0a1d00e81d9fe5027d3fd8154435fd151b6ee52948e04"
+        },
+        {
+            "id": 52,
+            "log_id": 4841,
+            "status": "cancelled",
+            "attempts": 1,
+            "sha256": "a6d481752bbe1ee9c7314df4804b6e2c9f25f34c770327dc01e06aef513c47f5"
+        },
+        {
+            "id": 53,
+            "log_id": 4843,
+            "status": "cancelled",
+            "attempts": 1,
+            "sha256": "eda8ec0444297124fcf8492126e8f2ba8a1eb9fa69f71c4b76409fc1acc57cf2"
+        },
+        {
+            "id": 54,
+            "log_id": 4916,
+            "status": "cancelled",
+            "attempts": 1,
+            "sha256": "2f894108ccdd6833c7abe8c437897e5861aa64322dcb80dc6e78d1f4d5019abd"
+        },
+        {
+            "id": 55,
+            "log_id": 4917,
+            "status": "cancelled",
+            "attempts": 1,
+            "sha256": "f18565ce685db70cbf856a3d220ffb2a32eaf42132aee82f72ea1c8f3bddb5b4"
+        },
+        {
+            "id": 56,
+            "log_id": 5079,
+            "status": "cancelled",
+            "attempts": 1,
+            "sha256": "ca585fb0e74f411701f6f58b1795ef28008d69d0f018060d2f8c1e9300adacb6"
+        },
+        {
+            "id": 57,
+            "log_id": 5080,
+            "status": "cancelled",
+            "attempts": 1,
+            "sha256": "287e6e129d360cc824f7a87c9727bb395e528d84b0d1ed223658b4948266e581"
+        },
+        {
+            "id": 58,
+            "log_id": 5234,
+            "status": "cancelled",
+            "attempts": 1,
+            "sha256": "7e594ebe7c5543bb778024d3566baa81b1cc01c63cc108dc9531a0695e80a656"
+        },
+        {
+            "id": 59,
+            "log_id": 5235,
+            "status": "cancelled",
+            "attempts": 1,
+            "sha256": "8e4b6dcca9eda1bf0863d385325550caa627524d738db32854d7fb070f773a7e"
+        },
+        {
+            "id": 60,
+            "log_id": 5421,
+            "status": "cancelled",
+            "attempts": 1,
+            "sha256": "74e45fac41e5efb080093f9e1c4c2cdfdd20502a2f1a67612580a22119ed522e"
+        },
+        {
+            "id": 61,
+            "log_id": 5422,
+            "status": "cancelled",
+            "attempts": 1,
+            "sha256": "7ac61e2c5317872584ac89fd5c293eb49af698637a6988764ba59a44f02bfa06"
+        },
+        {
+            "id": 62,
+            "log_id": 5508,
+            "status": "cancelled",
+            "attempts": 1,
+            "sha256": "911aa6627f3844c281368ca02182b842bb454d24da8333b983b212221137cb0f"
+        },
+        {
+            "id": 63,
+            "log_id": 5509,
+            "status": "cancelled",
+            "attempts": 1,
+            "sha256": "7015fe6d86b097b94aa8ddb0879fb6af3ff7f9c9a15245e179c70a1f91061917"
+        }
+    ],
+    "log_918_919_920": [
+        {
+            "id": 918,
+            "match_status": "logged",
+            "applied_at": null,
+            "sha256": "41885c6931e4bf897e703eb35e06363ef9c5fc4276589e19a66a4b59f20c1667"
+        },
+        {
+            "id": 919,
+            "match_status": "logged",
+            "applied_at": null,
+            "sha256": "797a2422f230f7436dda8bfb92190cb5a232953fefcbb5b96f50433379699e52"
+        },
+        {
+            "id": 920,
+            "match_status": "logged",
+            "applied_at": null,
+            "sha256": "fb1f1f54544f6e57ba8de05824b114b8d5c4bf3994f9e945101fe56cd73d4f4d"
+        }
+    ],
+    "alert_rows_for_918_919_920": 0
+}

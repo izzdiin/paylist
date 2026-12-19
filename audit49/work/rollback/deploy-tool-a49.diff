@@ -1,0 +1,518 @@
+--- /home/hatch/workspace/pl28d-work/mvp-p1/audit46-work/rollback/paylist-staging-deploy.sh	2026-12-13 04:38:05.337242219 +0000
++++ /home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/paylist-staging-deploy.sh	2026-12-13 11:54:07.759715884 +0000
+@@ -1,4 +1,10 @@
+ #!/bin/bash
++# Audit49 P1 — journal durable + pemulihan SIGKILL di tengah
++# deploy/rollback (lihat journal_append/--recover-rollback):
++# setiap tahap dicatat+fsync di luar webroot sebelum langkah
++# berikutnya; deploy berikutnya menolak journal non-terminal;
++# recovery memulihkan hash persis dari journal tanpa
++# membersihkan fence (clear-verify tetap terpisah).
+ # Audit46 P1 — rollback off-by-one diperbaiki (lihat rollback()):
+ # Audit39-P1 D21 — deploy staging single-writer + FENCE + ACK
+ # (basis Audit38-D21)
+@@ -81,6 +87,12 @@
+ ALLOW_NO_PHP=0
+ INJECT_FAIL_AT=""
+ INJECT_FAIL_INDEX=0
++INJECT_KILL_AT=""
++INJECT_KILL_INDEX=0
++RECOVER=0
++JOURNAL_DIR=""
++JOURNAL_FILE=""
++JOURNAL_ACTIVE=0
+ HOLD=0
+ SMOKE_URLS=()
+ AUTH_PROBE=""
+@@ -119,15 +131,20 @@
+     --no-smoke) NO_SMOKE=1; shift;;
+     --allow-no-php) ALLOW_NO_PHP=1; shift;;
+     --inject-fail-at) INJECT_FAIL_AT="$2"; shift 2;;
++    --inject-kill-at) INJECT_KILL_AT="$2"; shift 2;;
++    --recover-rollback) RECOVER=1; shift;;
++    --journal-dir) JOURNAL_DIR="$2"; shift 2;;
+     --hold) HOLD="$2"; shift 2;;  # uji saja: tahan lock N detik sesudah dipegang
+     *) die "argumen tidak dikenal: $1" 2;;
+   esac
+ done
+ 
+ [ -n "$LOCK" ] || die "--lock wajib diisi" 2
++if [ "$RECOVER" -eq 0 ]; then
+ [ -n "$BACKUP_DIR" ] || die "--backup-dir wajib diisi" 2
+ [ -n "$SPEC" ] || die "--spec wajib diisi (deploy: rel|sha_live|sha_patch|jalur_patch|include_safe; install-new: rel||sha_patch|jalur_patch|include_safe)" 2
+ [ -f "$SPEC" ] || die "spec tidak ditemukan: $SPEC" 2
++fi
+ case "$MODE" in deploy|install-new) ;; *) die "--mode harus deploy atau install-new (diberi: $MODE)" 2;; esac
+ if [ -n "$CONTAINER" ] && [ -n "$LOCAL_ROOT" ]; then die "--container dan --local-root tidak boleh dipakai bersamaan" 2; fi
+ if [ -z "$CONTAINER" ] && [ -z "$LOCAL_ROOT" ]; then die "isi salah satu: --container NAMA atau --local-root DIR" 2; fi
+@@ -163,6 +180,337 @@
+   [ "$INJECT_FAIL_INDEX" -eq 0 ] && return 0
+   [ "$INJECT_FAIL_INDEX" -eq $(($2 + 1)) ]
+ }
++# Audit49 injeksi SIGKILL uji saja: membunuh proses alat sendiri
++# (trap EXIT tidak jalan, fence+journal tertinggal persis crash
++# nyata). Tanpa flag tidak pernah jalan.
++if [ -n "$INJECT_KILL_AT" ]; then
++  case "$INJECT_KILL_AT" in
++    *:*) INJECT_KILL_INDEX="${INJECT_KILL_AT##*:}"; INJECT_KILL_AT="${INJECT_KILL_AT%:*}";
++      case "$INJECT_KILL_INDEX" in ''|*[!0-9]*) die "--inject-kill-at indeks harus angka 1-based" 2;; esac;;
++  esac
++  case "$INJECT_KILL_AT" in
++    phasea|begin|backup|stage|preflight|prerename|postrename|smoke|rollback-begin|rollback-file|deploy-ok) ;;
++    *) die "--inject-kill-at tidak dikenal: $INJECT_KILL_AT" 2;;
++  esac
++fi
++maybe_kill() { # $1=tahap $2=indeks spec 0-based (opsional)
++  [ "$INJECT_KILL_AT" = "$1" ] || return 0
++  if [ "$INJECT_KILL_INDEX" -ne 0 ] && [ "${2:-}" != "" ] && [ "$INJECT_KILL_INDEX" -ne $(($2 + 1)) ]; then return 0; fi
++  echo "INJEKSI-KILL: SIGKILL diri di tahap $1 indeks ${2:-} (uji crash audit49)"
++  kill -9 $$
++}
++# --- Journal durable audit49 -------------------------------------
++# Satu berkas JSONL per container/lokal di luar webroot. Setiap
++# baris di-append + fsync berkas + fsync direktori sebelum
++# langkah berikutnya, jadi SIGKILL/power-loss meninggalkan
++# tahap terakhir yang terbukti. Baris terakhir yang robek
++# (torn write) diabaikan pembaca; baris robek di tengah = korup.
++journal_path_init() {
++  local dir="$JOURNAL_DIR"
++  if [ -z "$dir" ]; then
++    if [ -n "$CONTAINER" ]; then dir="/var/lib/paylist-staging-deploy"; else dir="$BACKUP_DIR"; fi
++  fi
++  mkdir -p "$dir" || die "journal dir tidak bisa dibuat: $dir" 1
++  chmod 700 "$dir" 2>/dev/null || true
++  if [ -n "$CONTAINER" ]; then JOURNAL_FILE="$dir/journal-$CONTAINER.jsonl"; else JOURNAL_FILE="$dir/journal-local.jsonl"; fi
++}
++journal_append() { # $1=phase $2=idx $3=rel $4=bak $5=extra
++  [ "$JOURNAL_ACTIVE" -eq 1 ] || return 0
++  python3 - "$JOURNAL_FILE" "$1" "${2:-}" "${3:-}" "${4:-}" "${5:-}" <<'PYEOF'
++import json,os,sys,datetime
++path,phase,idx,rel,bak,extra=sys.argv[1:7]
++rec={"ts":datetime.datetime.now(datetime.timezone.utc).isoformat(),"phase":phase}
++if idx!="": rec["idx"]=int(idx)
++if rel: rec["rel"]=rel
++if bak: rec["bak"]=bak
++if extra: rec["extra"]=extra
++with open(path,"a") as fh:
++    fh.write(json.dumps(rec)+"\n"); fh.flush(); os.fsync(fh.fileno())
++dfd=os.open(os.path.dirname(path) or ".",os.O_DIRECTORY)
++try: os.fsync(dfd)
++finally: os.close(dfd)
++PYEOF
++}
++journal_state() { # cetak ABSENT|TERMINAL:<phase>|NONTERMINAL:<phase>|CORRUPT
++  python3 - "$JOURNAL_FILE" <<'PYEOF'
++import json,os,sys
++path=sys.argv[1]
++if not os.path.exists(path) or os.path.getsize(path)==0:
++    print("ABSENT"); raise SystemExit
++lines=[l for l in open(path).read().splitlines() if l.strip()]
++phases=[]
++for i,l in enumerate(lines):
++    try: phases.append(json.loads(l)["phase"])
++    except Exception:
++        if i==len(lines)-1: break
++        print("CORRUPT"); raise SystemExit
++term={"DEPLOY_OK","ROLLBACK_OK","ABORT_NO_WRITE","RECOVERY_ROLLBACK_OK","RECOVERY_DEPLOY_VERIFIED","RECOVERY_ROLLBACK_VERIFIED"}
++last=phases[-1] if phases else "ABSENT"
++print(("TERMINAL:" if last in term else "NONTERMINAL:")+last)
++PYEOF
++}
++journal_begin() { # sesudah Fase A: entries+already+live persis
++  local entries="" i
++  for i in "${!RELS[@]}"; do
++    entries+="${i}|${RELS[$i]}|${EXPECTS[$i]}|${PATCHED[$i]}|${ALREADY[$i]}|${LIVE_SHAS[$i]}"$'\n'
++  done
++  JOURNAL_ACTIVE=1
++  J_ENTRIES="$entries" J_MODE="$MODE" J_CONTAINER="$CONTAINER" J_GEN="${DEPLOY_GEN:-}" \
++  J_CTRID="${DEPLOY_CTR_ID:-}" J_BACKUP="$BACKUP_DIR" python3 - "$JOURNAL_FILE" <<'PYEOF'
++import json,os,sys,datetime
++path=sys.argv[1]
++entries=[]
++for line in os.environ["J_ENTRIES"].splitlines():
++    if not line: continue
++    idx,rel,exp,pat,already,live=line.split("|")
++    entries.append({"idx":int(idx),"rel":rel,"expect":exp,"patch":pat,"already":int(already),"live_before":live})
++rec={"ts":datetime.datetime.now(datetime.timezone.utc).isoformat(),"phase":"BEGIN",
++     "mode":os.environ["J_MODE"],"container":os.environ["J_CONTAINER"],
++     "generation":os.environ["J_GEN"],"container_id":os.environ["J_CTRID"],
++     "backup_dir":os.environ["J_BACKUP"],"entries":entries}
++with open(path,"w") as fh:
++    fh.write(json.dumps(rec)+"\n"); fh.flush(); os.fsync(fh.fileno())
++os.chmod(path,0o600)
++dfd=os.open(os.path.dirname(path) or ".",os.O_DIRECTORY)
++try: os.fsync(dfd)
++finally: os.close(dfd)
++PYEOF
++  echo "JOURNAL-OK: $JOURNAL_FILE BEGIN fsync (${#RELS[@]} berkas, mode $MODE)"
++}
++
++journal_repair_torn() {
++  # Potong baris terakhir yang robek (torn write saat SIGKILL)
++  # sebelum append apa pun, supaya baris robek tidak menjadi
++  # korup di tengah sesudah recovery menulis baris baru.
++  python3 - "$JOURNAL_FILE" <<'PYEOF'
++import json,os,sys
++path=sys.argv[1]
++data=open(path,"rb").read()
++if not data: raise SystemExit
++lines=data.split(b"\n")
++# baris terakhir non-kosong
++idx=len(lines)-1
++while idx>=0 and not lines[idx].strip(): idx-=1
++if idx<0: raise SystemExit
++try:
++    json.loads(lines[idx]); raise SystemExit
++except Exception:
++    pass
++keep=b"\n".join(lines[:idx])
++if keep: keep+=b"\n"
++with open(path,"r+b") as fh:
++    fh.truncate(0); fh.write(keep); fh.flush(); os.fsync(fh.fileno())
++print("JOURNAL-REPAIR: baris robek terakhir dipotong (%d byte)" % len(lines[idx]))
++PYEOF
++}
++# Audit49 recovery: pulihkan dari journal durable sesudah crash.
++# Dipanggil dengan intent+singlewriter lock terpegang. TIDAK
++# mengambil fence baru dan TIDAK membersihkan fence lama:
++# fence kotor dipertahankan sampai clear-verify terpisah
++# membuktikan quiescence+rekonsiliasi. Exit 0 hanya bila hash
++# akhir persis terbukti (rollback basis / deploy patch).
++recover_from_journal() {
++  journal_path_init
++  local state; state=$(journal_state)
++  echo "RECOVERY: journal=$JOURNAL_FILE state=$state"
++  if [ "$state" = "ABSENT" ]; then
++    echo "RECOVERY-GAGAL: journal absen/kosong — tidak ada yang dipulihkan, fence dipertahankan, periksa manual/clear-verify"
++    return 1
++  fi
++  if [ "$state" = "CORRUPT" ]; then
++    echo "RECOVERY-GAGAL: journal korup di tengah — fence+aset dipertahankan, periksa manual"
++    return 1
++  fi
++  # Identitas journal wajib cocok container + generasi fence.
++  local meta
++  meta=$(python3 - "$JOURNAL_FILE" <<'PYEOF'
++import json,sys
++lines=[l for l in open(sys.argv[1]).read().splitlines() if l.strip()]
++begin=None
++for i,l in enumerate(lines):
++    try: rec=json.loads(l)
++    except Exception:
++        if i==len(lines)-1: break
++        raise
++    if rec.get("phase")=="BEGIN": begin=rec
++if begin is None: print("||"); raise SystemExit
++print("%s|%s|%s" % (begin.get("container",""),begin.get("generation",""),begin.get("container_id","")))
++PYEOF
++) || { echo "RECOVERY-GAGAL: metadata journal tidak terbaca"; return 1; }
++  local j_ctr="${meta%%|*}" rest="${meta#*|}"
++  local j_gen="${rest%%|*}" j_ctrid="${rest#*|}"
++  if [ -n "$CONTAINER" ]; then
++    if [ "$j_ctr" != "$CONTAINER" ]; then
++      echo "RECOVERY-GAGAL: journal container '$j_ctr' != '$CONTAINER' — ditolak"
++      return 1
++    fi
++    local hf_state; hf_state=$(prl_host_fence_state)
++    if [ "$hf_state" = "absent" ]; then
++      echo "RECOVERY-GAGAL: fence host absen padahal journal $state — seseorang membersihkan fence di luar prosedur, ditolak fail-closed"
++      return 1
++    fi
++    local hf_gen; hf_gen=$(prl_host_fence_get generation)
++    if [ -n "$j_gen" ] && [ "$hf_gen" != "$j_gen" ]; then
++      echo "RECOVERY-GAGAL: generasi fence $hf_gen != journal $j_gen — ditolak"
++      return 1
++    fi
++    local cur_id; cur_id=$(prl_container_id "$CONTAINER") || cur_id=""
++    if [ -n "$j_ctrid" ] && [ "$cur_id" != "$j_ctrid" ]; then
++      echo "RECOVERY-GAGAL: container ID berubah sejak journal — ditolak, periksa manual"
++      return 1
++    fi
++    echo "RECOVERY: identitas cocok container=$CONTAINER generation=$j_gen fence=$hf_state (fence DIPERTAHANKAN)"
++  fi
++  journal_repair_torn
++  JOURNAL_ACTIVE=1
++  journal_append RECOVERY_BEGIN "" "" "" "state=$state"
++  # Entries tergabung: idx|rel|expect|patch|already|bak|mode
++  local entries_tsv
++  entries_tsv=$(python3 - "$JOURNAL_FILE" <<'PYEOF'
++import json,sys
++lines=[l for l in open(sys.argv[1]).read().splitlines() if l.strip()]
++begin=None; baks={}
++for i,l in enumerate(lines):
++    try: rec=json.loads(l)
++    except Exception:
++        if i==len(lines)-1: break
++        raise
++    if rec.get("phase")=="BEGIN": begin=rec
++    if rec.get("phase") in ("BACKUP_DONE","PRE_RENAME") and rec.get("bak"):
++        baks[int(rec["idx"])]=rec["bak"]
++for e in begin["entries"]:
++    print("|".join([str(e["idx"]),e["rel"],e["expect"],e["patch"],str(e["already"]),
++                    baks.get(int(e["idx"]),""),begin.get("mode","")]))
++PYEOF
++) || { echo "RECOVERY-GAGAL: entries journal tidak terbaca"; return 1; }
++  local -a R_IDX=() R_REL=() R_EXP=() R_PAT=() R_ALR=() R_BAK=() R_MODE=()
++  local idx rel exp pat alr bak md
++  while IFS='|' read -r idx rel exp pat alr bak md; do
++    [ -n "$idx" ] || continue
++    R_IDX+=("$idx"); R_REL+=("$rel"); R_EXP+=("$exp"); R_PAT+=("$pat")
++    R_ALR+=("$alr"); R_BAK+=("$bak"); R_MODE+=("$md")
++  done <<EOF_TSV
++$entries_tsv
++EOF_TSV
++  local n=${#R_IDX[@]} ok=1 k
++  # Terminal DEPLOY_OK: verifikasi patch, jangan rollback.
++  case "$state" in
++    TERMINAL:DEPLOY_OK|TERMINAL:RECOVERY_DEPLOY_VERIFIED)
++      for ((k=0;k<n;k++)); do
++        local live; live="$(c_path "${R_REL[$k]}")"
++        local rs; rs="$(c_sha "$live" 2>/dev/null)" || rs="?"
++        local st; st="$(c_stat "$live" 2>/dev/null)" || st="?"
++        if [ "$rs" != "${R_PAT[$k]}" ]; then
++          echo "  recovery-verify ${R_REL[$k]}: sha $rs != patch — TIDAK LENGKAP"; ok=0
++        elif [ -n "$CONTAINER" ] && [ "$st" != "644 www-data:www-data" ]; then
++          echo "  recovery-verify ${R_REL[$k]}: mode/owner $st — TIDAK LENGKAP"; ok=0
++        else
++          echo "  recovery-verify ${R_REL[$k]}: sha patch persis mode/owner $st"
++        fi
++      done
++      if [ "$ok" -eq 1 ]; then
++        journal_append RECOVERY_DEPLOY_VERIFIED "" "" "" ""
++        echo "RECOVERY-OK: deploy terbukti utuh dari journal; fence DIPERTAHANKAN sampai clear-verify"
++        return 0
++      fi
++      journal_append RECOVERY_INCOMPLETE "" "" "" "deploy-verify"
++      echo "RECOVERY-TIDAK-LENGKAP: fence+aset dipertahankan"
++      return 1
++      ;;
++  esac
++  # Selain itu: rollback ke basis persis pra-deploy, urutan terbalik.
++  # Berlaku juga terminal ROLLBACK_OK (verifikasi ulang idempoten).
++  for ((k=n-1;k>=0;k--)); do
++    idx="${R_IDX[$k]}"; rel="${R_REL[$k]}"; exp="${R_EXP[$k]}"
++    pat="${R_PAT[$k]}"; alr="${R_ALR[$k]}"; bak="${R_BAK[$k]}"; md="${R_MODE[$k]}"
++    local name="${rel##*/}"
++    local dir="${rel%/*}"; [ "$dir" = "$rel" ] && dir=""
++    local live="$(c_path "$rel")"
++    local tmp="$(c_path "${dir:+$dir/}.${name}.a35tmp")"
++    c_rm_f "$tmp"
++    if [ -n "$CONTAINER" ]; then
++      docker exec "$CONTAINER" rm -f "/tmp/a35-${name}.new" "/tmp/a35-${name}.rb" 2>/dev/null || true
++    fi
++    if [ "$alr" = "1" ]; then
++      local rs; rs="$(c_sha "$live" 2>/dev/null)" || rs="?"
++      if [ "$rs" = "$pat" ]; then
++        echo "  recovery $rel: already-patched pra-deploy, dibiarkan persis"
++        journal_append ROLLBACK_FILE_OK "$idx" "$rel" "$bak" "already"
++      else
++        echo "  recovery $rel: already-patched berubah ($rs) — TIDAK ditimpa, manual"; ok=0
++        journal_append ROLLBACK_FILE_FAIL "$idx" "$rel" "$bak" "already-changed"
++      fi
++      continue
++    fi
++    if [ "$md" = "install-new" ]; then
++      if ! c_exists "$live"; then
++        echo "  recovery $rel: berkas baru sudah absen"
++        journal_append ROLLBACK_FILE_OK "$idx" "$rel" "" "absent"
++      else
++        local rs; rs="$(c_sha "$live" 2>/dev/null)" || rs="?"
++        if [ "$rs" = "$pat" ]; then
++          c_rm_f "$live"
++          if c_exists "$live"; then
++            echo "  recovery $rel: hapus berkas baru GAGAL"; ok=0
++            journal_append ROLLBACK_FILE_FAIL "$idx" "$rel" "" "delete"
++          else
++            echo "  recovery $rel: berkas baru dihapus (kembali belum ada)"
++            journal_append ROLLBACK_FILE_OK "$idx" "$rel" "" "deleted"
++          fi
++        else
++          echo "  recovery $rel: isi bukan patch ($rs) — TIDAK dihapus, manual"; ok=0
++          journal_append ROLLBACK_FILE_FAIL "$idx" "$rel" "" "unknown-content"
++        fi
++      fi
++      continue
++    fi
++    # mode deploy
++    local rs; rs="$(c_sha "$live" 2>/dev/null)" || rs="?"
++    local st; st="$(c_stat "$live" 2>/dev/null)" || st="?"
++    if [ "$rs" = "$exp" ] && { [ -z "$CONTAINER" ] || [ "$st" = "644 www-data:www-data" ]; }; then
++      echo "  recovery $rel: sha sudah basis persis mode/owner $st"
++      journal_append ROLLBACK_FILE_OK "$idx" "$rel" "$bak" "already-basis"
++      continue
++    fi
++    if [ -z "$bak" ]; then
++      echo "  recovery $rel: live bukan basis ($rs) dan journal tanpa aset .bak terverifikasi — TIDAK ditimpa, manual"; ok=0
++      journal_append ROLLBACK_FILE_FAIL "$idx" "$rel" "" "no-bak"
++      continue
++    fi
++    local bs; bs="$(sha256sum "$bak" 2>/dev/null | cut -d' ' -f1)" || bs=""
++    if [ "$bs" != "$exp" ]; then
++      echo "  recovery $rel: aset .bak sha != basis (${bs:-hilang}) — live TIDAK ditimpa, aset dipertahankan"; ok=0
++      journal_append ROLLBACK_FILE_FAIL "$idx" "$rel" "$bak" "bak-sha"
++      continue
++    fi
++    if [ -n "$CONTAINER" ]; then
++      docker cp "$bak" "$CONTAINER:/tmp/a35-${name}.rb" && \
++      docker exec "$CONTAINER" sh -c "cp /tmp/a35-${name}.rb \"\$1\" && chown $OWNER \"\$1\" && chmod 644 \"\$1\" && mv \"\$1\" \"\$2\" && rm -f /tmp/a35-${name}.rb" _ "$tmp" "$live" || ok=0
++    else
++      cp "$bak" "$tmp" && chown "$OWNER" "$tmp" && chmod 644 "$tmp" && mv "$tmp" "$live" || ok=0
++    fi
++    rs="$(c_sha "$live" 2>/dev/null)" || rs="?"
++    st="$(c_stat "$live" 2>/dev/null)" || st="?"
++    if [ "$rs" != "$exp" ]; then
++      echo "  recovery $rel: sha kembali basis = TIDAK ($rs)"; ok=0
++      journal_append ROLLBACK_FILE_FAIL "$idx" "$rel" "$bak" "sha"
++    elif [ -n "$CONTAINER" ] && [ "$st" != "644 www-data:www-data" ]; then
++      echo "  recovery $rel: sha basis tapi mode/owner $st"; ok=0
++      journal_append ROLLBACK_FILE_FAIL "$idx" "$rel" "$bak" "mode"
++    else
++      echo "  recovery $rel: sha kembali basis = ya mode/owner $st"
++      journal_append ROLLBACK_FILE_OK "$idx" "$rel" "$bak" "restored"
++    fi
++  done
++  if [ "$ok" -eq 1 ]; then
++    journal_append RECOVERY_ROLLBACK_OK "" "" "" ""
++    echo "RECOVERY-OK: rollback dari journal persis basis; fence DIPERTAHANKAN sampai clear-verify"
++    return 0
++  fi
++  journal_append ROLLBACK_INCOMPLETE "" "" "" "recovery"
++  echo "RECOVERY-TIDAK-LENGKAP: fence+aset+journal dipertahankan, recovery boleh diulang sesudah perbaikan manual"
++  return 1
++}
+ 
+ # 0a. Tolak jalan di dalam container: lock harus di host.
+ if [ -f /.dockerenv ]; then
+@@ -267,6 +615,20 @@
+   if ! flock -n 9; then echo "LOCK-BUSY: $LOCK dipegang penulis lain — ditolak bersih, tidak ada yang ditulis"; exit 3; fi
+ fi
+ echo "LOCK-OK: $LOCK dipegang (pid $$, host $(hostname), mode $MODE)"
++# Audit49: journal non-terminal = crash sebelumnya belum
++# dipulihkan; deploy baru DITOLAK sampai --recover-rollback.
++journal_path_init
++if [ "$RECOVER" -eq 1 ]; then
++  if [ -n "$CONTAINER" ]; then command -v prl_run_job >/dev/null 2>&1 || die "paylist-run-lib.sh tidak tersedia — recovery ditolak fail-closed" 6; fi
++  recover_from_journal
++  exit $?
++fi
++jstate=$(journal_state)
++case "$jstate" in
++  NONTERMINAL:*|CORRUPT)
++    echo "RECOVERY-REQUIRED: journal $JOURNAL_FILE state=$jstate — deploy ditolak, jalankan --recover-rollback dulu (fence/aset dipertahankan)"
++    exit 7;;
++esac
+ # Fence persisten: diambil sesudah flock, SEBELUM tulisan apa pun.
+ if [ -n "$CONTAINER" ]; then
+   command -v prl_run_job >/dev/null 2>&1 || die "paylist-run-lib.sh tidak tersedia — deploy ditolak fail-closed" 6
+@@ -356,11 +718,18 @@
+   fi
+ done
+ 
++maybe_kill phasea
++# Arsipkan journal terminal sebelumnya, lalu BEGIN durable.
++if [ -s "$JOURNAL_FILE" ]; then mv "$JOURNAL_FILE" "$JOURNAL_FILE.archive-$(date +%Y%m%d%H%M%S)-$$"; fi
++journal_begin
++maybe_kill begin
+ # --- Fase B: deploy per berkas ---------------------------------------------
+ mkdir -p "$BACKUP_DIR"
+ declare -a DEPLOYED_IDX=() DEPLOYED_BAK=()
+ rollback() {
+   echo "== ROLLBACK (${#DEPLOYED_IDX[@]} berkas) =="
++  journal_append ROLLBACK_BEGIN "" "" "" "files=${#DEPLOYED_IDX[@]}"
++  maybe_kill rollback-begin
+   # Bersihkan stage temp yang tertinggal (gagal di tengah fase B).
+   for i in "${!RELS[@]}"; do
+     local r="${RELS[$i]}" n="${RELS[$i]##*/}" d="${RELS[$i]%/*}"
+@@ -395,6 +764,8 @@
+       c_rm_f "$live"
+       if c_exists "$live"; then echo "  rollback $rel: hapus berkas baru = TIDAK — PERLU PENANGANAN MANUAL"; ok=0;
+       else echo "  rollback $rel: berkas baru dihapus (kembali belum ada)"; fi
++      journal_append ROLLBACK_FILE_DONE "$i" "$rel" "" "install-new"
++      maybe_kill rollback-file "$i"
+       continue
+     fi
+     # Aset rollback diverifikasi SEBELUM menimpa live: .bak hilang/
+@@ -404,6 +775,8 @@
+     if [ "$bs" != "${EXPECTS[$i]}" ]; then
+       echo "  rollback $rel: aset .bak sha != basis (${bs:-hilang}) — live TIDAK ditimpa, aset dipertahankan, PERLU PENANGANAN MANUAL"
+       ok=0
++      journal_append ROLLBACK_FILE_FAIL "$i" "$rel" "$bak" "bak-sha"
++      maybe_kill rollback-file "$i"
+       continue
+     fi
+     if [ -n "$CONTAINER" ]; then
+@@ -421,7 +794,10 @@
+     else
+       echo "  rollback $rel: sha kembali basis = ya mode/owner $st"
+     fi
++    journal_append ROLLBACK_FILE_DONE "$i" "$rel" "$bak" ""
++    maybe_kill rollback-file "$i"
+   done
++  if [ "$ok" -eq 1 ]; then journal_append ROLLBACK_OK "" "" "" ""; else journal_append ROLLBACK_INCOMPLETE "" "" "" ""; fi
+   [ "$ok" -eq 1 ] && echo "ROLLBACK-OK" || echo "ROLLBACK-TIDAK-LENGKAP"
+ }
+ fail() {
+@@ -466,8 +842,12 @@
+     bs="$(sha256sum "$bak" | cut -d' ' -f1)"
+     [ "$bs" = "${LIVE_SHAS[$i]}" ] || fail "sha backup $bak != sha live untuk $rel"
+     echo "  [B1] backup $bak sha cocok live"
++    journal_append BACKUP_DONE "$i" "$rel" "$bak" ""
++    maybe_kill backup "$i"
+   else
+     echo "  [B1] install-new: tanpa .bak (tidak ada live sebelumnya; rollback = hapus berkas)"
++    journal_append BACKUP_DONE "$i" "$rel" "" "install-new"
++    maybe_kill backup "$i"
+   fi
+   if inject_hit backup "$i"; then fail "injeksi-kegagalan sesudah backup B1 (uji rollback)"; fi
+   # B2. Stage patch sebagai .a35tmp di direktori yang sama + izin benar SEBELUM rename.
+@@ -481,6 +861,8 @@
+   ss="$(c_sha "$tmp")"
+   [ "$ss" = "${PATCHED[$i]}" ] || fail "sha stage $rel ($ss) != sha patch (${PATCHED[$i]})"
+   echo "  [B2] stage $tmp sha cocok patch ${ss:0:12}… 644 $OWNER"
++  journal_append STAGED "$i" "$rel" "$bak" ""
++  maybe_kill stage "$i"
+   if inject_hit stage "$i"; then fail "injeksi-kegagalan sesudah stage B2 (uji rollback)"; fi
+   # B3. Preflight sebagai www-data SEBELUM rename.
+   if inject_hit preflight "$i"; then fail "injeksi-kegagalan di preflight (uji rollback)"; fi
+@@ -498,6 +880,8 @@
+   else
+     echo "  [B3] preflight DILEWATI (simulasi tanpa php — lihat PERINGATAN-SIMULASI di atas)"
+   fi
++  journal_append PREFLIGHT_OK "$i" "$rel" "$bak" ""
++  maybe_kill preflight "$i"
+   # B4. Recheck tepat sebelum mv (anti-timpa walau lock dipegang).
+   if [ "$MODE" = "install-new" ] && [ -z "${LIVE_SHAS[$i]}" ]; then
+     c_exists "$live" && fail "live $rel MUNCUL sebelum mv (ditulis dari luar lock) — ABORT"
+@@ -511,8 +895,12 @@
+   # memulihkan berkas ini. Sebelumnya pendaftaran sesudah verifikasi
+   # membuat berkas yang gagal verifikasi tertinggal live.
+   DEPLOYED_IDX+=("$i"); DEPLOYED_BAK+=("$bak")
++  journal_append PRE_RENAME "$i" "$rel" "$bak" ""
++  maybe_kill prerename "$i"
+   # B5. Rename atomik + verifikasi.
+   c_mv "$tmp" "$live" || fail "rename atomik gagal untuk $rel"
++  journal_append RENAMED "$i" "$rel" "$bak" ""
++  maybe_kill postrename "$i"
+   if inject_hit postrename "$i"; then fail "injeksi-kegagalan sesudah rename sebelum verifikasi (uji rollback)"; fi
+   rs="$(c_sha "$live")"; st="$(c_stat "$live")"
+   if [ "$rs" != "${PATCHED[$i]}" ]; then
+@@ -521,9 +909,11 @@
+   if [ -n "$CONTAINER" ]; then [ "$st" = "644 www-data:www-data" ] || fail "owner/mode live $rel ($st) bukan 644 www-data:www-data"; fi
+   c_rm_f "/tmp/a35-${name}.new"
+   echo "  [B5] rename atomik OK: live=${rs:0:12}… $st"
++  journal_append VERIFIED_FILE "$i" "$rel" "$bak" ""
+ done
+ 
+ # --- Fase C: smoke -----------------------------------------------------------
++maybe_kill smoke
+ if [ "$INJECT_FAIL_AT" = "smoke" ] || [ "$INJECT_FAIL_AT" = "rollback-asset" ]; then
+   fail "injeksi-kegagalan di smoke Fase C (uji rollback)"
+ fi
+@@ -544,4 +934,7 @@
+   echo "[C] smoke DILEWATI (--no-smoke, simulasi lokal)"
+ fi
+ 
++journal_append SMOKE_OK "" "" "" ""
++journal_append DEPLOY_OK "" "" "" ""
++maybe_kill deploy-ok
+ echo "DEPLOY-OK: ${#DEPLOYED_IDX[@]} berkas diubah, $((N - ${#DEPLOYED_IDX[@]})) sudah patch (idempotent)"

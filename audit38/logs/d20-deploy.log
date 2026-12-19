@@ -1,0 +1,55 @@
+container bersih
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 170752, host warganet, mode deploy)
+SPEC: 3 berkas (mode deploy)
+[A] bayarQR/qris_match.php: sha live cocok basis 9bb82b38aed3…
+[A] bayarQR/qris_apply.php: sha live cocok basis 97c3a764792d…
+[A] finance/in.php: sha live cocok basis 0c0aa2e45372…
+[B] bayarQR/qris_match.php
+  [B1] backup /usr/local/app/deV2/backup-audit38-20261212/qris_match.php.bak-20261211-audit38 sha cocok live
+  [B2] stage /var/www/html/bayarQR/.qris_match.php.a35tmp sha cocok patch 1428ab9183d9… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r + include
+  [B5] rename atomik OK: live=1428ab9183d9… 644 www-data:www-data
+[B] bayarQR/qris_apply.php
+  [B1] backup /usr/local/app/deV2/backup-audit38-20261212/qris_apply.php.bak-20261211-audit38 sha cocok live
+  [B2] stage /var/www/html/bayarQR/.qris_apply.php.a35tmp sha cocok patch b086decf3ee7… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=b086decf3ee7… 644 www-data:www-data
+[B] finance/in.php
+  [B1] backup /usr/local/app/deV2/backup-audit38-20261212/in.php.bak-20261211-audit38 sha cocok live
+  [B2] stage /var/www/html/finance/.in.php.a35tmp sha cocok patch cb8c57e7272d… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=cb8c57e7272d… 644 www-data:www-data
+[C] smoke http://127.0.0.1:4600/bayar.php -> 200 OK
+[C] auth probe http://127.0.0.1:4600/bayarQR/notify.php POST {} -> 401 OK
+DEPLOY-OK: 3 berkas diubah, 0 sudah patch (idempotent)
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+singlewriter rc=0
+1428ab9183d9684d4dac2e9dea9adfe0f4ac926c292968c5bdc7cd43318eac2f  /var/www/html/bayarQR/qris_match.php
+b086decf3ee782cd33345a83e72978293cdc96e5190397e55782ea025fbead68  /var/www/html/bayarQR/qris_apply.php
+cb8c57e7272d33862038ca10501e1a49b2849823ade683daa83ba7a29fe68978  /var/www/html/finance/in.php
+No syntax errors detected in /var/www/html/bayarQR/qris_match.php
+No syntax errors detected in /var/www/html/bayarQR/qris_apply.php
+No syntax errors detected in /var/www/html/finance/in.php
+total 164
+-rw-r--r-- 1 root root  11487 Dec 11 17:18 in.php.bak-20261211-audit38
+-rw-r--r-- 1 root root  27367 Dec 12 11:10 qris_apply.php.bak-20261211-audit38
+-rw-r--r-- 1 root root 123576 Dec 12 11:10 qris_match.php.bak-20261211-audit38
+DEV2-DEPLOY-RC=0
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1565690, host laptopgrt2, mode deploy)
+SPEC: 1 berkas (mode deploy)
+[A] paylist/paylist_match.php: sha live cocok basis 433fd38b6169…
+[B] paylist/paylist_match.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit38-20261212/paylist_match.php.bak-20261211-audit38 sha cocok live
+  [B2] stage /var/www/html/paylist/.paylist_match.php.a35tmp sha cocok patch 00bae6315b77… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r + include
+  [B5] rename atomik OK: live=00bae6315b77… 644 www-data:www-data
+[C] smoke http://127.0.0.1:3110/ -> 200 OK
+[C] auth probe http://127.0.0.1:3110/paylist/notify.php POST {} -> 401 OK
+DEPLOY-OK: 1 berkas diubah, 0 sudah patch (idempotent)
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+singlewriter rc=0
+00bae6315b779a365121a3c01b6a25ff4f6e86bbf74fa8aad3baf9a695ebaac2  /var/www/html/paylist/paylist_match.php
+No syntax errors detected in /var/www/html/paylist/paylist_match.php
+total 112
+-rw-r--r-- 1 root root 111790 Dec 12 11:17 paylist_match.php.bak-20261211-audit38
+WG-DEPLOY-RC=0

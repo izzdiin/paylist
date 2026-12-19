@@ -1,0 +1,51 @@
+== S1 reproduksi kode lama: mode bocor bertahan ==
+PASS S1 sync lama rc (0)
+PASS S1 stage lama (755)
+PASS S1 dump baru lama (644)
+PASS S1 prev lama (644)
+PASS S1 log lama (644)
+== S2 patch: satu run sync menutup semua mode ==
+PASS S2 sync patch rc (0)
+PASS S2 stage (700)
+PASS S2 dump (600)
+PASS S2 prev hasil mv (600)
+PASS S2 state (600)
+PASS S2 lock (600)
+PASS S2 log sesudah truncasi mv (600)
+PASS S2 prev isi dump lama (dump-lama)
+PASS S2 dump baru utuh
+== S3 run kedua patch: rotasi prev tetap privat ==
+PASS S3 rc (0)
+PASS S3 dump (600)
+PASS S3 prev (600)
+PASS S3 stage (700)
+== B1/B2 backup log ==
+PASS B1 backup lama rc (0)
+PASS B1 log lama (644)
+PASS B2 backup patch rc (0)
+PASS B2 log patch (600)
+== A apply script iso ==
+PASS A1 dry-run rc (0)
+PASS A1 dry-run nol mutasi stage (755)
+PASS A2 apply tanpa izin owner ditolak rc (2)
+PASS A2 nol mutasi (755)
+PASS A3 apply rc (0)
+PASS A3 stage (700)
+PASS A3 dump (600)
+PASS A3 log sync (600)
+PASS A3 log backup (600)
+PASS A3 .bak dibuat
+PASS A3 hash sync terpasang (d68a61d8fba07dc0be474cd3eca3afb16ff7260cd27f6d01a2a56de2c20afaff)
+PASS A4 apply ulang idempoten rc (0)
+PASS A5 hash tak dikenal ditolak rc (2)
+== D cakupan diff hanya permission ==
+PASS D1 diff hanya umask/chmod/komentar/loop
+PASS D2 nol retensi/remote/cron baru
+== W model writer eksklusif (mock direktori bersama) ==
+PASS W1 validator terima arsip sah (0)
+PASS W2 overwrite writer-B terdeteksi validator (deteksi, bukan pencegahan)
+PASS W3 purge marker writer-B membuat arsip tak sah
+== L baseline SQL ==
+PASS L1 baseline tanpa kolom PII
+PASS L2 baseline deterministik
+TOTAL PASS=42 FAIL=0

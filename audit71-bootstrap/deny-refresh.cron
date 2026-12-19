@@ -1,0 +1,25 @@
+# Audit71 — refresh deny tiap 6 jam (jauh di dalam TTL sumber 24 jam).
+# BELUM terpasang di produksi; pemasangan = langkah jendela port
+# sesudah DDL + bootstrap + review. Staging: pasang hanya atas
+# perintah eksplisit (hindari bentrok pekerja lain).
+#
+# Alur tiap billing (resiprokal):
+# 1. Di host billing SUMBER, ekspor snapshot otoritatif read-only:
+#      php deny_cli.php export --from=v2new --config=/path/db_config.php \
+#        --alloc=/path/qris_match.php --out=/run/paylist-deny/snap-v2new.json
+# 2. Salin berkas mode 600 ke host billing TUJUAN lewat jalur SSH
+#    operator yang ada (jangan lewat web/WA/email).
+# 3. Di host TUJUAN, refresh CAS + catat status:
+#      php deny_cli.php refresh --profile=warganet --config=... \
+#        --alloc=/path/payment/kode_unik_alloc.php \
+#        --snapshot=/run/paylist-deny/snap-v2new.json >> /var/log/paylist-deny.log 2>&1
+#    Kegagalan (sumber basi/tidak tersedia/CAS) = exit 2, tanpa
+#    tulis; set lama menua lalu fail-closed. Dilarang bump synced_at.
+# 4. Status operator (tanpa WA, D35 tetap mati):
+#      php deny_cli.php status --profile=warganet --config=... --alloc=...
+#    exit 0 FRESH / 1 WARN umur sumber >12 jam / 2 STALE|INVALID.
+#
+# Contoh baris cron (sesuaikan path; menit digeser antar-billing
+# agar ekspor seberang selesai dulu):
+# 7  */6 * * * root /usr/bin/php /opt/paylist/deny_cli.php refresh --profile=warganet --config=/var/www/html/db_config.php --alloc=/var/www/html/payment/kode_unik_alloc.php --snapshot=/run/paylist-deny/snap-v2new.json >> /var/log/paylist-deny.log 2>&1
+# 37 */6 * * * root /usr/bin/php /opt/paylist/deny_cli.php refresh --profile=v2new --config=/var/www/html/db_config.php --alloc=/var/www/html/bayarQR/qris_match.php --snapshot=/run/paylist-deny/snap-warganet.json >> /var/log/paylist-deny.log 2>&1

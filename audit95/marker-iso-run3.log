@@ -1,0 +1,208 @@
+marker_guard_trigger.sql sha256=4e5fa24d70d3d262f41a03b38515d2911f86785c861032b18cfecb7e0ab9f21f
+marker_guard_trigger-audit94.sql sha256=bc2726174940ba8d498c63a2cc339786eaae8a553f9132d4c8ba28c91191f7b5
+marker-iso-harness.py sha256=53c2e3fa150d402edaa498b3e4fbb1802394f2daba6c395ff054323789a3fdf8
+AUDIT95-C marker iso mulai waktu=2026-12-19T06:47:54+07:00 host=laptopgrt2
+PASS TLS iso dibuat
+PASS DB iso TLS hidup 172.31.95.10 versi=10.11.14-MariaDB-ubu2204
+warganet	9101	777	a95-ev-wg	Izzudin	gopay	151059
+warganet	9101	777	a95-ev-wg	Izzudin	gopay	151059
+netter-shopeepay	9101	777	a95-ev-v2	Izzudin	shopeepay	151059
+netter-shopeepay	9101	777	a95-ev-v2	Izzudin	shopeepay	151059
+PASS skema dua dialek collation terpin + principal audit94 terpasang
+PASS trigger audit94 baseline terpasang untuk repro byte
+server: 10.11.14-MariaDB-ubu2204	utf8mb4	utf8mb4_general_ci
+PASS server iso MariaDB + charset/collation tercatat [10.11.14-MariaDB-ubu2204	utf8mb4	utf8mb4_general_ci]
+collation kolom tekstual wg paylist_log:
+device	varchar	utf8mb4	utf8mb4_general_ci
+source_pkg	varchar	utf8mb4	utf8mb4_general_ci
+raw_title	varchar	utf8mb4	utf8mb4_general_ci
+raw_text	varchar	utf8mb4	utf8mb4_general_ci
+notif_time	varchar	utf8mb4	utf8mb4_general_ci
+dedupe_key	varchar	utf8mb4	utf8mb4_general_ci
+match_status	enum	utf8mb4	utf8mb4_general_ci
+payload_json	longtext	utf8mb4	utf8mb4_general_ci
+apply_note	varchar	utf8mb4	utf8mb4_general_ci
+rematched_by	varchar	utf8mb4	utf8mb4_general_ci
+receipt_ref	varchar	utf8mb4	utf8mb4_general_ci
+PASS wg collation tekstual general_ci [n=11 bad=[]]
+collation kolom tekstual v2 qris_notif_log:
+device	varchar	utf8mb4	utf8mb4_general_ci
+source_pkg	varchar	utf8mb4	utf8mb4_general_ci
+raw_title	varchar	utf8mb4	utf8mb4_general_ci
+raw_text	varchar	utf8mb4	utf8mb4_general_ci
+notif_time	varchar	utf8mb4	utf8mb4_general_ci
+dedupe_key	varchar	utf8mb4	utf8mb4_general_ci
+match_status	enum	utf8mb4	utf8mb4_general_ci
+apply_note	varchar	utf8mb4	utf8mb4_general_ci
+payload_json	longtext	utf8mb4	utf8mb4_bin
+rematched_by	varchar	utf8mb4	utf8mb4_general_ci
+receipt_ref	varchar	utf8mb4	utf8mb4_general_ci
+PASS v2 collation tekstual general_ci kecuali payload_json utf8mb4_bin [n=11 bad=[]]
+probe semantik (ci-case,ci-pad,ci-accent,bin-case,bin-pad,bin-accent,bin-null,bin-sama,len-cast-bin,len-binary-op): 1	1	1	0	0	0	1	1	500	500
+PASS probe: ci menyamakan case/pad/accent, BINARY membedakan, null-safe [1	1	1	0	0	0	1	1	500	500]
+PASS repro-wg writer insert marker trigger-audit94
+REPRO-a94-wg-marker device-case notify rc=0 HEX 4139352D44C3A976..->6139352D64C3A976..
+REPRO-a94-wg-marker device-accent notify rc=0 HEX 4139352D44C3A976..->4139352D446576..
+REPRO-a94-wg-marker device-trailing notify rc=0 HEX 4139352D44C3A976..->4139352D44C3A97620..
+REPRO-a94-wg-marker source_pkg-case notify rc=0 HEX 436F6D2E4578616D706C652E..->636F6D2E6578616D706C652E..
+REPRO-a94-wg-marker raw_title-case notify rc=0 HEX 476F50617920436166C3A920..->474F50415920434146C38920..
+REPRO-a94-wg-marker raw_title-accent notify rc=0 HEX 476F50617920436166C3A920..->476F5061792043616665204D..
+REPRO-a94-wg-marker raw_text-case notify rc=0 HEX 52703135312E303539204469..->52503135312E303539204449..
+REPRO-a94-wg-marker raw_text-accent notify rc=0 HEX 52703135312E303539204469..->52703135312E303539204469..
+REPRO-a94-wg-marker raw_text-trailing notify rc=0 HEX 52703135312E303539204469..->52703135312E303539204469..
+REPRO-a94-wg-marker notif_time-case notify rc=0 HEX 313920446563203230323620..->313920444543203230323620..
+REPRO-a94-wg-marker notif_time-trailing notify rc=0 HEX 313920446563203230323620..->313920446563203230323620..
+REPRO-a94-wg-marker dedupe-suffix-case notify rc=0 HEX 617564697438372D68616E64..->617564697438372D68616E64..
+REPRO-a94-wg-marker dedupe-prefix-case notify rc=0 HEX 617564697438372D68616E64..->415544495438372D48414E44..
+REPRO-a94-wg-marker dedupe-trailing notify rc=0 HEX 617564697438372D68616E64..->617564697438372D68616E64..
+REPRO-a94-wg-marker apply_note-case notify rc=0 HEX 61756469743837206F726967..->41554449543837204F524947..
+REPRO-a94-wg-marker apply_note-trailing notify rc=0 HEX 61756469743837206F726967..->61756469743837206F726967..
+REPRO-a94-wg-marker payload-case notify rc=0 HEX 7B22617564697438375F6861..->7B22415544495438375F4841..
+REPRO-a94-wg-marker payload-accent notify rc=0 HEX 7B22617564697438375F6861..->7B22617564697438375F6861..
+REPRO-a94-wg-marker rematched_by-case notify rc=0 HEX 4D6174636865722D58..->4D4154434845522D78..
+REPRO-a94-wg-marker receipt_ref-case notify rc=0 HEX 526350742D416243..->724370542D614263..
+REPRO-a94-wg-marker receipt_ref-trailing notify rc=0 HEX 526350742D416243..->526350742D41624320..
+REPRO-a94-wg-marker match_status-enum-case-probe notify rc=0 HEX sama 6C6F67676564..
+REPRO audit94 wg marker byte-berubah=21/22 ditolak=0 [device-case:BYTE-BERUBAH; device-accent:BYTE-BERUBAH; device-trailing:BYTE-BERUBAH; source_pkg-case:BYTE-BERUBAH; raw_title-case:BYTE-BERUBAH; raw_title-accent:BYTE-BERUBAH; raw_text-case:BYTE-BERUBAH; raw_text-accent:BYTE-BERUBAH; raw_text-trailing:BYTE-BERUBAH; notif_time-case:BYTE-BERUBAH; notif_time-trailing:BYTE-BERUBAH; dedupe-suffix-case:BYTE-BERUBAH; dedupe-prefix-case:BYTE-BERUBAH; dedupe-trailing:BYTE-BERUBAH; apply_note-case:BYTE-BERUBAH; apply_note-trailing:BYTE-BERUBAH; payload-case:BYTE-BERUBAH; payload-accent:BYTE-BERUBAH; rematched_by-case:BYTE-BERUBAH; receipt_ref-case:BYTE-BERUBAH; receipt_ref-trailing:BYTE-BERUBAH; match_status-enum-case-probe:rc0-byte-sama]
+PASS repro-wg notify insert baris biasa
+REPRO-a94-wg-biasa ord-device-case notify rc=0 HEX 4139352D44C3A976..->6139352D64C3A976..
+REPRO-a94-wg-biasa ord-raw_text-trailing notify rc=0 HEX 52703135312E303539204469..->52703135312E303539204469..
+REPRO-a94-wg-biasa ord-dedupe-case notify rc=0 HEX 4139352D4F72642D416243..->6139352D6F72642D616263..
+REPRO-a94-wg-biasa ord-payload-accent notify rc=0 HEX 7B224E6F7465223A22436166..->7B224E6F7465223A22436166..
+REPRO audit94 wg identitas-biasa byte-berubah=4/4 ditolak=0 [ord-device-case:BYTE-BERUBAH; ord-raw_text-trailing:BYTE-BERUBAH; ord-dedupe-case:BYTE-BERUBAH; ord-payload-accent:BYTE-BERUBAH]
+PASS repro-v2 writer insert marker trigger-audit94
+REPRO-a94-v2-marker device-case notify rc=0 HEX 4139352D44C3A976..->6139352D64C3A976..
+REPRO-a94-v2-marker device-accent notify rc=0 HEX 4139352D44C3A976..->4139352D446576..
+REPRO-a94-v2-marker device-trailing notify rc=0 HEX 4139352D44C3A976..->4139352D44C3A97620..
+REPRO-a94-v2-marker source_pkg-case notify rc=0 HEX 436F6D2E4578616D706C652E..->636F6D2E6578616D706C652E..
+REPRO-a94-v2-marker raw_title-case notify rc=0 HEX 476F50617920436166C3A920..->474F50415920434146C38920..
+REPRO-a94-v2-marker raw_title-accent notify rc=0 HEX 476F50617920436166C3A920..->476F5061792043616665204D..
+REPRO-a94-v2-marker raw_text-case notify rc=0 HEX 52703135312E303539204469..->52503135312E303539204449..
+REPRO-a94-v2-marker raw_text-accent notify rc=0 HEX 52703135312E303539204469..->52703135312E303539204469..
+REPRO-a94-v2-marker raw_text-trailing notify rc=0 HEX 52703135312E303539204469..->52703135312E303539204469..
+REPRO-a94-v2-marker notif_time-case notify rc=0 HEX 313920446563203230323620..->313920444543203230323620..
+REPRO-a94-v2-marker notif_time-trailing notify rc=0 HEX 313920446563203230323620..->313920446563203230323620..
+REPRO-a94-v2-marker dedupe-suffix-case notify rc=0 HEX 617564697438372D68616E64..->617564697438372D68616E64..
+REPRO-a94-v2-marker dedupe-prefix-case notify rc=0 HEX 617564697438372D68616E64..->415544495438372D48414E44..
+REPRO-a94-v2-marker dedupe-trailing notify rc=0 HEX 617564697438372D68616E64..->617564697438372D68616E64..
+REPRO-a94-v2-marker apply_note-case notify rc=0 HEX 61756469743837206F726967..->41554449543837204F524947..
+REPRO-a94-v2-marker apply_note-trailing notify rc=0 HEX 61756469743837206F726967..->61756469743837206F726967..
+REPRO-a94-v2-marker payload-case notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit94)
+REPRO-a94-v2-marker payload-accent notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit94)
+REPRO-a94-v2-marker rematched_by-case notify rc=0 HEX 4D6174636865722D58..->4D4154434845522D78..
+REPRO-a94-v2-marker receipt_ref-case notify rc=0 HEX 526350742D416243..->724370542D614263..
+REPRO-a94-v2-marker receipt_ref-trailing notify rc=0 HEX 526350742D416243..->526350742D41624320..
+REPRO-a94-v2-marker match_status-enum-case-probe notify rc=0 HEX sama 6C6F67676564..
+REPRO audit94 v2 marker byte-berubah=19/22 ditolak=2 [device-case:BYTE-BERUBAH; device-accent:BYTE-BERUBAH; device-trailing:BYTE-BERUBAH; source_pkg-case:BYTE-BERUBAH; raw_title-case:BYTE-BERUBAH; raw_title-accent:BYTE-BERUBAH; raw_text-case:BYTE-BERUBAH; raw_text-accent:BYTE-BERUBAH; raw_text-trailing:BYTE-BERUBAH; notif_time-case:BYTE-BERUBAH; notif_time-trailing:BYTE-BERUBAH; dedupe-suffix-case:BYTE-BERUBAH; dedupe-prefix-case:BYTE-BERUBAH; dedupe-trailing:BYTE-BERUBAH; apply_note-case:BYTE-BERUBAH; apply_note-trailing:BYTE-BERUBAH; payload-case:ditolak; payload-accent:ditolak; rematched_by-case:BYTE-BERUBAH; receipt_ref-case:BYTE-BERUBAH; receipt_ref-trailing:BYTE-BERUBAH; match_status-enum-case-probe:rc0-byte-sama]
+PASS repro-v2 notify insert baris biasa
+REPRO-a94-v2-biasa ord-device-case notify rc=0 HEX 4139352D44C3A976..->6139352D64C3A976..
+REPRO-a94-v2-biasa ord-raw_text-trailing notify rc=0 HEX 52703135312E303539204469..->52703135312E303539204469..
+REPRO-a94-v2-biasa ord-dedupe-case notify rc=0 HEX 4139352D4F72642D416243..->6139352D6F72642D616263..
+REPRO-a94-v2-biasa ord-payload-accent notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit94)
+REPRO audit94 v2 identitas-biasa byte-berubah=3/4 ditolak=1 [ord-device-case:BYTE-BERUBAH; ord-raw_text-trailing:BYTE-BERUBAH; ord-dedupe-case:BYTE-BERUBAH; ord-payload-accent:ditolak]
+REPRO total byte berubah audit94=47/52 (enum probe + payload v2 bin memang tak berubah)
+PASS repro celah byte audit94 terbukti kedua dialek [wg-marker=21 v2-marker=19 wg-biasa=4 v2-biasa=3]
+PASS a95-wg drop trigger audit94 iso
+PASS a95-wg pasang trigger audit95
+PASS a95-v2 drop trigger audit94 iso
+PASS a95-v2 pasang trigger audit95
+PASS wg writer insert marker audit95
+A95-wg-marker device-case notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+A95-wg-marker device-accent notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+A95-wg-marker device-trailing notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+A95-wg-marker source_pkg-case notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+A95-wg-marker raw_title-case notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+A95-wg-marker raw_title-accent notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+A95-wg-marker raw_text-case notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+A95-wg-marker raw_text-accent notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+A95-wg-marker raw_text-trailing notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+A95-wg-marker notif_time-case notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+A95-wg-marker notif_time-trailing notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+A95-wg-marker dedupe-suffix-case notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+A95-wg-marker dedupe-prefix-case notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+A95-wg-marker dedupe-trailing notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+A95-wg-marker apply_note-case notify ditolak: ERROR 1644 (45000) at line 1: marker handoff hanya writer otoritas (audit95)
+A95-wg-marker apply_note-trailing notify ditolak: ERROR 1644 (45000) at line 1: marker handoff hanya writer otoritas (audit95)
+A95-wg-marker payload-case notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+A95-wg-marker payload-accent notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+A95-wg-marker rematched_by-case notify ditolak: ERROR 1644 (45000) at line 1: marker handoff hanya writer otoritas (audit95)
+A95-wg-marker receipt_ref-case notify ditolak: ERROR 1644 (45000) at line 1: marker handoff hanya writer otoritas (audit95)
+A95-wg-marker receipt_ref-trailing notify ditolak: ERROR 1644 (45000) at line 1: marker handoff hanya writer otoritas (audit95)
+A95-wg-marker match_status-enum-case-probe notify rc=0 HEX sama 6C6F67676564..
+PASS wg negatif byte marker notify semua ditolak (kecuali probe enum byte-sama) [berubah=0 ditolak=21/22]
+PASS wg byte marker utuh sesudah baterai negatif [f7500bbe5ab12c97]
+PASS wg negatif byte marker web-lebar 3/3 ditolak [ditolak=3/3]
+PASS wg negatif kasar marker 6/6 ditolak [ditolak=6/6]
+PASS wg positif no-op persis marker notify
+PASS wg writer origin-pending marker
+PASS wg positif duplikat ODKU id=id origin bermarker satu baris [ n=1]
+PASS wg duplikat ODKU dedupe-marker ditolak trigger INSERT (semantik audit94, bukan regresi) [ERROR 1644 (45000) at line 1: marker handoff hanya writer otoritas (audit95)]
+PASS wg positif ingress biasa notify
+A95-wg-biasa ord-device-case notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+A95-wg-biasa ord-raw_text-trailing notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+A95-wg-biasa ord-dedupe-case notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+A95-wg-biasa ord-payload-accent notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+PASS wg negatif byte identitas biasa semua ditolak [berubah=0 ditolak=4/4]
+PASS wg positif ingress + duplikat persis ODKU satu baris [n=1]
+PASS wg positif matcher biasa matched+receipt
+PASS wg positif apply biasa applied_at
+PASS wg writer insert marker NULL tekstual
+PASS wg positif no-op NULL marker notify (binary null-safe)
+PASS wg negatif notify isi receipt NULL marker [ERROR 1644 (45000) at line 1: marker handoff hanya writer otoritas (audit95)]
+PASS wg negatif marker palsu notify 4/4 (termasuk varian case) [ditolak=4/4]
+PASS wg positif writer closure marker
+PASS wg negatif byte receipt marker tertutup notify [ERROR 1644 (45000) at line 1: marker handoff hanya writer otoritas (audit95)]
+PASS wg invarian seed 918/919/920 lestari [3]
+PASS wg trigger guard ins+upd terpasang [paylist_marker_guard_ins;paylist_marker_guard_upd]
+PASS v2 writer insert marker audit95
+A95-v2-marker device-case notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+A95-v2-marker device-accent notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+A95-v2-marker device-trailing notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+A95-v2-marker source_pkg-case notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+A95-v2-marker raw_title-case notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+A95-v2-marker raw_title-accent notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+A95-v2-marker raw_text-case notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+A95-v2-marker raw_text-accent notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+A95-v2-marker raw_text-trailing notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+A95-v2-marker notif_time-case notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+A95-v2-marker notif_time-trailing notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+A95-v2-marker dedupe-suffix-case notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+A95-v2-marker dedupe-prefix-case notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+A95-v2-marker dedupe-trailing notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+A95-v2-marker apply_note-case notify ditolak: ERROR 1644 (45000) at line 1: marker handoff hanya writer otoritas (audit95)
+A95-v2-marker apply_note-trailing notify ditolak: ERROR 1644 (45000) at line 1: marker handoff hanya writer otoritas (audit95)
+A95-v2-marker payload-case notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+A95-v2-marker payload-accent notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+A95-v2-marker rematched_by-case notify ditolak: ERROR 1644 (45000) at line 1: marker handoff hanya writer otoritas (audit95)
+A95-v2-marker receipt_ref-case notify ditolak: ERROR 1644 (45000) at line 1: marker handoff hanya writer otoritas (audit95)
+A95-v2-marker receipt_ref-trailing notify ditolak: ERROR 1644 (45000) at line 1: marker handoff hanya writer otoritas (audit95)
+A95-v2-marker match_status-enum-case-probe notify rc=0 HEX sama 6C6F67676564..
+PASS v2 negatif byte marker notify semua ditolak (kecuali probe enum byte-sama) [berubah=0 ditolak=21/22]
+PASS v2 byte marker utuh sesudah baterai negatif [f7500bbe5ab12c97]
+PASS v2 negatif byte marker web-lebar 3/3 ditolak [ditolak=3/3]
+PASS v2 negatif kasar marker 6/6 ditolak [ditolak=6/6]
+PASS v2 positif no-op persis marker notify
+PASS v2 writer origin-pending marker
+PASS v2 positif duplikat ODKU id=id origin bermarker satu baris [ n=1]
+PASS v2 duplikat ODKU dedupe-marker ditolak trigger INSERT (semantik audit94, bukan regresi) [ERROR 1644 (45000) at line 1: marker handoff hanya writer otoritas (audit95)]
+PASS v2 positif ingress biasa notify
+A95-v2-biasa ord-device-case notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+A95-v2-biasa ord-raw_text-trailing notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+A95-v2-biasa ord-dedupe-case notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+A95-v2-biasa ord-payload-accent notify ditolak: ERROR 1644 (45000) at line 1: identitas log immutable non-writer (audit95)
+PASS v2 negatif byte identitas biasa semua ditolak [berubah=0 ditolak=4/4]
+PASS v2 positif ingress + duplikat persis ODKU satu baris [n=1]
+PASS v2 positif matcher biasa matched+receipt
+PASS v2 positif apply biasa applied_at
+PASS v2 writer insert marker NULL tekstual
+PASS v2 positif no-op NULL marker notify (binary null-safe)
+PASS v2 negatif notify isi receipt NULL marker [ERROR 1644 (45000) at line 1: marker handoff hanya writer otoritas (audit95)]
+PASS v2 negatif marker palsu notify 4/4 (termasuk varian case) [ditolak=4/4]
+PASS v2 positif writer closure marker
+PASS v2 negatif byte receipt marker tertutup notify [ERROR 1644 (45000) at line 1: marker handoff hanya writer otoritas (audit95)]
+PASS v2 invarian seed 918/919/920 lestari [3]
+PASS v2 trigger guard ins+upd terpasang [paylist_marker_guard_ins;paylist_marker_guard_upd]
+AUDIT95 marker harness PASS=57 FAIL=0 REPRO_A94_BYTE=47/52
+container iso sisa=0 network iso sisa=0 berkas secret/tls sisa=0 (wajib 0)
+PASS cleanup container+network+secret iso terverifikasi
+AUDIT95-C marker PASS=62 FAIL=0 (runner=5/0 harness=57/0 rc=0) waktu=2026-12-19T06:50:32+07:00

@@ -1,0 +1,86 @@
+MULAI WG 2026-12-13T19:01:52+07:00 host=laptopgrt2
+billing=warganet log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+klaim_nonfixture=[61,"115932722886"]
+effect_outbox=0 alert_outbox=34 prov=0 alert_enabled=1
+paylist_spent_claims baris=5 sha256=e1014e0e918aec453259cc22b3478a6556adaea0dca0b62de2af0780af75f871
+paylist_spent_claims TOTAL n=61 root_sha256=f8729922390c3a088d69e71c345466ac3057551a810773626f4fe4a9b3306057
+paylist_legacy_quarantine_claims TOTAL n=0 root_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+paylist_legacy_ambiguity TOTAL n=0 root_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+legacy_wg_spent_agregat=[61,"115932722886"] (catatan audit43: [61,"115932722886"])
+paylist_log id=918 match_status=logged applied_at=NULL sha256_semua_kolom=c5a65905017574f0fcb21774ec5d71e6eeb74e8de3b195c58df2ea7ceb89ba16 sha256_subset_lama=a04977cf710268f328211e7d60b1d94b5bef762321a02ff10b1a13ac593a6d9d
+paylist_log legacy_agregat918=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19 (catatan: c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19)
+paylist_log 918-920 logged+applied_null=3/3
+c9c8487c397c73a15fdbd584d558c589cf5b51c7f4d5d84e2f3eb9897f6f0339  paylist_fence.php
+da9a808b313ec8c6db82f9a611a98f67d1842d7aff600e77642257b1004f1fcb  worker_supervisor.php
+28b3b36fc98e75dff252caf3ae4bccc7d1044b5cfb7187537cb8f71b643d17eb  effect_outbox.php
+17619aeaac7492950e31699acc80e53dce54e197c99dd3dd8199728f6ab2ecd3  effect_worker.php
+08b8ffa93f80528013dc0b4553d82dda0f645501b62b35ea0f83fd4b14ee940e  alert_worker.php
+69c7a42ec0af7b4bd1c973e2e7e28c0b39ed15c8bd24014d81ab4fba7818fb7a  paylist_match.php
+286b8d4a65b208850c54088d4e9924da86f2451527cbb8e7705b81d327ab5168  paylist_apply.php
+410a4e37193417add95d3799da3c823714b86700a04db20406c500accaa0a6e5  notify.php
+875d85fb62d6dfd76ddd43a64e5909388ab838cbfe83f395608f033ba82a9a6a  paylist_rematch.php
+bdee908e8ee576f80aaad24573da09306fdafb991c931b1fc956c92999e5634b  mikrotik_watchdog.php
+6f4b696ca9e5c2191a5dac4cf456b2b22965d30bed4601b0a04c7f2097e36f49  mikrotik_requeue.php
+0a9990b7fd945abde994c84fc37e3f55cfd4e25eec60e67de4a63c73cdac8b52  /var/www/html/finance/manual_in.php
+4684eca420cb667cd175dadd28c9e9605712438e5da12b03947e52983ddaf885  /usr/local/bin/paylist-run-lib.sh
+84a916fc5f22fa1bae1e44e118730aa55db0b26dfc3ad37e844106afb44354d5  /usr/local/bin/paylist-wg-cron.sh
+=== wg-d20 : bash wg/drive-a36d20-wg.sh test 2026-12-13T19:01:52+07:00 ===
+wg-d20 rc=4 PASS=0 FAIL=0
+28b3b36fc98e75dff252caf3ae4bccc7d1044b5cfb7187537cb8f71b643d17eb  /var/www/html/paylist/effect_outbox.php
+6f4b696ca9e5c2191a5dac4cf456b2b22965d30bed4601b0a04c7f2097e36f49  /var/www/html/paylist/mikrotik_requeue.php
+SHA-TIDAK-COCOK — BERHENTI
+=== wg-cross : bash wg/drive-a35x-wg.sh test 2026-12-13T19:01:53+07:00 ===
+wg-cross rc=4 PASS=0 FAIL=0
+6f4b696ca9e5c2191a5dac4cf456b2b22965d30bed4601b0a04c7f2097e36f49  /var/www/html/paylist/mikrotik_requeue.php
+bdee908e8ee576f80aaad24573da09306fdafb991c931b1fc956c92999e5634b  /var/www/html/paylist/mikrotik_watchdog.php
+SHA-P1-TIDAK-COCOK — BERHENTI
+=== wg-x4c : bash wg/drive-a36d20-regress-x4c-wg.sh test 2026-12-13T19:01:54+07:00 ===
+wg-x4c rc=4 PASS=0 FAIL=0
+6f4b696ca9e5c2191a5dac4cf456b2b22965d30bed4601b0a04c7f2097e36f49  /var/www/html/paylist/mikrotik_requeue.php
+bdee908e8ee576f80aaad24573da09306fdafb991c931b1fc956c92999e5634b  /var/www/html/paylist/mikrotik_watchdog.php
+SHA-P1-TIDAK-COCOK — BERHENTI
+=== wg-mt : bash wg/drive-a34-wg.sh test 2026-12-13T19:01:55+07:00 ===
+wg-mt rc=0 PASS=82 FAIL=0
+log918/919/920 logged=3
+fake=null
+DRIVE-WG: SEMUA LULUS
+=== wg-manual-a41 : bash wg/a41/drive-wg.sh test 2026-12-13T19:03:44+07:00 ===
+wg-manual-a41 rc=0 PASS=62 FAIL=0
+rc=0
+LOCK-LEPAS
+DRIVE-WG-SELESAI fail=0
+=== wg-manual-a42 : bash wg/a42/drive-wg.sh test 2026-12-13T19:04:07+07:00 ===
+wg-manual-a42 rc=0 PASS=43 FAIL=0
+rc=0
+LOCK-LEPAS
+DRIVE-WG-SELESAI fail=0
+=== wg-containment : bash drive-a44.sh 2026-12-13T19:04:22+07:00 ===
+wg-containment rc=0 PASS=44 FAIL=0
+PASS: fence akhir absen
+PASS: tidak ada sisa job container
+HASIL warganet-staging: PASS=44 FAIL=0
+wg-ddl-migv3 NOT RUN audit49 (di luar daftar kanonis tugas; DDL tidak berubah)
+== grep flush di entrypoint web wg ==
+tidak ada flush inline di rematch/notify wg
+== flush langsung container utama (harap FENCE-REFUSED) ==
+FLUSH-LANGSUNG-DITOLAK: FENCE-REFUSED label=paylist_effect_flush: efek kedua ditolak di luar job container terkelola host (boundary cgroup + token/generasi fence wajib; jalur stub-only tidak boleh efek nyata)
+smoke_root=302
+smoke_notify_get=405
+smoke_fence_web=403
+ls: cannot access '/var/lock/paylist-staging-fence.host': No such file or directory
+ls: cannot access '/var/lock/paylist-staging-deploy-intent': No such file or directory
+tidak ada sisa job container
+billing=warganet log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+klaim_nonfixture=[61,"115932722886"]
+effect_outbox=0 alert_outbox=34 prov=0 alert_enabled=1
+paylist_spent_claims baris=5 sha256=e1014e0e918aec453259cc22b3478a6556adaea0dca0b62de2af0780af75f871
+paylist_spent_claims TOTAL n=61 root_sha256=f8729922390c3a088d69e71c345466ac3057551a810773626f4fe4a9b3306057
+paylist_legacy_quarantine_claims TOTAL n=0 root_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+paylist_legacy_ambiguity TOTAL n=0 root_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+legacy_wg_spent_agregat=[61,"115932722886"] (catatan audit43: [61,"115932722886"])
+paylist_log id=918 match_status=logged applied_at=NULL sha256_semua_kolom=c5a65905017574f0fcb21774ec5d71e6eeb74e8de3b195c58df2ea7ceb89ba16 sha256_subset_lama=a04977cf710268f328211e7d60b1d94b5bef762321a02ff10b1a13ac593a6d9d
+paylist_log legacy_agregat918=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19 (catatan: c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19)
+paylist_log 918-920 logged+applied_null=3/3
+per-row diff rc=1 (0=identik selain waktu di baris db=)
+PER-ROW-IDENTIK
+SELESAI WG 2026-12-13T19:05:50+07:00

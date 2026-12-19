@@ -1,0 +1,7 @@
+CA fixture dibuat waktu=2026-12-18T09:16:23+07:00
+DB iso hidup 172.21.0.88:3306 waktu=2026-12-18T09:17:06+07:00
+--------------
+CREATE USER 'a88p_admin'@'172.%' IDENTIFIED BY 'REDACTED'
+--------------
+
+ERROR 2026 (HY000) at line 3: TLS/SSL error: unexpected eof while reading

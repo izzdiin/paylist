@@ -1,0 +1,94 @@
+HOST warganet 2026-12-13T11:18:11+07:00
+== units ==
+enabled
+enabled
+active
+active
+# /etc/systemd/system/dev2-egress-firewall.service
+[Unit]
+Description=Audit45 deny-default egress deV2 staging (DOCKER-USER)
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/dev2-egress-firewall.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+== dropins docker ==
+ls: cannot access '/etc/systemd/system/docker.service.d/': No such file or directory
+== cron staging ==
+*/5 * * * * sleep 45; /usr/local/bin/paylist-dev2-cron.sh alert >> /var/log/dev2-alert-worker.log 2>&1
+total 40
+drwxr-xr-x   2 root root 4096 Dec 12 11:10 .
+drwxr-xr-x 116 root root 4096 Dec 12 01:54 ..
+-rw-r--r--   1 root root  111 Dec 12 11:10 dev2-a34-watchdog
+-rw-r--r--   1 root root  100 Dec 12 11:10 dev2-effect-worker
+-rw-r--r--   1 root root   45 Dec  7 20:45 disk-guard
+-rw-r--r--   1 root root  202 Jun  7  2021 e2scrub_all
+-rw-r--r--   1 root root  712 May 11  2020 php
+-rw-r--r--   1 root root  102 Feb 23  2021 .placeholder
+-rw-r--r--   1 root root  396 Feb  3  2021 sysstat
+-rw-r--r--   1 root root   48 Dec  7 20:45 wa-jfif-cleanup
+/etc/cron.d/dev2-a34-watchdog
+/etc/cron.d/dev2-effect-worker
+== timers ==
+NEXT                        LEFT          LAST                        PASSED       UNIT                         ACTIVATES
+Sun 2026-12-13 11:20:00 WIB 1min 48s left Sun 2026-12-13 11:10:01 WIB 8min ago     sysstat-collect.timer        sysstat-collect.service
+Sun 2026-12-13 11:39:00 WIB 20min left    Sun 2026-12-13 11:09:01 WIB 9min ago     phpsessionclean.timer        phpsessionclean.service
+Mon 2026-12-14 00:00:00 WIB 12h left      Sun 2026-12-13 00:00:01 WIB 11h ago      logrotate.timer              logrotate.service
+Mon 2026-12-14 00:07:00 WIB 12h left      Sun 2026-12-13 00:07:02 WIB 11h ago      sysstat-summary.timer        sysstat-summary.service
+Mon 2026-12-14 00:14:37 WIB 12h left      Mon 2026-12-07 00:09:46 WIB 6 days ago   fstrim.timer                 fstrim.service
+Mon 2026-12-14 02:11:01 WIB 14h left      Sun 2026-12-13 02:11:01 WIB 9h ago       systemd-tmpfiles-clean.timer systemd-tmpfiles-clean.service
+Mon 2026-12-14 03:31:15 WIB 16h left      Sun 2026-12-13 09:06:01 WIB 2h 12min ago apt-daily.timer              apt-daily.service
+Mon 2026-12-14 06:36:05 WIB 19h left      Sun 2026-12-13 06:41:50 WIB 4h 36min ago apt-daily-upgrade.timer      apt-daily-upgrade.service
+Sun 2026-12-20 03:10:05 WIB 6 days left   Sun 2026-12-13 03:10:32 WIB 8h ago       e2scrub_all.timer            e2scrub_all.service
+
+9 timers listed.
+== containers ==
+deV2 927b24aa931b Up About an hour 0.0.0.0:4600->80/tcp
+portainer.1.uxvtwwtnk842j0rv69dc96ml9 cef655c10ffc Up 33 hours 8000/tcp, 9000/tcp, 9443/tcp
+deV2-db-iso 0d16dfd89ef7 Up 33 hours 172.20.0.1:3307->3306/tcp
+staging-sink 8885337261e1 Up About an hour 
+wa-netter b5b3f4d539fe Up 33 hours 0.0.0.0:3400->3000/tcp
+v2New 5a5dbd0c5dc3 Up 33 hours 0.0.0.0:4660->80/tcp
+shnetNew 6eceeb042797 Up 33 hours 0.0.0.0:4110->80/tcp
+rt12 060e1edf783a Up 33 hours 0.0.0.0:4900->80/tcp
+iqra 5994c69e1ed3 Up 33 hours 0.0.0.0:4700->80/tcp
+ariang 35edbfb0824d Up 33 hours 0.0.0.0:6888->6888/tcp, 0.0.0.0:6888->6888/udp, 0.0.0.0:6880->8080/tcp
+== deV2 inspect ringkas ==
+id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc restart=always ip=172.20.0.4 dns=[172.20.0.250] extra=[bill.netterhome.net:172.20.0.250 web.whatsapp.com:172.20.0.250 wa.netter.my.id:172.20.0.250 api.fonnte.com:172.20.0.250 app.sandbox.midtrans.com:172.20.0.250 app.midtrans.com:172.20.0.250 assets.tripay.co.id:172.20.0.250 wawarga.netter.my.id:172.20.0.250 tripay.co.id:172.20.0.250 api.sandbox.midtrans.com:172.20.0.250 nominatim.openstreetmap.org:172.20.0.250 router.project-osrm.org:172.20.0.250 api.midtrans.com:172.20.0.250 www.google.com:172.20.0.250 smtp.zoho.com:172.20.0.250] sysctl=map[net.ipv6.conf.all.disable_ipv6:1] started=2026-12-13T02:52:43.994989992Z
+== iptables tagged ==
+-A DOCKER-USER -s 172.20.0.4/32 -m conntrack --ctstate RELATED,ESTABLISHED -m comment --comment dev2-egress-a45 -j ACCEPT
+-A DOCKER-USER -s 172.20.0.4/32 -d 172.20.0.1/32 -p tcp -m tcp --dport 3307 -m comment --comment dev2-egress-a45 -j ACCEPT
+-A DOCKER-USER -s 172.20.0.4/32 -d 172.20.0.5/32 -p tcp -m tcp --dport 3306 -m comment --comment dev2-egress-a45 -j ACCEPT
+-A DOCKER-USER -s 172.20.0.4/32 -d 172.20.0.250/32 -p tcp -m multiport --dports 80,443,465,587,53 -m comment --comment dev2-egress-a45 -j ACCEPT
+-A DOCKER-USER -s 172.20.0.4/32 -d 172.20.0.250/32 -p udp -m udp --dport 53 -m comment --comment dev2-egress-a45 -j ACCEPT
+-A DOCKER-USER -s 172.20.0.4/32 -m limit --limit 5/min --limit-burst 10 -m comment --comment dev2-egress-a45 -j LOG --log-prefix "DEV2-EGRESS-DENY:"
+-A DOCKER-USER -s 172.20.0.4/32 -m comment --comment dev2-egress-a45 -j REJECT --reject-with icmp-port-unreachable
+-A INPUT -s 172.20.0.4/32 -m conntrack --ctstate RELATED,ESTABLISHED -m comment --comment dev2-egress-a45 -j ACCEPT
+-A INPUT -s 172.20.0.4/32 -p tcp -m tcp --dport 3307 -m comment --comment dev2-egress-a45 -j ACCEPT
+-A INPUT -s 172.20.0.4/32 -m limit --limit 5/min --limit-burst 10 -m comment --comment dev2-egress-a45 -j LOG --log-prefix "DEV2-EGRESS-DENY-IN:"
+-A INPUT -s 172.20.0.4/32 -m comment --comment dev2-egress-a45 -j REJECT --reject-with icmp-port-unreachable
+ip6tables:
+-P INPUT ACCEPT
+-P FORWARD ACCEPT
+-P OUTPUT ACCEPT
+== files ==
+-rw-r--r-- 1 root root  273 Dec 13 09:50 /etc/systemd/system/dev2-egress-firewall.service
+-rw-r----- 1 root root 1466 Dec 13 09:50 /usr/local/app/deV2/compose.egress.yml
+-rwxr-x--- 1 root root 2227 Dec 13 09:52 /usr/local/sbin/dev2-egress-firewall.sh
+a26453daa148e4caebf16a209cddd35fb7e54dc182cb71d7c1095db819fff812  /usr/local/sbin/dev2-egress-firewall.sh
+ca705c3e2c762be3ba60e01723acfcde005c2c0884353fb3ee54160b916ff801  /usr/local/app/deV2/compose.egress.yml
+d63b864b0417db097440c8d4bedfb1d345202add00c39ede14b8e130343c3294  /etc/systemd/system/dev2-egress-firewall.service
+== fence/intent ==
+-rw-r--r-- 1 root root 5 Dec 13 11:18 /var/lock/paylist-staging-generation
+-rw-r--r-- 1 root root 0 Dec 13 11:18 /var/lock/paylist-staging-singlewriter.lock
+== worker scripts ==
+-rwxr-xr-x 1 root root 23429 Dec 12 16:12 /usr/local/bin/paylist-staging-deploy.sh
+-rwxr-xr-x 1 root root 11812 Dec 12 16:17 /usr/local/bin/paylist-staging-fence.sh
+-rwxr-xr-x 1 root root  2514 Dec 12 16:12 /usr/local/bin/paylist-staging-requeue.sh
+/usr/local/bin/paylist-staging-deploy.sh
+/usr/local/bin/paylist-dev2-cron.sh

@@ -1,0 +1,28 @@
+No syntax errors detected in /tmp/a38-lint-fence.php
+No syntax errors detected in /tmp/a38-lint-sup.php
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1572403, host laptopgrt2, mode deploy)
+FENCE-ACQUIRED token=<redacted> label=deploy
+FENCE-OK: fence host+container dipegang deploy
+SPEC: 2 berkas (mode deploy)
+[A] paylist/paylist_fence.php: sha live cocok basis a7d651c9f0de…
+[A] paylist/worker_supervisor.php: sha live cocok basis 6107fbe92fed…
+[B] paylist/paylist_fence.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-a38d21-20261212/paylist_fence.php.bak-20261212-a38d21 sha cocok live
+  [B2] stage /var/www/html/paylist/.paylist_fence.php.a35tmp sha cocok patch 8645faf63265… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=8645faf63265… 644 www-data:www-data
+[B] paylist/worker_supervisor.php
+  [B1] nama .bak sudah ada milik lain — pakai /usr/local/app/app-warganet-staging/backup-a38d21-20261212/worker_supervisor.php.bak-20261212-a38d21-1572403
+  [B1] backup /usr/local/app/app-warganet-staging/backup-a38d21-20261212/worker_supervisor.php.bak-20261212-a38d21-1572403 sha cocok live
+  [B2] stage /var/www/html/paylist/.worker_supervisor.php.a35tmp sha cocok patch 23be3c7e32f9… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=23be3c7e32f9… 644 www-data:www-data
+[C] smoke DILEWATI (--no-smoke, simulasi lokal)
+DEPLOY-OK: 2 berkas diubah, 0 sudah patch (idempotent)
+FENCE-CLEARED quiescence terverifikasi label=deploy
+FENCE-CLEARED deploy quiescence terverifikasi
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+8645faf63265bbfcf9b5482165e3a0dd3d0f9004290b45ba192bff0284e7838a  /var/www/html/paylist/paylist_fence.php
+23be3c7e32f93c9847d9001046610e4a4b59d78406b82637630954b09fb70e30  /var/www/html/paylist/worker_supervisor.php
+FENCE-ABSENT

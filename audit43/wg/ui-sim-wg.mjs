@@ -1,0 +1,35 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch();
+const page = await browser.newPage();
+const errors = [];
+const failed = [];
+page.on('pageerror', e => errors.push(String(e)));
+page.on('requestfailed', r => failed.push(r.url().split('/')[2] || r.url()));
+await page.goto('file:///home/hatch/workspace/pl28d-work/mvp-p1/audit43-work/logs/a43ui-history.html');
+let pass = 0, fail = 0;
+const ck = (l, c) => { if (c) { pass++; console.log('PASS ' + l); } else { fail++; console.log('FAIL ' + l); } };
+const forms = await page.locator("form[action='manual_in.php']").count();
+const payId = forms ? await page.locator("form[action='manual_in.php'] input[name='payment_id']").inputValue() : '';
+const opkey = forms ? await page.locator("form[action='manual_in.php'] input[name='operation_key']").inputValue() : '';
+const csrf = forms ? await page.locator("form[action='manual_in.php'] input[name='csrf_token']").inputValue() : '';
+console.log(`forms=${forms} payment_id=${payId} opkey_len=${opkey.length} csrf_len=${csrf.length}`);
+ck('tepat 1 form manual', forms === 1);
+ck('payment_id numerik', /^[0-9]+$/.test(payId));
+ck('operation_key 32 hex', /^[0-9a-f]{32}$/.test(opkey));
+ck('csrf 64 hex', /^[0-9a-f]{64}$/.test(csrf));
+// fungsi tetangga: dropdown hover menampilkan Bayar manual + Lihat
+await page.locator('.dropdown').first().hover();
+ck('Bayar manual terlihat sesudah hover dropdown', await page.locator("form[action='manual_in.php'] button").first().isVisible());
+ck('Lihat terlihat sesudah hover dropdown', await page.locator("a[href^='view_proforma.php']").first().isVisible());
+// tetangga blok script sama: handler cancel-btn (baris edit tersembunyi)
+await page.evaluate(() => document.querySelector('.cancel-btn').click());
+const editDisplay = await page.evaluate(() => document.querySelector('.edit-form-row').style.display);
+console.log('edit_row_display_sesudah_cancel=' + editDisplay);
+ck('cancel-btn handler jalan (baris edit none)', editDisplay === 'none');
+ck('finance tanpa edit-btn di DOM', (await page.locator('.edit-btn').count()) === 0);
+console.log('pageerrors=' + JSON.stringify(errors));
+console.log('requestfailed_hosts=' + JSON.stringify([...new Set(failed)]));
+ck('pageerror 0', errors.length === 0);
+await browser.close();
+console.log(`HASIL UI-PLAYWRIGHT-WG: ${pass} PASS, ${fail} FAIL`);
+if (fail) process.exit(1);

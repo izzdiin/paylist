@@ -1,0 +1,108 @@
+FENCE-ABSENT
+FENCE-ABSENT, intent+lock terpasang
+== SIM-A: wipe DOCKER-USER saja (daemon recreate), deV2 pause ==
+deV2 paused
+sisa bertanda DOCKER-USER: 0
+PASS check gagal sesudah wipe DOCKER-USER
+Job for dev2-egress-reconcile.service failed because the control process exited with error code.
+See "systemctl status dev2-egress-reconcile.service" and "journalctl -xe" for details.
+reconcile.service exit=1 (verify probe wajar gagal saat pause)
+dev2-egress: check OK (FORWARD+DOCKER-USER+INPUT persis)
+PASS aturan pulih persis oleh unit rekonsiliasi
+deV2 unpaused
+EGRESS-VERIFIED 2026-12-13T11:22:47+07:00 rules_sha256=f3b6ea8163d7b06b3f40d7bbb7146ee02c1a5be7f3b59f4183538a023731e00a
+EGRESS-RECONCILE-OK: sudah persis, no-op 2026-12-13T11:22:47+07:00
+PASS reconcile+verify penuh sesudah unpause
+== SIM-B: wipe 3 rantai, prearm saja, DOCKER-USER masih kosong ==
+deV2 paused
+dev2-egress: aturan dev2-egress-a46 terpasang persis (mode=prearm, rantai: FORWARD INPUT)
+PASS prearm memasang FORWARD+INPUT
+bertanda FORWARD=7 DOCKER-USER=0 INPUT=4
+deV2 unpaused (DOCKER-USER kosong, FORWARD+INPUT deny aktif)
+-- probe saat DOCKER-USER kosong (harus tetap ditolak oleh FORWARD/INPUT):
+probe 1.1.1.1:443 ditolak errno=111
+probe 192.168.11.1:7128 ditolak errno=111
+probe 192.168.11.5:4660 ditolak errno=111
+probe 172.20.0.2:80 ditolak errno=111
+probe ipv6-literal ditolak errno=99
+resolve api.fonnte.com=172.20.0.250
+resolve wa.netter.my.id=172.20.0.250
+dns example.com=[]
+aaaa fonnte=[]
+probe sink:443 terhubung
+EGRESS-NOT-VERIFIED: aturan firewall tidak persis
+PASS verify menolak worker selama DOCKER-USER belum pulih
+dev2-egress: aturan dev2-egress-a46 terpasang persis (mode=apply, rantai: FORWARD DOCKER-USER INPUT)
+EGRESS-VERIFIED 2026-12-13T11:22:55+07:00 rules_sha256=f3b6ea8163d7b06b3f40d7bbb7146ee02c1a5be7f3b59f4183538a023731e00a
+EGRESS-RECONCILE-OK: terpasang + terverifikasi 2026-12-13T11:22:55+07:00
+PASS reconcile memulihkan DOCKER-USER + verify PASS
+-- probe sesudah pulih penuh:
+probe 1.1.1.1:443 ditolak errno=111
+probe 192.168.11.1:7128 ditolak errno=111
+probe 192.168.11.5:4660 ditolak errno=111
+probe 172.20.0.2:80 ditolak errno=111
+probe ipv6-literal ditolak errno=99
+resolve api.fonnte.com=172.20.0.250
+resolve wa.netter.my.id=172.20.0.250
+dns example.com=[]
+aaaa fonnte=[]
+probe sink:443 terhubung
+== SIM-C: rekonsiliasi gagal = worker tidak diterima (fail-closed) ==
+deV2 paused
+deV2 unpaused, firewall script distub gagal
+generasi sebelum=2594
+-- jalan wrapper worker manual (harus dilewati EGRESS-NOT-VERIFIED):
+2026-12-13T11:23:04+07:00 worker: EGRESS-NOT-VERIFIED, rekonsiliasi dicoba
+2026-12-13T11:23:04+07:00 worker dilewati: EGRESS-NOT-VERIFIED fail-closed, worker tidak diterima
+wrapper exit=0
+generasi sesudah=2594
+PASS generasi tidak naik, worker tidak diterima
+PASS marker verified terhapus
+PASS fence host tetap absent (tidak ada job)
+dev2-egress: aturan dev2-egress-a46 terpasang persis (mode=apply, rantai: FORWARD DOCKER-USER INPUT)
+EGRESS-VERIFIED 2026-12-13T11:23:08+07:00 rules_sha256=f3b6ea8163d7b06b3f40d7bbb7146ee02c1a5be7f3b59f4183538a023731e00a
+EGRESS-RECONCILE-OK: terpasang + terverifikasi 2026-12-13T11:23:08+07:00
+PASS script dipulihkan, reconcile+verify PASS
+== SIM-D: tick worker normal sesudah pulih ==
+generasi sebelum=2594
+FENCE-ACQUIRED label=effect generation=2595 (hash token host)
+2026-12-13T11:23:15+07:00 RUN label=effect generation=2595 job=paylist-job-2595-5642df container=deV2 start_by=1797135813
+2026-12-13T04:23:16+00:00 effect_flush {"reaped":0,"sent":0,"failed":0,"requeued":0,"skipped":0,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":0,"wa":0,"email":0}} failed_total=0 pending_total=0
+2026-12-13T04:23:16+00:00 supervisor label=effect script=effect_worker.php leader_pid=8 leader_pgid=8 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=45 dur_s=0.259 timed_out=0 child_exit=0 fencing_event=- generation=2595 verified_quiescence=1
+2026-12-13T04:23:16+00:00 ACK label=effect generation=2595 exit=0 verified_quiescence=1 job=paylist-job-2595-5642df
+FENCE-CLEARED clear-host ack terverifikasi generation=2595
+2026-12-13T11:23:19+07:00 ACK-OK label=effect generation=2595 exit=0 fence dibersihkan sesudah ack cocok
+wrapper exit=0
+generasi sesudah=2595
+PASS generasi naik, tick diterima sesudah egress terverifikasi
+PASS fence absent akhir
+== smoke + state ==
+root 302
+{"ok":false,"error":"unauthorized"}
+notify-nosecret 401
+{"id":"918","match_status":"logged","applied_at":null}
+{"id":"919","match_status":"logged","applied_at":null}
+{"id":"920","match_status":"logged","applied_at":null}
+== timer + journal rekonsiliasi ==
+NEXT                        LEFT     LAST                        PASSED       UNIT                        ACTIVATES
+Sun 2026-12-13 11:23:42 WIB 21s left Sun 2026-12-13 11:21:54 WIB 1min 25s ago dev2-egress-reconcile.timer dev2-egress-reconcile.service
+
+1 timers listed.
+Pass --all to see loaded but inactive timers, too.
+Dec 13 11:21:59 warganet dev2-egress-reconcile.sh[1104918]: EGRESS-VERIFIED 2026-12-13T11:21:59+07:00 rules_sha256=f3b6ea8163d7b06b3f40d7bbb7146ee02c1a5be7f3b59f4183538a023731e00a
+Dec 13 11:21:59 warganet dev2-egress-reconcile.sh[1104883]: EGRESS-RECONCILE-OK: sudah persis, no-op 2026-12-13T11:21:59+07:00
+Dec 13 11:21:59 warganet systemd[1]: Finished Audit46 rekonsiliasi berkala egress deV2 staging.
+Dec 13 11:22:44 warganet dev2-egress-reconcile.sh[1105910]: EGRESS-NOT-VERIFIED: definisi deV2 menyimpang: paused|always|172.20.0.4|[172.20.0.250]|map[net.ipv6.conf.all.disable_ipv6:1]|15
+Dec 13 11:22:44 warganet dev2-egress-reconcile.sh[1105692]: EGRESS-RECONCILE-GAGAL: verifikasi sesudah apply gagal, fail-closed 2026-12-13T11:22:44+07:00
+== container tetangga (produksi tidak disentuh) ==
+deV2 Up 2 hours
+portainer.1.uxvtwwtnk842j0rv69dc96ml9 Up 33 hours
+deV2-db-iso Up 33 hours
+staging-sink Up 2 hours
+wa-netter Up 33 hours
+v2New Up 33 hours
+shnetNew Up 33 hours
+rt12 Up 33 hours
+iqra Up 33 hours
+ariang Up 33 hours
+SIM-PASS=12 SIM-FAIL=0

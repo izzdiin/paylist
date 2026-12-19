@@ -1,0 +1,87 @@
+iso_root=/tmp/a95a-backup.pfhaAO
+publish-lock acquired pid=16671
+PUBLISHED mariadb-warganet-20261219-064143-0b6f8d2e79dc9dd6a19b4857a9802df6.sql.gz sha256=fab8b9936387ada3282456c983702e0340265d76207dda70d34f167e03d2a269
+T1 name=mariadb-warganet-20261219-064143-0b6f8d2e79dc9dd6a19b4857a9802df6.sql.gz
+PASS T1 happy: nama timestamp+128bit, arsip+sidecar+marker remote utuh
+T1 upload-order: mariadb-warganet-20261219-064143-0b6f8d2e79dc9dd6a19b4857a9802df6.baseline.txt mariadb-warganet-20261219-064143-0b6f8d2e79dc9dd6a19b4857a9802df6.sql.gz.sha256 mariadb-warganet-20261219-064143-0b6f8d2e79dc9dd6a19b4857a9802df6.sql.gz mariadb-warganet-20261219-064143-0b6f8d2e79dc9dd6a19b4857a9802df6.sql.gz.complete 
+PASS T1b urutan sidecar -> arsip -> marker terakhir
+PASS T1c arsip lama lestari
+publish-lock acquired pid=16743
+mock lsf gagal (injeksi): backend error
+PUBLISH-FAIL rclone lsf rc=3 (listing gagal, abort; bukan folder kosong)
+PASS T2 listing gagal fail-closed, nol upload
+PASS T2b arsip lama lestari
+publish-lock acquired pid=16777
+mock copyto gagal (injeksi match=.baseline.txt)
+PUBLISH-FAIL copyto baseline rc=4 (arsip TIDAK diupload, tanpa marker)
+PASS T3a sidecar baseline gagal: arsip tidak terupload, tanpa marker
+publish-lock acquired pid=16810
+mock copyto gagal (injeksi match=.sha256)
+PUBLISH-FAIL copyto sha256 sidecar rc=4 (arsip TIDAK diupload, tanpa marker)
+PASS T3b sidecar sha256 gagal: arsip tidak terupload, tanpa marker
+PASS T3c arsip lama lestari
+publish-lock acquired pid=16853
+PUBLISH-FAIL collision remote: mariadb-warganet-20261219-060000-dddddddddddddddddddddddddddddddd.sql.gz sudah ada, tidak ditimpa, nol upload
+PASS T4 collision ditolak sebelum upload, arsip ada tidak tertimpa
+PASS T4b arsip lama lestari
+publish-lock acquired pid=16888
+PUBLISH-FAIL checksum mismatch remote=ff69cfefdf2d088ae8cb7d44ccc9321088b98baa86c9c8f5a1e953a779576319 lokal=5e883773d6a4f24f667a48bf7d39b3d335abd40e9336f68463009af06237e351 (tanpa marker, arsip remote TIDAK sah)
+PASS T5 checksum mismatch remote: fail-closed, tanpa marker
+PASS T5b arsip lama lestari
+publish-lock acquired pid=16933
+mock copyto gagal (injeksi match=)
+PUBLISH-FAIL copyto arsip rc=4 (tanpa marker, orphan sidecar saja)
+PASS T6 copyto arsip gagal rc dicek, tanpa marker
+publish-lock acquired pid=16970
+mock copyto gagal (injeksi match=.complete)
+PUBLISH-FAIL copyto marker rc=4 (backup TIDAK dinyatakan selesai)
+PASS T7 copyto marker gagal: tidak dinyatakan selesai
+PASS T7b arsip lama lestari
+publish-lock acquired pid=17029
+PUBLISHED mariadb-warganet-20261219-064146-d7743dcef1cb06b5b3eda7da99c0eeb6.sql.gz sha256=00ab02cf89d164dadac0e8150ce69e276d825df0bb6f0c3517d1e9f1058f6d8c
+publish-lock acquired pid=17052
+PUBLISHED mariadb-warganet-20261219-064148-7da0dc2aefc2c8f042852af9fcfdb3a1.sql.gz sha256=00eda414d149d9a50cdf20473648a8f6049fbfa26e7df02cc7e4c7f2e9db83f0
+T8 names: mariadb-warganet-20261219-064146-d7743dcef1cb06b5b3eda7da99c0eeb6.sql.gz / mariadb-warganet-20261219-064148-7da0dc2aefc2c8f042852af9fcfdb3a1.sql.gz
+PASS T8 dua publisher paralel terserialisasi flock, nama unik, keduanya bermarker
+PASS T8b arsip lama lestari
+PASS T9 restore arsip timestamp aktual mariadb-warganet-20261219-064143-0b6f8d2e79dc9dd6a19b4857a9802df6.sql.gz: sha256 sidecar cocok, isi utuh
+publish-lock acquired pid=17175
+PUBLISHED mariadb-warganet-20261219-064151-7cc00ae48761623739425317f6bc8793.sql.gz sha256=c8a20c7e494bc690a851462be1c21ba2b1ea4319af8589aec3dcd741b0065839
+publish-lock acquired pid=17225
+PUBLISHED mariadb-warganet-20261219-064151-507c93b276e9970909b556ec49dcd6df.sql.gz sha256=665ed855ec5516c3a1dc66d0c7b1178b01e106969bd2ac4680553b84ee60b70b
+PASS T10 rerun beruntun nama unik beda, nol clobber
+PASS T10b arsip lama lestari sesudah semua uji
+remote listing akhir:
+mariadb-warganet-20261218-043000-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.sql.gz
+mariadb-warganet-20261218-043000-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.sql.gz.complete
+mariadb-warganet-20261219-050100-cccccccccccccccccccccccccccccccc.baseline.txt
+mariadb-warganet-20261219-060000-dddddddddddddddddddddddddddddddd.sql.gz
+mariadb-warganet-20261219-064143-0b6f8d2e79dc9dd6a19b4857a9802df6.baseline.txt
+mariadb-warganet-20261219-064143-0b6f8d2e79dc9dd6a19b4857a9802df6.sql.gz
+mariadb-warganet-20261219-064143-0b6f8d2e79dc9dd6a19b4857a9802df6.sql.gz.complete
+mariadb-warganet-20261219-064143-0b6f8d2e79dc9dd6a19b4857a9802df6.sql.gz.sha256
+mariadb-warganet-20261219-064146-d7743dcef1cb06b5b3eda7da99c0eeb6.baseline.txt
+mariadb-warganet-20261219-064146-d7743dcef1cb06b5b3eda7da99c0eeb6.sql.gz
+mariadb-warganet-20261219-064146-d7743dcef1cb06b5b3eda7da99c0eeb6.sql.gz.complete
+mariadb-warganet-20261219-064146-d7743dcef1cb06b5b3eda7da99c0eeb6.sql.gz.sha256
+mariadb-warganet-20261219-064148-7da0dc2aefc2c8f042852af9fcfdb3a1.baseline.txt
+mariadb-warganet-20261219-064148-7da0dc2aefc2c8f042852af9fcfdb3a1.sql.gz
+mariadb-warganet-20261219-064148-7da0dc2aefc2c8f042852af9fcfdb3a1.sql.gz.complete
+mariadb-warganet-20261219-064148-7da0dc2aefc2c8f042852af9fcfdb3a1.sql.gz.sha256
+mariadb-warganet-20261219-064151-507c93b276e9970909b556ec49dcd6df.baseline.txt
+mariadb-warganet-20261219-064151-507c93b276e9970909b556ec49dcd6df.sql.gz
+mariadb-warganet-20261219-064151-507c93b276e9970909b556ec49dcd6df.sql.gz.complete
+mariadb-warganet-20261219-064151-507c93b276e9970909b556ec49dcd6df.sql.gz.sha256
+mariadb-warganet-20261219-064151-7cc00ae48761623739425317f6bc8793.baseline.txt
+mariadb-warganet-20261219-064151-7cc00ae48761623739425317f6bc8793.sql.gz
+mariadb-warganet-20261219-064151-7cc00ae48761623739425317f6bc8793.sql.gz.complete
+mariadb-warganet-20261219-064151-7cc00ae48761623739425317f6bc8793.sql.gz.sha256
+mariadb-warganet-20261219-070000-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.baseline.txt
+mariadb-warganet-20261219-070000-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.sql.gz
+mariadb-warganet-20261219-070000-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.sql.gz.sha256
+mariadb-warganet-20261219-080000-ffffffffffffffffffffffffffffffff.baseline.txt
+mariadb-warganet-20261219-080000-ffffffffffffffffffffffffffffffff.sql.gz.sha256
+mariadb-warganet-20261219-090000-11111111111111111111111111111111.baseline.txt
+mariadb-warganet-20261219-090000-11111111111111111111111111111111.sql.gz
+mariadb-warganet-20261219-090000-11111111111111111111111111111111.sql.gz.sha256
+TOTAL PASS=20 FAIL=0

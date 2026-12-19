@@ -1,0 +1,237 @@
+AUDIT104-B iso mulai 2026-12-19T21:22:19+07:00 host=laptopgrt2
+image wg: sha256:10257c00055f1f6a244dc170e19d54b13b3bfc293b93c25716707715b70e3416 ["mariadb@sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc"]
+image v2: sha256:3fbc716e438d510bfb08969ad1f2dcbfd9512d0b1e4f50de1159350a482bbecb ["mariadb@sha256:c8bb76c7d0fd384a8a9f230c42a879be8e1052783c8007caa1320a630273b425"]
+principal-delta.sql sha256=b1ec48520d242fa1f43ba2c9655fab092962a3d705ab2ae4a4ed942e93fd7744
+schema-iso.sql sha256=fc5ac95698e75cc06a8635ea0364293d085fcb2c04a9a3af5e8ce1629cde07cc
+check_principals.py sha256=7ef747d2516a7722dcfbe2d22de71bb4e495d33ff59e772d55391018405ae290
+PASS DB WG iso TLS hidup
+PASS DB v2 iso TLS hidup
+versi WG: 11.8.9-MariaDB-ubu2404
+versi v2: 10.5.28-MariaDB-ubu2004
+PASS wg setup principal+delta+lock
+PASS wg notify CURRENT_USER =paylist_notify_wg@172.36.%
+PASS wg notify hold insert log
+PASS wg notify hold tandai note kolom
+PASS wg notify alert insert
+PASS wg notify anchor proc sah
+PASS wg notify duplicate ACK view recomputed=stored =1
+PASS wg notify duplikat dedupe insert kedua ditolak (rc=1)
+PASS wg notify duplicate ACK tetap sesudah duplikat =1
+PASS wg notify baca config secret_hash kolom =1
+PASS wg notify UPDATE settlement ditolak (rc=1)
+PASS wg notify INSERT ledger ditolak (rc=1)
+PASS wg notify UPDATE balance mitra ditolak (rc=1)
+PASS wg notify INSERT saldo_history ditolak (rc=1)
+PASS wg notify INSERT effect ditolak (rc=1)
+PASS wg notify UPDATE pelanggan masa ditolak (rc=1)
+PASS wg notify INSERT receipt_claims ditolak (rc=1)
+PASS wg notify INSERT watch langsung ditolak (rc=1)
+PASS wg notify UPDATE log amount ditolak (rc=1)
+PASS wg notify UPDATE log applied_at ditolak (rc=1)
+PASS wg notify DELETE log ditolak (rc=1)
+PASS wg notify SELECT releases mentah ditolak (rc=1)
+PASS wg notify UPDATE alert status ditolak (rc=1)
+PASS wg notify INSERT log applied_at kolom ditolak (rc=1)
+PASS wg notify INSERT alert status kolom ditolak (rc=1)
+PASS wg notify SELECT settle ditolak (rc=1)
+PASS wg web UPDATE settlement ditolak (rc=1)
+PASS wg web INSERT ledger ditolak (rc=1)
+PASS wg web UPDATE balance mitra ditolak (rc=1)
+PASS wg web INSERT saldo_history ditolak (rc=1)
+PASS wg web INSERT effect ditolak (rc=1)
+PASS wg web INSERT log ditolak (rc=1)
+PASS wg web INSERT alert ditolak (rc=1)
+PASS wg web UPDATE pelanggan masa ditolak (rc=1)
+PASS wg web CALL anchor proc ditolak (rc=1)
+PASS wg web SELECT tuple view ditolak (rc=1)
+PASS wg web baca settle =UNPAID
+PASS wg web UPDATE pelanggan nama kolom
+PASS wg writer settlement sah =1
+PASS wg writer settlement kedua no-op =0
+PASS wg writer INSERT ledger
+PASS wg writer UPDATE balance+history
+PASS wg writer enqueue effect
+PASS wg writer tandai log applied
+PASS wg writer CALL anchor proc ditolak (rc=1)
+PASS wg writer claim effect (worker saja) ditolak (rc=1)
+PASS wg writer UPDATE settle amount kolom ditolak (rc=1)
+PASS wg writer INSERT alert ditolak (rc=1)
+PASS wg worker claim effect =1
+PASS wg worker claim alert =1
+PASS wg worker UPDATE settlement ditolak (rc=1)
+PASS wg worker INSERT ledger ditolak (rc=1)
+PASS wg worker UPDATE balance ditolak (rc=1)
+PASS wg worker INSERT effect enqueue ditolak (rc=1)
+PASS wg worker INSERT log ditolak (rc=1)
+PASS wg worker UPDATE effect payload kolom ditolak (rc=1)
+PASS wg worker CALL anchor proc ditolak (rc=1)
+PASS wg definer login aplikasi ditolak (rc=1)
+PASS wg rutin definer tetap jalan via notify view =1
+PASS wg invarian akhir ledger/effect/saldo/settle/alert=1/1/1100/PAID/1
+role notify  user paylist_notify_wg      grant efektif=29 whitelist=29 locked=None
+role writer  user writer_wg              grant efektif=25 whitelist=25 locked=None
+role worker  user effect_worker_wg       grant efektif=5 whitelist=5 locked=None
+role web     user web_wg                 grant efektif=4 whitelist=4 locked=None
+role definer user a104_definer_wg        grant efektif=17 whitelist=17 locked=True
+REJECT full:
+ - notify/paylist_notify_wg: table grant Db pola 'a104_wg_iso'
+ - notify/paylist_notify_wg: table grant Db pola 'a104_wg_iso'
+ - notify/paylist_notify_wg: table grant Db pola 'a104_wg_iso'
+ - notify/paylist_notify_wg: table grant Db pola 'a104_wg_iso'
+ - notify/paylist_notify_wg: table grant Db pola 'a104_wg_iso'
+ - notify/paylist_notify_wg: table grant Db pola 'a104_wg_iso'
+ - notify/paylist_notify_wg: table grant Db pola 'a104_wg_iso'
+ - notify/paylist_notify_wg: table grant Db pola 'a104_wg_iso'
+ - notify/paylist_notify_wg: table grant Db pola 'a104_wg_iso'
+ - notify/paylist_notify_wg: table grant Db pola 'a104_wg_iso'
+ - notify/paylist_notify_wg: table grant Db pola 'a104_wg_iso'
+ - notify/paylist_notify_wg: table grant Db pola 'a104_wg_iso'
+ - writer/writer_wg: table grant Db pola 'a104_wg_iso'
+ - writer/writer_wg: table grant Db pola 'a104_wg_iso'
+ - writer/writer_wg: table grant Db pola 'a104_wg_iso'
+ - writer/writer_wg: table grant Db pola 'a104_wg_iso'
+ - writer/writer_wg: table grant Db pola 'a104_wg_iso'
+ - writer/writer_wg: table grant Db pola 'a104_wg_iso'
+ - writer/writer_wg: table grant Db pola 'a104_wg_iso'
+ - writer/writer_wg: table grant Db pola 'a104_wg_iso'
+ - writer/writer_wg: table grant Db pola 'a104_wg_iso'
+ - writer/writer_wg: table grant Db pola 'a104_wg_iso'
+ - worker/effect_worker_wg: table grant Db pola 'a104_wg_iso'
+ - worker/effect_worker_wg: table grant Db pola 'a104_wg_iso'
+ - worker/effect_worker_wg: table grant Db pola 'a104_wg_iso'
+ - web/web_wg: table grant Db pola 'a104_wg_iso'
+ - web/web_wg: table grant Db pola 'a104_wg_iso'
+ - web/web_wg: table grant Db pola 'a104_wg_iso'
+ - definer/a104_definer_wg: table grant Db pola 'a104_wg_iso'
+ - definer/a104_definer_wg: table grant Db pola 'a104_wg_iso'
+ - definer/a104_definer_wg: table grant Db pola 'a104_wg_iso'
+ - definer/a104_definer_wg: table grant Db pola 'a104_wg_iso'
+ - definer/a104_definer_wg: table grant Db pola 'a104_wg_iso'
+ - definer/a104_definer_wg: table grant Db pola 'a104_wg_iso'
+FAIL wg checker full whitelist persis + dedicated + locked
+PASS v2 setup principal+delta+lock
+PASS v2 notify CURRENT_USER =qris_notify_v2@172.36.%
+PASS v2 notify hold insert log
+PASS v2 notify hold tandai note kolom
+PASS v2 notify alert insert
+PASS v2 notify anchor proc sah
+PASS v2 notify duplicate ACK view recomputed=stored =1
+PASS v2 notify duplikat dedupe insert kedua ditolak (rc=1)
+PASS v2 notify duplicate ACK tetap sesudah duplikat =1
+PASS v2 notify baca config secret_hash kolom =1
+PASS v2 notify UPDATE settlement ditolak (rc=1)
+PASS v2 notify INSERT ledger ditolak (rc=1)
+PASS v2 notify UPDATE balance mitra ditolak (rc=1)
+PASS v2 notify INSERT saldo_history ditolak (rc=1)
+PASS v2 notify INSERT effect ditolak (rc=1)
+PASS v2 notify UPDATE pelanggan masa ditolak (rc=1)
+PASS v2 notify INSERT receipt_claims ditolak (rc=1)
+PASS v2 notify INSERT watch langsung ditolak (rc=1)
+PASS v2 notify UPDATE log amount ditolak (rc=1)
+PASS v2 notify UPDATE log applied_at ditolak (rc=1)
+PASS v2 notify DELETE log ditolak (rc=1)
+PASS v2 notify SELECT releases mentah ditolak (rc=1)
+PASS v2 notify UPDATE alert status ditolak (rc=1)
+PASS v2 notify INSERT log applied_at kolom ditolak (rc=1)
+PASS v2 notify INSERT alert status kolom ditolak (rc=1)
+PASS v2 notify SELECT settle ditolak (rc=1)
+PASS v2 web UPDATE settlement ditolak (rc=1)
+PASS v2 web INSERT ledger ditolak (rc=1)
+PASS v2 web UPDATE balance mitra ditolak (rc=1)
+PASS v2 web INSERT saldo_history ditolak (rc=1)
+PASS v2 web INSERT effect ditolak (rc=1)
+PASS v2 web INSERT log ditolak (rc=1)
+PASS v2 web INSERT alert ditolak (rc=1)
+PASS v2 web UPDATE pelanggan masa ditolak (rc=1)
+PASS v2 web CALL anchor proc ditolak (rc=1)
+PASS v2 web SELECT tuple view ditolak (rc=1)
+PASS v2 web baca settle =UNPAID
+PASS v2 web UPDATE pelanggan nama kolom
+PASS v2 writer settlement sah =1
+PASS v2 writer settlement kedua no-op =0
+PASS v2 writer INSERT ledger
+PASS v2 writer UPDATE balance+history
+PASS v2 writer enqueue effect
+PASS v2 writer tandai log applied
+PASS v2 writer CALL anchor proc ditolak (rc=1)
+PASS v2 writer claim effect (worker saja) ditolak (rc=1)
+PASS v2 writer UPDATE settle amount kolom ditolak (rc=1)
+PASS v2 writer INSERT alert ditolak (rc=1)
+PASS v2 worker claim effect =1
+PASS v2 worker claim alert =1
+PASS v2 worker UPDATE settlement ditolak (rc=1)
+PASS v2 worker INSERT ledger ditolak (rc=1)
+PASS v2 worker UPDATE balance ditolak (rc=1)
+PASS v2 worker INSERT effect enqueue ditolak (rc=1)
+PASS v2 worker INSERT log ditolak (rc=1)
+PASS v2 worker UPDATE effect payload kolom ditolak (rc=1)
+PASS v2 worker CALL anchor proc ditolak (rc=1)
+PASS v2 definer login aplikasi ditolak (rc=1)
+PASS v2 rutin definer tetap jalan via notify view =1
+PASS v2 invarian akhir ledger/effect/saldo/settle/alert=1/1/1100/PAID/1
+role notify  user qris_notify_v2         grant efektif=29 whitelist=29 locked=None
+role writer  user writer_v2              grant efektif=25 whitelist=25 locked=None
+role worker  user effect_worker_v2       grant efektif=5 whitelist=5 locked=None
+role web     user web_v2                 grant efektif=4 whitelist=4 locked=None
+role definer user a104_definer_v2        grant efektif=17 whitelist=17 locked=True
+REJECT full:
+ - notify/qris_notify_v2: table grant Db pola 'a104_v2_iso'
+ - notify/qris_notify_v2: table grant Db pola 'a104_v2_iso'
+ - notify/qris_notify_v2: table grant Db pola 'a104_v2_iso'
+ - notify/qris_notify_v2: table grant Db pola 'a104_v2_iso'
+ - notify/qris_notify_v2: table grant Db pola 'a104_v2_iso'
+ - notify/qris_notify_v2: table grant Db pola 'a104_v2_iso'
+ - notify/qris_notify_v2: table grant Db pola 'a104_v2_iso'
+ - notify/qris_notify_v2: table grant Db pola 'a104_v2_iso'
+ - notify/qris_notify_v2: table grant Db pola 'a104_v2_iso'
+ - notify/qris_notify_v2: table grant Db pola 'a104_v2_iso'
+ - notify/qris_notify_v2: table grant Db pola 'a104_v2_iso'
+ - notify/qris_notify_v2: table grant Db pola 'a104_v2_iso'
+ - writer/writer_v2: table grant Db pola 'a104_v2_iso'
+ - writer/writer_v2: table grant Db pola 'a104_v2_iso'
+ - writer/writer_v2: table grant Db pola 'a104_v2_iso'
+ - writer/writer_v2: table grant Db pola 'a104_v2_iso'
+ - writer/writer_v2: table grant Db pola 'a104_v2_iso'
+ - writer/writer_v2: table grant Db pola 'a104_v2_iso'
+ - writer/writer_v2: table grant Db pola 'a104_v2_iso'
+ - writer/writer_v2: table grant Db pola 'a104_v2_iso'
+ - writer/writer_v2: table grant Db pola 'a104_v2_iso'
+ - writer/writer_v2: table grant Db pola 'a104_v2_iso'
+ - worker/effect_worker_v2: table grant Db pola 'a104_v2_iso'
+ - worker/effect_worker_v2: table grant Db pola 'a104_v2_iso'
+ - worker/effect_worker_v2: table grant Db pola 'a104_v2_iso'
+ - web/web_v2: table grant Db pola 'a104_v2_iso'
+ - web/web_v2: table grant Db pola 'a104_v2_iso'
+ - web/web_v2: table grant Db pola 'a104_v2_iso'
+ - definer/a104_definer_v2: table grant Db pola 'a104_v2_iso'
+ - definer/a104_definer_v2: table grant Db pola 'a104_v2_iso'
+ - definer/a104_definer_v2: table grant Db pola 'a104_v2_iso'
+ - definer/a104_definer_v2: table grant Db pola 'a104_v2_iso'
+ - definer/a104_definer_v2: table grant Db pola 'a104_v2_iso'
+ - definer/a104_definer_v2: table grant Db pola 'a104_v2_iso'
+FAIL v2 checker full whitelist persis + dedicated + locked
+== POISON checker tolak ==
+REJECT a104_bad_wild: wildcard host '%'; table grant Db pola 'a104_wg_iso'
+PASS poison wildcard host % ditolak checker
+REJECT a104_bad_global: global grant Select_priv,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+PASS poison global grant ditolak checker
+REJECT a104_bad_db: db-wide/wildcard grant Db='a104_wg_iso'
+PASS poison db-wide grant ditolak checker
+ACCEPT-GENERIC a104_bad_tbl
+FAIL poison wildcard tabel LOLOS checker
+REJECT a104_bad_shared: shared: 2 akun host berbeda ['172.36.%', '10.0.%']
+PASS poison shared dua host ditolak checker
+REJECT a104_bad_nested: role grant a104_role_outer (anggota role: ['root', 'a104_bad_nested']); nested role a104_role_outer -> a104_role_inner; shared role a104_role_outer dipakai ['root', 'a104_bad_nested']
+PASS poison nested role ditolak checker
+REJECT a104_bad_sr1: role grant a104_role_shared (anggota role: ['root', 'a104_bad_sr1', 'a104_bad_sr2']); shared role a104_role_shared dipakai ['root', 'a104_bad_sr1', 'a104_bad_sr2']
+PASS poison shared role dua anggota ditolak checker
+REJECT a104_bad_go: table grant Db pola 'a104_wg_iso'; GRANT OPTION tabel payment
+PASS poison grant option ditolak checker
+REJECT a104_bad_nossl: tanpa REQUIRE SSL host '172.36.%'; table grant Db pola 'a104_wg_iso'
+PASS poison tanpa SSL ditolak checker
+REJECT paylist_notify_wg: table grant Db pola 'a104_wg_iso'; table grant Db pola 'a104_wg_iso'; table grant Db pola 'a104_wg_iso'; table grant Db pola 'a104_wg_iso'; table grant Db pola 'a104_wg_iso'; table grant Db pola 'a104_wg_iso'; table grant Db pola 'a104_wg_iso'; table grant Db pola 'a104_wg_iso'; table grant Db pola 'a104_wg_iso'; table grant Db pola 'a104_wg_iso'; table grant Db pola 'a104_wg_iso'; table grant Db pola 'a104_wg_iso'
+FAIL kontrol positif checker single notify sah
+container iso sisa=0 network sisa=0 berkas tls/gen sisa=0 (wajib 0)
+PASS cleanup container+network+secret iso
+AUDIT104-B PASS=131 FAIL=4 waktu=2026-12-19T21:24:55+07:00
+HARNESS_RC=1

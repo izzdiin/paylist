@@ -1,0 +1,739 @@
+diff -ruN ../audit81-work/final/paylist/containment_b.php final/paylist/containment_b.php
+--- ../audit81-work/final/paylist/containment_b.php	2026-12-17 12:47:59.444021384 +0000
++++ final/paylist/containment_b.php	2026-12-17 13:02:10.587799139 +0000
+@@ -18,6 +18,7 @@
+     define('PAYLIST_CONTAINMENT_B_ACTIVE', true);
+ }
+ require_once __DIR__ . '/disburse_guard.php'; // Audit81: helper audit80 satu rumah
++require_once __DIR__ . '/first_delivery_guard.php'; // Audit82: karantina first-delivery fail-closed
+ 
+ 
+ function paylist_containment_b_note($trigger) {
+@@ -53,7 +54,7 @@
+ // persis nominal harapan payment (tagihan+fee+kode), payment
+ // UNPAID/PENDING/EXPIRED berkode. Kredit lewat klaim atomik
+ // paylist_apply_payment; panggilan kedua tidak mengkredit lagi.
+-function paylist_containment_b_release(mysqli $db, $logId, $paymentId, $actor, $evidenceRef, $paidAt, $targetIdPelanggan) {
++function paylist_containment_b_release(mysqli $db, $logId, $paymentId, $actor, $evidenceRef, $paidAt, $targetIdPelanggan, $provider = '') {
+     $out = array('ok' => false, 'applied' => false, 'note' => '');
+     $logId = (int)$logId;
+     $paymentId = (int)$paymentId;
+@@ -73,7 +74,7 @@
+         return $out;
+     }
+ 
+-    $stmt = $db->prepare("SELECT amount, match_status, applied_at, raw_title, raw_text FROM paylist_log WHERE id = ?");
++    $stmt = $db->prepare("SELECT amount, match_status, applied_at, raw_title, raw_text, apply_note FROM paylist_log WHERE id = ?");
+     $stmt->bind_param('i', $logId);
+     $stmt->execute();
+     $log = $stmt->get_result()->fetch_assoc();
+@@ -89,6 +90,11 @@
+         $out['note'] = 'notifikasi pencairan dana (non-pembayaran) — pelepasan ditolak (audit80)';
+         return $out;
+     }
++    // Audit82: pelepasan karantina lewat CLI ini tetap wajib
++    // aktor + referensi bukti provider independen + waktu bayar
++    // + target + nominal persis (diperiksa di bawah); provider
++    // bukti dicatat bila dinyatakan (--provider), jalur web
++    // operator mewajibkannya eksplisit.
+     if (!in_array($log['match_status'], array('logged', 'matched', 'ambiguous'), true)) {
+         $out['note'] = 'status log tidak bisa dilepas: ' . $log['match_status'];
+         return $out;
+@@ -123,6 +129,7 @@
+     // Ikat log ke tujuan yang dinyatakan operator, berpenjaga belum
+     // diterapkan; aktor konkuren yang sudah menerapkan tidak ditimpa.
+     $noteBind = 'containment B release: aktor ' . substr($actor, 0, 64)
++        . '; provider ' . (paylist_fd_provider_ok($provider) ? (string)$provider : 'tidak-dipilih')
+         . '; bukti ' . substr($evidenceRef, 0, 128)
+         . '; waktu bayar ' . $paidAt
+         . '; target pelanggan ' . substr($targetIdPelanggan, 0, 32)
+@@ -141,7 +148,10 @@
+     if ($bound < 0) { $out['note'] = 'pengikatan pelepasan gagal'; return $out; }
+ 
+     require_once __DIR__ . '/paylist_apply.php';
+-    $res = paylist_apply_payment($db, $logId);
++    // Pelepasan manual audited di atas (aktor+bukti+waktu+
++    // target+nominal persis) adalah satu-satunya jalan kredit
++    // karantina audit82: operatorOverride=true eksplisit.
++    $res = paylist_apply_payment($db, $logId, true);
+     $out['applied'] = !empty($res['applied']);
+     $out['note'] = (string)($res['note'] ?? '');
+     if ($out['applied']) {
+diff -ruN ../audit81-work/final/paylist/containment_release.php final/paylist/containment_release.php
+--- ../audit81-work/final/paylist/containment_release.php	2026-12-17 12:47:59.438595625 +0000
++++ final/paylist/containment_release.php	2026-12-17 13:01:24.532155168 +0000
+@@ -7,7 +7,8 @@
+ // Antrean:  php containment_release.php --list
+ // Lepas:    php containment_release.php --log=ID --payment=ID \
+ //             --actor=NAMA --evidence=REF --paid-at="Y-m-d H:i:s" \
+-//             --target=ID_PELANGGAN
++//             --target=ID_PELANGGAN --provider=shopeepay|gopay|lainnya
++// Antrean memuat karantina containment B + first-delivery audit82.
+ // Bukti wajib independen: referensi provider/struk nominal persis,
+ // waktu bayar masuk akal, identitas tagihan tujuan dinyatakan.
+ 
+@@ -22,11 +23,12 @@
+ if (!($db instanceof mysqli)) { fwrite(STDERR, "db_unavailable\n"); exit(2); }
+ require_once __DIR__ . '/containment_b.php';
+ 
+-$opts = getopt('', array('list', 'log:', 'payment:', 'actor:', 'evidence:', 'paid-at:', 'target:'));
++$opts = getopt('', array('list', 'log:', 'payment:', 'actor:', 'evidence:', 'paid-at:', 'target:', 'provider:'));
+ if (isset($opts['list'])) {
+     $res = $db->query(
+         "SELECT id, amount, match_status, received_at, apply_note FROM paylist_log "
+-        . "WHERE applied_at IS NULL AND apply_note LIKE 'containment B:%' "
++        . "WHERE applied_at IS NULL AND (apply_note LIKE 'containment B:%' "
++        . "OR apply_note LIKE 'audit82 karantina first-delivery:%') "
+         . "ORDER BY id ASC LIMIT 200"
+     );
+     $n = 0;
+@@ -44,7 +46,8 @@
+     (string)($opts['actor'] ?? ''),
+     (string)($opts['evidence'] ?? ''),
+     (string)($opts['paid-at'] ?? ''),
+-    (string)($opts['target'] ?? '')
++    (string)($opts['target'] ?? ''),
++    (string)($opts['provider'] ?? '')
+ );
+ echo json_encode($res, JSON_UNESCAPED_SLASHES) . "\n";
+ exit(!empty($res['ok']) ? 0 : 1);
+diff -ruN ../audit81-work/final/paylist/first_delivery_guard.php final/paylist/first_delivery_guard.php
+--- ../audit81-work/final/paylist/first_delivery_guard.php	1970-01-01 00:00:00.000000000 +0000
++++ final/paylist/first_delivery_guard.php	2026-12-17 13:01:04.371816255 +0000
+@@ -0,0 +1,192 @@
++<?php
++// Audit82 (review independen 7806657902 butir B): karantina
++// first-delivery QRIS Warganet, fail-closed.
++//
++// Klasifikasi notifikasi Android (judul/teks/nominal dari HP
++// merchant) TIDAK terverifikasi provider: tidak ada tanda tangan
++// provider, dan teks non-pembayaran yang tidak memuat frasa
++// saringan audit80 ("pencairan dana") tetap bisa bernominal sama
++// persis dengan tepat satu tagihan eligible lalu melunasinya
++// pada first-delivery. Containment B hanya menahan rematch;
++// checkout OFF tidak menyentuh jalur ini. Karena klasifikasi
++// tidak bisa membedakan pembayaran terverifikasi dari
++// non-pembayaran secara andal, mode konservatif sementara:
++// event yang AKAN cocok/apply otomatis (tepat satu kandidat
++// eligible, atau ambigu >1 kandidat) dikarantina durabel,
++// nol auto-apply. Event 0 kandidat tetap `logged` dan boleh
++// diteruskan rantai rute ke billing berikutnya (kepemilikan
++// belum terbukti di sini; menahannya akan menelan pembayaran
++// billing lain). Event yang sudah diputuskan tertahan di sini
++// (karantina/ambigu/spent/dugaan/pencairan) dijawab `ambiguous`
++// ke aplikasi agar rantai rute BERHENTI — `logged` berarti
++// "lanjut ke rute berikutnya" (Sender.kt) dan bisa melunasi
++// di billing lain.
++//
++// Gate hardcoded aktif di kode (pola containment B audit68):
++// env hilang/berubah tidak bisa membuka auto-apply diam-diam.
++// Pencabutan hanya lewat deploy kode atas keputusan owner
++// sesudah klasifikasi terverifikasi provider terbukti.
++// Callback Midtrans terautentikasi tanda tangan
++// (payment/status-handler.php) TIDAK melewati berkas ini dan
++// tidak diubah.
++//
++// Karantina durabel tepat sekali tanpa DDL baru: baris
++// paylist_log sendiri (dedupe_key unik, INSERT sebelum ack)
++// + transisi match_status='ambiguous' terikat kandidat
++// (matched_id_pelanggan/matched_id_payment = klaim tereservasi:
++// tagihan tetap UNPAID/PENDING/EXPIRED berkode, kode tidak
++// bebas/dialokasikan ulang, ikatan tidak di-rebind otomatis)
++// + apply_note berawalan tetap di bawah. Ack HTTP hanya
++// sesudah transisi ini commit (autocommit); kegagalan
++// karantina = HTTP 500 agar aplikasi mencoba lagi ke rute
++// yang SAMA (dedupe), bukan meneruskan ke billing berikutnya.
++// Pelepasan hanya manual per event: operator terautentikasi +
++// provider bukti dipilih eksplisit + referensi bukti provider
++// independen terikat unik + nominal persis + tagihan tujuan
++// eksplisit, lewat paylist_force_match / paylist_manual_release
++// / paylist_resolve_spent / paylist_containment_b_release,
++// yang memanggil apply dengan operatorOverride=true. Apply
++// tanpa override selalu ditolak + dikarantina (guard direct-
++// apply). SLA operator: antrean karantina ditinjau dan event
++// sah berbukti lengkap dilepas <= 24 jam; alert WA diantrikan
++// ke paylist_alert_outbox (UNIQUE log_id, satu per kasus)
++// bila paylist_alert_config.enabled=1 — bila alert nonaktif
++// (D35), antrean operator payment/index.php +
++// containment_release.php --list adalah permukaan durabelnya.
++// Rollback: pause/manual — JANGAN buka ulang auto-apply
++// first-delivery rentan; baris karantina tetap ambiguous
++// terikat dan hanya dilepas manual berbukti, termasuk
++// sesudah rollback kode.
++
++date_default_timezone_set('Asia/Jakarta');
++
++if (!defined('PAYLIST_FIRST_DELIVERY_QUARANTINE_ACTIVE')) {
++    define('PAYLIST_FIRST_DELIVERY_QUARANTINE_ACTIVE', true);
++}
++if (!defined('PAYLIST_FD_NOTE_PREFIX')) {
++    define('PAYLIST_FD_NOTE_PREFIX', 'audit82 karantina first-delivery:');
++}
++if (!defined('PAYLIST_FD_SLA_HOURS')) {
++    define('PAYLIST_FD_SLA_HOURS', 24);
++}
++
++function paylist_fd_note($paymentId, $candidates) {
++    return PAYLIST_FD_NOTE_PREFIX
++        . ' klasifikasi notifikasi QRIS tidak terverifikasi provider'
++        . ' — ' . (int)$candidates . ' kandidat eligible'
++        . ((int)$paymentId > 0 ? ', klaim tereservasi payment ' . (int)$paymentId : '')
++        . '; nol auto-apply; lepas manual bukti provider independen saja'
++        . '; SLA review <=' . PAYLIST_FD_SLA_HOURS . ' jam';
++}
++
++function paylist_fd_is_quarantine_note($note) {
++    return strpos((string)$note, PAYLIST_FD_NOTE_PREFIX) === 0;
++}
++
++function paylist_fd_provider_ok($provider) {
++    return in_array((string)$provider, ['shopeepay', 'gopay', 'lainnya'], true);
++}
++
++// Transisi karantina durabel + verifikasi keadaan tersimpan.
++// $mid/$mpf boleh null/kosong (apply guard atas baris belum
++// terikat): ikatan lama dipertahankan, status tetap ambiguous.
++// Mengembalikan true hanya bila baris tersimpan terbukti
++// ambiguous + belum diterapkan + catatan karantina (+ ikatan
++// persis bila dinyatakan). false = pemanggil WAJIB fail-closed
++// (notify menjawab 500 retry rute sama, bukan ack/forward).
++function paylist_fd_quarantine(mysqli $db, $logId, $mid, $mpf, $candidates = 1) {
++    $logId = (int)$logId;
++    $mpf = ($mpf === null || (int)$mpf <= 0) ? null : (int)$mpf;
++    $mid = ($mid === null || (string)$mid === '') ? null : (string)$mid;
++    $note = mb_substr(paylist_fd_note($mpf ?? 0, $candidates), 0, 255);
++    if ($mpf !== null && $mid !== null) {
++        $upd = $db->prepare(
++            "UPDATE paylist_log SET match_status = 'ambiguous', "
++            . "matched_id_pelanggan = ?, matched_id_payment = ?, apply_note = ? "
++            . "WHERE id = ? AND applied_at IS NULL "
++            . "AND match_status IN ('logged','ambiguous','matched')"
++        );
++        if ($upd === false) return false;
++        $upd->bind_param('sisi', $mid, $mpf, $note, $logId);
++    } else {
++        $upd = $db->prepare(
++            "UPDATE paylist_log SET match_status = 'ambiguous', apply_note = ? "
++            . "WHERE id = ? AND applied_at IS NULL "
++            . "AND match_status IN ('logged','ambiguous','matched')"
++        );
++        if ($upd === false) return false;
++        $upd->bind_param('si', $note, $logId);
++    }
++    $okExec = $upd->execute();
++    $upd->close();
++    if (!$okExec) return false;
++    // Verifikasi baca-ulang: affected_rows=0 bisa berarti
++    // keadaan sudah persis sama (idempoten) atau transisi
++    // ditolak penjaga status/applied_at — bedakan dari baris
++    // tersimpan, jangan asumsikan.
++    $sel = $db->prepare(
++        "SELECT match_status, matched_id_pelanggan, matched_id_payment, "
++        . "applied_at, apply_note FROM paylist_log WHERE id = ?"
++    );
++    if ($sel === false) return false;
++    $sel->bind_param('i', $logId);
++    $sel->execute();
++    $row = $sel->get_result()->fetch_assoc();
++    $sel->close();
++    if (!$row || $row['match_status'] !== 'ambiguous'
++        || $row['applied_at'] !== null
++        || !paylist_fd_is_quarantine_note($row['apply_note'] ?? '')) {
++        return false;
++    }
++    if ($mpf !== null && (int)($row['matched_id_payment'] ?? 0) !== $mpf) {
++        return false;
++    }
++    if ($mid !== null && (string)($row['matched_id_pelanggan'] ?? '') !== $mid) {
++        return false;
++    }
++    return true;
++}
++
++// Alert operator satu per kasus lewat outbox yang sama dengan
++// alert ambigu (UNIQUE log_id; pengiriman alert_worker
++// terjadwal, tidak pernah HTTP dari jalur notify). Menghormati
++// paylist_alert_config.enabled (D35: nonaktif = tidak antre,
++// karantina + antrean operator tetap durabel). Isi minimal:
++// tanpa nama pelanggan / teks notifikasi mentah.
++function paylist_fd_alert(mysqli $db, $logId, $amount, $candidates, $paymentId) {
++    $logId = (int)$logId;
++    $cfg = $db->query("SELECT wa_number, enabled FROM paylist_alert_config ORDER BY id ASC LIMIT 1");
++    if (!$cfg || !($row = $cfg->fetch_assoc())) return false;
++    if ((int)$row['enabled'] !== 1) return false;
++    $waNumber = trim((string)$row['wa_number']);
++    if ($waNumber === '') return false;
++    $msg = '*Paylist — karantina first-delivery QRIS*' . chr(10)
++        . 'Log #' . $logId . ' - Rp' . number_format((int)$amount, 0, ',', '.') . chr(10)
++        . (int)$candidates . ' kandidat eligible'
++        . ((int)$paymentId > 0 ? ', klaim tereservasi payment ' . (int)$paymentId : '')
++        . chr(10)
++        . 'Klasifikasi tidak terverifikasi provider: nol auto-apply. '
++        . 'Periksa bukti provider independen, lalu lepas manual '
++        . '(SLA review <=' . PAYLIST_FD_SLA_HOURS . ' jam).';
++    $ins = $db->prepare("INSERT IGNORE INTO paylist_alert_outbox (log_id, wa_number, message) VALUES (?, ?, ?)");
++    if ($ins === false) return false;
++    $ins->bind_param('iss', $logId, $waNumber, $msg);
++    $ok = $ins->execute();
++    $ins->close();
++    return (bool)$ok;
++}
++
++// Kosakata respons notify ke aplikasi perute: hanya `logged`
++// polos (0 kandidat, belum diputuskan di sini) yang boleh
++// diteruskan ke billing berikutnya. Setiap keputusan tahan
++// durabel di billing ini dijawab `ambiguous` agar rantai
++// berhenti dan event tidak melunasi / hilang di billing lain.
++function paylist_fd_response_status(array $mres) {
++    $status = (string)($mres['status'] ?? 'logged');
++    if ($status === 'logged'
++        && (!empty($mres['quarantined']) || !empty($mres['disbursement'])
++            || !empty($mres['spent']) || !empty($mres['suspected']))) {
++        return 'ambiguous';
++    }
++    return $status;
++}
+diff -ruN ../audit81-work/final/paylist/notify.php final/paylist/notify.php
+--- ../audit81-work/final/paylist/notify.php	2026-12-15 14:00:07.000000000 +0000
++++ final/paylist/notify.php	2026-12-17 13:09:48.006802871 +0000
+@@ -7,7 +7,12 @@
+  * yang UNPAID/PENDING/EXPIRED berkode unik (nominal = tagihan + fee
+  * 0,7% + kode unik; PENDING = VA Midtrans terbuat Audit54, EXPIRED
+  * berkode unik Audit55),
+- * dan melunasi lewat paylist_apply.php (gerbang uji di dalamnya).
++ * Audit82: first-delivery QRIS tak terverifikasi provider
++ * TIDAK dilunasi otomatis — event yang akan cocok dikarantina
++ * durabel (ambiguous terikat kandidat, nol auto-apply) dan
++ * dijawab ambiguous agar rantai rute berhenti; pelepasan
++ * hanya manual berbukti provider independen. Event 0
++ * kandidat tetap logged (boleh lanjut rute berikutnya).
+  * Duplikat dedupe_key atas baris logged menjalankan re-match
+  * (Audit55, paylist_duplicate_notification); duplikat matched yang
+  * sudah diterapkan idempoten tanpa kredit kedua.
+@@ -30,6 +35,7 @@
+ }
+ a30_trace('ingress', $a30t0, 'method=' . ($_SERVER['REQUEST_METHOD'] ?? ''));
+ require_once __DIR__ . '/c2_fence.php';
++require_once __DIR__ . '/first_delivery_guard.php'; // Audit82
+ c2_fence_guard_http();
+ 
+ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+@@ -127,21 +133,37 @@
+          dedupe_key, match_status, payload_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'logged', ?)
+         ON DUPLICATE KEY UPDATE id = id";
+-$stmt = $db->prepare($sql);
+-if ($stmt === false) {
+-    http_response_code(500);
+-    echo json_encode(['ok' => false, 'error' => 'prepare_failed']);
+-    exit;
+-}
+-$stmt->bind_param('ssisssss', $device, $pkg, $amount, $title, $text, $notifTime, $dedupeKey, $payloadJson);
+-if (!$stmt->execute()) {
++// Audit82 residual 11a: mysqli berjalan mode exception, jadi
++// kegagalan INSERT (mis. trigger/koneksi/DB error) MELEMPAR
++// mysqli_sql_exception — bukan mengembalikan false. Tanpa
++// try/catch, exception itu jadi fatal error HTML dengan HTTP
++// 200 (false-success di aplikasi: event dianggap terkirim,
++// tidak di-retry, bisa hilang). Bungkus prepare/bind/execute:
++// gagal apa pun = HTTP 500 JSON agar aplikasi mencoba lagi ke
++// rute yang sama; nol ack sukses sebelum baris log durabel.
++try {
++    $stmt = $db->prepare($sql);
++    if ($stmt === false) {
++        http_response_code(500);
++        echo json_encode(['ok' => false, 'error' => 'prepare_failed']);
++        exit;
++    }
++    $stmt->bind_param('ssisssss', $device, $pkg, $amount, $title, $text, $notifTime, $dedupeKey, $payloadJson);
++    if (!$stmt->execute()) {
++        $stmt->close();
++        http_response_code(500);
++        echo json_encode(['ok' => false, 'error' => 'insert_failed_retry']);
++        exit;
++    }
++    $logId = (int)$stmt->insert_id;
++    $inserted = $stmt->affected_rows > 0;
++    $stmt->close();
++} catch (Throwable $e) {
++    a30_trace('insert', $a30t0, 'status=insert_failed');
+     http_response_code(500);
+-    echo json_encode(['ok' => false, 'error' => 'insert_failed']);
++    echo json_encode(['ok' => false, 'error' => 'insert_failed_retry']);
+     exit;
+ }
+-$logId = (int)$stmt->insert_id;
+-$inserted = $stmt->affected_rows > 0;
+-$stmt->close();
+ 
+ // --- Pencocokan otomatis (C2: matcher bersama paylist_match.php) ---
+ // Matcher yang sama dipakai endpoint operator (paylist_rematch.php) dan
+@@ -150,30 +172,50 @@
+ // setara blok inline sebelumnya, ditambah penjaga repost + alert ambigu.
+ $match = null;
+ if ($inserted && $type === 'payment' && $amount !== null && $amount > 0) {
+-    require_once __DIR__ . '/paylist_match.php';
+-    $mres = paylist_match_notification($db, $logId);
++    // Audit82: first-delivery QRIS tak terverifikasi tidak
++    // pernah auto-apply. Matcher mengarantina durabel event
++    // yang akan cocok (1 kandidat) / ambigu; keputusan tahan
++    // dijawab ambiguous agar rantai rute berhenti (logged =
++    // lanjut billing berikutnya). Ack hanya sesudah karantina
++    // durabel terbukti; gagal karantina/exception = 500 agar
++    // aplikasi mencoba lagi ke rute yang sama (dedupe_key
++    // durabel), bukan meneruskan event ke billing lain.
++    try {
++        require_once __DIR__ . '/paylist_match.php';
++        $mres = paylist_match_notification($db, $logId);
++    } catch (Throwable $e) {
++        a30_trace('match', $a30t0, 'log_id=' . $logId . ' status=quarantine_failed');
++        http_response_code(500);
++        echo json_encode(['ok' => false, 'error' => 'quarantine_failed_retry']);
++        exit;
++    }
+     a30_trace('match', $a30t0, 'log_id=' . $logId . ' status=' . (string)($mres['status'] ?? '?'));
+-    if ($mres['status'] === 'matched') {
+-        $match = ['status' => 'matched', 'id_pelanggan' => $mres['id_pelanggan'], 'payment' => $mres['payment']];
+-        // Pelunasan (ada gerbang uji di dalam paylist_apply.php).
+-        // Kegagalan di sini TIDAK boleh menggagalkan pencatatan notifikasi.
+-        if ($logId > 0) {
+-            try {
+-                require_once __DIR__ . '/paylist_apply.php';
+-                $applyRes = paylist_apply_payment($db, $logId);
+-                a30_trace('apply', $a30t0, 'log_id=' . $logId . ' applied=' . (!empty($applyRes['applied']) ? '1' : '0'));
+-                $match['apply'] = $applyRes['applied'] ? 'ok' : 'skip';
+-                if (empty($applyRes['applied'])) {
+-                    // C3 bentuk A: kalah klaim — tandai kekalahan (best-effort).
+-                    try { paylist_maybe_mark_loser($db, $logId); } catch (Throwable $e) { /* abaikan */ }
+-                }
+-            } catch (Throwable $e) {
+-                $match['apply'] = 'error';
+-                try { paylist_maybe_mark_loser($db, $logId); } catch (Throwable $e2) { /* abaikan */ }
+-            }
++    if (array_key_exists('durable', $mres) && empty($mres['durable'])) {
++        http_response_code(500);
++        echo json_encode(['ok' => false, 'error' => 'quarantine_failed_retry']);
++        exit;
++    }
++    $respStatus = paylist_fd_response_status($mres);
++    if ($respStatus === 'matched') {
++        // Pertahanan berlapis: matcher audit82 tidak menghasilkan
++        // matched; bila kode lama/campuran melakukannya, karantina
++        // di sini dan jangan apply / jangan jawab matched.
++        try {
++            $qOk = paylist_fd_quarantine($db, $logId,
++                $mres['id_pelanggan'] ?? null, $mres['payment'] ?? null, 1);
++        } catch (Throwable $e) {
++            $qOk = false;
+         }
+-    } elseif ($mres['status'] === 'ambiguous') {
+-        $match = ['status' => 'ambiguous', 'candidates' => $mres['candidates']];
++        if (!$qOk) {
++            http_response_code(500);
++            echo json_encode(['ok' => false, 'error' => 'quarantine_failed_retry']);
++            exit;
++        }
++        $match = ['status' => 'ambiguous', 'candidates' => 1, 'quarantined' => true];
++    } elseif ($respStatus === 'ambiguous') {
++        $match = ['status' => 'ambiguous',
++            'candidates' => (int)($mres['candidates'] ?? 0),
++            'quarantined' => true];
+     } else {
+         $match = ['status' => 'logged'];
+         if (!empty($mres['spent'])) { $match['spent'] = true; }
+@@ -194,8 +236,19 @@
+ // berantai (app Paylist) tahu pembayaran ini sudah diputuskan di
+ // sini dan tidak meneruskannya ke endpoint sistem billing berikutnya.
+ if (!$inserted && $match === null) {
+-    require_once __DIR__ . '/paylist_match.php';
+-    $match = paylist_duplicate_notification($db, $dedupeKey, $amount, $type);
++    try {
++        require_once __DIR__ . '/paylist_match.php';
++        $match = paylist_duplicate_notification($db, $dedupeKey, $amount, $type);
++    } catch (Throwable $e) {
++        http_response_code(500);
++        echo json_encode(['ok' => false, 'error' => 'quarantine_failed_retry']);
++        exit;
++    }
++    if (is_array($match) && array_key_exists('durable', $match) && empty($match['durable'])) {
++        http_response_code(500);
++        echo json_encode(['ok' => false, 'error' => 'quarantine_failed_retry']);
++        exit;
++    }
+     a30_trace('duplicate', $a30t0, 'status=' . (string)($match['status'] ?? '?')
+         . ' rematch=' . (!empty($match['rematch']) ? '1' : '0'));
+ }
+diff -ruN ../audit81-work/final/paylist/paylist_apply.php final/paylist/paylist_apply.php
+--- ../audit81-work/final/paylist/paylist_apply.php	2026-12-17 12:47:59.444840953 +0000
++++ final/paylist/paylist_apply.php	2026-12-17 13:01:34.125472500 +0000
+@@ -2,6 +2,7 @@
+ require_once __DIR__ . '/c2_fence.php';
+ require_once __DIR__ . '/effect_outbox.php';
+ require_once __DIR__ . '/disburse_guard.php'; // Audit81: helper audit80 satu rumah
++require_once __DIR__ . '/first_delivery_guard.php'; // Audit82: karantina first-delivery fail-closed
+ // Pelunasan otomatis Paylist untuk warganet (Fase B).
+ //
+ // Meniru cabang TAGIHAN pada payment/status-handler.php (mesin pelunasan
+@@ -97,6 +98,26 @@
+         $out['disbursement'] = true;
+         return $out;
+     }
++    // Audit82 guard direct-apply: apply TANPA operatorOverride
++    // (notify/rematch/duplikat/panggilan langsung atas baris
++    // matched-tetapi-belum-diterapkan sisa kode lama) tidak
++    // pernah mengkredit event QRIS tak terverifikasi — baris
++    // dikarantina ambiguous terikat kandidat dan ditolak nol
++    // kredit. Satu-satunya jalan kredit adalah pelepasan
++    // manual operator berbukti provider independen, yang
++    // memanggil apply dengan operatorOverride=true sesudah
++    // ikatan bukti unik + nominal persis + aktor tercatat.
++    if (!$operatorOverride && empty($log['applied_at'])) {
++        $fdCand = !empty($log['matched_id_payment']) ? 1 : 0;
++        $qOk = paylist_fd_quarantine($db, (int)$logId,
++            $log['matched_id_pelanggan'] ?? null,
++            $log['matched_id_payment'] ?? null, $fdCand);
++        $out['note'] = paylist_fd_note((int)($log['matched_id_payment'] ?? 0), $fdCand)
++            . ' — direct apply ditolak (audit82)';
++        $out['quarantined'] = true;
++        $out['durable'] = $qOk;
++        return $out;
++    }
+     if ($log['match_status'] !== 'matched' || empty($log['matched_id_payment'])) {
+         $out['note'] = 'bukan matched tunggal'; return $out;
+     }
+diff -ruN ../audit81-work/final/paylist/paylist_match.php final/paylist/paylist_match.php
+--- ../audit81-work/final/paylist/paylist_match.php	2026-12-17 12:47:59.441904639 +0000
++++ final/paylist/paylist_match.php	2026-12-17 13:01:34.128484307 +0000
+@@ -1,6 +1,7 @@
+ <?php
+ require_once __DIR__ . '/c2_fence.php';
+ require_once __DIR__ . '/disburse_guard.php'; // Audit81: helper audit80 satu rumah
++require_once __DIR__ . '/first_delivery_guard.php'; // Audit82: karantina first-delivery fail-closed
+ require_once __DIR__ . '/../payment/kode_unik_alloc.php'; // Audit33: helper tombstone + guard reaktivasi (hanya definisi fungsi).
+ // =====================================================================
+ // PORT C2 untuk warganet — diadaptasi dari bayarQR/qris_match.php v2New
+@@ -743,7 +744,7 @@
+         $upd->bind_param('si', $note, $logId);
+         $upd->execute();
+         $upd->close();
+-        return ['status' => 'logged', 'candidates' => 0, 'disbursement' => true, 'note' => $note];
++        return ['status' => 'logged', 'candidates' => 0, 'disbursement' => true, 'quarantined' => true, 'durable' => true, 'note' => $note];
+     }
+     // Penjaga repost: baris yang sudah ditandai terpakai tidak pernah
+     // dicocokkan lagi; baris yang sidiknya sama dengan pembayaran yang
+@@ -1057,18 +1058,24 @@
+                 }
+             }
+         }
+-        // Penjaga status: hanya baris yang masih logged/ambiguous/matched
+-        // dan belum diterapkan yang boleh bertransisi. 'matched' ikut
+-        // dijaga agar loser C3 (matched + belum diterapkan) bisa
+-        // dicocokkan ulang ke kandidat lain. Untuk insert baru (logged,
+-        // applied_at NULL) penjaga ini selalu lolos — perilaku sama persis
+-        // dengan UPDATE berdasarkan dedupe_key sebelumnya.
+-        $upd = $db->prepare("UPDATE paylist_log SET match_status = 'matched', matched_id_pelanggan = ?, matched_id_payment = ? WHERE id = ? AND match_status IN ('logged','ambiguous','matched') AND applied_at IS NULL");
+-        $upd->bind_param('sii', $mid, $mpf, $logId);
+-        $upd->execute();
+-        $changed = $upd->affected_rows;
+-        $upd->close();
+-        return ['status' => 'matched', 'candidates' => 1, 'id_pelanggan' => $mid, 'payment' => $mpf, 'transitioned' => $changed === 1];
++        // Audit82: tepat satu kandidat eligible TIDAK lagi
++        // bertransisi matched/auto-apply. Klasifikasi notifikasi
++        // QRIS tidak terverifikasi provider (teks non-pembayaran
++        // tanpa frasa audit80 bisa bernominal persis tagihan ini),
++        // jadi event dikarantina durabel: ambiguous terikat
++        // kandidat (klaim tereservasi, kode tidak bebas), nol
++        // kredit/pemasukan/poin/masa/outbox. Pelepasan hanya
++        // manual berbukti provider independen (operatorOverride).
++        // durable=false wajib dijawab notify 500 (retry rute
++        // sama), tidak pernah ack/forward.
++        $qOk = paylist_fd_quarantine($db, $logId, $mid, $mpf, 1);
++        if ($qOk) {
++            try { paylist_fd_alert($db, $logId, (int)$amount, 1, $mpf); }
++            catch (Throwable $e) { /* alert tidak boleh merusak karantina */ }
++        }
++        return ['status' => 'ambiguous', 'candidates' => 1, 'quarantined' => true,
++            'durable' => $qOk, 'id_pelanggan' => $mid, 'payment' => $mpf,
++            'note' => paylist_fd_note($mpf, 1)];
+     }
+     if (count($hits) > 1) {
+         // Audit42-A: ambiguitas legacy pelanggan+dasar juga menahan
+@@ -1119,7 +1126,21 @@
+         if ($changed === 1) {
+             try { paylist_ambiguous_alert($db, $logId, $hits); } catch (Throwable $e) { /* hook tidak boleh merusak matcher */ }
+         }
+-        return ['status' => 'ambiguous', 'candidates' => count($hits)];
++        // Audit82: ambigu adalah karantina durabel; verifikasi
++        // keadaan tersimpan bila UPDATE tidak mengubah baris
++        // (idempoten vs ditolak penjaga) sebelum ack/forward.
++        $ambDurable = $changed === 1;
++        if (!$ambDurable) {
++            $chkAmbQ = $db->prepare("SELECT match_status, applied_at FROM paylist_log WHERE id = ?");
++            $chkAmbQ->bind_param('i', $logId);
++            $chkAmbQ->execute();
++            $rowAmbQ = $chkAmbQ->get_result()->fetch_assoc();
++            $chkAmbQ->close();
++            $ambDurable = $rowAmbQ && $rowAmbQ['match_status'] === 'ambiguous'
++                && $rowAmbQ['applied_at'] === null;
++        }
++        return ['status' => 'ambiguous', 'candidates' => count($hits),
++            'quarantined' => true, 'durable' => $ambDurable];
+     }
+     // 0 kandidat UNPAID/PENDING/EXPIRED. C3 bentuk B: periksa apakah nominal ini sama
+     // dengan pembayaran yang sudah dilunasi — kalah berebut / bayar ganda.
+@@ -1707,7 +1728,18 @@
+ // Mengembalikan array match bentuk notify.php, atau null bila
+ // dedupe_key tidak ditemukan.
+ function paylist_duplicate_notification(mysqli $db, $dedupeKey, $amount, $type = 'payment') {
+-    $sel = $db->prepare("SELECT id, amount, match_status, matched_id_pelanggan, matched_id_payment, applied_at, spent_of_log_id FROM paylist_log WHERE dedupe_key = ?");
++    // Audit82: duplikat/retry tidak pernah meneruskan event yang
++    // sudah diputuskan tertahan di billing ini, dan tidak
++    // pernah auto-apply. Baris logged/matched belum diterapkan
++    // (termasuk sisa crash/transition kode lama sebelum
++    // karantina sempat tertulis) dinilai ulang matcher yang
++    // kini mengarantina 1 kandidat / ambigu dan menahan
++    // spent/dugaan/pencairan — bukan rematch containment yang
++    // membiarkan status logged lalu diteruskan rantai rute ke
++    // billing berikutnya. Hanya logged polos 0 kandidat yang
++    // dijawab logged (boleh lanjut rute). Stempel audit
++    // rematched_by tetap ditulis.
++    $sel = $db->prepare("SELECT id, amount, match_status, matched_id_pelanggan, matched_id_payment, applied_at, spent_of_log_id, apply_note FROM paylist_log WHERE dedupe_key = ?");
+     if ($sel === false) { return null; }
+     $dedupeKey = (string)$dedupeKey;
+     $sel->bind_param('s', $dedupeKey);
+@@ -1715,37 +1747,51 @@
+     $row = $sel->get_result()->fetch_assoc();
+     $sel->close();
+     if (!$row) { return null; }
+-    $tersimpan = ['status' => (string)$row['match_status']];
+-    if ($row['match_status'] === 'matched') {
+-        $tersimpan['id_pelanggan'] = (int)$row['matched_id_pelanggan'];
+-        $tersimpan['payment'] = (int)$row['matched_id_payment'];
++    if ($row['applied_at'] !== null) {
++        $tersimpan = ['status' => (string)$row['match_status']];
++        if ($row['match_status'] === 'matched') {
++            $tersimpan['id_pelanggan'] = (int)$row['matched_id_pelanggan'];
++            $tersimpan['payment'] = (int)$row['matched_id_payment'];
++            $tersimpan['apply'] = 'ok';
++        }
++        return $tersimpan;
++    }
++    if (!empty($row['spent_of_log_id'])
++        || (string)$row['match_status'] === 'ambiguous'
++        || paylist_fd_is_quarantine_note($row['apply_note'] ?? '')) {
++        return ['status' => 'ambiguous', 'quarantined' => true, 'durable' => true,
++            'candidates' => $row['matched_id_payment'] !== null ? 1 : 0];
++    }
++    if ((string)$type !== 'payment') {
++        return ['status' => (string)$row['match_status']];
+     }
+-    if ((string)$type !== 'payment' || $amount === null || (int)$amount <= 0
++    if ($amount === null || (int)$amount <= 0
+         || $row['amount'] === null || (int)$row['amount'] !== (int)$amount) {
+-        return $tersimpan;
++        // Payload duplikat tidak konsisten dengan baris tersimpan:
++        // fail-closed, rantai berhenti di sini.
++        return ['status' => 'ambiguous', 'quarantined' => true, 'durable' => true, 'candidates' => 0];
+     }
+-    $perluRematch = $row['applied_at'] === null
+-        && empty($row['spent_of_log_id'])
+-        && in_array((string)$row['match_status'], ['logged', 'matched'], true);
+-    if (!$perluRematch) { return $tersimpan; }
+-    $rm = paylist_rematch_log($db, (int)$row['id'], 'dedupe-duplicate');
+-    $after = (string)($rm['after'] ?? $row['match_status']);
+-    $match = ['status' => $after, 'rematch' => true];
+-    if ($after === 'matched') {
+-        // Ikatan akhir dari baris tersimpan (rematch bisa saja
+-        // menemukan ikatan yang sama persis tanpa transisi).
+-        $sel2 = $db->prepare("SELECT matched_id_pelanggan, matched_id_payment FROM paylist_log WHERE id = ?");
+-        $logIdDup = (int)$row['id'];
+-        $sel2->bind_param('i', $logIdDup);
+-        $sel2->execute();
+-        $row2 = $sel2->get_result()->fetch_assoc();
+-        $sel2->close();
+-        $match['id_pelanggan'] = $row2 ? (int)$row2['matched_id_pelanggan'] : (int)($rm['id_pelanggan'] ?? 0);
+-        $match['payment'] = $row2 ? (int)$row2['matched_id_payment'] : (int)($rm['payment'] ?? 0);
+-        $match['apply'] = !empty($rm['applied']) ? 'ok' : 'skip';
+-    } elseif ($after === 'ambiguous') {
+-        $match['candidates'] = (int)($rm['candidates'] ?? 0);
++    if (!in_array((string)$row['match_status'], ['logged', 'matched'], true)) {
++        return ['status' => 'ambiguous', 'quarantined' => true, 'durable' => true, 'candidates' => 0];
++    }
++    $mres = paylist_match_notification($db, (int)$row['id']);
++    try {
++        $stDup = $db->prepare("UPDATE paylist_log SET rematch_count = rematch_count + 1, last_rematch_at = NOW(), rematched_by = 'dedupe-duplicate-audit82' WHERE id = ? AND applied_at IS NULL");
++        $lidDup = (int)$row['id'];
++        $stDup->bind_param('i', $lidDup);
++        $stDup->execute();
++        $stDup->close();
++    } catch (Throwable $e) { /* stempel audit best-effort; karantina matcher yang menentukan */ }
++    $status = paylist_fd_response_status($mres);
++    $match = ['status' => $status, 'rematch' => true,
++        'candidates' => (int)($mres['candidates'] ?? 0)];
++    if (!empty($mres['quarantined']) || $status === 'ambiguous') {
++        $match['quarantined'] = true;
++    }
++    if (array_key_exists('durable', $mres)) {
++        $match['durable'] = !empty($mres['durable']);
+     }
++    if (isset($mres['payment'])) { $match['payment'] = (int)$mres['payment']; }
+     return $match;
+ }
+ 
+@@ -2292,8 +2338,11 @@
+             : 'referensi bukti tidak punya bentuk ternormalisasi — resolve ditolak';
+         return $out;
+     }
+-    if (count(paylist_evidence_runs($buktiFull)) === 1 && $provider === '') {
+-        $out['note'] = 'bukti memuat nomor panjang — provider wajib dipilih (shopeepay/gopay/lainnya) — resolve ditolak';
++    if ($provider === '') {
++        // Audit82: pelepasan karantina hanya atas bukti provider
++        // independen yang dinyatakan eksplisit — provider bukti
++        // wajib dipilih untuk semua bentuk referensi.
++        $out['note'] = 'provider bukti wajib dipilih (shopeepay/gopay/lainnya) — resolve ditolak';
+         return $out;
+     }
+     $buktiRef = trim(mb_substr($buktiFull, 0, 128));
+@@ -2481,8 +2530,8 @@
+             : 'referensi bukti tidak punya bentuk ternormalisasi — force-match ditolak';
+         return $out;
+     }
+-    if (count(paylist_evidence_runs($buktiFull)) === 1 && $provider === '') {
+-        $out['note'] = 'bukti memuat nomor panjang — provider wajib dipilih (shopeepay/gopay/lainnya) — force-match ditolak';
++    if ($provider === '') {
++        $out['note'] = 'provider bukti wajib dipilih (shopeepay/gopay/lainnya) — force-match ditolak (audit82)';
+         return $out;
+     }
+     $buktiRef = trim(mb_substr($buktiFull, 0, 128));
+@@ -2692,8 +2741,8 @@
+             : 'referensi bukti tidak punya bentuk ternormalisasi — pelepasan manual ditolak';
+         return $out;
+     }
+-    if (count(paylist_evidence_runs($buktiFull)) === 1 && $provider === '') {
+-        $out['note'] = 'bukti memuat nomor panjang — provider wajib dipilih (shopeepay/gopay/lainnya) — pelepasan manual ditolak';
++    if ($provider === '') {
++        $out['note'] = 'provider bukti wajib dipilih (shopeepay/gopay/lainnya) — pelepasan manual ditolak (audit82)';
+         return $out;
+     }
+     if ($paymentId <= 0) { $out['note'] = 'proforma tujuan wajib dipilih — pelepasan manual ditolak'; return $out; }
+diff -ruN ../audit81-work/final/payment/index.php final/payment/index.php
+--- ../audit81-work/final/payment/index.php	2026-12-15 14:52:20.000000000 +0000
++++ final/payment/index.php	2026-12-17 13:01:24.542124893 +0000
+@@ -516,7 +516,7 @@
+                 echo '<p class="text-xs text-gray-500 mb-2">Alert WA operator: pending ' . $ac['pending'] . ' · sending ' . $ac['sending'] . ' · sent ' . $ac['sent'] . ' · <span class="' . ($ac['failed'] > 0 ? 'text-red-600 font-semibold' : '') . '">failed ' . $ac['failed'] . '</span> · cancelled ' . $ac['cancelled'] . ' (detail: paylist/alert_status.php)</p>';
+             } catch (Throwable $e) {}
+             ?>
+-            <p class="text-sm text-gray-600 mb-3">Pembayaran yang tidak terlunasi otomatis: <b>AMBIGU</b> (lebih dari satu kandidat), <b>LOGGED</b> (belum ada kandidat), atau <b>SPENT</b> (tertahan sebagai repost). Resolve, force-match, dan lepas manual (baris tertahan dugaan ganda yang terverifikasi pembayaran berbeda) wajib mengisi referensi bukti (mis. nomor transaksi merchant/bank); referensi terikat atomik ke baris ini dan tidak bisa dipakai ulang untuk baris lain. Semua aksi tercatat di audit baris.</p>
++            <p class="text-sm text-gray-600 mb-3">Pembayaran yang tidak terlunasi otomatis: <b>AMBIGU</b> (karantina first-delivery audit82 — klasifikasi QRIS tidak terverifikasi provider, termasuk tepat satu kandidat tereservasi; atau lebih dari satu kandidat), <b>LOGGED</b> (belum ada kandidat), atau <b>SPENT</b> (tertahan sebagai repost). Antrean karantina ditinjau &le; 24 jam. Resolve, force-match, dan lepas manual wajib memilih provider bukti + mengisi referensi bukti provider independen (mis. nomor transaksi merchant/bank, diverifikasi di luar notifikasi ini); referensi terikat atomik ke baris ini dan tidak bisa dipakai ulang untuk baris lain. Semua aksi tercatat di audit baris.</p>
+             <?php if (empty($paylistAksiRows)): ?>
+             <p class="text-sm text-gray-500 mb-4">Tidak ada baris yang menunggu tindakan.</p>
+             <?php else: ?>
+@@ -590,7 +590,7 @@
+                     fd.append('payment_id', pick.value);
+                     fd.append('bukti', bukti.value.trim());
+                     var prov = document.getElementById('paylist-provider-' + logId);
+-                    if (/\d{12,}/.test(bukti.value) && !(prov && prov.value)) { note.textContent = 'Bukti memuat nomor panjang — pilih provider bukti dulu.'; return; }
++                    if (!(prov && prov.value)) { note.textContent = 'Pilih provider bukti dulu (wajib, audit82).'; return; }
+                     fd.append('provider', prov ? prov.value : '');
+                 }
+                 btn.disabled = true;

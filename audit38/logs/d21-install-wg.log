@@ -1,0 +1,82 @@
+=== backup .bak luar webroot: /usr/local/app/app-warganet-staging/backup-a38d21-20261212 ===
+total 48
+drwxr-xr-x  2 root root 4096 Dec 12 14:19 .
+drwxr-xr-x 29 root root 4096 Dec 12 14:19 ..
+-rw-r--r--  1 root root 1098 Dec  5 16:32 alert_worker.php.bak-a38d21-pre
+-rw-r--r--  1 root root    0 Dec 12 14:19 crontab-root.bak-a38d21-pre
+-rw-r--r--  1 root root 1447 Dec 11 17:19 effect_worker.php.bak-a38d21-pre
+-rw-r--r--  1 root root 2756 Dec 11 18:40 mikrotik_requeue.php.bak-a38d21-pre
+-rw-r--r--  1 root root 4242 Dec 11 18:40 mikrotik_watchdog.php.bak-a38d21-pre
+-rw-r--r--  1 root root  268 Dec 12 11:08 wg-staging-a34-watchdog.cron.bak-a38d21-pre
+-rw-r--r--  1 root root  260 Dec 12 11:08 wg-staging-alert-worker.cron.bak-a38d21-pre
+-rw-r--r--  1 root root  253 Dec 12 11:08 wg-staging-effect-worker.cron.bak-a38d21-pre
+-rw-r--r--  1 root root 5657 Dec 12 11:08 worker_supervisor.php.bak-a38d21-pre
+=== php -l semua patch di container ===
+No syntax errors detected in /tmp/a38-lint/paylist_fence.php
+No syntax errors detected in /tmp/a38-lint/alert_worker.php
+No syntax errors detected in /tmp/a38-lint/effect_worker.php
+No syntax errors detected in /tmp/a38-lint/mikrotik_requeue.php
+No syntax errors detected in /tmp/a38-lint/mikrotik_watchdog.php
+No syntax errors detected in /tmp/a38-lint/worker_supervisor.php
+No syntax errors detected in /tmp/a38-lint/a38-stub-backlog.php
+No syntax errors detected in /tmp/a38-lint/a38-stub-leader-child.php
+No syntax errors detected in /tmp/a38-lint/a38-stub-nested.php
+No syntax errors detected in /tmp/a38-lint/a38-stub-ok.php
+No syntax errors detected in /tmp/a38-lint/a38-stub-sleep.php
+No syntax errors detected in /tmp/a38-lint/a38-stub-watchdog.php
+=== install-new paylist_fence.php (bootstrap skrip lama) ===
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1567394, host laptopgrt2, mode install-new)
+SPEC: 1 berkas (mode install-new)
+[A] paylist/paylist_fence.php: live BELUM ADA (berkas baru, akan dipasang)
+[B] paylist/paylist_fence.php
+  [B1] install-new: tanpa .bak (tidak ada live sebelumnya; rollback = hapus berkas)
+  [B2] stage /var/www/html/paylist/.paylist_fence.php.a35tmp sha cocok patch a7d651c9f0de… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=a7d651c9f0de… 644 www-data:www-data
+[C] smoke DILEWATI (--no-smoke, simulasi lokal)
+DEPLOY-OK: 1 berkas diubah, 0 sudah patch (idempotent)
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+=== deploy supervisor + gate (skrip fence-aware) ===
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1567655, host laptopgrt2, mode deploy)
+FENCE-ACQUIRED token=<redacted> label=deploy
+FENCE-OK: fence host+container dipegang deploy
+SPEC: 5 berkas (mode deploy)
+[A] paylist/worker_supervisor.php: sha live cocok basis 4853542c4271…
+[A] paylist/effect_worker.php: sha live cocok basis 8d97ba81208d…
+[A] paylist/mikrotik_watchdog.php: sha live cocok basis caaa78d2404b…
+[A] paylist/alert_worker.php: sha live cocok basis c50b18d55452…
+[A] paylist/mikrotik_requeue.php: sha live cocok basis 7de5d179e7a0…
+[B] paylist/worker_supervisor.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-a38d21-20261212/worker_supervisor.php.bak-20261212-a38d21 sha cocok live
+  [B2] stage /var/www/html/paylist/.worker_supervisor.php.a35tmp sha cocok patch 6107fbe92fed… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=6107fbe92fed… 644 www-data:www-data
+[B] paylist/effect_worker.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-a38d21-20261212/effect_worker.php.bak-20261212-a38d21 sha cocok live
+  [B2] stage /var/www/html/paylist/.effect_worker.php.a35tmp sha cocok patch 17619aeaac74… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=17619aeaac74… 644 www-data:www-data
+[B] paylist/mikrotik_watchdog.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-a38d21-20261212/mikrotik_watchdog.php.bak-20261212-a38d21 sha cocok live
+  [B2] stage /var/www/html/paylist/.mikrotik_watchdog.php.a35tmp sha cocok patch bdee908e8ee5… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=bdee908e8ee5… 644 www-data:www-data
+[B] paylist/alert_worker.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-a38d21-20261212/alert_worker.php.bak-20261212-a38d21 sha cocok live
+  [B2] stage /var/www/html/paylist/.alert_worker.php.a35tmp sha cocok patch 08b8ffa93f80… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=08b8ffa93f80… 644 www-data:www-data
+[B] paylist/mikrotik_requeue.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-a38d21-20261212/mikrotik_requeue.php.bak-20261212-a38d21 sha cocok live
+  [B2] stage /var/www/html/paylist/.mikrotik_requeue.php.a35tmp sha cocok patch 6f4b696ca9e5… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=6f4b696ca9e5… 644 www-data:www-data
+[C] smoke DILEWATI (--no-smoke, simulasi lokal)
+DEPLOY-OK: 5 berkas diubah, 0 sudah patch (idempotent)
+FENCE-CLEARED quiescence terverifikasi label=deploy
+FENCE-CLEARED deploy quiescence terverifikasi
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+=== wrapper host + migrasi cron di bawah flock ===
+install-a38-wg.sh: line 55: 1 > /etc/cron.d/wg-staging-effect-worker.tmp-a38
+printf %sn */1: ambiguous redirect

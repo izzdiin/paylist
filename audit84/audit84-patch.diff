@@ -1,0 +1,3331 @@
+diff -ruN audit83-work/final/paylist/containment_b.php audit84-final/final/paylist/containment_b.php
+--- audit83-work/final/paylist/containment_b.php	2026-12-17 14:11:28.885398758 +0000
++++ audit84-final/final/paylist/containment_b.php	2026-12-17 16:22:51.533430139 +0000
+@@ -20,6 +20,7 @@
+ require_once __DIR__ . '/disburse_guard.php'; // Audit81: helper audit80 satu rumah
+ require_once __DIR__ . '/first_delivery_guard.php'; // Audit82: karantina first-delivery fail-closed
+ require_once __DIR__ . '/paylist_match.php'; // Audit83 B1: ikatan bukti/tuple yang sama dengan jalur web
++require_once __DIR__ . '/cross_receipt_guard.php'; // Audit84 C4: cek receipt lintas DB
+ 
+ 
+ function paylist_containment_b_note($trigger) {
+@@ -33,32 +34,68 @@
+ // logged, matched belum diterapkan tetap matched), sebab tercatat
+ // di apply_note, nol kredit. Mengembalikan true bila baris ditandai.
+ function paylist_containment_b_quarantine(mysqli $db, $logId, $trigger) {
+-    // Audit83 B5: CAS status belum-diterapkan + baca-ulang
+-    // catatan persis; baris yang sudah diterapkan/berubah
+-    // konkuren tidak diklaim tertahan.
++    // Audit84 C1: karantina containment tidak pernah menimpa
++    // catatan tuple release / keputusan karantina durabel, tidak
++    // me-rebind/melepas ikatan, dan hanya transisi CAS atas
++    // snapshot status+ikatan+catatan persis + baca-ulang persis.
++    // Baris yang sudah keputusan karantina durabel (first-delivery/
++    // route-hold/containment) dipertahankan apa adanya = true.
++    // Baris terikat tuple operator = false (bukan karantina biasa;
++    // release tuple yang menentukan), catatan utuh persis.
+     $note = paylist_containment_b_note($trigger);
+     $logId = (int)$logId;
+     try {
++        $sel = $db->prepare("SELECT match_status, matched_id_pelanggan, matched_id_payment, applied_at, spent_of_log_id, apply_note FROM paylist_log WHERE id = ?");
++        if ($sel === false) return false;
++        $sel->bind_param('i', $logId);
++        if (!$sel->execute()) { $sel->close(); return false; }
++        $row = $sel->get_result()->fetch_assoc();
++        $sel->close();
++        if (!$row || $row['applied_at'] !== null
++            || !in_array((string)$row['match_status'], ['logged', 'matched', 'ambiguous'], true)) {
++            return false;
++        }
++        $oldNote = (string)($row['apply_note'] ?? '');
++        if (paylist_fd_is_operator_bind_note($oldNote)) return false;
++        if (paylist_fd_is_quarantine_note($oldNote)
++            || strpos($oldNote, 'containment B:') === 0) {
++            return true;
++        }
+         $stmt = $db->prepare(
+             "UPDATE paylist_log SET apply_note = ? WHERE id = ? "
+-            . "AND applied_at IS NULL "
+-            . "AND match_status IN ('logged','matched','ambiguous')"
++            . "AND applied_at IS NULL AND match_status = ? "
++            . "AND matched_id_payment <=> ? AND matched_id_pelanggan <=> ? "
++            . "AND spent_of_log_id <=> ? AND apply_note <=> ? "
++            . "AND " . paylist_fd_protected_note_sql()
+         );
+-        if (!$stmt) return false;
+-        $stmt->bind_param('si', $note, $logId);
+-        $okExec = $stmt->execute();
++        if ($stmt === false) return false;
++        $status = (string)$row['match_status'];
++        $mpf = isset($row['matched_id_payment']) && $row['matched_id_payment'] !== null
++            ? (int)$row['matched_id_payment'] : null;
++        $mid = $row['matched_id_pelanggan'] ?? null;
++        $spent = isset($row['spent_of_log_id']) && $row['spent_of_log_id'] !== null
++            ? (int)$row['spent_of_log_id'] : null;
++        $oldNoteVal = $row['apply_note'] ?? null;
++        $stmt->bind_param('sisissis', $note, $logId, $status, $mpf, $mid, $spent, $oldNoteVal);
++        if (!$stmt->execute()) { $stmt->close(); return false; }
++        $n = $stmt->affected_rows;
+         $stmt->close();
+-        if (!$okExec) return false;
+-        $sel = $db->prepare("SELECT match_status, applied_at, apply_note FROM paylist_log WHERE id = ?");
++        if ($n !== 1) return false;
++        $sel = $db->prepare("SELECT match_status, matched_id_pelanggan, matched_id_payment, applied_at, spent_of_log_id, apply_note FROM paylist_log WHERE id = ?");
+         if ($sel === false) return false;
+         $sel->bind_param('i', $logId);
+         if (!$sel->execute()) { $sel->close(); return false; }
+-        $row = $sel->get_result()->fetch_assoc();
++        $fresh = $sel->get_result()->fetch_assoc();
+         $sel->close();
+     } catch (Throwable $e) { return false; }
+-    return $row && $row['applied_at'] === null
+-        && in_array((string)$row['match_status'], ['logged', 'matched', 'ambiguous'], true)
+-        && (string)($row['apply_note'] ?? '') === $note;
++    return $fresh && (string)$fresh['match_status'] === $status
++        && $fresh['applied_at'] === null
++        && (($fresh['matched_id_payment'] === null && $mpf === null)
++            || (int)($fresh['matched_id_payment'] ?? 0) === (int)$mpf)
++        && ($fresh['matched_id_pelanggan'] ?? null) === $mid
++        && (($fresh['spent_of_log_id'] === null && $spent === null)
++            || (int)($fresh['spent_of_log_id'] ?? 0) === (int)$spent)
++        && (string)($fresh['apply_note'] ?? '') === $note;
+ }
+ 
+ // Pelepasan manual berbukti, tepat sekali. Audit83 B1/B2/B3:
+@@ -79,7 +116,14 @@
+ // provider kosong/invalid = ditolak nol kredit. Kredit manual
+ // yang sudah ada untuk invoice eligible ini (residual Dudin)
+ // = ditolak sampai direkonsiliasi (audit83 B2).
+-function paylist_containment_b_release(mysqli $db, $logId, $paymentId, $actor, $evidenceRef, $paidAt, $targetIdPelanggan, $provider = '') {
++// Audit84 C4: semua pelepasan CLI atas akun lintas billing
++// hanya oleh otoritas tunggal ini sesudah cek receipt KEDUA DB
++// ALLOW + audit log durabel tertulis; tanpa --cross-db /
++// --cross-audit-log pelepasan ditahan fail-closed. Bila
++// $crossDb dinyatakan untuk baris terikat pun, cek yang sama
++// ditegakkan. Registry bersama ditunda (keputusan owner);
++// kontrol operator ini bukan izin settlement otomatis.
++function paylist_containment_b_release(mysqli $db, $logId, $paymentId, $actor, $evidenceRef, $paidAt, $targetIdPelanggan, $provider = '', $crossDb = '', $crossAuditLog = '') {
+     $out = array('ok' => false, 'applied' => false, 'note' => '');
+     $logId = (int)$logId;
+     $paymentId = (int)$paymentId;
+@@ -91,48 +135,42 @@
+         $out['note'] = 'log/payment/target wajib lengkap — pelepasan ditolak';
+         return $out;
+     }
+-    [$provider, $evKey83, $err83] = paylist_release_validate_input($actor, $evidenceRef, $provider, $paidAt);
+-    if ($err83 !== null) { $out['note'] = $err83 . ' — pelepasan containment ditolak'; return $out; }
+-
+-    $noteTuple83 = null;
++    [$provider, $evKey84, $err84] = paylist_release_validate_input($actor, $evidenceRef, $provider, $paidAt);
++    if ($err84 !== null) { $out['note'] = $err84 . ' — pelepasan containment ditolak'; return $out; }
++    $db->query("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
+     $db->begin_transaction();
+-    c2_fence_check_commit();
+     try {
+-        $stmt = $db->prepare("SELECT amount, match_status, applied_at, raw_title, raw_text, apply_note, matched_id_pelanggan, matched_id_payment FROM paylist_log WHERE id = ? FOR UPDATE");
++        c2_fence_check_commit();
++        $stmt = $db->prepare("SELECT id, amount, match_status, applied_at, raw_title, raw_text, apply_note, matched_id_pelanggan, matched_id_payment, spent_of_log_id FROM paylist_log WHERE id = ? FOR UPDATE");
+         $stmt->bind_param('i', $logId);
+         $stmt->execute();
+         $log = $stmt->get_result()->fetch_assoc();
+         $stmt->close();
+         if (!$log) { $db->rollback(); $out['note'] = 'log tidak ditemukan'; return $out; }
+         if (!empty($log['applied_at'])) {
+-            $mm83 = paylist_release_tuple_mismatch($db, $logId, $paymentId, $actor, $provider, $evKey83, $paidAt, (int)$log['amount'], $log['apply_note'] ?? '');
+-            $hasBinding = (bool)paylist_manual_release_row($db, $logId);
++            // Audit84 C3: identitas target wajib persis sebelum ok
++            // idempoten; tuple settled + ledger tepat satu.
++            [$aOk, $aNote] = paylist_release_applied_check($db, $log, $paymentId, $actor, $provider, $evKey84, $paidAt, $targetIdPelanggan);
+             $db->rollback();
+-            if ($mm83 === null && $hasBinding) {
+-                $out['ok'] = true; $out['applied'] = true;
+-                $out['note'] = 'sudah diterapkan dengan tuple pelepasan yang sama — idempoten, nol kredit kedua';
+-            } else {
+-                $out['note'] = $mm83 ?? 'sudah diterapkan tanpa ikatan pelepasan tuple ini — ditolak, nol kredit kedua';
+-            }
++            $out['ok'] = $aOk; $out['applied'] = $aOk; $out['note'] = $aNote;
+             return $out;
+         }
+-        // Audit80: baris pencairan dana tidak pernah dilepas ke pelunasan.
+         if (paylist_is_disbursement_notification($log['raw_title'] ?? '', $log['raw_text'] ?? '')) {
+             $db->rollback();
+             $out['note'] = 'notifikasi pencairan dana (non-pembayaran) — pelepasan ditolak (audit80)';
+             return $out;
+         }
+-        if (!in_array($log['match_status'], array('logged', 'matched', 'ambiguous'), true)) {
++        if (!in_array((string)$log['match_status'], array('logged', 'matched', 'ambiguous'), true)) {
+             $db->rollback();
+             $out['note'] = 'status log tidak bisa dilepas: ' . $log['match_status'];
+             return $out;
+         }
+-        if ($log['amount'] === null || (int)$log['amount'] <= 0) {
++        if (!empty($log['spent_of_log_id'])) {
+             $db->rollback();
+-            $out['note'] = 'log tanpa nominal — pelepasan ditolak';
++            $out['note'] = 'baris spent — gunakan resolve tertaut, bukan pelepasan containment';
+             return $out;
+         }
+-        $stmt = $db->prepare("SELECT id, idtrx, id_pelanggan, tagihan, kode_unik, status, waktu FROM payment WHERE id = ? FOR UPDATE");
++        $stmt = $db->prepare("SELECT id, idtrx, id_pelanggan, layanan, tagihan, kode_unik, status, waktu FROM payment WHERE id = ? FOR UPDATE");
+         $stmt->bind_param('i', $paymentId);
+         $stmt->execute();
+         $pay = $stmt->get_result()->fetch_assoc();
+@@ -143,83 +181,42 @@
+             $out['note'] = 'identitas target tidak cocok payment tujuan — ditolak';
+             return $out;
+         }
+-        if (!in_array($pay['status'], array('UNPAID', 'PENDING', 'EXPIRED'), true)
+-            || $pay['kode_unik'] === null) {
+-            $db->rollback();
+-            $out['note'] = 'payment tujuan tidak eligible (status/kode) — ditolak';
+-            return $out;
+-        }
+-        $expected = paylist_expected_nominal(paylist_base_from_payment_row($pay), (int)$pay['kode_unik']);
+-        if ((int)$log['amount'] !== $expected) {
+-            $db->rollback();
+-            $out['note'] = 'nominal log tidak persis nominal harapan tujuan — ditolak';
+-            return $out;
+-        }
+-        $mm83 = paylist_release_tuple_mismatch($db, $logId, $paymentId, $actor, $provider, $evKey83, $paidAt, (int)$log['amount'], $log['apply_note'] ?? '');
+-        if ($mm83 !== null) { $db->rollback(); $out['note'] = $mm83; return $out; }
+-        $hold83 = paylist_release_already_paid_hold($db, (int)$log['amount'], $pay);
+-        if ($hold83 !== null) { $db->rollback(); $out['note'] = paylist_release_already_paid_note($hold83); return $out; }
+-
+-        // Audit83 B5: klaim tereservasi karantina tidak di-rebind.
+-        // Baris yang sudah terikat payment/pelanggan lain hanya
+-        // boleh dilepas ke ikatan persis itu; tujuan lain ditolak
+-        // (bukan ditimpa). Baris tak terikat (route-hold/ambigu
+-        // >1) boleh diikat operator berbukti tuple B1 di bawah.
+-        if (($log['matched_id_payment'] !== null
+-                && (int)$log['matched_id_payment'] !== $paymentId)
+-            || ($log['matched_id_pelanggan'] !== null
+-                && (string)$log['matched_id_pelanggan'] !== (string)$pay['id_pelanggan'])) {
+-            $db->rollback();
+-            $out['note'] = 'log sudah terikat karantina ke payment '
+-                . (int)($log['matched_id_payment'] ?? 0)
+-                . ' — pelepasan ke payment lain ditolak (no rebind, audit83 B5)';
+-            return $out;
+-        }
+-
+-
+-        // Ikat bukti unik + ikatan pelepasan + transisi + catatan
+-        // tuple dalam transaksi ini; kegagalan apa pun rollback
+-        // semuanya (tidak ada klaim bukti yatim / binding setengah).
+-        [$bindOk, $bindNote] = paylist_bind_evidence($db, $evidenceRef, $logId, $paymentId, 'containment', $actor, $provider);
+-        if (!$bindOk) { $db->rollback(); $out['note'] = $bindNote; return $out; }
+-        [$relOk, $relNote] = paylist_manual_release_create($db, $logId, $paymentId, $evKey83, $actor, $provider, (int)$log['amount'], 'containment');
+-        if (!$relOk) { $db->rollback(); $out['note'] = $relNote; return $out; }
+-        $noteTuple83 = paylist_release_tuple_note('containment', $actor, $provider, $evKey83, $paidAt, $paymentId, (int)$log['amount'], $targetIdPelanggan);
+-        // Audit83 B5 CAS: belum diterapkan DAN ikatan kosong-
+-        // atau-persis-tujuan (no-rebind di level UPDATE juga,
+-        // bukan hanya cek baca di atas).
+-        $stmt = $db->prepare(
+-            "UPDATE paylist_log SET match_status = 'matched', "
+-            . "matched_id_pelanggan = ?, matched_id_payment = ?, apply_note = ?, "
+-            . "rematch_count = rematch_count + 1, last_rematch_at = NOW(), rematched_by = ? "
+-            . "WHERE id = ? AND applied_at IS NULL "
+-            . "AND match_status IN ('logged','matched','ambiguous') "
+-            . "AND (matched_id_payment IS NULL OR matched_id_payment = ?) "
+-            . "AND (matched_id_pelanggan IS NULL OR matched_id_pelanggan = ?)"
+-        );
+-        $mid = (string)$pay['id_pelanggan'];
+-        $stmt->bind_param('sissiis', $mid, $paymentId, $noteTuple83, $actor, $logId, $paymentId, $mid);
+-        $stmt->execute();
+-        $bound = $stmt->affected_rows;
+-        $stmt->close();
+-        if ($bound !== 1) { $db->rollback(); $out['note'] = 'pengikatan pelepasan gagal/kalah konkuren (CAS audit83 B5) — ditolak, nol kredit'; return $out; }
+-        // Audit83 B5 baca-ulang persis sebelum commit: status,
+-        // ikatan, applied_at, dan catatan tuple harus persis
+-        // yang ditulis transaksi ini.
+-        $chk = $db->prepare("SELECT match_status, matched_id_pelanggan, matched_id_payment, applied_at, apply_note FROM paylist_log WHERE id = ?");
+-        $chk->bind_param('i', $logId);
+-        $chk->execute();
+-        $boundRow = $chk->get_result()->fetch_assoc();
+-        $chk->close();
+-        if (!$boundRow || $boundRow['match_status'] !== 'matched'
+-            || $boundRow['applied_at'] !== null
+-            || (int)($boundRow['matched_id_payment'] ?? 0) !== $paymentId
+-            || (string)($boundRow['matched_id_pelanggan'] ?? '') !== $mid
+-            || (string)($boundRow['apply_note'] ?? '') !== $noteTuple83) {
+-            $db->rollback();
+-            $out['note'] = 'verifikasi pengikatan pelepasan tidak persis (audit83 B5) — ditolak, nol kredit';
+-            return $out;
+-        }
++        // Audit84 C4 gerbang lintas DB sebelum ikatan apa pun
++        // (integrasi: sebelum reserve_common C1 yang mengikat
++        // tuple). Berlaku SEMUA pelepasan CLI belum diterapkan
++        // atas akun lintas billing: asal route-hold hilang dari
++        // catatan sesudah duplikat mengikat kandidat, jadi
++        // membatasi gerbang ke baris tak terikat saja bisa
++        // dilewati receipt yang sama di kedua DB (harness C45
++        // run1 C4-3b). Tanpa --cross-db + audit tertulis =
++        // ditahan fail-closed nol ikatan/kredit. Ikatan milik
++        // log ini sendiri = retry tuple sama, dinilai
++        // reserve_common (bukan blokir cross).
++        $chk84 = paylist_cross_receipt_check($db, [
++            'actor' => $actor, 'evidence' => $evidenceRef,
++            'provider' => $provider, 'paid_at' => $paidAt,
++            'amount' => (int)$log['amount'],
++            'other_db' => (string)$crossDb,
++            'current_log_id' => $logId,
++        ]);
++        $auditOk84 = paylist_cross_receipt_audit_append(
++            (string)$crossAuditLog, $chk84);
++        if (($chk84['decision'] ?? '') !== 'ALLOW_OPERATOR_SINGLE'
++            || !$auditOk84) {
++            $db->rollback();
++            $out['note'] = ($chk84['note'] ?? 'cek lintas DB gagal')
++                . (!$auditOk84
++                    ? '; audit log lintas DB wajib tertulis di luar webroot'
++                    : '')
++                . ' — pelepasan lintas billing ditolak nol kredit (audit84 C4)';
++            $out['cross_decision'] = $chk84['decision'] ?? 'BLOCK_UNVERIFIABLE';
++            return $out;
++        }
++        $out['cross_decision'] = $chk84['decision'];
++        // Audit84 C1: transisi bersama yang sama dengan jalur web
++        // (no-rebind + tuple atomik + already-paid snapshot).
++        [$rOk, $rNote] = paylist_release_reserve_common($db, $log, $pay, 'containment', $actor, $evidenceRef, $provider, $evKey84, $paidAt);
++        if (!$rOk) { $db->rollback(); $out['note'] = $rNote; return $out; }
+         c2_fence_check_commit();
+         $db->commit();
+     } catch (Throwable $e) {
+@@ -227,34 +224,9 @@
+         $out['note'] = 'gagal mengikat pelepasan (rollback, nol kredit): ' . $e->getMessage();
+         return $out;
+     }
+-
+-
+-    require_once __DIR__ . '/paylist_apply.php';
+-    // Pelepasan manual audited di atas adalah satu-satunya jalan
+-    // kredit karantina: operatorOverride=true eksplisit, dan
+-    // klaim spent di apply mengonsumsi ikatan tuple ini atomik
+-    // bersama pemasukan. Apply gagal = ikatan tetap tereservasi,
+-    // retry tuple sama persis memulihkan tepat sekali.
+-    try {
+-        $res = paylist_apply_payment($db, $logId, true);
+-    } catch (Throwable $e) {
+-        $out['note'] = 'pelunasan error sesudah ikatan tuple (retry tuple sama): ' . $e->getMessage();
+-        return $out;
+-    }
+-    $out['applied'] = !empty($res['applied']);
+-    $out['note'] = (string)($res['note'] ?? '');
+-    if ($out['applied']) {
+-        $stmt = $db->prepare("SELECT apply_note FROM paylist_log WHERE id = ?");
+-        $stmt->bind_param('i', $logId);
+-        $stmt->execute();
+-        $crow = $stmt->get_result()->fetch_assoc();
+-        $stmt->close();
+-        $noteFinal = mb_substr($noteTuple83 . ' — ' . (string)($crow['apply_note'] ?? ''), 0, 255);
+-        $stmt = $db->prepare("UPDATE paylist_log SET apply_note = ? WHERE id = ? AND applied_at IS NOT NULL");
+-        $stmt->bind_param('si', $noteFinal, $logId);
+-        $stmt->execute();
+-        $stmt->close();
+-        $out['ok'] = true;
+-    }
++    [$applied, $applyNote] = paylist_release_apply_with_reconcile($db, $logId, $paymentId, $actor, $provider, $evKey84, $paidAt, $targetIdPelanggan);
++    $out['applied'] = $applied;
++    $out['ok'] = $applied;
++    $out['note'] = $applyNote;
+     return $out;
+ }
+diff -ruN audit83-work/final/paylist/containment_release.php audit84-final/final/paylist/containment_release.php
+--- audit83-work/final/paylist/containment_release.php	2026-12-17 14:11:28.840754683 +0000
++++ audit84-final/final/paylist/containment_release.php	2026-12-17 16:22:39.984210784 +0000
+@@ -15,6 +15,10 @@
+ // Audit83 B4/B5: antrean memuat semua keputusan tahan belum
+ // diterapkan (karantina/route-hold/ambigu/spent/dugaan/
+ // pencairan), tertua dulu; --list --limit=N --offset=M paging.
++// Audit84 C4: semua pelepasan CLI wajib
++// --cross-db=NAMA_DB_BILLING_LAIN +
++// --cross-audit-log=/path/luar/webroot.jsonl (cek receipt
++// kedua DB ALLOW + audit tertulis) — tanpa itu ditolak.
+ // Bukti wajib independen: referensi provider/struk nominal persis,
+ // waktu bayar masuk akal, identitas tagihan tujuan dinyatakan.
+ 
+@@ -29,7 +33,7 @@
+ if (!($db instanceof mysqli)) { fwrite(STDERR, "db_unavailable\n"); exit(2); }
+ require_once __DIR__ . '/containment_b.php';
+ 
+-$opts = getopt('', array('list', 'limit:', 'offset:', 'log:', 'payment:', 'actor:', 'evidence:', 'paid-at:', 'target:', 'provider:'));
++$opts = getopt('', array('list', 'limit:', 'offset:', 'log:', 'payment:', 'actor:', 'evidence:', 'paid-at:', 'target:', 'provider:', 'cross-db:', 'cross-audit-log:'));
+ if (isset($opts['list'])) {
+     // Audit83 B5: tidak ada antrean terdampar diam-diam —
+     // semua baris belum diterapkan berstatus keputusan tahan
+@@ -61,7 +65,9 @@
+     (string)($opts['evidence'] ?? ''),
+     (string)($opts['paid-at'] ?? ''),
+     (string)($opts['target'] ?? ''),
+-    (string)($opts['provider'] ?? '')
++    (string)($opts['provider'] ?? ''),
++    (string)($opts['cross-db'] ?? ''),
++    (string)($opts['cross-audit-log'] ?? '')
+ );
+ echo json_encode($res, JSON_UNESCAPED_SLASHES) . "\n";
+ exit(!empty($res['ok']) ? 0 : 1);
+diff -ruN audit83-work/final/paylist/cross_receipt_check.php audit84-final/final/paylist/cross_receipt_check.php
+--- audit83-work/final/paylist/cross_receipt_check.php	1970-01-01 00:00:00.000000000 +0000
++++ audit84-final/final/paylist/cross_receipt_check.php	2026-12-17 16:22:39.983752828 +0000
+@@ -0,0 +1,49 @@
++<?php
++// Audit84 C4: cek receipt lintas DB — CLI SAJA (web = 403),
++// read-only atas kedua skema, keputusan dicatat ke audit log
++// JSONL di luar webroot bila --audit-log diberikan.
++//
++// Pakai (otoritas tunggal operator bernama, sebelum
++// pelepasan manual atas akun lintas billing):
++//   php cross_receipt_check.php --actor=NAMA \
++//     --evidence=REF --provider=shopeepay|gopay|lainnya \
++//     --paid-at="Y-m-d H:i:s" --amount=NOMINAL \
++//     --other-db=NAMA_DB_BILLING_LAIN \
++//     [--current-log=ID] [--audit-log=/path/luar/webroot.jsonl]
++// Exit 0 hanya ALLOW_OPERATOR_SINGLE; 3 = BLOCK_*;
++// 2 = masukan tidak lengkap. Tanpa --other-db selalu BLOCK:
++// registry bersama ditunda, kontrol operator ini penggantinya
++// dan tidak boleh dilewati diam-diam.
++
++if (php_sapi_name() !== 'cli') {
++    http_response_code(403);
++    echo "forbidden\n";
++    exit;
++}
++error_reporting(E_ALL & ~E_DEPRECATED);
++require_once __DIR__ . '/../db_config.php';
++$db = $conn ?? ($mysqli ?? null);
++if (!($db instanceof mysqli)) { fwrite(STDERR, "db_unavailable\n"); exit(2); }
++require_once __DIR__ . '/cross_receipt_guard.php';
++
++$opts = getopt('', ['actor:', 'evidence:', 'provider:', 'paid-at:',
++    'amount:', 'other-db:', 'current-log:', 'audit-log:']);
++$res = paylist_cross_receipt_check($db, [
++    'actor' => (string)($opts['actor'] ?? ''),
++    'evidence' => (string)($opts['evidence'] ?? ''),
++    'provider' => (string)($opts['provider'] ?? ''),
++    'paid_at' => (string)($opts['paid-at'] ?? ''),
++    'amount' => (int)($opts['amount'] ?? 0),
++    'other_db' => (string)($opts['other-db'] ?? ''),
++    'current_log_id' => (int)($opts['current-log'] ?? 0),
++]);
++$auditLog = trim((string)($opts['audit-log'] ?? ''));
++$res['audit_written'] = $auditLog === '' ? false
++    : paylist_cross_receipt_audit_append($auditLog, $res);
++if ($auditLog !== '' && !$res['audit_written']) {
++    $res['decision'] = 'BLOCK_UNVERIFIABLE';
++    $res['note'] = 'audit log lintas DB tidak tertulis — '
++        . 'pelepasan ditahan fail-closed (audit84 C4)';
++}
++echo json_encode($res, JSON_UNESCAPED_SLASHES) . "\n";
++exit($res['decision'] === 'ALLOW_OPERATOR_SINGLE' ? 0 : 3);
+diff -ruN audit83-work/final/paylist/cross_receipt_guard.php audit84-final/final/paylist/cross_receipt_guard.php
+--- audit83-work/final/paylist/cross_receipt_guard.php	1970-01-01 00:00:00.000000000 +0000
++++ audit84-final/final/paylist/cross_receipt_guard.php	2026-12-17 16:22:39.983892747 +0000
+@@ -0,0 +1,185 @@
++<?php
++// Audit84 C4: kontrol operator receipt lintas DB (registry
++// bersama ditunda keputusan owner 7811695293 butir 3).
++//
++// Keunikan receipt dalam satu DB (paylist_evidence_bindings /
++// paylist_manual_releases / paylist_receipt_claims /
++// paylist_evidence_watch) TIDAK membuktikan receipt yang sama
++// belum dikreditkan billing lain. Sebelum pelepasan baris
++// lintas billing (route-hold/jeda legacy tak terikat) dan
++// sebelum pelepasan manual apa pun atas akun lintas billing,
++// otoritas tunggal operator bernama wajib memeriksa KEDUA
++// DB ledger/receipt + bukti provider independen, lalu
++// mencatat keputusan di audit log durabel di luar webroot.
++// Fungsi ini hanya MEMBACA kedua skema (koneksi yang sama,
++// skema lain dibaca dengan kredensial read-only yang
++// diberikan operator; di staging terisolasi kedua DB iso
++// berada di server yang sama). Tanpa nama DB lain, tanpa
++// aktor, atau tabel tak terbaca = BLOCK (fail-closed),
++// bukan ALLOW. Registry bersama tetap wajib sebelum
++// settlement lintas billing otomatis tanpa review operator.
++//
++// Keputusan:
++//  ALLOW_OPERATOR_SINGLE  receipt belum terikat di kedua DB
++//  BLOCK_OTHER_DB         receipt sudah terikat billing lain
++//  BLOCK_CURRENT_DB       receipt sudah terikat log lain di
++//                         DB ini (keunikan lokal juga menolak)
++//  BLOCK_UNVERIFIABLE     masukan/akses tidak cukup terbukti
++// Baris yang sama persis (log ini) di DB ini bukan blokir:
++// retry tuple sama dinilai jalur release itu sendiri.
++
++require_once __DIR__ . '/paylist_match.php'; // normalisasi bukti yang sama
++
++function paylist_cross_receipt_schema_ok($name) {
++    return is_string($name)
++        && preg_match('/^[A-Za-z0-9_]{1,64}$/', $name) === 1;
++}
++
++// Cari ikatan receipt di satu skema. Mengembalikan daftar
++// temuan [tabel, log_id] atau null bila tak terbaca.
++function paylist_cross_receipt_find_in_schema(mysqli $db, $schema, $evidenceKey, $digits) {
++    if (!paylist_cross_receipt_schema_ok($schema)) return null;
++    $found = [];
++    $checks = [
++        ['paylist_evidence_bindings', 'evidence_key', $evidenceKey],
++        ['paylist_manual_releases', 'evidence_key', $evidenceKey],
++    ];
++    if ($digits !== null && $digits !== '') {
++        $checks[] = ['paylist_receipt_claims', 'receipt_ref', 'shopee:' . $digits];
++        $checks[] = ['paylist_evidence_watch', 'digits', $digits];
++    }
++    foreach ($checks as [$table, $col, $val]) {
++        try {
++            $sel = $db->prepare(
++                "SELECT log_id FROM `$schema`.`$table` WHERE `$col` = ? LIMIT 5"
++            );
++            if ($sel === false) return null;
++            $sel->bind_param('s', $val);
++            if (!$sel->execute()) { $sel->close(); return null; }
++            $res = $sel->get_result();
++            while ($row = $res->fetch_assoc()) {
++                $found[] = ['table' => $table, 'log_id' => (int)$row['log_id']];
++            }
++            $sel->close();
++        } catch (Throwable $e) {
++            return null;
++        }
++    }
++    return $found;
++}
++
++// $opts: actor, evidence, provider, paid_at, amount,
++// other_db, current_log_id (0 bila belum ada), audit_log
++// (path di luar webroot, boleh kosong hanya untuk uji baca;
++// pelepasan lintas billing mewajibkannya di pemanggil).
++function paylist_cross_receipt_check(mysqli $db, array $opts) {
++    $actor = mb_substr(trim((string)($opts['actor'] ?? '')), 0, 64);
++    $evidence = trim((string)($opts['evidence'] ?? ''));
++    $provider = paylist_release_provider_norm($opts['provider'] ?? '');
++    $paidAt = trim((string)($opts['paid_at'] ?? ''));
++    $amount = (int)($opts['amount'] ?? 0);
++    $otherDb = trim((string)($opts['other_db'] ?? ''));
++    $currentLogId = (int)($opts['current_log_id'] ?? 0);
++    $out = [
++        'decision' => 'BLOCK_UNVERIFIABLE',
++        'actor' => $actor,
++        'provider' => $provider,
++        'paid_at' => $paidAt,
++        'amount' => $amount,
++        'other_db' => $otherDb,
++        'evidence_sha256' => '',
++        'found_current' => [],
++        'found_other' => [],
++        'note' => '',
++        'checked_at' => date('Y-m-d H:i:s'),
++    ];
++    [$providerNorm, $evidenceKey, $err] =
++        paylist_release_validate_input($actor, $evidence, $provider, $paidAt);
++    $out['provider'] = $providerNorm;
++    if ($err !== null) {
++        $out['note'] = $err . ' — cek lintas DB ditolak (audit84 C4)';
++        return $out;
++    }
++    if ($amount <= 0) {
++        $out['note'] = 'nominal wajib positif — cek lintas DB ditolak (audit84 C4)';
++        return $out;
++    }
++    if (!paylist_cross_receipt_schema_ok($otherDb)) {
++        $out['note'] = 'DB billing lain wajib dinyatakan untuk cek receipt '
++            . 'lintas DB (registry ditunda, kontrol operator) — '
++            . 'pelepasan lintas billing ditahan fail-closed (audit84 C4)';
++        return $out;
++    }
++    $out['evidence_sha256'] = hash('sha256', $evidenceKey);
++    $runs = paylist_evidence_runs($evidence);
++    $digits = count($runs) === 1 ? $runs[0] : null;
++    $curDb = null;
++    try {
++        $r = $db->query('SELECT DATABASE() AS d');
++        $curDb = $r ? (string)($r->fetch_assoc()['d'] ?? '') : '';
++    } catch (Throwable $e) { $curDb = ''; }
++    if ($curDb === '' || $curDb === $otherDb) {
++        $out['note'] = 'DB saat ini / DB lain tidak terbukti berbeda — '
++            . 'cek lintas DB ditolak (audit84 C4)';
++        return $out;
++    }
++    $out['current_db'] = $curDb;
++    $foundCur = paylist_cross_receipt_find_in_schema($db, $curDb, $evidenceKey, $digits);
++    $foundOther = paylist_cross_receipt_find_in_schema($db, $otherDb, $evidenceKey, $digits);
++    if ($foundCur === null || $foundOther === null) {
++        $out['note'] = 'tabel receipt salah satu DB tidak terbaca — '
++            . 'pelepasan lintas billing ditahan fail-closed (audit84 C4)';
++        return $out;
++    }
++    // Ikatan milik log ini sendiri di DB ini = retry, bukan blokir.
++    $foundCurOther = array_values(array_filter($foundCur, function ($f) use ($currentLogId) {
++        return $currentLogId <= 0 || (int)$f['log_id'] !== $currentLogId;
++    }));
++    $out['found_current'] = $foundCurOther;
++    $out['found_other'] = $foundOther;
++    if (!empty($foundOther)) {
++        $out['decision'] = 'BLOCK_OTHER_DB';
++        $out['note'] = 'receipt sudah terikat di billing lain — '
++            . 'kredit kedua ditolak, karantina kepemilikan ambigu (audit84 C4)';
++        return $out;
++    }
++    if (!empty($foundCurOther)) {
++        $out['decision'] = 'BLOCK_CURRENT_DB';
++        $out['note'] = 'receipt sudah terikat log lain di billing ini — '
++            . 'kredit kedua ditolak (audit84 C4)';
++        return $out;
++    }
++    $out['decision'] = 'ALLOW_OPERATOR_SINGLE';
++    $out['note'] = 'receipt belum terikat di kedua DB; pelepasan hanya oleh '
++        . 'otoritas tunggal operator ini dengan bukti provider independen '
++        . 'dan audit durabel (audit84 C4)';
++    return $out;
++}
++
++// Catat keputusan ke audit log JSONL di luar webroot
++// (hash receipt saja, tanpa referensi mentah/secret).
++// Mengembalikan true hanya bila baris benar-benar tertulis.
++function paylist_cross_receipt_audit_append($path, array $decision) {
++    $path = trim((string)$path);
++    if ($path === '') return false;
++    $line = json_encode([
++        'checked_at' => $decision['checked_at'] ?? date('Y-m-d H:i:s'),
++        'actor' => $decision['actor'] ?? '',
++        'decision' => $decision['decision'] ?? '',
++        'provider' => $decision['provider'] ?? '',
++        'paid_at' => $decision['paid_at'] ?? '',
++        'amount' => (int)($decision['amount'] ?? 0),
++        'current_db' => $decision['current_db'] ?? '',
++        'other_db' => $decision['other_db'] ?? '',
++        'evidence_sha256' => $decision['evidence_sha256'] ?? '',
++        'found_current' => $decision['found_current'] ?? [],
++        'found_other' => $decision['found_other'] ?? [],
++    ], JSON_UNESCAPED_SLASHES) . "\n";
++    $fh = @fopen($path, 'ab');
++    if ($fh === false) return false;
++    $ok = flock($fh, LOCK_EX) && fwrite($fh, $line) === strlen($line);
++    if ($ok) fflush($fh);
++    flock($fh, LOCK_UN);
++    fclose($fh);
++    return (bool)$ok;
++}
+diff -ruN audit83-work/final/paylist/first_delivery_guard.php audit84-final/final/paylist/first_delivery_guard.php
+--- audit83-work/final/paylist/first_delivery_guard.php	2026-12-17 14:11:28.892472659 +0000
++++ audit84-final/final/paylist/first_delivery_guard.php	2026-12-17 16:22:40.112241347 +0000
+@@ -90,7 +90,8 @@
+ 
+ function paylist_fd_is_quarantine_note($note) {
+     return strpos((string)$note, PAYLIST_FD_NOTE_PREFIX) === 0
+-        || strpos((string)$note, PAYLIST_FD_ROUTE_HOLD_PREFIX) === 0;
++        || strpos((string)$note, PAYLIST_FD_ROUTE_HOLD_PREFIX) === 0
++        || strpos((string)$note, 'audit84 jeda legacy:') !== false;
+ }
+ function paylist_fd_is_route_hold_note($note) {
+     return strpos((string)$note, PAYLIST_FD_ROUTE_HOLD_PREFIX) === 0;
+@@ -104,12 +105,68 @@
+         . '; SLA review <=' . PAYLIST_FD_SLA_HOURS . ' jam';
+ }
+ 
++// Audit84 C4: jeda legacy durabel. Berkas penanda LEGACY_PAUSE
++// di direktori ini (dipasang/dicabut operator bernama saat
++// cutover/rollback, pola C2_FENCE) membuat notify menahan
++// SEMUA event pembayaran sebagai route-hold durabel
++// `ambiguous` tak terikat: event tercatat di paylist_log
++// SEBELUM ack, dijawab ambiguous agar rantai rute berhenti,
++// nol matcher/binding/kredit, dan antrean aplikasi terkuras
++// ke antrean operator server (tidak hilang, tidak diteruskan
++// ke endpoint legacy berikutnya, tidak di-replay otomatis).
++// Heartbeat/test tetap logged agar liveness terlihat.
++// Pencabutan penanda tidak melunasi apa pun: baris jeda
++// dinilai ulang hanya lewat duplikat dedupe yang sama atau
++// pelepasan operator CLI berbukti + cek receipt lintas DB
++// (cross_receipt_guard.php). Penanda TIDAK ada di paket:
++// keadaan normal = tidak jeda.
++if (!defined('PAYLIST_FD_LEGACY_PAUSE_PREFIX')) {
++    // Varian route-hold: duplikat sesudah jeda dicabut menilai
++    // ulang baris ini seperti route-hold audit83.
++    define('PAYLIST_FD_LEGACY_PAUSE_PREFIX',
++        'audit83 route-hold lintas billing: audit84 jeda legacy:');
++}
++function paylist_legacy_pause_active() {
++    return file_exists(__DIR__ . '/LEGACY_PAUSE');
++}
++function paylist_fd_is_legacy_pause_note($note) {
++    return strpos((string)$note, 'audit84 jeda legacy:') !== false;
++}
++function paylist_fd_legacy_pause_note($extra = '') {
++    return PAYLIST_FD_LEGACY_PAUSE_PREFIX
++        . ' ingress pembayaran dijeda operator (cutover/rollback);'
++        . ' event durabel di antrean operator, forwarding ditahan,'
++        . ' nol matcher/binding/auto-apply'
++        . ($extra !== '' ? '; ' . $extra : '')
++        . '; SLA review <=' . PAYLIST_FD_SLA_HOURS . ' jam';
++}
++// Baris lintas billing: kepemilikan billing belum pasti
++// (route-hold/jeda legacy tak terikat). Pelepasan baris ini
++// hanya lewat otoritas tunggal CLI containment_release.php
++// sesudah cek receipt kedua DB; jalur web menolaknya.
++function paylist_fd_is_cross_billing_note($note) {
++    return paylist_fd_is_route_hold_note($note)
++        || paylist_fd_is_legacy_pause_note($note);
++}
++
+ function paylist_fd_is_operator_bind_note($note) {
+-    foreach (['release83 ', 'containment B release:', 'force-match:', 'lepas-manual-a37:', 'resolve:'] as $pre) {
++    foreach (['release84 ', 'release83 ', 'containment B release:', 'force-match:', 'lepas-manual-a37:', 'resolve:'] as $pre) {
+         if (strpos((string)$note, $pre) === 0) return true;
+     }
+     return false;
+ }
++// Audit84 C1: predikat SQL catatan operator terproteksi. Transisi
++// karantina/tahan biasa tidak pernah menimpa catatan tuple release
++// (release84/release83/legacy operator); hanya transisi release
++// bersama yang boleh menulis catatan tuple, dan settlement apply
++// mempertahankannya persis dalam transaksi yang sama.
++function paylist_fd_protected_note_sql($col = 'apply_note') {
++    $conds = [];
++    foreach (['release84 ', 'release83 ', 'containment B release:', 'force-match:', 'lepas-manual-a37:', 'resolve:'] as $pre) {
++        $conds[] = "LEFT(COALESCE($col, ''), " . strlen($pre) . ") <> '" . $pre . "'";
++    }
++    return '(' . implode(' AND ', $conds) . ')';
++}
+ function paylist_fd_provider_ok($provider) {
+     return in_array((string)$provider, ['shopeepay', 'gopay', 'lainnya'], true);
+ }
+@@ -156,7 +213,8 @@
+                 . "WHERE id = ? AND applied_at IS NULL "
+                 . "AND match_status IN ('logged','ambiguous','matched') "
+                 . "AND (matched_id_payment IS NULL OR matched_id_payment = ?) "
+-                . "AND (matched_id_pelanggan IS NULL OR matched_id_pelanggan = ?)" . $expSql
++                . "AND (matched_id_pelanggan IS NULL OR matched_id_pelanggan = ?) "
++                . "AND " . paylist_fd_protected_note_sql() . $expSql
+             );
+             if ($upd === false) return false;
+             $upd->bind_param('sisiis' . $expTypes, $mid, $mpf, $note, $logId, $mpf, $mid, ...$expArgs);
+@@ -164,7 +222,9 @@
+             $upd = $db->prepare(
+                 "UPDATE paylist_log SET match_status = 'ambiguous', apply_note = ? "
+                 . "WHERE id = ? AND applied_at IS NULL "
+-                . "AND match_status IN ('logged','ambiguous')" . $expSql
++                . "AND match_status IN ('logged','ambiguous') "
++                . "AND matched_id_payment IS NULL AND matched_id_pelanggan IS NULL "
++                . "AND " . paylist_fd_protected_note_sql() . $expSql
+             );
+             if ($upd === false) return false;
+             $upd->bind_param('si' . $expTypes, $note, $logId, ...$expArgs);
+@@ -193,6 +253,10 @@
+         || (string)($row['matched_id_pelanggan'] ?? '') !== $mid)) {
+         return false;
+     }
++    if ($mpf === null && ($row['matched_id_payment'] !== null
++        || $row['matched_id_pelanggan'] !== null)) {
++        return false;
++    }
+     return true;
+ }
+ 
+@@ -211,6 +275,15 @@
+         || ($log['applied_at'] ?? null) !== null) {
+         return false;
+     }
++    // Audit84 C1: tahan-logged tidak pernah melepas ikatan
++    // tereservasi (no-rebind/no-unbind) dan tidak menimpa catatan
++    // tuple operator. Baris terikat adalah keputusan karantina/
++    // release yang harus dinilai apa adanya, bukan diturunkan.
++    if (($log['matched_id_payment'] ?? null) !== null
++        || ($log['matched_id_pelanggan'] ?? null) !== null
++        || paylist_fd_is_operator_bind_note($log['apply_note'] ?? '')) {
++        return false;
++    }
+     $note = mb_substr((string)$note, 0, 255);
+     $expMid = $log['matched_id_pelanggan'] ?? null;
+     $expMpf = isset($log['matched_id_payment']) && $log['matched_id_payment'] !== null
+diff -ruN audit83-work/final/paylist/notify.php audit84-final/final/paylist/notify.php
+--- audit83-work/final/paylist/notify.php	2026-12-17 14:10:21.962105586 +0000
++++ audit84-final/final/paylist/notify.php	2026-12-17 16:23:06.101091870 +0000
+@@ -168,18 +168,109 @@
+     exit;
+ }
+ 
++// --- Audit84 C4: jeda legacy durabel (LEGACY_PAUSE) ---
++// Selama penanda jeda aktif, event pembayaran TIDAK masuk
++// matcher: baris yang baru tercatat ditahan ambiguous tak
++// terikat (catatan jeda legacy), duplikat baris tertahan
++// dijawab ambiguous tanpa mengubah ikatan/catatan yang ada,
++// dan tidak ada yang diteruskan ke billing berikutnya.
++// Antrean aplikasi terkuras ke antrean operator server yang
++// durabel (ack hanya sesudah transisi terbukti); pencabutan
++// jeda tidak melunasi/replay apa pun. Pencairan dana tetap
++// diklasifikasi non-pembayaran (logged + catatan audit80,
++// ack ambiguous, tanpa pelepasan finansial). Heartbeat/test
++// tidak dijeda agar liveness rute tetap terlihat.
++$match = null;
++if (paylist_legacy_pause_active() && $type === 'payment') {
++    try {
++        require_once __DIR__ . '/disburse_guard.php';
++        $selPause = $db->prepare("SELECT id, device, source_pkg, amount, raw_title, raw_text, notif_time, match_status, matched_id_pelanggan, matched_id_payment, applied_at, spent_of_log_id, apply_note, payload_json FROM paylist_log WHERE dedupe_key = ?");
++        $selPause->bind_param('s', $dedupeKey);
++        $selPause->execute();
++        $rowPause = $selPause->get_result()->fetch_assoc();
++        $selPause->close();
++        if (!$rowPause) {
++            http_response_code(500);
++            echo json_encode(['ok' => false, 'error' => 'quarantine_failed_retry']);
++            exit;
++        }
++        if (!$inserted) {
++            // Integrasi C2+C4: ack jeda atas duplikat hanya bila
++            // payload persis tersimpan; payload beda = 500 park
++            // rute sama, tidak ack bersih/tidak forward.
++            require_once __DIR__ . '/paylist_match.php';
++            [$exactPause] = paylist_duplicate_payload_exact($rowPause, [
++                'type' => $type, 'device' => $device, 'pkg' => $pkg,
++                'title' => $title, 'text' => $text, 'amount' => $amount,
++                'notif_time' => $notifTime,
++            ]);
++            if (!$exactPause) {
++                http_response_code(500);
++                echo json_encode(['ok' => false, 'error' => 'quarantine_failed_retry']);
++                exit;
++            }
++        }
++        if (!empty($rowPause['applied_at'])) {
++            // Sudah diterapkan sebelum jeda: idempoten, nol kredit baru.
++            $match = ['status' => 'matched', 'candidates' => 0,
++                'quarantined' => false, 'legacy_pause' => true];
++        } elseif (paylist_is_disbursement_notification($title, $text)
++            && in_array($rowPause['match_status'], ['logged', 'matched'], true)) {
++            $notePayout = 'notifikasi pencairan dana (non-pembayaran) — tidak dicocokkan (audit80)';
++            $holdOk = ((string)($rowPause['apply_note'] ?? '') === $notePayout
++                    && $rowPause['match_status'] === 'logged'
++                    && $rowPause['matched_id_payment'] === null)
++                || paylist_fd_hold_logged($db, $rowPause, $notePayout,
++                    !empty($rowPause['spent_of_log_id']) ? (int)$rowPause['spent_of_log_id'] : null);
++            if (!$holdOk) {
++                http_response_code(500);
++                echo json_encode(['ok' => false, 'error' => 'quarantine_failed_retry']);
++                exit;
++            }
++            $match = ['status' => 'ambiguous', 'candidates' => 0,
++                'quarantined' => true, 'legacy_pause' => true,
++                'disbursement' => true];
++        } elseif (in_array($rowPause['match_status'], ['ambiguous', 'matched'], true)) {
++            // Karantina/ikatan yang sudah ada dipertahankan persis.
++            $match = ['status' => 'ambiguous', 'candidates' => 0,
++                'quarantined' => true, 'route_hold' => true,
++                'legacy_pause' => true];
++        } elseif ($rowPause['match_status'] === 'logged') {
++            $qOk = paylist_fd_quarantine($db, (int)$rowPause['id'], null, null, 0,
++                paylist_fd_legacy_pause_note($amount === null || $amount <= 0 ? 'tanpa nominal' : ''));
++            if (!$qOk) {
++                http_response_code(500);
++                echo json_encode(['ok' => false, 'error' => 'quarantine_failed_retry']);
++                exit;
++            }
++            $match = ['status' => 'ambiguous', 'candidates' => 0,
++                'quarantined' => true, 'route_hold' => true,
++                'legacy_pause' => true];
++        } else {
++            http_response_code(500);
++            echo json_encode(['ok' => false, 'error' => 'quarantine_failed_retry']);
++            exit;
++        }
++    } catch (Throwable $e) {
++        http_response_code(500);
++        echo json_encode(['ok' => false, 'error' => 'quarantine_failed_retry']);
++        exit;
++    }
++    a30_trace('legacy_pause', $a30t0, 'log_id=' . $logId . ' status=' . (string)($match['status'] ?? '?'));
++}
++
+ // --- Pencocokan otomatis (C2: matcher bersama paylist_match.php) ---
+ // Matcher yang sama dipakai endpoint operator (paylist_rematch.php) dan
+ // hook kode-birth di payment/checkout.php: kandidat dari tabel payment,
+ // penjaga repost, dan transisi status dijaga — perilaku insert baru
+ // setara blok inline sebelumnya, ditambah penjaga repost + alert ambigu.
+-$match = null;
+-if ($inserted && $type === 'payment' && ($amount === null || $amount <= 0)) {
++if ($match === null && $inserted && $type === 'payment' && ($amount === null || $amount <= 0)) {
+     // Audit83 B4: pembayaran tanpa nominal tidak diteruskan
+     // rantai; route-hold durabel, ack ambiguous, gagal = 500.
+     try {
+         $qOk = paylist_fd_quarantine($db, $logId, null, null, 0,
+-            paylist_fd_route_hold_note('tanpa nominal'));
++            paylist_fd_route_hold_note('tanpa nominal'),
++            ['match_status' => 'logged', 'apply_note' => null]);
+     } catch (Throwable $e) { $qOk = false; }
+     if (!$qOk) {
+         http_response_code(500);
+@@ -189,7 +280,7 @@
+     $match = ['status' => 'ambiguous', 'candidates' => 0,
+         'quarantined' => true, 'route_hold' => true];
+ }
+-if ($inserted && $type === 'payment' && $amount !== null && $amount > 0) {
++if ($match === null && $inserted && $type === 'payment' && $amount !== null && $amount > 0) {
+     // Audit82: first-delivery QRIS tak terverifikasi tidak
+     // pernah auto-apply. Matcher mengarantina durabel event
+     // yang akan cocok (1 kandidat) / ambigu; keputusan tahan
+@@ -265,7 +356,14 @@
+ if (!$inserted && $match === null) {
+     try {
+         require_once __DIR__ . '/paylist_match.php';
+-        $match = paylist_duplicate_notification($db, $dedupeKey, $amount, $type);
++        // Audit84 C2: payload lengkap wajib persis tersimpan;
++        // mismatch nominal/judul/teks/device/pkg/waktu/type
++        // bukan replay bersih (500 park rute sama, tak forward).
++        $match = paylist_duplicate_notification($db, $dedupeKey, $amount, $type, [
++            'type' => $type, 'device' => $device, 'pkg' => $pkg,
++            'title' => $title, 'text' => $text, 'amount' => $amount,
++            'notif_time' => $notifTime,
++        ]);
+     } catch (Throwable $e) {
+         http_response_code(500);
+         echo json_encode(['ok' => false, 'error' => 'quarantine_failed_retry']);
+@@ -285,5 +383,11 @@
+         . ' rematch=' . (!empty($match['rematch']) ? '1' : '0'));
+ }
+ 
++// Audit84 C4: heartbeat/test yang baru tercatat dijawab
++// logged durabel (baris sudah commit sebelum ack), termasuk
++// selama jeda legacy; bukan match null yang ambigu bagi app.
++if ($match === null && $inserted && $type !== 'payment') {
++    $match = ['status' => 'logged'];
++}
+ a30_trace('response', $a30t0, 'log_id=' . $logId . ' duplicate=' . ($inserted ? '0' : '1'));
+ echo json_encode(['ok' => true, 'duplicate' => !$inserted, 'mode' => 'observasi', 'match' => $match]);
+diff -ruN audit83-work/final/paylist/paylist_apply.php audit84-final/final/paylist/paylist_apply.php
+--- audit83-work/final/paylist/paylist_apply.php	2026-12-17 14:11:28.848017928 +0000
++++ audit84-final/final/paylist/paylist_apply.php	2026-12-17 16:22:39.978750885 +0000
+@@ -42,17 +42,23 @@
+ // baca pra-transaksi = throw -> rollback nol kredit; kunci
+ // dipegang sampai commit sehingga keadaan tidak berubah di
+ // tengah kredit. Mengembalikan baris terkunci.
+-function paylist_apply_lock_log_exact(mysqli $db, $logId, $payId) {
+-    $stmt = $db->prepare("SELECT match_status, matched_id_pelanggan, matched_id_payment, applied_at FROM paylist_log WHERE id = ? FOR UPDATE");
++function paylist_apply_lock_log_exact(mysqli $db, $logId, $payId, $expectedCustomer = null) {
++    // Audit84 C1: pasangan ikatan wajib persis payment DAN target;
++    // payment saja tidak cukup (target beda = rebind tersembunyi).
++    $stmt = $db->prepare("SELECT amount, match_status, matched_id_pelanggan, matched_id_payment, applied_at, spent_of_log_id, apply_note FROM paylist_log WHERE id = ? FOR UPDATE");
++    if ($stmt === false) throw new Exception('klaim spent: kunci log tidak dapat disiapkan — pelunasan ditahan fail-closed');
+     $lid = (int)$logId;
+     $stmt->bind_param('i', $lid);
+-    $stmt->execute();
++    if (!$stmt->execute()) { $stmt->close(); throw new Exception('klaim spent: kunci log tidak terbaca — pelunasan ditahan fail-closed'); }
+     $row = $stmt->get_result()->fetch_assoc();
+     $stmt->close();
+     if (!$row || (string)$row['match_status'] !== 'matched'
+         || $row['applied_at'] !== null
+-        || (int)($row['matched_id_payment'] ?? 0) !== (int)$payId) {
+-        throw new Exception('klaim spent: keadaan log berubah konkuren (status/ikatan/applied_at) — pelunasan ditahan, periksa ulang');
++        || (int)($row['matched_id_payment'] ?? 0) !== (int)$payId
++        || ($row['matched_id_pelanggan'] ?? null) === null
++        || (string)$row['matched_id_pelanggan'] === ''
++        || ($expectedCustomer !== null && (string)$row['matched_id_pelanggan'] !== (string)$expectedCustomer)) {
++        throw new Exception('klaim spent: keadaan log berubah konkuren (status/pasangan ikatan payment+target/applied_at) — pelunasan ditahan, periksa ulang');
+     }
+     return $row;
+ }
+@@ -78,7 +84,7 @@
+                 $noteHold = mb_substr('tertahan deadlock: ' . $percobaan
+                     . ' percobaan apply gagal (1213/1205/1020), pembayaran TIDAK hilang — '
+                     . 'tekan Re-match untuk memulihkan; ' . $note, 0, 255);
+-                $updHold = $db->prepare("UPDATE paylist_log SET match_status = 'logged', apply_note = ? WHERE id = ? AND applied_at IS NULL");
++                $updHold = $db->prepare("UPDATE paylist_log SET match_status = 'logged', apply_note = ? WHERE id = ? AND applied_at IS NULL AND " . paylist_fd_protected_note_sql());
+                 $lidHold = (int)$logId;
+                 $updHold->bind_param('si', $noteHold, $lidHold);
+                 $updHold->execute();
+@@ -110,11 +116,20 @@
+     if (empty($log['applied_at'])
+         && paylist_is_disbursement_notification($log['raw_title'] ?? '', $log['raw_text'] ?? '')) {
+         $noteDisb = 'notifikasi pencairan dana (non-pembayaran) — direct apply ditolak (audit81)';
+-        $updDisb = $db->prepare("UPDATE paylist_log SET match_status = 'logged', matched_id_pelanggan = NULL, matched_id_payment = NULL, apply_note = ? WHERE id = ? AND applied_at IS NULL");
+-        $lidDisb = (int)$logId;
+-        $updDisb->bind_param('si', $noteDisb, $lidDisb);
+-        $updDisb->execute();
+-        $updDisb->close();
++        // Audit84 C1: pencairan tidak pernah melepas ikatan
++        // tereservasi / menimpa catatan tuple; hanya baris benar-
++        // benar tak terikat yang ditransisikan CAS snapshot.
++        if (($log['matched_id_payment'] ?? null) === null
++            && ($log['matched_id_pelanggan'] ?? null) === null
++            && !paylist_fd_is_operator_bind_note($log['apply_note'] ?? '')) {
++            $updDisb = $db->prepare("UPDATE paylist_log SET match_status = 'logged', apply_note = ? WHERE id = ? AND applied_at IS NULL AND matched_id_payment IS NULL AND matched_id_pelanggan IS NULL AND match_status = ? AND apply_note <=> ? AND " . paylist_fd_protected_note_sql());
++            $lidDisb = (int)$logId;
++            $statusDisb = (string)$log['match_status'];
++            $oldNoteDisb = $log['apply_note'] ?? null;
++            $updDisb->bind_param('siss', $noteDisb, $lidDisb, $statusDisb, $oldNoteDisb);
++            $updDisb->execute();
++            $updDisb->close();
++        }
+         $out['note'] = $noteDisb;
+         $out['disbursement'] = true;
+         return $out;
+@@ -132,8 +147,14 @@
+         $fdCand = !empty($log['matched_id_payment']) ? 1 : 0;
+         // Release operator konkuren yang sudah mengikat baris
+         // tidak diturunkan direct-apply basi; tolak saja.
++        if (paylist_fd_is_operator_bind_note($log['apply_note'] ?? '')
++            && !function_exists('paylist_release_tuple_validate')) {
++            require_once __DIR__ . '/paylist_match.php';
++        }
+         $qOk = paylist_fd_is_operator_bind_note($log['apply_note'] ?? '')
+-            ? true
++            ? (function_exists('paylist_release_tuple_validate')
++                ? paylist_release_tuple_validate($db, (int)$logId, null, 'reserved')[0]
++                : false)
+             : paylist_fd_quarantine($db, (int)$logId,
+                 $log['matched_id_pelanggan'] ?? null,
+                 $log['matched_id_payment'] ?? null, $fdCand, null, $log);
+@@ -157,6 +178,11 @@
+ 
+     if (!$pay) { $out['note'] = 'baris payment tidak ditemukan'; return $out; }
+     $idPelanggan = $pay['id_pelanggan'];
++    if (($log['matched_id_pelanggan'] ?? null) === null
++        || (string)$log['matched_id_pelanggan'] !== (string)$idPelanggan) {
++        $out['note'] = 'klaim spent: pasangan ikatan log tidak persis target payment — pelunasan ditahan fail-closed (audit84 C1)';
++        return $out;
++    }
+ 
+     // G0: gerbang uji (satu-satunya gerbang yang dilepas saat aktivasi)
+     if (PAYLIST_APPLY_TEST_ONLY && !in_array($idPelanggan, PAYLIST_APPLY_TEST_CUSTOMERS)) {
+@@ -235,7 +261,7 @@
+             $evErr = 'klaim per-event tidak dapat ditanam (' . get_class($e) . ') — pelunasan ditahan fail-closed';
+         }
+         if (!$evOk) { throw new Exception($evErr); }
+-        paylist_apply_lock_log_exact($db, $logId, $payId); // Audit83 B5
++        $lockedLog84 = paylist_apply_lock_log_exact($db, $logId, $payId, $idPelanggan); // Audit84 C1
+         // Audit40: penegak ledger manual di apply (lomba matcher vs
+         // settlement manual), SESUDAH klaim spent memegang baris
+         // kunci nominal (lihat catatan fix1020 tahap 2: pindai
+@@ -344,6 +370,25 @@
+                 throw new Exception('klaim spent: karantina D36 — EXPIRED di luar retensi/retired atau nominal bertombstone, pelunasan otomatis ditahan untuk tinjauan operator');
+             }
+         }
++        // Audit84 C3: tuple durabel + recheck ledger manual di
++        // serialisasi ekonomi yang sama (kunci nominal -> log ->
++        // pelanggan -> payment -> operasi tuple), sebelum kredit.
++        if (!function_exists('paylist_release_tuple_validate')) {
++            require_once __DIR__ . '/paylist_match.php';
++        }
++        if (!$operatorOverride || !function_exists('paylist_release_tuple_validate')) {
++            throw new Exception('klaim spent: tuple pelepasan operator tidak tersedia — pelunasan ditahan fail-closed (audit84 C3)');
++        }
++        [$tupleOk84, $tupleNote84, $tuple84] = paylist_release_tuple_validate($db, (int)$logId,
++            ['payment_id' => $payId, 'target' => (string)$idPelanggan, 'amount' => (int)($log['amount'] ?? 0)],
++            'applying', true);
++        if (!$tupleOk84) throw new Exception('klaim spent: ' . $tupleNote84);
++        $prof84 = $payLocked;
++        $prof84['waktu'] = $payLocked['a56_birth'];
++        $ledgerHold84 = paylist_release_already_paid_recheck($db, (int)($log['amount'] ?? 0), $prof84, $tuple84);
++        if ($ledgerHold84 !== null) {
++            throw new Exception('klaim spent: ledger manual ' . paylist_release_already_paid_note($ledgerHold84));
++        }
+         $idtrx = $payLocked['idtrx'];
+         $namaPelanggan = $payLocked['nama_pelanggan'];
+         $layanan = $payLocked['layanan'];
+@@ -458,22 +503,18 @@
+             }
+         }
+ 
+-        // Audit83 B1/B3: catatan tuple pelepasan (paid_at/
+-        // provider/aktor/bukti/invoice/nominal) dipertahankan di
+-        // transaksi settlement yang sama, agar response-loss
+-        // sesudah commit tetap dapat diverifikasi tuple-nya.
+-        $note = (strpos((string)($log['apply_note'] ?? ''), 'release83 ') === 0)
+-            ? mb_substr((string)$log['apply_note'], 0, 190) . ' — lunas via Paylist (payment ' . $payId . ', idtrx ' . $idtrx . ')'
+-            : 'lunas via Paylist (payment ' . $payId . ', idtrx ' . $idtrx . ')';
+-        $note = mb_substr($note, 0, 255);
+-        // Audit83 B5 CAS penanda applied: tepat satu transisi
+-        // matched terikat payment ini; selain itu rollback.
+-        $stmt = $db->prepare("UPDATE paylist_log SET applied_at = NOW(), apply_note = ? WHERE id = ? AND applied_at IS NULL AND match_status = 'matched' AND matched_id_payment = ?");
+-        $stmt->bind_param('sii', $note, $logId, $payId);
++        // Audit84 C3: catatan tuple dipertahankan PERSIS melewati
++        // settlement (tanpa restorasi pasca-commit); tuple settled
++        // dalam transaksi yang sama dengan kredit/outbox/applied.
++        $note = paylist_release_tuple_note_from($tuple84);
++        $stmt = $db->prepare("UPDATE paylist_log SET applied_at = NOW(), apply_note = ? WHERE id = ? AND applied_at IS NULL AND match_status = 'matched' AND matched_id_payment = ? AND matched_id_pelanggan = ? AND apply_note <=> ?");
++        $oldNote84 = $lockedLog84['apply_note'] ?? null;
++        $stmt->bind_param('siiss', $note, $logId, $payId, $idPelanggan, $oldNote84);
+         $stmt->execute();
+         $appliedRows = $stmt->affected_rows;
+         $stmt->close();
+         if ($appliedRows !== 1) { throw new Exception('klaim spent: penanda applied kalah konkuren — pelunasan dibatalkan'); }
++        paylist_release_tuple_settle($db, $tuple84, $idtrx);
+ 
+         // D16 outbox transaksional: INSERT efek di transaksi yang sama
+         // dengan pelunasan + applied_at. Duplikat kunci
+@@ -539,8 +580,8 @@
+             try {
+                 $noteTolak = mb_substr($out['note'], 0, 255);
+                 $updN = (strpos($e->getMessage(), 'karantina temporal:') !== false)
+-                    ? $db->prepare("UPDATE paylist_log SET match_status = 'logged', apply_note = ? WHERE id = ? AND applied_at IS NULL")
+-                    : $db->prepare("UPDATE paylist_log SET apply_note = ? WHERE id = ? AND applied_at IS NULL");
++                    ? $db->prepare("UPDATE paylist_log SET match_status = 'logged', apply_note = ? WHERE id = ? AND applied_at IS NULL AND " . paylist_fd_protected_note_sql())
++                    : $db->prepare("UPDATE paylist_log SET apply_note = ? WHERE id = ? AND applied_at IS NULL AND " . paylist_fd_protected_note_sql());
+                 $updN->bind_param('si', $noteTolak, $logId);
+                 $updN->execute();
+                 $updN->close();
+@@ -570,6 +611,7 @@
+     $tagihan = (int)$pay['tagihan'];
+     $tanggalBayar = date('Y-m-d H:i:s');
+ 
++    $db->query("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
+     $db->begin_transaction();
+     c2_fence_check_commit();
+     try {
+@@ -594,7 +636,7 @@
+             $evErr = 'klaim per-event tidak dapat ditanam (' . get_class($e) . ') — pelunasan ditahan fail-closed';
+         }
+         if (!$evOk) { throw new Exception($evErr); }
+-        paylist_apply_lock_log_exact($db, $logId, $payId); // Audit83 B5
++        $lockedLog84 = paylist_apply_lock_log_exact($db, $logId, $payId, $noHp); // Audit84 C1
+         // Klaim atomik referensi struk (cabang top-up; sama seperti
+         // cabang reguler — satu referensi satu pelunasan).
+         if ($refKlaim !== null && $refKlaim !== '' && function_exists('paylist_claim_receipt_ref')) {
+@@ -646,6 +688,22 @@
+                 throw new Exception('klaim spent: karantina D36 — EXPIRED di luar retensi/retired atau nominal bertombstone, pelunasan otomatis ditahan untuk tinjauan operator');
+             }
+         }
++        if (!function_exists('paylist_release_tuple_validate')) {
++            require_once __DIR__ . '/paylist_match.php';
++        }
++        if (!$operatorOverride || !function_exists('paylist_release_tuple_validate')) {
++            throw new Exception('klaim spent: tuple pelepasan operator tidak tersedia — topup ditahan fail-closed (audit84 C3)');
++        }
++        [$tupleOk84, $tupleNote84, $tuple84] = paylist_release_tuple_validate($db, (int)$logId,
++            ['payment_id' => $payId, 'target' => (string)$noHp, 'amount' => (int)$amountLog],
++            'applying', true);
++        if (!$tupleOk84) throw new Exception('klaim spent: ' . $tupleNote84);
++        $prof84 = $payLockedT;
++        $prof84['waktu'] = $payLockedT['a56_birth'];
++        $ledgerHold84 = paylist_release_already_paid_recheck($db, (int)$amountLog, $prof84, $tuple84);
++        if ($ledgerHold84 !== null) {
++            throw new Exception('klaim spent: ledger manual ' . paylist_release_already_paid_note($ledgerHold84));
++        }
+         $idtrx = $payLockedT['idtrx'];
+         $namaPelanggan = $payLockedT['nama_pelanggan'];
+         $tagihan = (int)$payLockedT['tagihan'];
+@@ -682,15 +740,17 @@
+         $stmt->execute();
+         $stmt->close();
+ 
+-        $note = 'topup via Paylist (payment ' . $payId . ', idtrx ' . $idtrx . ')';
+-        // Audit83 B5 CAS penanda applied: tepat satu transisi
+-        // matched terikat payment ini; selain itu rollback.
+-        $stmt = $db->prepare("UPDATE paylist_log SET applied_at = NOW(), apply_note = ? WHERE id = ? AND applied_at IS NULL AND match_status = 'matched' AND matched_id_payment = ?");
+-        $stmt->bind_param('sii', $note, $logId, $payId);
++        // Audit84 C3: catatan tuple topup dipertahankan PERSIS;
++        // tidak ada catatan polos/restorasi pasca-commit.
++        $note = paylist_release_tuple_note_from($tuple84);
++        $stmt = $db->prepare("UPDATE paylist_log SET applied_at = NOW(), apply_note = ? WHERE id = ? AND applied_at IS NULL AND match_status = 'matched' AND matched_id_payment = ? AND matched_id_pelanggan = ? AND apply_note <=> ?");
++        $oldNote84 = $lockedLog84['apply_note'] ?? null;
++        $stmt->bind_param('siiss', $note, $logId, $payId, $noHp, $oldNote84);
+         $stmt->execute();
+         $appliedRows = $stmt->affected_rows;
+         $stmt->close();
+         if ($appliedRows !== 1) { throw new Exception('klaim spent: penanda applied kalah konkuren — pelunasan dibatalkan'); }
++        paylist_release_tuple_settle($db, $tuple84, $idtrx);
+ 
+         c2_fence_check_commit();
+         $db->commit();
+@@ -709,8 +769,8 @@
+             try {
+                 $noteTolak = mb_substr($out['note'], 0, 255);
+                 $updN = (strpos($e->getMessage(), 'karantina temporal:') !== false)
+-                    ? $db->prepare("UPDATE paylist_log SET match_status = 'logged', apply_note = ? WHERE id = ? AND applied_at IS NULL")
+-                    : $db->prepare("UPDATE paylist_log SET apply_note = ? WHERE id = ? AND applied_at IS NULL");
++                    ? $db->prepare("UPDATE paylist_log SET match_status = 'logged', apply_note = ? WHERE id = ? AND applied_at IS NULL AND " . paylist_fd_protected_note_sql())
++                    : $db->prepare("UPDATE paylist_log SET apply_note = ? WHERE id = ? AND applied_at IS NULL AND " . paylist_fd_protected_note_sql());
+                 $updN->bind_param('si', $noteTolak, $logId);
+                 $updN->execute();
+                 $updN->close();
+diff -ruN audit83-work/final/paylist/paylist_match.php audit84-final/final/paylist/paylist_match.php
+--- audit83-work/final/paylist/paylist_match.php	2026-12-17 14:11:28.916300310 +0000
++++ audit84-final/final/paylist/paylist_match.php	2026-12-17 16:22:39.979016583 +0000
+@@ -665,20 +665,21 @@
+     $logId = (int)$logId;
+     $expStatus = is_array($log) ? (string)($log['match_status'] ?? 'logged') : 'logged';
+     if (!in_array($expStatus, ['logged', 'matched', 'ambiguous'], true)) return false;
++    if (is_array($log) && paylist_fd_is_operator_bind_note($log['apply_note'] ?? '')) return false;
+     $expMid = is_array($log) ? ($log['matched_id_pelanggan'] ?? null) : null;
+     $expMpf = is_array($log) && isset($log['matched_id_payment']) && $log['matched_id_payment'] !== null
+         ? (int)$log['matched_id_payment'] : null;
+     $target = $expStatus === 'ambiguous' ? 'ambiguous' : 'logged';
+     try {
+         if (is_array($log)) {
+-            $upd = $db->prepare("UPDATE paylist_log SET match_status = ?, apply_note = ? WHERE id = ? AND match_status = ? AND applied_at IS NULL AND matched_id_payment <=> ? AND matched_id_pelanggan <=> ? AND apply_note <=> ?");
++            $upd = $db->prepare("UPDATE paylist_log SET match_status = ?, apply_note = ? WHERE id = ? AND match_status = ? AND applied_at IS NULL AND matched_id_payment <=> ? AND matched_id_pelanggan <=> ? AND apply_note <=> ? AND " . paylist_fd_protected_note_sql());
+             if ($upd === false) return false;
+             $expNote = $log['apply_note'] ?? null;
+             $upd->bind_param('ssisiss', $target, $note, $logId, $expStatus, $expMpf, $expMid, $expNote);
+         } else {
+-            $upd = $db->prepare("UPDATE paylist_log SET match_status = 'logged', apply_note = ? WHERE id = ? AND match_status IN ('logged','matched') AND applied_at IS NULL");
+-            if ($upd === false) return false;
+-            $upd->bind_param('si', $note, $logId);
++            // Audit84 C1: tanpa snapshot persis tidak ada transisi
++            // aman (bisa menimpa ikatan/tuple konkuren).
++            return false;
+         }
+         $okExec = $upd->execute(); $upd->close();
+         if (!$okExec) return false;
+@@ -760,6 +761,13 @@
+     }
+     $amount = $log['amount'];
+     if ($amount === null || (int)$amount <= 0) {
++        // Audit84 C2: baris tanpa nominal tetapi terikat adalah
++        // bentuk rusak; jangan transisi tak-terikat menimpa ikatan.
++        if (($log['matched_id_payment'] ?? null) !== null
++            || ($log['matched_id_pelanggan'] ?? null) !== null) {
++            return ['status' => 'ambiguous', 'candidates' => 0, 'quarantined' => true,
++                'route_hold' => true, 'durable' => false, 'note' => 'tanpa nominal tetapi terikat — bentuk rusak'];
++        }
+         // Audit83 B4: pembayaran tanpa nominal tidak diteruskan
+         // rantai; route-hold durabel di billing ini.
+         $qOk = paylist_fd_quarantine($db, $logId, null, null, 0,
+@@ -784,7 +792,15 @@
+     // status logged + tanda terpakai + catatan untuk operator. Ikatan
+     // matched lama (bila ada) dilepas agar tidak menggantung.
+     if (!empty($log['spent_of_log_id'])) {
+-        return ['status' => 'logged', 'candidates' => 0, 'spent' => true, 'durable' => true, 'spent_of' => (int)$log['spent_of_log_id']];
++        // Audit84 C2: spent hanya ack atas keputusan persis
++        // (sumber ada, alasan dikenal, ikatan/tuple valid);
++        // bentuk rusak = durable=false, tidak diteruskan.
++        $decision84 = paylist_duplicate_decision($db, $log);
++        return ['status' => 'ambiguous', 'candidates' => (int)($decision84['candidates'] ?? 0),
++            'spent' => true, 'quarantined' => true,
++            'durable' => !empty($decision84['valid']),
++            'spent_of' => (int)$log['spent_of_log_id'],
++            'payment' => $log['matched_id_payment'] !== null ? (int)$log['matched_id_payment'] : null];
+     }
+     // Audit83 B5: baris matched terikat oleh release operator
+     // yang sedang berjalan tidak diturunkan/dilepas matcher
+@@ -792,8 +808,23 @@
+     if ((string)$log['match_status'] === 'matched'
+         && $log['matched_id_payment'] !== null
+         && paylist_fd_is_operator_bind_note($log['apply_note'] ?? '')) {
++        [$tupleOk84] = paylist_release_tuple_validate($db, $logId, null, 'reserved');
+         return ['status' => 'ambiguous', 'candidates' => 1, 'quarantined' => true,
+-            'durable' => true, 'payment' => (int)$log['matched_id_payment']];
++            'durable' => $tupleOk84, 'payment' => (int)$log['matched_id_payment']];
++    }
++    // Audit84 C1: baris terikat karantina (pasangan payment+
++    // pelanggan) tidak pernah dinilai ulang matcher menjadi ikatan
++    // lain / tak terikat / logged. Keputusan terikat dinilai apa
++    // adanya; kandidat baru yang lahir tidak me-rebind reservasi.
++    if (($log['matched_id_payment'] ?? null) !== null
++        || ($log['matched_id_pelanggan'] ?? null) !== null) {
++        $decision84 = paylist_duplicate_decision($db, $log);
++        return ['status' => 'ambiguous',
++            'candidates' => (int)($decision84['candidates'] ?? 0),
++            'quarantined' => true,
++            'durable' => !empty($decision84['valid']),
++            'payment' => $log['matched_id_payment'] !== null ? (int)$log['matched_id_payment'] : null,
++            'note' => 'ikatan karantina dipertahankan (no rebind audit84 C1)'];
+     }
+     // Dedupe eksak referensi (keputusan D): referensi sama dengan baris
+     // ter-apply = repost pasti, ditahan TANPA jendela waktu.
+@@ -1359,8 +1390,9 @@
+         } else {
+             $note = 'kalah berebut: payment ' . $pf . ' sudah PAID (dilunasi di luar log ini) — cocokkan ulang manual bila pembayaran ini untuk tagihan lain';
+         }
+-        $upd = $db->prepare("UPDATE paylist_log SET apply_note = ? WHERE id = ? AND match_status = 'matched' AND applied_at IS NULL");
+-        $upd->bind_param('si', $note, $logId);
++        $upd = $db->prepare("UPDATE paylist_log SET apply_note = ? WHERE id = ? AND match_status = 'matched' AND applied_at IS NULL AND matched_id_payment = ? AND apply_note <=> ? AND " . paylist_fd_protected_note_sql());
++        $oldNoteLoser = $log['apply_note'] ?? null;
++        $upd->bind_param('siis', $note, $logId, $pf, $oldNoteLoser);
+         $upd->execute();
+         $upd->close();
+         return true;
+@@ -1452,11 +1484,15 @@
+             // berikutnya), dalam batas varchar(255) dengan awalan bukti
+             // dipertahankan. Catatan kosong menerima teks containment utuh.
+             $noteLama = trim((string)($log['apply_note'] ?? ''));
+-            if (paylist_fd_is_operator_bind_note($noteLama)) {
+-                // Baris matched terikat release operator: catatan
+-                // tuple dipertahankan persis (audit83 B1/B5);
+-                // rematch tetap dikarantina tanpa kredit.
+-                $noteB = $noteLama;
++            if (paylist_fd_is_operator_bind_note($noteLama)
++                || paylist_fd_is_quarantine_note($noteLama)
++                || strpos($noteLama, 'containment B:') === 0) {
++                // Audit84 C1: catatan keputusan durabel (tuple
++                // release, karantina first-delivery, route-hold,
++                // containment) dipertahankan PERSIS; rematch tidak
++                // menimpa/memotongnya. Stempel audit di bawah tetap
++                // mencatat percobaan rematch ini.
++                $noteB = (string)($log['apply_note'] ?? '');
+             } elseif ($noteLama === '') {
+                 $noteB = 'containment B: rematch otomatis dikarantina (pemicu ' . $oleh . ') — pelepasan manual berbukti independen saja';
+             } elseif (strpos($noteLama, 'containment B') !== false) {
+@@ -1467,10 +1503,22 @@
+                 if ($budget < 0) { $suffixB = mb_substr($suffixB, 0, 255); $budget = 0; }
+                 $noteB = mb_substr($noteLama, 0, $budget) . $suffixB;
+             }
+-            $updB = $db->prepare("UPDATE paylist_log SET apply_note = ? WHERE id = ? AND applied_at IS NULL AND spent_of_log_id IS NULL AND match_status IN ('logged','ambiguous','matched')");
+-            $updB->bind_param('si', $noteB, $logId);
++            $updB = $db->prepare("UPDATE paylist_log SET apply_note = ?, rematch_count = rematch_count + 1, last_rematch_at = NOW(), rematched_by = ? WHERE id = ? AND applied_at IS NULL AND spent_of_log_id IS NULL AND match_status = ? AND matched_id_payment <=> ? AND matched_id_pelanggan <=> ? AND apply_note <=> ?");
++            $snapMpfB = isset($log['matched_id_payment']) && $log['matched_id_payment'] !== null ? (int)$log['matched_id_payment'] : null;
++            $snapMidB = $log['matched_id_pelanggan'] ?? null;
++            $snapNoteB = $log['apply_note'] ?? null;
++            $snapStatusB = (string)$log['match_status'];
++            $updB->bind_param('ssisiss', $noteB, $oleh, $logId, $snapStatusB, $snapMpfB, $snapMidB, $snapNoteB);
+             $updB->execute();
++            $updRowsB = $updB->affected_rows;
+             $updB->close();
++            if ($updRowsB !== 1) {
++                $db->rollback();
++                $out['after'] = $log['match_status'];
++                $out['note'] = 'containment B: keadaan log berubah konkuren — rematch ditahan fail-closed (audit84 C1)';
++                return $out;
++            }
++            c2_fence_check_commit();
+             $db->commit();
+             $out['ok'] = true;
+             $out['after'] = $log['match_status'];
+@@ -1490,13 +1538,20 @@
+         // "Belum cocok". Catatan matcher (bila ada penanda loser) dipertahankan;
+         // bila matcher tidak mencatat apa-apa, tulis catatan lepas generik.
+         if ($after === 'logged' && $log['match_status'] === 'matched' && empty($match['binding_preserved'])) {
++            // Audit84 C1 (pertahanan berlapis; containment membuat
++            // cabang ini tak tercapai): lepas loser hanya CAS atas
++            // snapshot ikatan+catatan persis dan catatan tak
++            // terproteksi; tuple/karantina tidak pernah dilepas.
++            $snapMpfRel = isset($log['matched_id_payment']) && $log['matched_id_payment'] !== null ? (int)$log['matched_id_payment'] : null;
++            $snapMidRel = $log['matched_id_pelanggan'] ?? null;
++            $snapNoteRel = $log['apply_note'] ?? null;
+             if (!empty($match['loser_noted'])) {
+-                $rel = $db->prepare("UPDATE paylist_log SET match_status = 'logged', matched_id_pelanggan = NULL, matched_id_payment = NULL WHERE id = ?");
+-                $rel->bind_param('i', $logId);
++                $rel = $db->prepare("UPDATE paylist_log SET match_status = 'logged', matched_id_pelanggan = NULL, matched_id_payment = NULL WHERE id = ? AND applied_at IS NULL AND match_status = 'matched' AND matched_id_payment <=> ? AND matched_id_pelanggan <=> ? AND apply_note <=> ? AND " . paylist_fd_protected_note_sql());
++                $rel->bind_param('iiss', $logId, $snapMpfRel, $snapMidRel, $snapNoteRel);
+             } else {
+                 $relNote = 'cocok ulang: tidak ada kandidat — kecocokan lama dilepas';
+-                $rel = $db->prepare("UPDATE paylist_log SET match_status = 'logged', matched_id_pelanggan = NULL, matched_id_payment = NULL, apply_note = ? WHERE id = ?");
+-                $rel->bind_param('si', $relNote, $logId);
++                $rel = $db->prepare("UPDATE paylist_log SET match_status = 'logged', matched_id_pelanggan = NULL, matched_id_payment = NULL, apply_note = ? WHERE id = ? AND applied_at IS NULL AND match_status = 'matched' AND matched_id_payment <=> ? AND matched_id_pelanggan <=> ? AND apply_note <=> ? AND " . paylist_fd_protected_note_sql());
++                $rel->bind_param('siiss', $relNote, $logId, $snapMpfRel, $snapMidRel, $snapNoteRel);
+             }
+             $rel->execute();
+             $rel->close();
+@@ -1642,117 +1697,125 @@
+ //    (keputusan operator, bukan auto-settle dari pindai ulang).
+ // Mengembalikan array match bentuk notify.php, atau null bila
+ // dedupe_key tidak ditemukan.
+-function paylist_duplicate_notification(mysqli $db, $dedupeKey, $amount, $type = 'payment') {
+-    // Audit82/83: duplikat/retry tidak pernah meneruskan event
+-    // yang sudah diputuskan tertahan di billing ini, dan tidak
+-    // pernah auto-apply. Baris logged/matched belum diterapkan
+-    // dinilai ulang matcher (karantina 1 kandidat, ambigu,
+-    // route-hold 0 kandidat, tahan spent/dugaan/pencairan).
+-    // Route-hold tak terikat dinilai ulang agar kandidat yang
+-    // lahir kemudian mengarantina terikat; karantina terikat
+-    // TIDAK di-rebind. Keadaan tak dikenal / baris tidak
+-    // ditemukan / DB gagal = durable=false (notify 5xx park
+-    // rute sama), tidak pernah null/logged fallback.
++function paylist_duplicate_notification(mysqli $db, $dedupeKey, $amount, $type = 'payment', $payload = null) {
++    // Audit84 C2: ack duplikat hanya atas payload persis +
++    // keputusan tersimpan valid persis / rekonstruksi CAS persis.
++    // Payload beda (termasuk nominal null-vs-0/beda, judul/teks/
++    // device/pkg/notif_time/type beda) bukan replay bersih:
++    // durable=false -> notify 500 park rute sama, tidak forward.
++    // Route-hold tanpa nominal yang sama persis ack ambiguous
++    // stabil. Baris terikat tidak pernah di-rebind/dilepas matcher
++    // duplikat. Keadaan tak dikenal/rusak/tuple tidak persis =
++    // durable=false. Percobaan baca ulang terbatas menutup lomba
++    // transisi konkuren (karantina/release) tanpa ack basi.
+     $unknown = ['status' => 'ambiguous', 'quarantined' => true,
+         'durable' => false, 'candidates' => 0];
+-    try {
+-        $sel = $db->prepare("SELECT id, amount, match_status, matched_id_pelanggan, matched_id_payment, applied_at, spent_of_log_id, apply_note FROM paylist_log WHERE dedupe_key = ?");
+-        if ($sel === false) { return $unknown; }
+-        $dedupeKey = (string)$dedupeKey;
+-        $sel->bind_param('s', $dedupeKey);
+-        if (!$sel->execute()) { $sel->close(); return $unknown; }
+-        $row = $sel->get_result()->fetch_assoc();
+-        $sel->close();
+-    } catch (Throwable $e) {
++    if (!is_array($payload)) {
++        $payload = ['type' => (string)$type, 'amount' => $amount];
++        // Tanpa payload lengkap identitas replay tidak terbukti.
+         return $unknown;
+     }
+-    if (!$row) { return $unknown; }
+-    if ($row['applied_at'] !== null) {
+-        // Ack idempoten hanya atas keadaan persis matched
+-        // terikat; applied tanpa ikatan = tak dikenal -> 5xx.
+-        if ((string)$row['match_status'] === 'matched'
+-            && $row['matched_id_payment'] !== null
+-            && $row['matched_id_pelanggan'] !== null) {
+-            return ['status' => 'matched', 'durable' => true,
+-                'id_pelanggan' => (int)$row['matched_id_pelanggan'],
+-                'payment' => (int)$row['matched_id_payment'],
+-                'apply' => 'ok'];
++    for ($attempt = 1; $attempt <= 3; $attempt++) {
++        try {
++            $sel = $db->prepare("SELECT id, device, source_pkg, amount, raw_title, raw_text, notif_time, match_status, matched_id_pelanggan, matched_id_payment, applied_at, spent_of_log_id, apply_note, payload_json FROM paylist_log WHERE dedupe_key = ?");
++            if ($sel === false) return $unknown;
++            $dedupeKeyStr = (string)$dedupeKey;
++            $sel->bind_param('s', $dedupeKeyStr);
++            if (!$sel->execute()) { $sel->close(); return $unknown; }
++            $row = $sel->get_result()->fetch_assoc();
++            $sel->close();
++        } catch (Throwable $e) {
++            return $unknown;
+         }
+-        return $unknown;
+-    }
+-    $isRouteHold = (string)$row['match_status'] === 'ambiguous'
+-        && $row['matched_id_payment'] === null
+-        && empty($row['spent_of_log_id'])
+-        && paylist_fd_is_route_hold_note($row['apply_note'] ?? '');
+-    if (!$isRouteHold
+-        && (!empty($row['spent_of_log_id'])
+-            || (string)$row['match_status'] === 'ambiguous')) {
+-        return ['status' => 'ambiguous', 'quarantined' => true, 'durable' => true,
+-            'candidates' => $row['matched_id_payment'] !== null ? 1 : 0,
+-            'route_hold' => $isRouteHold];
+-    }
+-    if ((string)$type !== 'payment') {
+-        // Heartbeat/test duplikat: baris durabel tersimpan;
+-        // status logged tidak memuat uang.
+-        if ((string)$row['match_status'] === 'logged') {
+-            return ['status' => 'logged', 'durable' => true, 'candidates' => 0];
++        if (!$row) return $unknown;
++        [$exactOk] = paylist_duplicate_payload_exact($row, $payload);
++        if (!$exactOk) return $unknown;
++        if ((string)$type !== 'payment') {
++            if ((string)$row['match_status'] === 'logged'
++                && $row['applied_at'] === null
++                && $row['matched_id_payment'] === null
++                && $row['matched_id_pelanggan'] === null
++                && empty($row['spent_of_log_id'])
++                && ($row['amount'] === null || (int)$row['amount'] <= 0)) {
++                return ['status' => 'logged', 'durable' => true, 'candidates' => 0];
++            }
++            return $unknown;
+         }
+-        return $unknown;
+-    }
+-    if ($amount === null || (int)$amount <= 0
+-        || $row['amount'] === null || (int)$row['amount'] !== (int)$amount) {
+-        // Payload duplikat tidak konsisten: catat keputusan
+-        // tahan durabel persis (CAS snapshot) sebelum ack
+-        // ambiguous; gagal catat = 5xx park rute sama.
+-        // Audit83 B5+B1: baris matched hasil bind release operator
+-        // (catatan tuple release83) tidak diturunkan/dilepas
+-        // ikatannya oleh duplikat tak konsisten; ack ambiguous
+-        // durabel, release tuple yang menentukan.
+-        if ((string)$row['match_status'] === 'matched'
+-            && $row['matched_id_payment'] !== null
+-            && paylist_fd_is_operator_bind_note($row['apply_note'] ?? '')) {
+-            return ['status' => 'ambiguous', 'quarantined' => true,
+-                'durable' => true, 'candidates' => 1,
+-                'payment' => (int)$row['matched_id_payment']];
+-        }
+-        if (in_array((string)$row['match_status'], ['logged', 'matched'], true)) {
+-            $held = paylist_fd_hold_logged($db, $row,
+-                'duplikat nominal tidak konsisten dengan baris tersimpan — ditahan fail-closed untuk tinjauan operator');
+-            return ['status' => 'ambiguous', 'quarantined' => true,
+-                'durable' => $held, 'candidates' => 0];
++        try {
++            $decision = paylist_duplicate_decision($db, $row);
++        } catch (Throwable $e) {
++            return $unknown;
+         }
+-        return $unknown;
+-    }
+-    if (!in_array((string)$row['match_status'], ['logged', 'matched', 'ambiguous'], true)) {
+-        return $unknown;
+-    }
+-    $mres = paylist_match_notification($db, (int)$row['id']);
+-    if (!is_array($mres) || !array_key_exists('durable', $mres)) {
+-        return $unknown;
+-    }
+-    try {
+-        $stDup = $db->prepare("UPDATE paylist_log SET rematch_count = rematch_count + 1, last_rematch_at = NOW(), rematched_by = 'dedupe-duplicate-audit83' WHERE id = ? AND applied_at IS NULL");
+-        $lidDup = (int)$row['id'];
+-        $stDup->bind_param('i', $lidDup);
+-        $stDup->execute();
+-        $stDup->close();
+-    } catch (Throwable $e) { /* stempel audit best-effort; keputusan matcher yang menentukan */ }
+-    $status = paylist_fd_response_status($mres);
+-    if ($status === 'logged') {
+-        // Matcher audit83 tidak menghasilkan logged polos untuk
+-        // pembayaran; bila kode campuran melakukannya, jangan
+-        // ack/forward — park rute sama.
+-        return $unknown;
++        if (!empty($decision['valid']) && ($decision['action'] ?? '') === 'ack') {
++            $match = ['status' => (string)$decision['status'],
++                'candidates' => (int)$decision['candidates'],
++                'durable' => true, 'rematch' => true];
++            if ($match['status'] === 'ambiguous') $match['quarantined'] = true;
++            if (!empty($decision['route_hold'])) $match['route_hold'] = true;
++            if (($decision['payment'] ?? null) !== null) {
++                $match['payment'] = (int)$decision['payment'];
++                if ($match['status'] === 'matched') {
++                    $match['id_pelanggan'] = (int)($row['matched_id_pelanggan'] ?? 0);
++                    $match['apply'] = 'ok';
++                }
++            }
++            return $match;
++        }
++        if (($decision['action'] ?? '') !== 'matcher') {
++            if ($attempt < 3) { usleep(50000 * $attempt); continue; }
++            return $unknown;
++        }
++        // Tak terikat logged/ambiguous bernominal: nilai ulang
++        // matcher (kandidat lahir, route-hold, ambigu, tahan
++        // spent/dugaan/ledger) lalu validasi bentuk akhir persis.
++        try {
++            $mres = paylist_match_notification($db, (int)$row['id']);
++        } catch (Throwable $e) {
++            if ($attempt < 3) { usleep(50000 * $attempt); continue; }
++            return $unknown;
++        }
++        if (!is_array($mres) || empty($mres['durable'])) {
++            if ($attempt < 3) { usleep(50000 * $attempt); continue; }
++            return $unknown;
++        }
++        try {
++            $sel = $db->prepare("SELECT id, device, source_pkg, amount, raw_title, raw_text, notif_time, match_status, matched_id_pelanggan, matched_id_payment, applied_at, spent_of_log_id, apply_note, payload_json FROM paylist_log WHERE id = ?");
++            $lid = (int)$row['id'];
++            $sel->bind_param('i', $lid);
++            $sel->execute();
++            $fresh = $sel->get_result()->fetch_assoc();
++            $sel->close();
++            if (!$fresh) return $unknown;
++            [$exactOk2] = paylist_duplicate_payload_exact($fresh, $payload);
++            if (!$exactOk2) return $unknown;
++            $final = paylist_duplicate_decision($db, $fresh);
++            if (($final['action'] ?? '') === 'matcher') {
++                $unboundExact = paylist_duplicate_unbound_exact($fresh);
++                if ($unboundExact !== null) $final = $unboundExact;
++            }
++        } catch (Throwable $e) {
++            return $unknown;
++        }
++        if (empty($final['valid']) || ($final['action'] ?? '') !== 'ack'
++            || (string)$final['status'] === 'logged') {
++            if ($attempt < 3) { usleep(50000 * $attempt); continue; }
++            return $unknown;
++        }
++        try {
++            $stDup = $db->prepare("UPDATE paylist_log SET rematch_count = rematch_count + 1, last_rematch_at = NOW(), rematched_by = 'dedupe-duplicate-audit84' WHERE id = ? AND applied_at IS NULL");
++            $lidDup = (int)$row['id'];
++            $stDup->bind_param('i', $lidDup);
++            $stDup->execute();
++            $stDup->close();
++        } catch (Throwable $e) { /* stempel audit best-effort; keputusan durabel yang menentukan */ }
++        $match = ['status' => (string)$final['status'], 'rematch' => true,
++            'candidates' => (int)$final['candidates'], 'durable' => true];
++        if ($match['status'] === 'ambiguous') $match['quarantined'] = true;
++        if (!empty($final['route_hold'])) $match['route_hold'] = true;
++        if (($final['payment'] ?? null) !== null) $match['payment'] = (int)$final['payment'];
++        return $match;
+     }
+-    $match = ['status' => $status, 'rematch' => true,
+-        'candidates' => (int)($mres['candidates'] ?? 0),
+-        'durable' => !empty($mres['durable'])];
+-    if (!empty($mres['quarantined']) || $status === 'ambiguous') {
+-        $match['quarantined'] = true;
+-    }
+-    if (!empty($mres['route_hold'])) { $match['route_hold'] = true; }
+-    if (isset($mres['payment'])) { $match['payment'] = (int)$mres['payment']; }
+-    return $match;
++    return $unknown;
+ }
+ 
+ // Resolve tertaut untuk baris bertanda spent (§13.13 butir 6, keputusan
+@@ -1923,132 +1986,847 @@
+ 
+ 
+ // =====================================================================
+-// Audit83 B1/B2 (review 7808221531): tuple pelepasan manual atomik.
+-// SEMUA jalur release (web resolve/force-match/manual-release +
+-// CLI containment) wajib: aktor bernama, provider bukti eksplisit
+-// (shopeepay/gopay/lainnya, ternormalisasi huruf kecil), referensi
+-// bukti ternormalisasi unik (paylist_evidence_bindings PK +
+-// paylist_manual_releases UNIQUE evidence_key, cakupan akun/billing
+-// paylist_evidence_account()), paid_at bukti valid, invoice +
+-// nominal persis. Ikatan bukti + ikatan pelepasan + transisi log +
+-// catatan tuple di bawah commit SATU transaksi; konsumsi ikatan +
+-// pemasukan commit atomik di transaksi apply. Retry tuple yang
+-// sama persis = idempoten (pemulihan response-loss/unknown-commit
+-// tanpa kredit kedua); tuple berbeda atas log/bukti yang sama =
+-// ditolak. Bukti kosong/terpencar/ambigu/terlalu pendek/panjang,
+-// provider kosong/invalid, paid_at kosong/invalid/masa depan =
+-// ditolak sebelum ikatan apa pun. Catatan: pilihan provider adalah
+-// atestasi operator atas bukti independen yang diverifikasi di
+-// luar notifikasi; kode tidak mengklaim verifikasi API provider.
++// Audit84 C1-C3 (re-audit 7809491760): no-rebind semua jalur release,
++// ack duplikat durabel persis, tuple release atomik + ledger race.
++// SEMUA jalur release QRIS (web resolve/force-match/manual-release +
++// CLI containment) memakai SATU transisi reservasi bersama
++// paylist_release_reserve_common(): ikatan karantina kosong-atau-
++// persis (no-rebind/no-unbind), aktor bernama, provider eksplisit,
++// bukti ternormalisasi unik, paid_at Asia/Jakarta tidak di masa
++// depan (tanpa toleransi +300 dtk), invoice+target+nominal persis,
++// already-paid hold. Ikatan bukti + ikatan pelepasan + tuple durabel
++// + transisi log commit SATU transaksi; konsumsi ikatan + tuple
++// settled + pemasukan + applied_at commit atomik di transaksi apply
++// (catatan tuple dipertahankan persis, tanpa restorasi pasca-commit).
++//
++// Tuple durabel tanpa DDL baru: struktur operasi yang sudah ada
++// paylist_manual_operations (PK operation_key_hash, actor/payment/
++// pelanggan/amount/state/idtrx + result_json text) dipakai dengan
++// kunci domain-terpisah hash('paylist-release84' + account + log_id)
++// dan penanda kind='paylist-release84' di result_json. Tuple JSON
++// memuat log/payment/target/nominal/aktor/provider/bukti/paid_at/
++// zona/action/kandidat/snapshot ledger + tuple_sha256; validasi
++// menyilangkan tuple itu dengan paylist_manual_releases,
++// paylist_evidence_bindings, baris log (ikatan+status+catatan
++// persis), baris payment, dan bukti settlement. Tuple hilang/rusak/
++// legacy tanpa tuple = fail-closed rekonsiliasi eksplisit, bukan
++// sukses implisit. Pilihan provider tetap atestasi operator atas
++// bukti independen; kode tidak mengklaim verifikasi API provider.
+ // =====================================================================
+ function paylist_release_provider_norm($provider) {
+     return strtolower(trim((string)$provider));
+ }
+ function paylist_release_paid_at_ok($paidAt) {
+     $paidAt = trim((string)$paidAt);
+-    $dt = DateTime::createFromFormat('Y-m-d H:i:s', $paidAt);
+-    return $dt !== false && $dt->format('Y-m-d H:i:s') === $paidAt
+-        && $dt->getTimestamp() <= time() + 300;
++    $tz = new DateTimeZone('Asia/Jakarta');
++    $dt = DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $paidAt, $tz);
++    if ($dt === false || $dt->format('Y-m-d H:i:s') !== $paidAt) return false;
++    $ts = $dt->getTimestamp();
++    $floor = (new DateTimeImmutable('2020-01-01 00:00:00', $tz))->getTimestamp();
++    return $ts >= $floor && $ts <= time();
+ }
+ // Mengembalikan [providerNorm, evidenceKey, errorNote|null].
+ function paylist_release_validate_input($oleh, $buktiRef, $provider, $paidAt) {
+     $provider = paylist_release_provider_norm($provider);
+     if (trim((string)$oleh) === '') {
+-        return [$provider, '', 'aktor pelepasan wajib bernama — ditolak (audit83 B1)'];
++        return [$provider, '', 'aktor pelepasan wajib bernama — ditolak (audit83 B1/audit84 C3)'];
+     }
+     if (!paylist_evidence_provider_ok($provider)) {
+-        return [$provider, '', 'provider bukti wajib dipilih eksplisit (shopeepay/gopay/lainnya) — ditolak (audit83 B1)'];
++        return [$provider, '', 'provider bukti wajib dipilih eksplisit (shopeepay/gopay/lainnya) — ditolak (audit83 B1/audit84 C3)'];
+     }
+     $buktiRef = trim((string)$buktiRef);
+     if ($buktiRef === '') {
+-        return [$provider, '', 'referensi bukti wajib diisi — ditolak (audit83 B1)'];
++        return [$provider, '', 'referensi bukti wajib diisi — ditolak (audit83 B1/audit84 C3)'];
+     }
+     if (paylist_evidence_fragmented($buktiRef) !== null) {
+-        return [$provider, '', 'digit bukti terpencar — tulis ulang sebagai satu deretan utuh — ditolak (audit83 B1)'];
++        return [$provider, '', 'digit bukti terpencar — tulis ulang sebagai satu deretan utuh — ditolak (audit83 B1/audit84 C3)'];
+     }
+     $key = paylist_evidence_key($buktiRef, $provider);
+     if ($key === '' || strlen($key) < 6 || strlen($key) > 191) {
+         return [$provider, '', paylist_evidence_ambiguous($buktiRef)
+-            ? 'referensi bukti memuat lebih dari satu nomor panjang berbeda — ambigu — ditolak (audit83 B1)'
+-            : 'referensi bukti tidak punya bentuk ternormalisasi valid (6-191 karakter) — ditolak (audit83 B1)'];
++            ? 'referensi bukti memuat lebih dari satu nomor panjang berbeda — ambigu — ditolak (audit83 B1/audit84 C3)'
++            : 'referensi bukti tidak punya bentuk ternormalisasi valid (6-191 karakter) — ditolak (audit83 B1/audit84 C3)'];
+     }
+     if (!paylist_release_paid_at_ok($paidAt)) {
+-        return [$provider, '', 'waktu bayar bukti (paid_at) wajib format Y-m-d H:i:s dan tidak di masa depan — ditolak (audit83 B1)'];
++        return [$provider, '', 'waktu bayar bukti (paid_at) wajib format Y-m-d H:i:s zona Asia/Jakarta dan tidak di masa depan — ditolak (audit84 C3)'];
+     }
+     return [$provider, $key, null];
+ }
+-function paylist_release_tuple_note($action, $oleh, $provider, $evidenceKey, $paidAt, $paymentId, $amount, $targetId) {
+-    return mb_substr('release83 ' . $action . ': paid_at=' . trim((string)$paidAt)
+-        . '; provider=' . $provider
+-        . '; aktor=' . mb_substr(trim((string)$oleh), 0, 32)
+-        . '; bukti_sha256=' . hash('sha256', (string)$evidenceKey)
+-        . '; payment=' . (int)$paymentId
+-        . '; amount=' . (int)$amount
+-        . '; target=' . mb_substr((string)$targetId, 0, 32), 0, 255);
+-}
+-// null = belum ada ikatan pelepasan untuk log ini, atau tuple sama
+-// persis (retry idempoten). String = tuple berbeda, wajib ditolak.
+-// paid_at ikatan lama pra-audit83 (tanpa penanda paid_at= di
+-// catatan) diterima sekali sebagai deklarasi pertama; sesudah
+-// catatan tuple tertulis, paid_at berbeda ditolak.
+-function paylist_release_tuple_mismatch(mysqli $db, $logId, $paymentId, $oleh, $provider, $evidenceKey, $paidAt, $amount, $applyNote) {
+-    $row = paylist_manual_release_row($db, $logId);
+-    if (!$row) return null;
+-    if ((int)$row['payment_id'] !== (int)$paymentId
+-        || (string)$row['evidence_key'] !== (string)$evidenceKey
+-        || (string)$row['bound_by'] !== mb_substr(trim((string)$oleh), 0, 64)
+-        || (string)$row['provider'] !== (string)$provider
+-        || (int)$row['amount'] !== (int)$amount) {
+-        return 'ikatan pelepasan log ini sudah terikat tuple berbeda (invoice/aktor/provider/bukti/nominal) — ditolak, nol kredit kedua (audit83 B1)';
+-    }
+-    if (preg_match('/paid_at=(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})/', (string)$applyNote, $m)
+-        && $m[1] !== trim((string)$paidAt)) {
+-        return 'paid_at berbeda dari ikatan pelepasan log ini — ditolak, nol kredit kedua (audit83 B1)';
++function paylist_release_tuple_canonical(array $t) {
++    $cands = array_values(array_unique(array_map('intval', (array)($t['candidates'] ?? []))));
++    sort($cands);
++    $snap = array_values(array_unique(array_map('intval', (array)($t['ledger_snapshot_ids'] ?? []))));
++    sort($snap);
++    return [
++        'v' => 84,
++        'log_id' => (int)($t['log_id'] ?? 0),
++        'payment_id' => (int)($t['payment_id'] ?? 0),
++        'target' => (string)($t['target'] ?? ''),
++        'amount' => (int)($t['amount'] ?? 0),
++        'actor' => (string)($t['actor'] ?? ''),
++        'provider' => (string)($t['provider'] ?? ''),
++        'evidence_key' => (string)($t['evidence_key'] ?? ''),
++        'evidence_sha256' => hash('sha256', (string)($t['evidence_key'] ?? '')),
++        'paid_at' => trim((string)($t['paid_at'] ?? '')),
++        'paid_at_tz' => 'Asia/Jakarta',
++        'action' => (string)($t['action'] ?? ''),
++        'candidates' => $cands,
++        'ledger_snapshot_ids' => $snap,
++    ];
++}
++function paylist_release_tuple_hash(array $t) {
++    return hash('sha256', json_encode(paylist_release_tuple_canonical($t), JSON_UNESCAPED_SLASHES));
++}
++function paylist_release_tuple_note_from(array $t) {
++    $t = paylist_release_tuple_canonical($t);
++    $note = 'release84 ' . $t['action'] . ': paid_at=' . $t['paid_at']
++        . '; provider=' . $t['provider']
++        . '; payment=' . $t['payment_id']
++        . '; amount=' . $t['amount']
++        . '; target=' . mb_substr($t['target'], 0, 32)
++        . '; aktor=' . mb_substr($t['actor'], 0, 32)
++        . '; bukti_sha256=' . $t['evidence_sha256']
++        . '; tuple_sha256=' . substr(paylist_release_tuple_hash($t), 0, 32);
++    return mb_substr($note, 0, 255);
++}
++function paylist_release_tuple_note($action, $oleh, $provider, $evidenceKey, $paidAt, $paymentId, $amount, $targetId, $logId = 0, $candidates = [], $snapshotIds = []) {
++    return paylist_release_tuple_note_from([
++        'log_id' => (int)$logId, 'payment_id' => (int)$paymentId,
++        'target' => (string)$targetId, 'amount' => (int)$amount,
++        'actor' => mb_substr(trim((string)$oleh), 0, 64),
++        'provider' => (string)$provider, 'evidence_key' => (string)$evidenceKey,
++        'paid_at' => trim((string)$paidAt), 'action' => (string)$action,
++        'candidates' => (array)$candidates, 'ledger_snapshot_ids' => (array)$snapshotIds,
++    ]);
++}
++function paylist_release_tuple_operation_key($logId) {
++    return hash('sha256', "paylist-release84\0" . paylist_evidence_account() . "\0" . (int)$logId);
++}
++function paylist_release_tuple_op_row(mysqli $db, $logId, $lock = false) {
++    $key = paylist_release_tuple_operation_key($logId);
++    $sel = $db->prepare("SELECT account, operation_key_hash, actor, payment_id, id_pelanggan, state, result_code, result_json, idtrx, amount FROM paylist_manual_operations WHERE operation_key_hash = ? LIMIT 1" . ($lock ? " FOR UPDATE" : ""));
++    if ($sel === false) throw new RuntimeException('tuple release84: tabel operasi tidak dapat disiapkan — fail-closed');
++    $sel->bind_param('s', $key);
++    if (!$sel->execute()) { $sel->close(); throw new RuntimeException('tuple release84: baca operasi gagal — fail-closed'); }
++    $row = $sel->get_result()->fetch_assoc();
++    $sel->close();
++    return $row ?: null;
++}
++function paylist_evidence_binding_row(mysqli $db, $evidenceKey) {
++    $sel = $db->prepare("SELECT evidence_key, log_id, target_id, action, bound_by FROM paylist_evidence_bindings WHERE evidence_key = ? LIMIT 1");
++    if ($sel === false) throw new RuntimeException('ikatan bukti tidak dapat disiapkan — fail-closed');
++    $k = (string)$evidenceKey;
++    $sel->bind_param('s', $k);
++    if (!$sel->execute()) { $sel->close(); throw new RuntimeException('baca ikatan bukti gagal — fail-closed'); }
++    $row = $sel->get_result()->fetch_assoc();
++    $sel->close();
++    return $row ?: null;
++}
++function paylist_evidence_bindings_for_log(mysqli $db, $logId) {
++    $sel = $db->prepare("SELECT evidence_key, log_id, target_id, action, bound_by FROM paylist_evidence_bindings WHERE log_id = ? ORDER BY evidence_key");
++    if ($sel === false) throw new RuntimeException('ikatan bukti log tidak dapat disiapkan — fail-closed');
++    $lid = (int)$logId;
++    $sel->bind_param('i', $lid);
++    if (!$sel->execute()) { $sel->close(); throw new RuntimeException('baca ikatan bukti log gagal — fail-closed'); }
++    $res = $sel->get_result(); $rows = [];
++    while ($r = $res->fetch_assoc()) $rows[] = $r;
++    $sel->close();
++    return $rows;
++}
++function paylist_release_no_rebind_error(array $log, $paymentId, $target) {
++    $mpf = $log['matched_id_payment'] ?? null;
++    $mid = $log['matched_id_pelanggan'] ?? null;
++    if (($mpf === null) !== ($mid === null)) {
++        return 'ikatan karantina log ini parsial/rusak (payment/pelanggan tidak sepasang) — pelepasan ditolak fail-closed, rekonsiliasi eksplisit (audit84 C1)';
++    }
++    if ($mpf !== null && ((int)$mpf !== (int)$paymentId || (string)$mid !== (string)$target)) {
++        return 'log sudah terikat karantina ke payment ' . (int)$mpf
++            . ' pelanggan ' . (string)$mid
++            . ' — pelepasan ke payment/pelanggan lain ditolak (no rebind, audit84 C1)';
+     }
+     return null;
+ }
+-// Audit83 B2 (residual Dudin): kredit manual sudah ada untuk
+-// pelanggan+dasar (atau nominal persis) invoice ini, tercatat
+-// sejak/sesudah invoice lahir, tidak ter-join ke invoice LAIN,
+-// sedangkan invoice ini masih eligible berkode. Melepas event ke
+-// invoice ini akan mengkredit masa/poin kedua untuk pembayaran
+-// yang sama; operator wajib merekonsiliasi pemasukan manual itu
+-// dulu (tutup invoice tanpa kredit kedua / koreksi ledger),
+-// baru pelepasan dinilai ulang. Kredit manual ter-join invoice
+-// lain yang sudah PAID bukan hold ini (pembayaran invoice lain).
+-// Tabel tak terbaca = throw (fail-closed di pemanggil).
+-function paylist_release_already_paid_hold(mysqli $db, $amount, array $prof) {
++// Audit84 C3 already-paid/ledger race. Snapshot = semua baris
++// pemasukan non-QRIS pelanggan ini yang mungkin terkait invoice
++// (layanan sama, atau tagihan = dasar/nominal harapan, atau idtrx
++// target) pada saat reservasi; id snapshot masuk tuple. Hold
++// pra-ada: kredit manual/ledger non-QRIS layanan sama (termasuk
++// split/parsial dan nominal lain) tercatat sejak/sesudah invoice
++// lahir dan TIDAK ter-join invoice LAIN yang sungguh PAID.
++// Ter-join invoice lain UNPAID/PENDING/EXPIRED tetap hold (kredit
++// tercatat tetapi invoice itu masih eligible = pola Dudin);
++// ter-join invoice lain PAID bukan hold ini (pembayaran invoice
++// lain yang sudah tertutup). Di apply, baris ledger terkait yang
++// id-nya TIDAK ada di snapshot reservasi = kredit manual baru
++// sesudah reservasi (termasuk injeksi langsung/manual_in) ->
++// hold nol kredit kedua, berapa pun linkage/tanggalnya.
++function paylist_release_ledger_rows(mysqli $db, $amount, array $prof) {
+     $base = (int)ceil((float)($prof['tagihan'] ?? 0));
+     $pel = (string)($prof['id_pelanggan'] ?? '');
++    $layanan = (string)($prof['layanan'] ?? '');
++    $idtrx = (string)($prof['idtrx'] ?? '');
+     $targetId = (int)($prof['id'] ?? 0);
+-    $waktu = trim((string)($prof['waktu'] ?? ''));
+-    $sql = "SELECT m.id_pembayaran, m.idtrx, m.tagihan, m.tanggal_pembayaran, m.tipe_payment "
+-        . "FROM pemasukan m LEFT JOIN payment p ON p.idtrx = m.idtrx "
+-        . "WHERE m.id_pelanggan = ? "
++    $amountI = (int)$amount;
++    $sql = "SELECT m.id_pembayaran, m.idtrx, m.id_pelanggan, m.layanan, m.tagihan, "
++        . "m.tanggal_pembayaran, m.tipe_payment, "
++        . "EXISTS(SELECT 1 FROM payment p WHERE p.idtrx = m.idtrx AND p.id <> ? "
++        . "AND p.status = 'PAID' AND CAST(p.id_pelanggan AS CHAR) = CAST(m.id_pelanggan AS CHAR)) AS other_paid "
++        . "FROM pemasukan m WHERE CAST(m.id_pelanggan AS CHAR) = ? "
+         . "AND (m.tipe_payment IS NULL OR m.tipe_payment <> 'qris') "
+-        . "AND (CAST(m.tagihan AS DECIMAL(14,2)) = ? OR CAST(m.tagihan AS DECIMAL(14,2)) = ?) "
+-        . "AND (p.id IS NULL OR p.id = ?) ";
+-    if ($waktu !== '') {
+-        $sql .= "AND DATE(m.tanggal_pembayaran) >= DATE(?) ";
+-    }
+-    $sql .= "ORDER BY m.tanggal_pembayaran DESC, m.id_pembayaran DESC LIMIT 1";
++        . "AND CAST(m.tagihan AS DECIMAL(14,2)) > 0 "
++        . "AND (m.layanan = ? OR CAST(m.tagihan AS DECIMAL(14,2)) = ? "
++        . "OR CAST(m.tagihan AS DECIMAL(14,2)) = ? OR m.idtrx = ?) "
++        . "ORDER BY m.id_pembayaran ASC";
+     $sel = $db->prepare($sql);
+     if ($sel === false) throw new RuntimeException('pemeriksaan kredit manual (already-paid) gagal disiapkan — pelepasan ditahan fail-closed');
+-    $amountI = (int)$amount;
+-    if ($waktu !== '') {
+-        $sel->bind_param('siiis', $pel, $base, $amountI, $targetId, $waktu);
++    $sel->bind_param('issiis', $targetId, $pel, $layanan, $base, $amountI, $idtrx);
++    if (!$sel->execute()) { $sel->close(); throw new RuntimeException('pemeriksaan kredit manual (already-paid) gagal — pelepasan ditahan fail-closed'); }
++    $res = $sel->get_result(); $rows = [];
++    while ($r = $res->fetch_assoc()) $rows[] = $r;
++    $sel->close();
++    return $rows;
++}
++function paylist_release_already_paid_evaluate(array $rows, $amount, array $prof, $snapshotIds = null) {
++    $base = (int)ceil((float)($prof['tagihan'] ?? 0));
++    $waktu = trim((string)($prof['waktu'] ?? ''));
++    $birthDate = $waktu !== '' ? substr($waktu, 0, 10) : '';
++    $snap = null;
++    if ($snapshotIds !== null) {
++        $snap = [];
++        foreach ((array)$snapshotIds as $id) $snap[(int)$id] = true;
++    }
++    $hold = null;
++    foreach ($rows as $row) {
++        $tag = (float)$row['tagihan'];
++        $isNew = $snap !== null && !isset($snap[(int)$row['id_pembayaran']]);
++        if ($isNew) {
++            $kind = 'kredit-manual-baru-sesudah-reservasi';
++        } else {
++            if ($birthDate !== '' && (string)$row['tanggal_pembayaran'] < $birthDate) continue;
++            if ((string)($row['idtrx'] ?? '') !== (string)($prof['idtrx'] ?? '')
++                && !empty($row['other_paid'])) continue;
++            if ((int)round($tag) === (int)$amount) $kind = 'nominal-manual-persis';
++            elseif ((int)round($tag) === $base) $kind = 'dasar-manual';
++            elseif ($tag < $base) $kind = 'split-manual-parsial';
++            else $kind = 'manual-layanan-sama';
++        }
++        $cand = $row;
++        $cand['match_kind'] = $kind;
++        if ($hold === null
++            || (string)$cand['tanggal_pembayaran'] > (string)$hold['tanggal_pembayaran']
++            || ((string)$cand['tanggal_pembayaran'] === (string)$hold['tanggal_pembayaran']
++                && (int)$cand['id_pembayaran'] > (int)$hold['id_pembayaran'])) {
++            $hold = $cand;
++        }
++    }
++    return $hold;
++}
++function paylist_release_already_paid_snapshot(mysqli $db, $amount, array $prof) {
++    $rows = paylist_release_ledger_rows($db, $amount, $prof);
++    $ids = [];
++    foreach ($rows as $r) $ids[] = (int)$r['id_pembayaran'];
++    sort($ids);
++    return [paylist_release_already_paid_evaluate($rows, $amount, $prof, null), $ids, $rows];
++}
++function paylist_release_already_paid_hold(mysqli $db, $amount, array $prof) {
++    [$hold] = paylist_release_already_paid_snapshot($db, $amount, $prof);
++    return $hold;
++}
++function paylist_release_already_paid_recheck(mysqli $db, $amount, array $prof, array $tuple) {
++    $rows = paylist_release_ledger_rows($db, $amount, $prof);
++    return paylist_release_already_paid_evaluate($rows, $amount, $prof, $tuple['ledger_snapshot_ids'] ?? []);
++}
++function paylist_release_already_paid_note(array $hold) {
++    return 'sudah ada kredit manual ' . (string)($hold['idtrx'] ?? '')
++        . ' (' . (string)($hold['tanggal_pembayaran'] ?? '') . ', ' . (string)($hold['match_kind'] ?? 'manual')
++        . ') untuk pelanggan+layanan invoice ini yang masih eligible'
++        . ' — rekonsiliasi pemasukan manual dulu (tutup invoice tanpa kredit kedua), pelepasan ditolak nol kredit/poin/masa kedua (audit83 B2/audit84 C3)';
++}
++// Validasi tuple tersimpan menyilang semua catatan durabel.
++// $phase: reserved (belum apply) | applying (di transaksi apply,
++// ikatan sudah terkonsumsi klaim spent) | applied (settled).
++// $presented null = turunkan dari tuple tersimpan (apply/ack);
++// selain itu field ekonomi yang disajikan wajib persis tuple.
++// Kembali [bool, note, tuple|null, opRow|null]. Gagal apa pun =
++// fail-closed; pemanggil tidak mengkredit dan tidak meng-ack bersih.
++function paylist_release_tuple_validate(mysqli $db, $logId, $presented = null, $phase = 'reserved', $lockOp = false) {
++    $logId = (int)$logId;
++    $fail = function ($msg) { return [false, $msg . ' — ditolak fail-closed, nol kredit kedua (audit84 C3)', null, null]; };
++    try {
++        $op = paylist_release_tuple_op_row($db, $logId, $lockOp);
++    } catch (Throwable $e) {
++        return $fail('tuple pelepasan tidak terbaca (' . $e->getMessage() . ')');
++    }
++    if (!$op) return $fail('tuple pelepasan durabel tidak ada untuk log ini (legacy/rusak; rekonsiliasi eksplisit, bukan sukses implisit)');
++    $doc = json_decode((string)($op['result_json'] ?? ''), true);
++    if (!is_array($doc) || ($doc['kind'] ?? '') !== 'paylist-release84'
++        || !is_array($doc['tuple'] ?? null)) {
++        return $fail('dokumen tuple pelepasan rusak/tidak dikenal');
++    }
++    $tuple = paylist_release_tuple_canonical($doc['tuple']);
++    if (($doc['tuple_sha256'] ?? '') !== paylist_release_tuple_hash($tuple)) {
++        return $fail('hash tuple pelepasan tidak cocok (tuple berubah/rusak)');
++    }
++    if ($tuple['log_id'] !== $logId || $tuple['payment_id'] <= 0
++        || $tuple['target'] === '' || $tuple['amount'] <= 0
++        || $tuple['actor'] === '' || !paylist_evidence_provider_ok($tuple['provider'])
++        || strlen($tuple['evidence_key']) < 6 || strlen($tuple['evidence_key']) > 191
++        || !paylist_release_paid_at_ok($tuple['paid_at'])
++        || !in_array($tuple['action'], ['resolve', 'forcematch', 'manual-release', 'containment'], true)) {
++        return $fail('field tuple pelepasan tidak lengkap/invalid');
++    }
++    if (is_array($presented)) {
++        foreach (['payment_id', 'amount'] as $k) {
++            if (isset($presented[$k]) && (int)$presented[$k] !== (int)$tuple[$k]) {
++                return $fail('tuple yang disajikan berbeda pada ' . $k);
++            }
++        }
++        foreach (['target', 'actor', 'provider', 'evidence_key', 'paid_at'] as $k) {
++            if (isset($presented[$k]) && (string)$presented[$k] !== (string)$tuple[$k]) {
++                return $fail('tuple yang disajikan berbeda pada ' . $k);
++            }
++        }
++    }
++    $account = paylist_evidence_account();
++    $targetInt = preg_match('/^\d+$/', $tuple['target']) && (float)$tuple['target'] <= 2147483647
++        ? (int)$tuple['target'] : 0;
++    if ((string)$op['account'] !== $account
++        || (string)$op['actor'] !== $tuple['actor']
++        || (int)$op['payment_id'] !== $tuple['payment_id']
++        || (int)($op['amount'] ?? 0) !== $tuple['amount']
++        || (int)$op['id_pelanggan'] !== $targetInt) {
++        return $fail('baris operasi tuple tidak persis tuple (akun/aktor/payment/target/nominal)');
++    }
++    try {
++        $rel = paylist_manual_release_row($db, $logId);
++        $bind = paylist_evidence_binding_row($db, $tuple['evidence_key']);
++    } catch (Throwable $e) {
++        return $fail('ikatan pelepasan/bukti tidak terbaca (' . $e->getMessage() . ')');
++    }
++    if (!$rel || (string)$rel['account'] !== $account
++        || (int)$rel['payment_id'] !== $tuple['payment_id']
++        || (string)$rel['evidence_key'] !== $tuple['evidence_key']
++        || (string)$rel['bound_by'] !== $tuple['actor']
++        || (string)$rel['provider'] !== $tuple['provider']
++        || (int)$rel['amount'] !== $tuple['amount']
++        || (string)$rel['action'] !== $tuple['action']) {
++        return $fail('ikatan pelepasan manual tidak persis tuple');
++    }
++    if (!$bind || (int)$bind['log_id'] !== $logId
++        || (int)$bind['target_id'] !== $tuple['payment_id']
++        || (string)$bind['bound_by'] !== $tuple['actor']
++        || (string)$bind['action'] !== $tuple['action']) {
++        return $fail('ikatan bukti tidak persis tuple');
++    }
++    $sel = $db->prepare("SELECT id, amount, match_status, matched_id_pelanggan, matched_id_payment, applied_at, spent_of_log_id, apply_note FROM paylist_log WHERE id = ? LIMIT 1");
++    if ($sel === false) return $fail('baris log tuple tidak dapat disiapkan');
++    $sel->bind_param('i', $logId);
++    if (!$sel->execute()) { $sel->close(); return $fail('baris log tuple tidak terbaca'); }
++    $log = $sel->get_result()->fetch_assoc(); $sel->close();
++    if (!$log || (int)($log['amount'] ?? 0) !== $tuple['amount']
++        || (string)$log['match_status'] !== 'matched'
++        || (int)($log['matched_id_payment'] ?? 0) !== $tuple['payment_id']
++        || (string)($log['matched_id_pelanggan'] ?? '') !== $tuple['target']
++        || (string)($log['apply_note'] ?? '') !== paylist_release_tuple_note_from($tuple)) {
++        return $fail('baris log tidak persis tuple (nominal/status/ikatan/catatan)');
++    }
++    if ($tuple['action'] === 'resolve' && empty($log['spent_of_log_id'])) {
++        return $fail('tuple resolve atas baris tidak spent');
++    }
++    if ($tuple['action'] !== 'resolve' && !empty($log['spent_of_log_id'])) {
++        return $fail('tuple non-resolve atas baris spent');
++    }
++    $sel = $db->prepare("SELECT id, idtrx, id_pelanggan, layanan, tagihan, kode_unik, status, waktu FROM payment WHERE id = ? LIMIT 1");
++    if ($sel === false) return $fail('payment tuple tidak dapat disiapkan');
++    $pid = $tuple['payment_id'];
++    $sel->bind_param('i', $pid);
++    if (!$sel->execute()) { $sel->close(); return $fail('payment tuple tidak terbaca'); }
++    $pay = $sel->get_result()->fetch_assoc(); $sel->close();
++    if (!$pay || (string)$pay['id_pelanggan'] !== $tuple['target']) {
++        return $fail('identitas target tuple tidak persis payment');
++    }
++    if ($pay['kode_unik'] === null
++        || paylist_expected_nominal(paylist_base_from_payment_row($pay), (int)$pay['kode_unik']) !== $tuple['amount']) {
++        return $fail('nominal tuple tidak persis nominal harapan payment');
++    }
++    $settlement = is_array($doc['settlement'] ?? null) ? $doc['settlement'] : null;
++    if ($phase === 'reserved') {
++        if ((string)$op['state'] !== 'bound' || $settlement !== null
++            || $rel['consumed_at'] !== null || $log['applied_at'] !== null
++            || !in_array((string)$pay['status'], ['UNPAID', 'PENDING', 'EXPIRED'], true)) {
++            return $fail('keadaan reservasi tuple tidak persis (state/konsumsi/applied/status payment)');
++        }
++    } elseif ($phase === 'applying') {
++        if ((string)$op['state'] !== 'bound' || $settlement !== null
++            || $rel['consumed_at'] === null
++            || (string)($rel['idtrx'] ?? '') !== (string)$pay['idtrx']
++            || $log['applied_at'] !== null
++            || !in_array((string)$pay['status'], ['UNPAID', 'PENDING', 'EXPIRED'], true)) {
++            return $fail('keadaan apply tuple tidak persis (state/konsumsi/idtrx/applied/status payment)');
++        }
++    } elseif ($phase === 'applied') {
++        if ((string)$op['state'] !== 'settled' || (int)($op['result_code'] ?? 0) !== 200
++            || (string)($op['idtrx'] ?? '') !== (string)$pay['idtrx']
++            || !$settlement || (string)($settlement['idtrx'] ?? '') !== (string)$pay['idtrx']
++            || $rel['consumed_at'] === null
++            || (string)($rel['idtrx'] ?? '') !== (string)$pay['idtrx']
++            || $log['applied_at'] === null || (string)$pay['status'] !== 'PAID') {
++            return $fail('keadaan settlement tuple tidak persis (state/idtrx/konsumsi/applied/status payment)');
++        }
++        $isTopup = (string)$pay['layanan'] === 'TopUp-Saldo';
++        $sql = $isTopup
++            ? "SELECT COUNT(*) AS n FROM pemasukan_hotspot WHERE idtrx = ?"
++            : "SELECT COUNT(*) AS n FROM pemasukan WHERE idtrx = ? AND CAST(id_pelanggan AS CHAR) = ?";
++        $sel = $db->prepare($sql);
++        if ($sel === false) return $fail('ledger settlement tuple tidak dapat disiapkan');
++        $idtrx = (string)$pay['idtrx'];
++        if ($isTopup) $sel->bind_param('s', $idtrx);
++        else $sel->bind_param('ss', $idtrx, $tuple['target']);
++        if (!$sel->execute()) { $sel->close(); return $fail('ledger settlement tuple tidak terbaca'); }
++        $n = (int)$sel->get_result()->fetch_assoc()['n']; $sel->close();
++        if ($n !== 1) return $fail('ledger settlement tuple tidak tepat satu baris');
+     } else {
+-        $sel->bind_param('siii', $pel, $base, $amountI, $targetId);
++        return $fail('fase validasi tuple tidak dikenal');
+     }
++    return [true, '', $tuple, $op];
++}
++function paylist_release_tuple_create(mysqli $db, array $tuple) {
++    $tuple = paylist_release_tuple_canonical($tuple);
++    $doc = ['kind' => 'paylist-release84', 'tuple' => $tuple,
++        'tuple_sha256' => paylist_release_tuple_hash($tuple), 'settlement' => null];
++    $json = json_encode($doc, JSON_UNESCAPED_SLASHES);
++    $key = paylist_release_tuple_operation_key($tuple['log_id']);
++    $account = paylist_evidence_account();
++    $targetInt = preg_match('/^\d+$/', $tuple['target']) && (float)$tuple['target'] <= 2147483647
++        ? (int)$tuple['target'] : 0;
++    $ins = $db->prepare("INSERT INTO paylist_manual_operations (operation_key_hash, account, actor, payment_id, id_pelanggan, state, result_code, result_json, idtrx, amount) VALUES (?, ?, ?, ?, ?, 'bound', NULL, ?, NULL, ?)");
++    if ($ins === false) return [false, 'tuple pelepasan gagal disiapkan — ditolak fail-closed (audit84 C3)'];
++    $ins->bind_param('sssiisi', $key, $account, $tuple['actor'], $tuple['payment_id'],
++        $targetInt, $json, $tuple['amount']);
++    $ok = false; $errno = 0;
++    try { $ok = $ins->execute(); if (!$ok) $errno = (int)$ins->errno; }
++    catch (Throwable $e) {
++        if ((int)$e->getCode() === 1062 || (int)$db->errno === 1062) $errno = 1062;
++        else { $ins->close(); throw $e; }
++    }
++    $ins->close();
++    if ($ok) return [true, ''];
++    if ($errno === 1062) {
++        [$vOk, $vNote] = paylist_release_tuple_validate($db, $tuple['log_id'], $tuple, 'reserved');
++        return $vOk ? [true, ''] : [false, $vNote];
++    }
++    return [false, 'tuple pelepasan gagal dicatat (errno ' . $errno . ') — ditolak fail-closed (audit84 C3)'];
++}
++function paylist_release_tuple_settle(mysqli $db, array $tuple, $idtrx) {
++    $tuple = paylist_release_tuple_canonical($tuple);
++    $doc = ['kind' => 'paylist-release84', 'tuple' => $tuple,
++        'tuple_sha256' => paylist_release_tuple_hash($tuple),
++        'settlement' => ['idtrx' => (string)$idtrx]];
++    $json = json_encode($doc, JSON_UNESCAPED_SLASHES);
++    $key = paylist_release_tuple_operation_key($tuple['log_id']);
++    $account = paylist_evidence_account();
++    $idtrxStr = (string)$idtrx;
++    $upd = $db->prepare("UPDATE paylist_manual_operations SET state = 'settled', result_code = 200, result_json = ?, idtrx = ? WHERE operation_key_hash = ? AND account = ? AND state = 'bound' AND payment_id = ? AND amount = ? AND actor = ?");
++    if ($upd === false) throw new RuntimeException('tuple pelepasan settlement gagal disiapkan — pelunasan dibatalkan');
++    $upd->bind_param('ssssiis', $json, $idtrxStr, $key, $account,
++        $tuple['payment_id'], $tuple['amount'], $tuple['actor']);
++    if (!$upd->execute()) { $upd->close(); throw new RuntimeException('tuple pelepasan settlement gagal — pelunasan dibatalkan'); }
++    $n = $upd->affected_rows; $upd->close();
++    if ($n !== 1) throw new RuntimeException('tuple pelepasan settlement kalah konkuren/rusak — pelunasan dibatalkan');
++    return true;
++}
++// Transisi reservasi bersama SEMUA jalur release (audit84 C1).
++// Prasyarat: transaksi pemanggil aktif, baris log + payment terkunci
++// FOR UPDATE, kelayakan khusus jalur (spent/force kandidat/dll)
++// sudah dinilai pemanggil. Kembali [ok, note, tuple, alreadyReserved].
++// ok=false sesudah sebagian tulis = pemanggil WAJIB rollback.
++function paylist_release_reserve_common(mysqli $db, array $log, array $prof, $action, $actor, $buktiFull, $provider, $evidenceKey, $paidAt, $candidates = []) {
++    $logId = (int)$log['id'];
++    $paymentId = (int)$prof['id'];
++    $target = (string)$prof['id_pelanggan'];
++    $actor = mb_substr(trim((string)$actor), 0, 64);
++    $amount = (int)($log['amount'] ?? 0);
++    if ($amount <= 0) return [false, 'log tanpa nominal — pelepasan ditolak (audit84 C1)', null, false];
++    if (!in_array((string)($prof['status'] ?? ''), ['UNPAID', 'PENDING', 'EXPIRED'], true)
++        || ($prof['kode_unik'] ?? null) === null) {
++        return [false, 'payment tujuan tidak eligible (status/kode) — ditolak (audit84 C1)', null, false];
++    }
++    $expected = paylist_expected_nominal(paylist_base_from_payment_row($prof), (int)$prof['kode_unik']);
++    if ($amount !== $expected) {
++        return [false, 'nominal log tidak persis nominal harapan tujuan — ditolak (audit84 C1)', null, false];
++    }
++    $rebind = paylist_release_no_rebind_error($log, $paymentId, $target);
++    if ($rebind !== null) return [false, $rebind, null, false];
++    $presented = ['payment_id' => $paymentId, 'target' => $target, 'amount' => $amount,
++        'actor' => $actor, 'provider' => (string)$provider,
++        'evidence_key' => (string)$evidenceKey, 'paid_at' => trim((string)$paidAt)];
++    $op = paylist_release_tuple_op_row($db, $logId);
++    $rel = paylist_manual_release_row($db, $logId);
++    $binds = paylist_evidence_bindings_for_log($db, $logId);
++    if ($op || $rel || count($binds) > 0) {
++        [$vOk, $vNote, $tuple] = paylist_release_tuple_validate($db, $logId, $presented, 'reserved');
++        if (!$vOk) return [false, $vNote, null, false];
++        return [true, '', $tuple, true];
++    }
++    [$hold, $snapshotIds] = paylist_release_already_paid_snapshot($db, $amount, $prof);
++    if ($hold !== null) return [false, paylist_release_already_paid_note($hold), null, false];
++    $tuple = paylist_release_tuple_canonical([
++        'log_id' => $logId, 'payment_id' => $paymentId, 'target' => $target,
++        'amount' => $amount, 'actor' => $actor, 'provider' => (string)$provider,
++        'evidence_key' => (string)$evidenceKey, 'paid_at' => trim((string)$paidAt),
++        'action' => (string)$action, 'candidates' => (array)$candidates,
++        'ledger_snapshot_ids' => $snapshotIds,
++    ]);
++    [$bindOk, $bindNote] = paylist_bind_evidence($db, $buktiFull, $logId, $paymentId, (string)$action, $actor, (string)$provider);
++    if (!$bindOk) return [false, $bindNote, null, false];
++    [$relOk, $relNote] = paylist_manual_release_create($db, $logId, $paymentId, (string)$evidenceKey, $actor, (string)$provider, $amount, (string)$action);
++    if (!$relOk) return [false, $relNote, null, false];
++    [$tupleOk, $tupleNote] = paylist_release_tuple_create($db, $tuple);
++    if (!$tupleOk) return [false, $tupleNote, null, false];
++    $note = paylist_release_tuple_note_from($tuple);
++    $snapMpf = $log['matched_id_payment'] ?? null;
++    $snapMid = $log['matched_id_pelanggan'] ?? null;
++    $snapNote = $log['apply_note'] ?? null;
++    $snapStatus = (string)$log['match_status'];
++    $snapSpent = isset($log['spent_of_log_id']) && $log['spent_of_log_id'] !== null
++        ? (int)$log['spent_of_log_id'] : null;
++    $upd = $db->prepare(
++        "UPDATE paylist_log SET match_status = 'matched', matched_id_pelanggan = ?, "
++        . "matched_id_payment = ?, rematch_count = rematch_count + 1, "
++        . "last_rematch_at = NOW(), rematched_by = ?, apply_note = ? "
++        . "WHERE id = ? AND applied_at IS NULL AND match_status = ? "
++        . "AND amount <=> ? AND matched_id_payment <=> ? AND matched_id_pelanggan <=> ? "
++        . "AND spent_of_log_id <=> ? AND apply_note <=> ?"
++    );
++    if ($upd === false) return [false, 'transisi reservasi release gagal disiapkan — ditolak (audit84 C1)', null, false];
++    $upd->bind_param('sissisiisis', $target, $paymentId, $actor, $note, $logId,
++        $snapStatus, $amount, $snapMpf, $snapMid, $snapSpent, $snapNote);
++    if (!$upd->execute()) { $upd->close(); return [false, 'transisi reservasi release gagal — ditolak (audit84 C1)', null, false]; }
++    $n = $upd->affected_rows; $upd->close();
++    if ($n !== 1) return [false, 'transisi reservasi release kalah konkuren (CAS snapshot) — ditolak, nol kredit (audit84 C1)', null, false];
++    [$vOk, $vNote] = paylist_release_tuple_validate($db, $logId, $presented, 'reserved');
++    if (!$vOk) return [false, $vNote, null, false];
++    return [true, '', $tuple, false];
++}
++// Retry sesudah applied: ok hanya bila identitas target disajikan
++// (bila ada) persis payment + tuple settled + ledger tepat satu.
++function paylist_release_applied_check(mysqli $db, array $log, $paymentId, $actor, $provider, $evidenceKey, $paidAt, $targetPresented = null) {
++    $sel = $db->prepare("SELECT id, id_pelanggan FROM payment WHERE id = ? LIMIT 1");
++    if ($sel === false) return [false, 'payment retry tidak dapat disiapkan — ditolak fail-closed (audit84 C3)'];
++    $pid = (int)$paymentId;
++    $sel->bind_param('i', $pid);
++    if (!$sel->execute()) { $sel->close(); return [false, 'payment retry tidak terbaca — ditolak fail-closed (audit84 C3)']; }
++    $pay = $sel->get_result()->fetch_assoc(); $sel->close();
++    if (!$pay) return [false, 'payment tujuan retry tidak ditemukan — ditolak (audit84 C3)'];
++    $target = (string)$pay['id_pelanggan'];
++    if ($targetPresented !== null && (string)$targetPresented !== $target) {
++        return [false, 'identitas target retry tidak cocok payment tujuan — ditolak, nol kredit kedua (audit84 C3)'];
++    }
++    $presented = ['payment_id' => $pid, 'target' => $target,
++        'amount' => (int)($log['amount'] ?? 0),
++        'actor' => mb_substr(trim((string)$actor), 0, 64),
++        'provider' => (string)$provider, 'evidence_key' => (string)$evidenceKey,
++        'paid_at' => trim((string)$paidAt)];
++    [$vOk, $vNote] = paylist_release_tuple_validate($db, (int)$log['id'], $presented, 'applied');
++    if (!$vOk) return [false, $vNote];
++    return [true, 'sudah diterapkan dengan tuple pelepasan yang sama — idempoten, nol kredit kedua'];
++}
++// Apply sesudah reservasi + rekonsiliasi lomba tuple sama: kalah
++// apply oleh retry tuple persis yang sama adalah idempoten ok,
++// bukan kegagalan; tuple berbeda/legacy/already-paid tetap gagal.
++function paylist_release_apply_with_reconcile(mysqli $db, $logId, $paymentId, $actor, $provider, $evidenceKey, $paidAt, $targetPresented = null) {
++    require_once __DIR__ . '/paylist_apply.php';
++    $lastNote = '';
++    for ($attempt = 1; $attempt <= 3; $attempt++) {
++        try {
++            $res = paylist_apply_payment($db, (int)$logId, true);
++        } catch (Throwable $e) {
++            $res = ['applied' => false, 'note' => 'pelunasan error: ' . $e->getMessage()];
++        }
++        if (!empty($res['applied'])) return [true, (string)($res['note'] ?? ''), $res];
++        $lastNote = (string)($res['note'] ?? '');
++        $sel = $db->prepare("SELECT id, amount, match_status, matched_id_pelanggan, matched_id_payment, applied_at, apply_note FROM paylist_log WHERE id = ? LIMIT 1");
++        if ($sel === false) break;
++        $lid = (int)$logId;
++        $sel->bind_param('i', $lid);
++        $sel->execute();
++        $log = $sel->get_result()->fetch_assoc(); $sel->close();
++        if (!$log) break;
++        if ($log['applied_at'] !== null) {
++            [$aOk, $aNote] = paylist_release_applied_check($db, $log, $paymentId, $actor, $provider, $evidenceKey, $paidAt, $targetPresented);
++            if ($aOk) return [true, $aNote, ['applied' => true, 'note' => $aNote]];
++            return [false, $aNote, $res];
++        }
++        $presented = ['payment_id' => (int)$paymentId, 'amount' => (int)($log['amount'] ?? 0),
++            'actor' => mb_substr(trim((string)$actor), 0, 64), 'provider' => (string)$provider,
++            'evidence_key' => (string)$evidenceKey, 'paid_at' => trim((string)$paidAt)];
++        if ($targetPresented !== null) $presented['target'] = (string)$targetPresented;
++        [$vOk] = paylist_release_tuple_validate($db, (int)$logId, $presented, 'reserved');
++        $transient = $vOk && (strpos($lastNote, 'deadlock') !== false
++            || strpos($lastNote, 'klaim spent') !== false
++            || strpos($lastNote, 'tuple pelepasan') !== false
++            || strpos($lastNote, 'sudah pernah diterapkan') !== false
++            || strpos($lastNote, 'sudah diproses pihak lain') !== false);
++        if (!$transient || $attempt >= 3) break;
++        usleep(100000 * $attempt);
++    }
++    return [false, $lastNote, ['applied' => false, 'note' => $lastNote]];
++}
++// Kompatibilitas pemanggil lama: null hanya bila belum ada ikatan
++// apa pun atau tuple tersimpan persis yang disajikan; selain itu
++// string penolakan. Paid_at hilang/rusak tidak lagi diterima.
++function paylist_release_tuple_mismatch(mysqli $db, $logId, $paymentId, $oleh, $provider, $evidenceKey, $paidAt, $amount, $applyNote) {
++    $op = paylist_release_tuple_op_row($db, $logId);
++    $rel = paylist_manual_release_row($db, $logId);
++    $binds = paylist_evidence_bindings_for_log($db, $logId);
++    if (!$op && !$rel && count($binds) === 0) return null;
++    $sel = $db->prepare("SELECT id_pelanggan FROM payment WHERE id = ? LIMIT 1");
++    if ($sel === false) return 'payment tuple tidak dapat disiapkan — ditolak fail-closed (audit84 C3)';
++    $pid = (int)$paymentId;
++    $sel->bind_param('i', $pid);
+     $sel->execute();
+-    $row = $sel->get_result()->fetch_assoc();
+-    $sel->close();
++    $pay = $sel->get_result()->fetch_assoc(); $sel->close();
++    if (!$pay) return 'payment tuple tidak ditemukan — ditolak (audit84 C3)';
++    $presented = ['payment_id' => $pid, 'target' => (string)$pay['id_pelanggan'],
++        'amount' => (int)$amount, 'actor' => mb_substr(trim((string)$oleh), 0, 64),
++        'provider' => (string)$provider, 'evidence_key' => (string)$evidenceKey,
++        'paid_at' => trim((string)$paidAt)];
++    [$vOk, $vNote] = paylist_release_tuple_validate($db, (int)$logId, $presented, 'reserved');
++    return $vOk ? null : $vNote;
++}
++
++// ===== Audit84 C2: ack duplikat durabel persis =====
++// Duplikat hanya di-ack bersih bila payload yang disajikan persis
++// payload tersimpan (type/device/pkg/judul/teks/nominal termasuk
++// null-vs-0/notif_time) DAN keputusan tersimpan bentuknya valid
++// (status + pasangan pelanggan/payment + alasan + klaim/ledger
++// terkait), atau keputusan aman direkonstruksi CAS+baca-ulang
++// persis. Payload beda, bentuk tak dikenal/rusak, tuple operator
++// tidak persis = durable=false (notify 500 park rute sama, tidak
++// forward, tidak ack bersih). Nominal null/0 route-hold yang sama
++// persis selalu ack ambiguous route-hold stabil, bukan 500 abadi.
++function paylist_duplicate_payload_exact(array $row, $payload) {
++    if (!is_array($payload)) return [false, 'payload duplikat tidak disajikan'];
++    $stored = json_decode((string)($row['payload_json'] ?? ''), true);
++    $storedType = is_array($stored) ? (string)($stored['type'] ?? '') : '';
++    if ($storedType === '' || $storedType !== (string)($payload['type'] ?? '')) {
++        return [false, 'type payload duplikat tidak persis tersimpan'];
++    }
++    $pairs = [
++        ['device', 'device'], ['pkg', 'source_pkg'], ['title', 'raw_title'],
++        ['text', 'raw_text'], ['notif_time', 'notif_time'],
++    ];
++    foreach ($pairs as [$pk, $ck]) {
++        if ((string)($payload[$pk] ?? '') !== (string)($row[$ck] ?? '')) {
++            return [false, $pk . ' payload duplikat tidak persis tersimpan'];
++        }
++    }
++    $payAmt = array_key_exists('amount', $payload) ? $payload['amount'] : null;
++    $rowAmt = $row['amount'] ?? null;
++    if (($payAmt === null) !== ($rowAmt === null)
++        || ($payAmt !== null && (int)$payAmt !== (int)$rowAmt)) {
++        return [false, 'nominal payload duplikat tidak persis tersimpan'];
++    }
++    return [true, ''];
++}
++function paylist_hold_reason_recognized($note) {
++    $note = (string)$note;
++    if ($note === '') return false;
++    foreach ([
++        PAYLIST_FD_NOTE_PREFIX, PAYLIST_FD_ROUTE_HOLD_PREFIX,
++        'containment B:', 'containment B release:', 'release84 ', 'release83 ',
++        'force-match:', 'lepas-manual-a37:', 'resolve:',
++        'notifikasi pencairan dana', 'repost ', 'diduga ', 'event ini sudah terklaim',
++        'klaim per-event', 'klaim spent:', 'kalah berebut',
++        'duplikat nominal tidak konsisten', 'cocok ulang:', 'lunas via Paylist',
++        'topup via Paylist', 'gagal:', 'ledger manual',
++    ] as $pre) {
++        if (strpos($note, $pre) === 0) return true;
++    }
++    return false;
++}
++function paylist_duplicate_repair_note(mysqli $db, array $row, $newNote) {
++    $newNote = mb_substr((string)$newNote, 0, 255);
++    if ((string)($row['apply_note'] ?? '') === $newNote) return true;
++    if (paylist_fd_is_operator_bind_note($row['apply_note'] ?? '')) return false;
++    try {
++        $upd = $db->prepare(
++            "UPDATE paylist_log SET apply_note = ? WHERE id = ? AND applied_at IS NULL "
++            . "AND match_status = ? AND amount <=> ? AND matched_id_payment <=> ? "
++            . "AND matched_id_pelanggan <=> ? AND spent_of_log_id <=> ? AND apply_note <=> ? "
++            . "AND " . paylist_fd_protected_note_sql()
++        );
++        if ($upd === false) return false;
++        $lid = (int)$row['id'];
++        $status = (string)$row['match_status'];
++        $amt = isset($row['amount']) && $row['amount'] !== null ? (int)$row['amount'] : null;
++        $mpf = isset($row['matched_id_payment']) && $row['matched_id_payment'] !== null
++            ? (int)$row['matched_id_payment'] : null;
++        $mid = $row['matched_id_pelanggan'] ?? null;
++        $spent = isset($row['spent_of_log_id']) && $row['spent_of_log_id'] !== null
++            ? (int)$row['spent_of_log_id'] : null;
++        $oldNote = $row['apply_note'] ?? null;
++        $upd->bind_param('sisiisis', $newNote, $lid, $status, $amt, $mpf, $mid, $spent, $oldNote);
++        if (!$upd->execute()) { $upd->close(); return false; }
++        $n = $upd->affected_rows; $upd->close();
++        if ($n !== 1) return false;
++        $sel = $db->prepare("SELECT match_status, amount, matched_id_payment, matched_id_pelanggan, applied_at, spent_of_log_id, apply_note FROM paylist_log WHERE id = ?");
++        if ($sel === false) return false;
++        $sel->bind_param('i', $lid);
++        if (!$sel->execute()) { $sel->close(); return false; }
++        $fresh = $sel->get_result()->fetch_assoc(); $sel->close();
++    } catch (Throwable $e) {
++        return false;
++    }
++    return $fresh && (string)$fresh['match_status'] === $status
++        && $fresh['applied_at'] === null
++        && (($fresh['amount'] === null && $amt === null)
++            || (int)($fresh['amount'] ?? 0) === (int)$amt)
++        && (($fresh['matched_id_payment'] === null && $mpf === null)
++            || (int)($fresh['matched_id_payment'] ?? 0) === (int)$mpf)
++        && ($fresh['matched_id_pelanggan'] ?? null) === $mid
++        && (($fresh['spent_of_log_id'] === null && $spent === null)
++            || (int)($fresh['spent_of_log_id'] ?? 0) === (int)$spent)
++        && (string)($fresh['apply_note'] ?? '') === $newNote;
++}
++function paylist_duplicate_payment_row(mysqli $db, $paymentId) {
++    $sel = $db->prepare("SELECT id, idtrx, id_pelanggan, layanan, tagihan, kode_unik, status, waktu FROM payment WHERE id = ? LIMIT 1");
++    if ($sel === false) return null;
++    $pid = (int)$paymentId;
++    $sel->bind_param('i', $pid);
++    if (!$sel->execute()) { $sel->close(); return null; }
++    $row = $sel->get_result()->fetch_assoc(); $sel->close();
+     return $row ?: null;
+ }
+-function paylist_release_already_paid_note(array $hold) {
+-    return 'sudah ada kredit manual ' . (string)($hold['idtrx'] ?? '')
+-        . ' (' . (string)($hold['tanggal_pembayaran'] ?? '') . ') untuk pelanggan+dasar invoice ini yang masih eligible'
+-        . ' — rekonsiliasi pemasukan manual dulu (tutup invoice tanpa kredit kedua), pelepasan ditolak nol kredit/poin/masa kedua (audit83 B2)';
++function paylist_duplicate_unbound_exact(array $row) {
++    // Bentuk akhir sesudah matcher menilai ulang: karantina ambigu
++    // tak terikat / route-hold positif dengan catatan persis.
++    if ((string)($row['match_status'] ?? '') !== 'ambiguous'
++        || ($row['matched_id_payment'] ?? null) !== null
++        || ($row['matched_id_pelanggan'] ?? null) !== null
++        || ($row['applied_at'] ?? null) !== null
++        || !empty($row['spent_of_log_id'])) return null;
++    $note = (string)($row['apply_note'] ?? '');
++    if (paylist_fd_is_route_hold_note($note)) {
++        return ['valid' => true, 'status' => 'ambiguous', 'candidates' => 0,
++            'route_hold' => true, 'payment' => null, 'action' => 'ack'];
++    }
++    if (preg_match('/ (\d+) kandidat eligible;/', $note, $m)
++        && $note === paylist_fd_note(0, (int)$m[1]) && (int)$m[1] >= 2) {
++        return ['valid' => true, 'status' => 'ambiguous', 'candidates' => (int)$m[1],
++            'route_hold' => false, 'payment' => null, 'action' => 'ack'];
++    }
++    return null;
++}
++// Kembali ['valid','status','candidates','route_hold','payment','action']
++// action: ack | matcher | unknown. Perbaikan catatan keputusan
++// yang rusak bentuknya dilakukan CAS di sini; tuple operator
++// tidak pernah diperbaiki/ditimpa jalur duplikat.
++function paylist_duplicate_decision(mysqli $db, array $row) {
++    $unknown = ['valid' => false, 'status' => 'ambiguous', 'candidates' => 0,
++        'route_hold' => false, 'payment' => null, 'action' => 'unknown'];
++    $status = (string)($row['match_status'] ?? '');
++    $note = (string)($row['apply_note'] ?? '');
++    $mpf = $row['matched_id_payment'] ?? null;
++    $mid = $row['matched_id_pelanggan'] ?? null;
++    $amount = $row['amount'] ?? null;
++    if (!in_array($status, ['logged', 'matched', 'ambiguous'], true)) return $unknown;
++    if (($mpf === null) !== ($mid === null)) return $unknown;
++    if (($row['applied_at'] ?? null) !== null) {
++        if ($status !== 'matched' || $mpf === null || $amount === null || (int)$amount <= 0) return $unknown;
++        if (paylist_fd_is_operator_bind_note($note)) {
++            [$vOk, , $tuple] = paylist_release_tuple_validate($db, (int)$row['id'], null, 'applied');
++            if (!$vOk) return $unknown;
++            return ['valid' => true, 'status' => 'matched', 'candidates' => 1,
++                'route_hold' => false, 'payment' => (int)$mpf, 'action' => 'ack'];
++        }
++        $pay = paylist_duplicate_payment_row($db, (int)$mpf);
++        if (!$pay || (string)$pay['id_pelanggan'] !== (string)$mid
++            || (string)$pay['status'] !== 'PAID'
++            || !paylist_hold_reason_recognized($note)) return $unknown;
++        $isTopup = (string)$pay['layanan'] === 'TopUp-Saldo';
++        $sel = $db->prepare($isTopup
++            ? "SELECT COUNT(*) AS n FROM pemasukan_hotspot WHERE idtrx = ?"
++            : "SELECT COUNT(*) AS n FROM pemasukan WHERE idtrx = ? AND CAST(id_pelanggan AS CHAR) = ?");
++        if ($sel === false) return $unknown;
++        $idtrx = (string)$pay['idtrx']; $midStr = (string)$mid;
++        if ($isTopup) $sel->bind_param('s', $idtrx);
++        else $sel->bind_param('ss', $idtrx, $midStr);
++        if (!$sel->execute()) { $sel->close(); return $unknown; }
++        $n = (int)$sel->get_result()->fetch_assoc()['n']; $sel->close();
++        if ($n !== 1) return $unknown;
++        return ['valid' => true, 'status' => 'matched', 'candidates' => 1,
++            'route_hold' => false, 'payment' => (int)$mpf, 'action' => 'ack'];
++    }
++    if (paylist_fd_is_operator_bind_note($note)) {
++        [$vOk] = paylist_release_tuple_validate($db, (int)$row['id'], null, 'reserved');
++        if (!$vOk) return $unknown;
++        return ['valid' => true, 'status' => 'ambiguous', 'candidates' => 1,
++            'route_hold' => false, 'payment' => (int)$mpf, 'action' => 'ack'];
++    }
++    if ($mpf !== null) {
++        if ($amount === null || (int)$amount <= 0) return $unknown;
++        $pay = paylist_duplicate_payment_row($db, (int)$mpf);
++        if (!$pay || (string)$pay['id_pelanggan'] !== (string)$mid) return $unknown;
++        if ($pay['kode_unik'] !== null
++            && paylist_expected_nominal(paylist_base_from_payment_row($pay), (int)$pay['kode_unik']) !== (int)$amount) {
++            return $unknown;
++        }
++        if (paylist_fd_is_quarantine_note($note) && !paylist_fd_is_route_hold_note($note)) {
++            $exact = paylist_fd_note((int)$mpf, 1);
++            if ($note !== $exact && !paylist_duplicate_repair_note($db, $row, $exact)) return $unknown;
++        } elseif (strpos($note, 'containment B:') === 0 || strpos($note, 'kalah berebut') === 0) {
++            // Keputusan karantina/loser terikat yang sah apa adanya.
++        } else {
++            $exact = $status === 'ambiguous' ? paylist_fd_note((int)$mpf, 1)
++                : 'containment B: rematch otomatis dikarantina (pemicu duplikat-audit84) — pelepasan manual berbukti independen saja, SLA review <=24 jam';
++            if (!paylist_duplicate_repair_note($db, $row, $exact)) return $unknown;
++        }
++        return ['valid' => true, 'status' => 'ambiguous', 'candidates' => 1,
++            'route_hold' => false, 'payment' => (int)$mpf, 'action' => 'ack'];
++    }
++    // Tak terikat.
++    if (!empty($row['spent_of_log_id'])) {
++        if ($amount === null || (int)$amount <= 0 || !paylist_hold_reason_recognized($note)) return $unknown;
++        $sel = $db->prepare("SELECT id FROM paylist_log WHERE id = ? LIMIT 1");
++        if ($sel === false) return $unknown;
++        $spentId = (int)$row['spent_of_log_id'];
++        $sel->bind_param('i', $spentId);
++        if (!$sel->execute()) { $sel->close(); return $unknown; }
++        $src = $sel->get_result()->fetch_assoc(); $sel->close();
++        if (!$src) return $unknown;
++        return ['valid' => true, 'status' => 'ambiguous', 'candidates' => 0,
++            'route_hold' => false, 'payment' => null, 'action' => 'ack'];
++    }
++    if ($amount === null || (int)$amount <= 0) {
++        if (!in_array($status, ['logged', 'ambiguous'], true)) return $unknown;
++        $exact = paylist_fd_route_hold_note('tanpa nominal');
++        if ($status !== 'ambiguous') {
++            // Status logged tanpa nominal belum keputusan durabel:
++            // rekonstruksi route-hold ambiguous CAS snapshot.
++            $held = paylist_fd_quarantine($db, (int)$row['id'], null, null, 0, $exact, $row);
++            if (!$held) return $unknown;
++        } elseif ($note !== $exact && !paylist_duplicate_repair_note($db, $row, $exact)) {
++            return $unknown;
++        }
++        return ['valid' => true, 'status' => 'ambiguous', 'candidates' => 0,
++            'route_hold' => true, 'payment' => null, 'action' => 'ack'];
++    }
++    if ($status === 'logged'
++        && strpos($note, 'notifikasi pencairan dana') === 0
++        && paylist_is_disbursement_notification($row['raw_title'] ?? '', $row['raw_text'] ?? '')) {
++        return ['valid' => true, 'status' => 'ambiguous', 'candidates' => 0,
++            'route_hold' => false, 'payment' => null, 'action' => 'ack'];
++    }
++    if ($status === 'ambiguous' && strpos($note, 'containment B:') === 0) {
++        return ['valid' => true, 'status' => 'ambiguous', 'candidates' => 0,
++            'route_hold' => false, 'payment' => null, 'action' => 'ack'];
++    }
++    if (in_array($status, ['logged', 'ambiguous'], true)) {
++        return ['valid' => false, 'status' => 'ambiguous', 'candidates' => 0,
++            'route_hold' => false, 'payment' => null, 'action' => 'matcher'];
++    }
++    return $unknown;
+ }
+ 
+ function paylist_bind_evidence(mysqli $db, $buktiRef, $logId, $targetId, $action, $oleh, $provider = '') {
+@@ -2217,17 +2995,18 @@
+     return hash('sha256', (string)$title . "\0" . (string)$text);
+ }
+ 
+-function paylist_manual_release_row(mysqli $db, $logId) {
+-    try {
+-        $sel = $db->prepare("SELECT id, account, log_id, payment_id, evidence_key, bound_by, provider, amount, action, consumed_at, idtrx FROM paylist_manual_releases WHERE log_id = ? LIMIT 1");
+-        $sel->bind_param('i', $logId);
+-        $sel->execute();
+-        $row = $sel->get_result()->fetch_assoc();
+-        $sel->close();
+-        return $row ?: null;
+-    } catch (Throwable $e) {
+-        return null;
+-    }
++function paylist_manual_release_row(mysqli $db, $logId, $lock = false) {
++    // Audit84 C3: tabel ikatan tidak terbaca bukan "tidak ada
++    // ikatan" — lempar fail-closed agar tuple/ack tidak mengira
++    // keadaan legacy bersih.
++    $sel = $db->prepare("SELECT id, account, log_id, payment_id, evidence_key, bound_by, provider, amount, action, consumed_at, idtrx FROM paylist_manual_releases WHERE log_id = ? LIMIT 1" . ($lock ? " FOR UPDATE" : ""));
++    if ($sel === false) throw new RuntimeException('ikatan pelepasan manual tidak dapat disiapkan — fail-closed');
++    $lid = (int)$logId;
++    $sel->bind_param('i', $lid);
++    if (!$sel->execute()) { $sel->close(); throw new RuntimeException('ikatan pelepasan manual tidak terbaca — fail-closed'); }
++    $row = $sel->get_result()->fetch_assoc();
++    $sel->close();
++    return $row ?: null;
+ }
+ 
+ // Mengembalikan id log pemilik klaim yang berkonflik, atau null bila
+@@ -2334,7 +3113,7 @@
+         $who = $conflict > 0 ? 'log #' . $conflict : 'pembayaran sebelumnya';
+         return [false, 'klaim spent: nominal ini sudah diklaim ' . $who . ' pada akun yang sama — diduga pembayaran ganda/replay, pelunasan ditahan; lepas manual berbukti bila memang pembayaran berbeda'];
+     }
+-    $release = paylist_manual_release_row($db, $logId);
++    $release = paylist_manual_release_row($db, $logId, true);
+     if ($release !== null) {
+         if ((int)$release['payment_id'] !== $paymentId) {
+             return [false, 'klaim spent: pelepasan manual log ini terikat ke payment #' . (int)$release['payment_id'] . ', bukan payment #' . $paymentId . ' — pelunasan ditahan'];
+@@ -2397,10 +3176,16 @@
+     if ($ok) return [true, ''];
+     if ($errno === 1062) {
+         $row = paylist_manual_release_row($db, $logId);
+-        if ($row && (int)$row['payment_id'] === (int)$paymentId && (string)$row['evidence_key'] === (string)$evidenceKey) {
++        if ($row && (string)$row['account'] === $account
++            && (int)$row['payment_id'] === (int)$paymentId
++            && (string)$row['evidence_key'] === (string)$evidenceKey
++            && (string)$row['bound_by'] === (string)$oleh
++            && (string)$row['provider'] === (string)$provider
++            && (int)$row['amount'] === (int)$amount
++            && (string)$row['action'] === (string)$action) {
+             return [true, ''];
+         }
+-        return [false, 'pelepasan manual log ini sudah terikat ke payment/bukti lain — ditolak'];
++        return [false, 'pelepasan manual log ini sudah terikat tuple berbeda — ditolak (audit84 C3)'];
+     }
+     return [false, 'gagal membuat ikatan pelepasan manual (errno ' . $errno . ') — ditolak'];
+ }
+@@ -2408,55 +3193,37 @@
+ function paylist_resolve_spent(mysqli $db, $logId, $oleh, $buktiRef, $paymentId, $provider = '', $paidAt = '') {
+     $logId = (int)$logId;
+     $paymentId = (int)$paymentId;
+-    $oleh = mb_substr((string)$oleh, 0, 64);
++    $oleh = mb_substr(trim((string)$oleh), 0, 64);
+     $buktiFull = trim((string)$buktiRef);
+-    $buktiRef = $buktiFull;
+     $out = ['ok' => false, 'log_id' => $logId, 'mode' => 'resolve', 'before' => null, 'after' => null, 'applied' => false, 'note' => ''];
+-    // Audit83 B1: aktor+provider eksplisit+bukti ternormalisasi+
+-    // paid_at wajib di server untuk semua jalur release.
+-    [$provider, $evKey83, $err83] = paylist_release_validate_input($oleh, $buktiFull, $provider, $paidAt);
+-    if ($err83 !== null) { $out['note'] = $err83 . ' — resolve ditolak'; return $out; }
++    [$provider, $evKey84, $err84] = paylist_release_validate_input($oleh, $buktiFull, $provider, $paidAt);
++    if ($err84 !== null) { $out['note'] = $err84 . ' — resolve ditolak'; return $out; }
+     $paidAt = trim((string)$paidAt);
+-    $buktiRef = trim(mb_substr($buktiFull, 0, 128));
+     if ($paymentId <= 0) {
+         $out['note'] = 'proforma tujuan wajib dipilih — resolve ditolak';
+         return $out;
+     }
+-
+-    $cid = 0;
++    $cid = '';
++    $db->query("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
+     $db->begin_transaction();
+-    c2_fence_check_commit();
+     try {
++        c2_fence_check_commit();
+         $sel = $db->prepare("SELECT id, amount, match_status, matched_id_pelanggan, matched_id_payment, applied_at, spent_of_log_id, apply_note FROM paylist_log WHERE id = ? FOR UPDATE");
+         $sel->bind_param('i', $logId);
+         $sel->execute();
+         $log = $sel->get_result()->fetch_assoc();
+         $sel->close();
+-        if (!$log) {
+-            $db->rollback();
+-            $out['note'] = 'log tidak ditemukan';
+-            return $out;
+-        }
++        if (!$log) { $db->rollback(); $out['note'] = 'log tidak ditemukan'; return $out; }
+         $out['before'] = $log['match_status'];
+         $out['after'] = $log['match_status'];
+         if ($log['applied_at'] !== null) {
+-            // Audit83 B1/B3: retry sesudah commit hanya idempoten
+-            // untuk tuple yang sama persis; selain itu ditolak.
+-            $mm83 = paylist_release_tuple_mismatch($db, $logId, $paymentId, $oleh, $provider, $evKey83, $paidAt, (int)$log['amount'], $log['apply_note'] ?? '');
++            [$aOk, $aNote] = paylist_release_applied_check($db, $log, $paymentId, $oleh, $provider, $evKey84, $paidAt);
+             $db->rollback();
+-            if ($mm83 === null && paylist_manual_release_row($db, $logId)) {
+-                $out['ok'] = true; $out['applied'] = true;
+-                $out['note'] = 'sudah diterapkan dengan tuple pelepasan yang sama — idempoten, nol kredit kedua';
+-            } else {
+-                $out['note'] = $mm83 ?? 'sudah diterapkan tanpa ikatan pelepasan tuple ini — resolve ditolak, nol kredit kedua';
+-            }
++            $out['ok'] = $aOk; $out['applied'] = $aOk; $out['note'] = $aNote;
+             return $out;
+         }
+-
+-        // Audit80: baris pencairan dana tidak pernah dilepas ke pelunasan.
+         if (paylist_log_is_disbursement($db, $logId)) {
+             $db->rollback();
+-            $out['after'] = $log['match_status'];
+             $out['note'] = 'notifikasi pencairan dana (non-pembayaran) — resolve ditolak (audit80)';
+             return $out;
+         }
+@@ -2465,97 +3232,29 @@
+             $out['note'] = 'baris tidak bertanda spent — gunakan re-match biasa';
+             return $out;
+         }
+-        $pf = $db->prepare("SELECT id, idtrx, id_pelanggan, tagihan, kode_unik, status, waktu FROM payment WHERE id = ? FOR UPDATE");
++        $pf = $db->prepare("SELECT id, idtrx, id_pelanggan, layanan, tagihan, kode_unik, status, waktu FROM payment WHERE id = ? FOR UPDATE");
+         $pf->bind_param('i', $paymentId);
+         $pf->execute();
+         $prof = $pf->get_result()->fetch_assoc();
+         $pf->close();
+-        if (!$prof) {
+-            $db->rollback();
+-            $out['note'] = 'proforma tujuan tidak ditemukan';
+-            return $out;
+-        }
+-        if (!in_array($prof['status'], ['UNPAID','PENDING','EXPIRED'], true)) {
+-            $db->rollback();
+-            $out['note'] = 'proforma tujuan berstatus ' . $prof['status'] . ' — resolve ditolak';
+-            return $out;
+-        }
+-        if ($prof['kode_unik'] === null) {
+-            $db->rollback();
+-            $out['note'] = 'proforma tujuan belum berkode unik — resolve ditolak';
+-            return $out;
+-        }
+-        $expected = paylist_expected_nominal(paylist_base_from_payment_row($prof), (int)$prof['kode_unik']);
+-        if ($expected !== (int)$log['amount']) {
+-            $db->rollback();
+-            $out['note'] = 'nominal log ' . (int)$log['amount'] . ' != nominal harapan proforma ' . $expected . ' — resolve ditolak';
+-            return $out;
+-        }
++        if (!$prof) { $db->rollback(); $out['note'] = 'proforma tujuan tidak ditemukan'; return $out; }
+         $cid = (string)$prof['id_pelanggan'];
+-        // Audit83 B1/B2: tuple berbeda / kredit manual sudah ada
+-        // untuk invoice eligible ini = tolak sebelum ikatan.
+-        $mm83 = paylist_release_tuple_mismatch($db, $logId, $paymentId, $oleh, $provider, $evKey83, $paidAt, (int)$log['amount'], $log['apply_note'] ?? '');
+-        if ($mm83 !== null) { $db->rollback(); $out['note'] = $mm83; return $out; }
+-        $hold83 = paylist_release_already_paid_hold($db, (int)$log['amount'], $prof);
+-        if ($hold83 !== null) { $db->rollback(); $out['note'] = paylist_release_already_paid_note($hold83); return $out; }
+-        $noteTuple83 = paylist_release_tuple_note('resolve', $oleh, $provider, $evKey83, $paidAt, $paymentId, (int)$log['amount'], $cid);
+-        $upd = $db->prepare("UPDATE paylist_log SET match_status = 'matched', matched_id_pelanggan = ?, matched_id_payment = ?, rematch_count = rematch_count + 1, last_rematch_at = NOW(), rematched_by = ?, apply_note = ? WHERE id = ?");
+-        $upd->bind_param('sissi', $cid, $paymentId, $oleh, $noteTuple83, $logId);
+-        $upd->execute();
+-        $upd->close();
+-                [$bindOk, $bindNote] = paylist_bind_evidence($db, $buktiFull, $logId, $paymentId, 'resolve', $oleh, $provider);
+-        if (!$bindOk) {
+-            $db->rollback();
+-            $out['note'] = $bindNote;
+-            return $out;
+-        }
+-        // A37: resolve adalah pelepasan operator berbukti — ikatan
+-        // pelepasan manual dibuat dalam transaksi yang sama agar
+-        // klaim spent atomik di apply mengakui keputusan operator ini
+-        // (dan hanya untuk log+payment+bukti ini).
+-        [$relOk, $relNote] = paylist_manual_release_create($db, $logId, $paymentId, $evKey83, $oleh, $provider, (int)$log['amount'], 'resolve');
+-        if (!$relOk) { $db->rollback(); $out['note'] = $relNote; return $out; }
+-        // Audit42-A: klaim karantina log ini ditandai released di
+-        // transaksi settlement apply (terikat log+payment+bukti
+-        // persis), bukan UPDATE global pelanggan+dasar di sini.
++        // Audit84 C1: transisi bersama no-rebind + tuple atomik.
++        [$rOk, $rNote] = paylist_release_reserve_common($db, $log, $prof, 'resolve', $oleh, $buktiFull, $provider, $evKey84, $paidAt);
++        if (!$rOk) { $db->rollback(); $out['note'] = $rNote; return $out; }
+         c2_fence_check_commit();
+         $db->commit();
+     } catch (Throwable $e) {
+-        try { $db->rollback(); } catch (Throwable $e2) { /* abaikan */ }
++        try { $db->rollback(); } catch (Throwable $ignored) {}
+         $out['note'] = 'gagal: ' . $e->getMessage();
+         return $out;
+     }
+-
+     $out['after'] = 'matched';
+     $out['id_pelanggan'] = $cid;
+     $out['payment'] = $paymentId;
+-    try {
+-        require_once __DIR__ . '/paylist_apply.php';
+-        $applyRes = paylist_apply_payment($db, $logId, true);
+-        $out['applied'] = !empty($applyRes['applied']);
+-        if ($out['applied']) {
+-            // Susun ulang catatan akhir: bukti + operator di depan,
+-            // catatan 'ok: ...' dari apply dipertahankan sesudahnya.
+-            $cur = $db->prepare("SELECT apply_note FROM paylist_log WHERE id = ?");
+-            $cur->bind_param('i', $logId);
+-            $cur->execute();
+-            $crow = $cur->get_result()->fetch_assoc();
+-            $cur->close();
+-            $noteFinal = mb_substr($noteTuple83 . ' — ' . (string)($crow['apply_note'] ?? ''), 0, 255);
+-            $un = $db->prepare("UPDATE paylist_log SET apply_note = ? WHERE id = ?");
+-            $un->bind_param('si', $noteFinal, $logId);
+-            $un->execute();
+-            $un->close();
+-            $out['note'] = 'resolve + dilunasi';
+-        } else {
+-            $langkah = isset($applyRes['steps']) && is_array($applyRes['steps']) ? implode('; ', $applyRes['steps']) : '';
+-            $out['note'] = 'resolve cocok, pelunasan dilewati: ' . mb_substr($langkah, 0, 200);
+-            try { paylist_maybe_mark_loser($db, $logId); } catch (Throwable $e) { /* best-effort */ }
+-        }
+-    } catch (Throwable $e) {
+-        $out['note'] = 'resolve cocok, pelunasan error: ' . $e->getMessage();
+-    }
+-    // Baca ulang keadaan akhir baris (pola re-match).
++    [$applied, $applyNote] = paylist_release_apply_with_reconcile($db, $logId, $paymentId, $oleh, $provider, $evKey84, $paidAt, $cid);
++    $out['applied'] = $applied;
++    $out['note'] = $applied ? 'resolve + dilunasi' : 'resolve terikat tuple, pelunasan dilewati: ' . mb_substr($applyNote, 0, 220);
+     try {
+         $sel2 = $db->prepare("SELECT match_status, applied_at, apply_note, rematch_count, last_rematch_at, rematched_by FROM paylist_log WHERE id = ?");
+         $sel2->bind_param('i', $logId);
+@@ -2571,8 +3270,6 @@
+             $out['rematched_by'] = $akhir['rematched_by'];
+         }
+     } catch (Throwable $e) { /* baca ulang gagal tidak membatalkan hasil */ }
+-    // Audit83 B3: ok hanya bila benar-benar diterapkan;
+-    // ikatan ter-commit + apply gagal = ok=false (retry tuple sama).
+     $out['ok'] = !empty($out['applied']);
+     return $out;
+ }
+@@ -2599,52 +3296,38 @@
+ function paylist_force_match(mysqli $db, $logId, $oleh, $buktiRef, $paymentId, $provider = '', $paidAt = '') {
+     $logId = (int)$logId;
+     $paymentId = (int)$paymentId;
+-    $oleh = mb_substr((string)$oleh, 0, 64);
++    $oleh = mb_substr(trim((string)$oleh), 0, 64);
+     $buktiFull = trim((string)$buktiRef);
+-    $buktiRef = $buktiFull;
+     $out = ['ok' => false, 'log_id' => $logId, 'mode' => 'forcematch', 'before' => null, 'after' => null, 'applied' => false, 'note' => ''];
+-    [$provider, $evKey83, $err83] = paylist_release_validate_input($oleh, $buktiFull, $provider, $paidAt);
+-    if ($err83 !== null) { $out['note'] = $err83 . ' — force-match ditolak'; return $out; }
++    [$provider, $evKey84, $err84] = paylist_release_validate_input($oleh, $buktiFull, $provider, $paidAt);
++    if ($err84 !== null) { $out['note'] = $err84 . ' — force-match ditolak'; return $out; }
+     $paidAt = trim((string)$paidAt);
+-    $buktiRef = trim(mb_substr($buktiFull, 0, 128));
+     if ($paymentId <= 0) {
+         $out['note'] = 'proforma tujuan wajib dipilih — force-match ditolak';
+         return $out;
+     }
+-
+-    $cid = 0;
++    $cid = '';
+     $kandidatIds = [];
++    $db->query("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
+     $db->begin_transaction();
+-    c2_fence_check_commit();
+     try {
++        c2_fence_check_commit();
+         $sel = $db->prepare("SELECT id, amount, match_status, matched_id_pelanggan, matched_id_payment, applied_at, spent_of_log_id, source_pkg, raw_title, raw_text, notif_time, receipt_ref, apply_note FROM paylist_log WHERE id = ? FOR UPDATE");
+         $sel->bind_param('i', $logId);
+         $sel->execute();
+         $log = $sel->get_result()->fetch_assoc();
+         $sel->close();
+-        if (!$log) {
+-            $db->rollback();
+-            $out['note'] = 'log tidak ditemukan';
+-            return $out;
+-        }
++        if (!$log) { $db->rollback(); $out['note'] = 'log tidak ditemukan'; return $out; }
+         $out['before'] = $log['match_status'];
+         $out['after'] = $log['match_status'];
+         if ($log['applied_at'] !== null) {
+-            $mm83 = paylist_release_tuple_mismatch($db, $logId, $paymentId, $oleh, $provider, $evKey83, $paidAt, (int)$log['amount'], $log['apply_note'] ?? '');
++            [$aOk, $aNote] = paylist_release_applied_check($db, $log, $paymentId, $oleh, $provider, $evKey84, $paidAt);
+             $db->rollback();
+-            if ($mm83 === null && paylist_manual_release_row($db, $logId)) {
+-                $out['ok'] = true; $out['applied'] = true;
+-                $out['note'] = 'sudah diterapkan dengan tuple pelepasan yang sama — idempoten, nol kredit kedua';
+-            } else {
+-                $out['note'] = $mm83 ?? 'sudah diterapkan tanpa ikatan pelepasan tuple ini — force-match ditolak, nol kredit kedua';
+-            }
++            $out['ok'] = $aOk; $out['applied'] = $aOk; $out['note'] = $aNote;
+             return $out;
+         }
+-
+-        // Audit80: baris pencairan dana tidak pernah dilepas ke pelunasan.
+         if (paylist_log_is_disbursement($db, $logId)) {
+             $db->rollback();
+-            $out['after'] = $log['match_status'];
+             $out['note'] = 'notifikasi pencairan dana (non-pembayaran) — force-match ditolak (audit80)';
+             return $out;
+         }
+@@ -2653,13 +3336,8 @@
+             $out['note'] = 'baris spent — gunakan resolve tertaut, bukan force-match';
+             return $out;
+         }
+-        // Penjaga x4c (temuan Audit35 butir 6; keputusan owner 11 Des
+-        // 2026 19:58 WIB): force-match TIDAK BOLEH menjadi jalan pintas
+-        // untuk baris yang ditahan penjaga x4c — repost tanpa referensi
+-        // yang notif_time-nya sama persis dengan pemenang bersidik sama.
+-        // Operator yang memverifikasi ini memang pembayaran berbeda
+-        // melunasinya manual di finance (seperti baris spent); bukti
+-        // apa pun di sini tidak mengubah sinyal notif_time yang sama.
++        // Penjaga x4c/D20/A37: force-match bukan jalan pintas baris
++        // tertahan dugaan; pelepasan manual berbukti jalurnya.
+         if (empty($log['receipt_ref'])) {
+             $refFm = paylist_receipt_ref((string)($log['source_pkg'] ?? ''), (string)($log['raw_title'] ?? ''), (string)($log['raw_text'] ?? ''));
+             if ($refFm === null) {
+@@ -2669,23 +3347,12 @@
+                     $out['note'] = 'diduga repost GoPay >72 jam (notif_time sama dengan pembayaran log #' . $x4cFm . ' yang sudah terpakai) — force-match ditolak; lunasi manual di finance bila memang pembayaran berbeda';
+                     return $out;
+                 }
+-                // D20: baris yang ditahan klaim durable (sidik sama
+-                // dengan pembayaran lama yang sudah diterapkan;
+-                // notif_time berbeda atau kosong — penjaga x4c di atas
+-                // tidak menangkapnya) JUGA tidak boleh dilepas lewat
+-                // force-match. Bukti apa pun tidak mengubah sidik yang
+-                // sama; operator yang memverifikasi ini memang
+-                // pembayaran berbeda melunasinya manual di finance
+-                // (seperti baris spent dan baris x4c).
+                 $d20Fm = paylist_durable_spent_source($db, $log);
+                 if ($d20Fm !== null) {
+                     $db->rollback();
+                     $out['note'] = 'diduga pembayaran ganda (D20): sidik sama dengan pembayaran log #' . $d20Fm . ' yang sudah diterapkan di luar jendela 72 jam — force-match ditolak; lunasi manual di finance atau lepas-manual berbukti bila memang pembayaran berbeda';
+                     return $out;
+                 }
+-                // A37: klaim spent nominal (judul/teks/referensi berubah
+-                // pun) juga bukan jalan force-match — pelepasan manual
+-                // berbukti adalah satu-satunya jalan lepas baris tertahan.
+                 $a37Fm = paylist_spent_claim_conflict($db, (int)$log['amount'], $refFm, $logId);
+                 if ($a37Fm !== null) {
+                     $db->rollback();
+@@ -2694,99 +3361,48 @@
+                 }
+             }
+         }
+-        if ($log['match_status'] !== 'ambiguous' && $log['match_status'] !== 'logged') {
+-            // Audit83 B3: retry force-match sesudah ikatan commit
+-            // tetapi apply gagal (baris matched terikat tuple ini)
+-            // boleh melanjutkan tuple yang sama persis.
+-            $retry83 = $log['match_status'] === 'matched'
+-                && (int)($log['matched_id_payment'] ?? 0) === $paymentId
+-                && paylist_manual_release_row($db, $logId)
+-                && paylist_release_tuple_mismatch($db, $logId, $paymentId, $oleh, $provider, $evKey83, $paidAt, (int)$log['amount'], $log['apply_note'] ?? '') === null;
+-            if (!$retry83) {
+-                $db->rollback();
+-                $out['note'] = 'force-match hanya untuk baris ambiguous/logged (atau retry tuple sama atas baris matched terikat) — status kini ' . $log['match_status'];
+-                return $out;
+-            }
++        if (!in_array((string)$log['match_status'], ['ambiguous', 'logged', 'matched'], true)) {
++            $db->rollback();
++            $out['note'] = 'force-match hanya untuk baris ambiguous/logged/matched terikat — status kini ' . $log['match_status'];
++            return $out;
+         }
+         $hits = paylist_find_candidates($db, (int)$log['amount']);
+         foreach ($hits as $h) $kandidatIds[] = (int)$h['id'];
+-        if (!in_array($paymentId, $kandidatIds, true)) {
++        // Retry tuple tereservasi: kandidat bisa berubah sesudah
++        // reservasi; ikatan persis tujuan tetap boleh melanjutkan
++        // tuple yang sama (validasi tuple di transisi bersama).
++        $isRetryBound = (string)$log['match_status'] === 'matched'
++            && (int)($log['matched_id_payment'] ?? 0) === $paymentId;
++        if (!in_array($paymentId, $kandidatIds, true) && !$isRetryBound) {
+             $db->rollback();
+             $out['note'] = 'proforma tujuan bukan kandidat nominal ini (kandidat: ' . implode(',', $kandidatIds) . ') — force-match ditolak';
+             return $out;
+         }
+-        $sp = $db->prepare("SELECT id, idtrx, id_pelanggan, tagihan, status, kode_unik, waktu FROM payment WHERE id = ? FOR UPDATE");
++        $sp = $db->prepare("SELECT id, idtrx, id_pelanggan, layanan, tagihan, status, kode_unik, waktu FROM payment WHERE id = ? FOR UPDATE");
+         $sp->bind_param('i', $paymentId);
+         $sp->execute();
+         $prof = $sp->get_result()->fetch_assoc();
+         $sp->close();
+-        if (!$prof) {
+-            $db->rollback();
+-            $out['note'] = 'proforma tujuan tidak ditemukan — force-match ditolak';
+-            return $out;
+-        }
+-        if (!in_array($prof['status'], ['UNPAID','PENDING','EXPIRED'], true) || $prof['kode_unik'] === null) {
+-            $db->rollback();
+-            $out['note'] = 'proforma tujuan berstatus ' . $prof['status'] . ($prof['kode_unik'] === null ? ' dan belum berkode unik' : '') . ' — force-match ditolak';
+-            return $out;
+-        }
++        if (!$prof) { $db->rollback(); $out['note'] = 'proforma tujuan tidak ditemukan — force-match ditolak'; return $out; }
+         $cid = (string)$prof['id_pelanggan'];
+-        $mm83 = paylist_release_tuple_mismatch($db, $logId, $paymentId, $oleh, $provider, $evKey83, $paidAt, (int)$log['amount'], $log['apply_note'] ?? '');
+-        if ($mm83 !== null) { $db->rollback(); $out['note'] = $mm83; return $out; }
+-        $hold83 = paylist_release_already_paid_hold($db, (int)$log['amount'], $prof);
+-        if ($hold83 !== null) { $db->rollback(); $out['note'] = paylist_release_already_paid_note($hold83); return $out; }
+-        $noteTuple83 = paylist_release_tuple_note('forcematch', $oleh, $provider, $evKey83, $paidAt, $paymentId, (int)$log['amount'], $cid);
+-        $noteAudit = mb_substr($noteTuple83 . '; kandidat [' . implode(',', $kandidatIds) . ']', 0, 255);
+-        $upd = $db->prepare("UPDATE paylist_log SET match_status = 'matched', matched_id_pelanggan = ?, matched_id_payment = ?, rematch_count = rematch_count + 1, last_rematch_at = NOW(), rematched_by = ?, apply_note = ? WHERE id = ?");
+-        $upd->bind_param('sissi', $cid, $paymentId, $oleh, $noteAudit, $logId);
+-        $upd->execute();
+-        $upd->close();
+-                [$bindOk, $bindNote] = paylist_bind_evidence($db, $buktiFull, $logId, $paymentId, 'forcematch', $oleh, $provider);
+-        if (!$bindOk) {
+-            $db->rollback();
+-            $out['note'] = $bindNote;
+-            return $out;
+-        }
+-        // A37: ikatan pelepasan manual untuk keputusan operator ini
+-        // (transaksi yang sama); klaim spent di apply mengonsumsinya.
+-        [$relOk, $relNote] = paylist_manual_release_create($db, $logId, $paymentId, $evKey83, $oleh, $provider, (int)$log['amount'], 'forcematch');
+-        if (!$relOk) { $db->rollback(); $out['note'] = $relNote; return $out; }
++        // Audit84 C1: transisi bersama no-rebind + tuple atomik;
++        // daftar kandidat masuk tuple JSON (bukan catatan bebas).
++        [$rOk, $rNote] = paylist_release_reserve_common($db, $log, $prof, 'forcematch', $oleh, $buktiFull, $provider, $evKey84, $paidAt, $kandidatIds);
++        if (!$rOk) { $db->rollback(); $out['note'] = $rNote; return $out; }
+         c2_fence_check_commit();
+         $db->commit();
+     } catch (Throwable $e) {
+-        try { $db->rollback(); } catch (Throwable $e2) { /* abaikan */ }
++        try { $db->rollback(); } catch (Throwable $ignored) {}
+         $out['note'] = 'gagal: ' . $e->getMessage();
+         return $out;
+     }
+-
+     $out['after'] = 'matched';
+     $out['id_pelanggan'] = $cid;
+     $out['payment'] = $paymentId;
+     $out['candidates'] = $kandidatIds;
+-    try {
+-        require_once __DIR__ . '/paylist_apply.php';
+-        $applyRes = paylist_apply_payment($db, $logId, true);
+-        $out['applied'] = !empty($applyRes['applied']);
+-        if ($out['applied']) {
+-            $cur = $db->prepare("SELECT apply_note FROM paylist_log WHERE id = ?");
+-            $cur->bind_param('i', $logId);
+-            $cur->execute();
+-            $crow = $cur->get_result()->fetch_assoc();
+-            $cur->close();
+-            $noteFinal = mb_substr($noteTuple83 . '; kandidat [' . implode(',', $kandidatIds) . '] — ' . (string)($crow['apply_note'] ?? ''), 0, 255);
+-            $un = $db->prepare("UPDATE paylist_log SET apply_note = ? WHERE id = ?");
+-            $un->bind_param('si', $noteFinal, $logId);
+-            $un->execute();
+-            $un->close();
+-            $out['note'] = 'force-match + dilunasi';
+-        } else {
+-            $langkah = isset($applyRes['steps']) && is_array($applyRes['steps']) ? implode('; ', $applyRes['steps']) : '';
+-            $out['note'] = 'force-match cocok, pelunasan dilewati: ' . mb_substr($langkah, 0, 200);
+-            try { paylist_maybe_mark_loser($db, $logId); } catch (Throwable $e) { /* best-effort */ }
+-        }
+-    } catch (Throwable $e) {
+-        $out['note'] = 'force-match cocok, pelunasan error: ' . $e->getMessage();
+-    }
++    [$applied, $applyNote] = paylist_release_apply_with_reconcile($db, $logId, $paymentId, $oleh, $provider, $evKey84, $paidAt, $cid);
++    $out['applied'] = $applied;
++    $out['note'] = $applied ? 'force-match + dilunasi' : 'force-match terikat tuple, pelunasan dilewati: ' . mb_substr($applyNote, 0, 220);
+     try {
+         $sel2 = $db->prepare("SELECT match_status, applied_at, apply_note, rematch_count, last_rematch_at, rematched_by FROM paylist_log WHERE id = ?");
+         $sel2->bind_param('i', $logId);
+@@ -2802,8 +3418,6 @@
+             $out['rematched_by'] = $akhir['rematched_by'];
+         }
+     } catch (Throwable $e) { /* baca ulang gagal tidak membatalkan hasil */ }
+-    // Audit83 B3: ok hanya bila benar-benar diterapkan;
+-    // ikatan ter-commit + apply gagal = ok=false (retry tuple sama).
+     $out['ok'] = !empty($out['applied']);
+     return $out;
+ }
+@@ -2822,113 +3436,80 @@
+ // provider tercatat di ikatan dan apply_note akhir. Bukti yang sama
+ // tidak bisa dipakai ulang; rematch sesudah lunas ditolak.
+ function paylist_manual_release(mysqli $db, $logId, $oleh, $buktiRef, $paymentId, $provider = '', $paidAt = '') {
+-    $logId = (int)$logId; $paymentId = (int)$paymentId;
+-    $oleh = mb_substr((string)$oleh, 0, 64);
++    $logId = (int)$logId;
++    $paymentId = (int)$paymentId;
++    $oleh = mb_substr(trim((string)$oleh), 0, 64);
+     $buktiFull = trim((string)$buktiRef);
+     $out = ['ok' => false, 'log_id' => $logId, 'mode' => 'manual-release', 'before' => null, 'after' => null, 'applied' => false, 'note' => ''];
+-    [$provider, $evKey83, $err83] = paylist_release_validate_input($oleh, $buktiFull, $provider, $paidAt);
+-    if ($err83 !== null) { $out['note'] = $err83 . ' — pelepasan manual ditolak'; return $out; }
++    [$provider, $evKey84, $err84] = paylist_release_validate_input($oleh, $buktiFull, $provider, $paidAt);
++    if ($err84 !== null) { $out['note'] = $err84 . ' — pelepasan manual ditolak'; return $out; }
+     $paidAt = trim((string)$paidAt);
+     if ($paymentId <= 0) { $out['note'] = 'proforma tujuan wajib dipilih — pelepasan manual ditolak'; return $out; }
+-    $buktiRef = trim(mb_substr($buktiFull, 0, 128));
+-    $cid = 0;
++    $cid = '';
++    $db->query("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
+     $db->begin_transaction();
+-    c2_fence_check_commit();
+     try {
+-        $sel = $db->prepare("SELECT id, amount, match_status, applied_at, spent_of_log_id, apply_note FROM paylist_log WHERE id = ? FOR UPDATE");
++        c2_fence_check_commit();
++        // Audit84 C1: ikatan karantina WAJIB dibaca terkunci di
++        // jalur web juga (sebelumnya manual-release tidak mengambil
++        // matched_id_payment/matched_id_pelanggan sama sekali).
++        $sel = $db->prepare("SELECT id, amount, match_status, matched_id_pelanggan, matched_id_payment, applied_at, spent_of_log_id, apply_note FROM paylist_log WHERE id = ? FOR UPDATE");
+         $sel->bind_param('i', $logId);
+         $sel->execute();
+         $log = $sel->get_result()->fetch_assoc();
+         $sel->close();
+         if (!$log) { $db->rollback(); $out['note'] = 'log tidak ditemukan'; return $out; }
+-        $out['before'] = $log['match_status']; $out['after'] = $log['match_status'];
++        $out['before'] = $log['match_status'];
++        $out['after'] = $log['match_status'];
+         if ($log['applied_at'] !== null) {
+-            $mm83 = paylist_release_tuple_mismatch($db, $logId, $paymentId, $oleh, $provider, $evKey83, $paidAt, (int)$log['amount'], $log['apply_note'] ?? '');
++            [$aOk, $aNote] = paylist_release_applied_check($db, $log, $paymentId, $oleh, $provider, $evKey84, $paidAt);
+             $db->rollback();
+-            if ($mm83 === null && paylist_manual_release_row($db, $logId)) {
+-                $out['ok'] = true; $out['applied'] = true;
+-                $out['note'] = 'sudah diterapkan dengan tuple pelepasan yang sama — idempoten, nol kredit kedua';
+-            } else {
+-                $out['note'] = $mm83 ?? 'sudah diterapkan tanpa ikatan pelepasan tuple ini — pelepasan manual ditolak, nol kredit kedua';
+-            }
++            $out['ok'] = $aOk; $out['applied'] = $aOk; $out['note'] = $aNote;
+             return $out;
+         }
+-
+-        // Audit80: baris pencairan dana tidak pernah dilepas ke pelunasan.
+         if (paylist_log_is_disbursement($db, $logId)) {
+             $db->rollback();
+-            $out['after'] = $log['match_status'];
+             $out['note'] = 'notifikasi pencairan dana (non-pembayaran) — pelepasan manual ditolak (audit80)';
+             return $out;
+         }
+-        if (!empty($log['spent_of_log_id'])) { $db->rollback(); $out['note'] = 'baris spent — gunakan resolve tertaut, bukan pelepasan manual'; return $out; }
+-        if (!in_array($log['match_status'], ['logged', 'ambiguous', 'matched'], true)) {
+-            $db->rollback(); $out['note'] = 'status ' . $log['match_status'] . ' tidak bisa dilepas manual'; return $out;
++        if (!empty($log['spent_of_log_id'])) {
++            $db->rollback();
++            $out['note'] = 'baris spent — gunakan resolve tertaut, bukan pelepasan manual';
++            return $out;
+         }
+-        $pf = $db->prepare("SELECT id, idtrx, id_pelanggan, tagihan, kode_unik, status, waktu FROM payment WHERE id = ? FOR UPDATE");
++        if (!in_array((string)$log['match_status'], ['logged', 'ambiguous', 'matched'], true)) {
++            $db->rollback();
++            $out['note'] = 'status ' . $log['match_status'] . ' tidak bisa dilepas manual';
++            return $out;
++        }
++        $pf = $db->prepare("SELECT id, idtrx, id_pelanggan, layanan, tagihan, kode_unik, status, waktu FROM payment WHERE id = ? FOR UPDATE");
+         $pf->bind_param('i', $paymentId);
+         $pf->execute();
+         $prof = $pf->get_result()->fetch_assoc();
+         $pf->close();
+         if (!$prof) { $db->rollback(); $out['note'] = 'proforma tujuan tidak ditemukan'; return $out; }
+-        if (!in_array($prof['status'], ['UNPAID','PENDING','EXPIRED'], true)) { $db->rollback(); $out['note'] = 'proforma tujuan berstatus ' . $prof['status'] . ' — pelepasan manual ditolak'; return $out; }
+-        if ($prof['kode_unik'] === null) { $db->rollback(); $out['note'] = 'proforma tujuan belum berkode unik — pelepasan manual ditolak'; return $out; }
+-        $expected = paylist_expected_nominal(paylist_base_from_payment_row($prof), (int)$prof['kode_unik']);
+-        if ($expected !== (int)$log['amount']) {
+-            $db->rollback();
+-            $out['note'] = 'nominal log ' . (int)$log['amount'] . ' != nominal harapan proforma ' . $expected . ' — pelepasan manual ditolak';
+-            return $out;
+-        }
+         $cid = (string)$prof['id_pelanggan'];
+-        $mm83 = paylist_release_tuple_mismatch($db, $logId, $paymentId, $oleh, $provider, $evKey83, $paidAt, (int)$log['amount'], $log['apply_note'] ?? '');
+-        if ($mm83 !== null) { $db->rollback(); $out['note'] = $mm83; return $out; }
+-        $hold83 = paylist_release_already_paid_hold($db, (int)$log['amount'], $prof);
+-        if ($hold83 !== null) { $db->rollback(); $out['note'] = paylist_release_already_paid_note($hold83); return $out; }
+-        [$bindOk, $bindNote] = paylist_bind_evidence($db, $buktiFull, $logId, $paymentId, 'manual', $oleh, $provider);
+-        if (!$bindOk) { $db->rollback(); $out['note'] = $bindNote; return $out; }
+-        $evKey = $evKey83;
+-        [$relOk, $relNote] = paylist_manual_release_create($db, $logId, $paymentId, $evKey, $oleh, $provider, (int)$log['amount'], 'manual-release');
+-        if (!$relOk) { $db->rollback(); $out['note'] = $relNote; return $out; }
+-        // Audit42-A: klaim karantina log ini ditandai released di
+-        // transaksi settlement apply (terikat log+payment+bukti
+-        // persis ini); pelepasan ini tidak menyentuh klaim log lain
+-        // pelanggan+dasar sama dan tidak membersihkan ambiguitas
+-        // historis global.
+-        $noteTuple83 = paylist_release_tuple_note('manual-release', $oleh, $provider, $evKey83, $paidAt, $paymentId, (int)$log['amount'], $cid);
+-        $noteAudit = $noteTuple83;
+-        $upd = $db->prepare("UPDATE paylist_log SET match_status = 'matched', matched_id_pelanggan = ?, matched_id_payment = ?, rematch_count = rematch_count + 1, last_rematch_at = NOW(), rematched_by = ?, apply_note = ? WHERE id = ?");
+-        $upd->bind_param('sissi', $cid, $paymentId, $oleh, $noteAudit, $logId);
+-        $upd->execute(); $upd->close();
++        [$rOk, $rNote] = paylist_release_reserve_common($db, $log, $prof, 'manual-release', $oleh, $buktiFull, $provider, $evKey84, $paidAt);
++        if (!$rOk) { $db->rollback(); $out['note'] = $rNote; return $out; }
+         c2_fence_check_commit();
+         $db->commit();
+     } catch (Throwable $e) {
+-        try { $db->rollback(); } catch (Throwable $e2) { /* abaikan */ }
++        try { $db->rollback(); } catch (Throwable $ignored) {}
+         $out['note'] = 'gagal: ' . $e->getMessage();
+         return $out;
+     }
+-    $out['after'] = 'matched'; $out['id_pelanggan'] = $cid; $out['payment'] = $paymentId;
+-    try {
+-        require_once __DIR__ . '/paylist_apply.php';
+-        $applyRes = paylist_apply_payment($db, $logId, true);
+-        $out['applied'] = !empty($applyRes['applied']);
+-        if ($out['applied']) {
+-            $cur = $db->prepare("SELECT apply_note FROM paylist_log WHERE id = ?");
+-            $cur->bind_param('i', $logId); $cur->execute();
+-            $crow = $cur->get_result()->fetch_assoc(); $cur->close();
+-            $noteFinal = mb_substr($noteTuple83 . ' — ' . (string)($crow['apply_note'] ?? ''), 0, 255);
+-            $un = $db->prepare("UPDATE paylist_log SET apply_note = ? WHERE id = ?");
+-            $un->bind_param('si', $noteFinal, $logId); $un->execute(); $un->close();
+-            $out['note'] = 'lepas-manual + dilunasi';
+-        } else {
+-            $out['note'] = 'lepas-manual terikat, pelunasan dilewati: ' . mb_substr((string)($applyRes['note'] ?? ''), 0, 200);
+-        }
+-    } catch (Throwable $e) {
+-        $out['note'] = 'lepas-manual terikat, pelunasan error: ' . $e->getMessage();
+-    }
++    $out['after'] = 'matched';
++    $out['id_pelanggan'] = $cid;
++    $out['payment'] = $paymentId;
++    [$applied, $applyNote] = paylist_release_apply_with_reconcile($db, $logId, $paymentId, $oleh, $provider, $evKey84, $paidAt, $cid);
++    $out['applied'] = $applied;
++    $out['note'] = $applied ? 'lepas-manual + dilunasi' : 'lepas-manual terikat tuple, pelunasan dilewati: ' . mb_substr($applyNote, 0, 220);
+     try {
+         $sel2 = $db->prepare("SELECT match_status, applied_at, apply_note, rematch_count, last_rematch_at, rematched_by FROM paylist_log WHERE id = ?");
+-        $sel2->bind_param('i', $logId); $sel2->execute();
+-        $akhir = $sel2->get_result()->fetch_assoc(); $sel2->close();
++        $sel2->bind_param('i', $logId);
++        $sel2->execute();
++        $akhir = $sel2->get_result()->fetch_assoc();
++        $sel2->close();
+         if ($akhir) {
+             $out['after'] = $akhir['match_status'];
+             $out['applied_at'] = $akhir['applied_at'];
+@@ -2938,8 +3519,6 @@
+             $out['rematched_by'] = $akhir['rematched_by'];
+         }
+     } catch (Throwable $e) { /* baca ulang gagal tidak membatalkan hasil */ }
+-    // Audit83 B3: ok hanya bila benar-benar diterapkan;
+-    // ikatan ter-commit + apply gagal = ok=false (retry tuple sama).
+     $out['ok'] = !empty($out['applied']);
+     return $out;
+ }
+diff -ruN audit83-work/final/paylist/paylist_rematch.php audit84-final/final/paylist/paylist_rematch.php
+--- audit83-work/final/paylist/paylist_rematch.php	2026-12-17 14:10:21.955276583 +0000
++++ audit84-final/final/paylist/paylist_rematch.php	2026-12-17 16:22:39.984400709 +0000
+@@ -59,6 +59,34 @@
+     exit;
+ }
+ 
++// Audit84 C4: jeda legacy membekukan aksi web (pelepasan
++// baris tertahan hanya otoritas tunggal CLI berbukti + cek
++// receipt lintas DB); baris route-hold/jeda legacy tidak
++// pernah dilepas/di-rematch lewat web karena kepemilikan
++// billingnya belum pasti dan web tidak memeriksa DB lain.
++require_once __DIR__ . '/first_delivery_guard.php';
++if (paylist_legacy_pause_active()) {
++    http_response_code(409);
++    echo json_encode(['ok' => false, 'error' => 'legacy_pause',
++        'message' => 'jeda legacy aktif: aksi web dibekukan, gunakan CLI containment berbukti + cek lintas DB (audit84 C4)']);
++    exit;
++}
++$selNote84 = $db->prepare('SELECT apply_note, applied_at FROM paylist_log WHERE id = ? LIMIT 1');
++$rowNote84 = null;
++if ($selNote84 !== false) {
++    $selNote84->bind_param('i', $logId);
++    $selNote84->execute();
++    $rowNote84 = $selNote84->get_result()->fetch_assoc();
++    $selNote84->close();
++}
++if ($rowNote84 && empty($rowNote84['applied_at'])
++    && paylist_fd_is_cross_billing_note($rowNote84['apply_note'] ?? '')) {
++    http_response_code(409);
++    echo json_encode(['ok' => false, 'error' => 'cross_billing_cli_only',
++        'message' => 'baris route-hold/jeda legacy hanya dilepas CLI containment sesudah cek receipt kedua DB (audit84 C4)']);
++    exit;
++}
++
+ require_once __DIR__ . '/paylist_match.php';
+ try {
+     $action = (string)($_POST['action'] ?? 'rematch');
+diff -ruN audit83-work/final/paylist/route_inventory.php audit84-final/final/paylist/route_inventory.php
+--- audit83-work/final/paylist/route_inventory.php	1970-01-01 00:00:00.000000000 +0000
++++ audit84-final/final/paylist/route_inventory.php	2026-12-17 16:22:39.984066238 +0000
+@@ -0,0 +1,169 @@
++<?php
++// Audit84 C4: inventaris rute/device/endpoint — CLI SAJA,
++// READ-ONLY. Tidak menulis DB/berkas, tidak mencetak secret,
++// hash secret, teks notifikasi, atau data pelanggan.
++//
++// Pakai: php route_inventory.php [--label=warganet]
++// Keluaran JSON satu baris: hash berkas endpoint kandidat +
++// legacy, penanda C2_FENCE/LEGACY_PAUSE, penanda fail-closed
++// di kode notify, agregat device/source_pkg (jumlah + terakhir
++// terlihat + status), backlog antrean operator (jumlah, umur
++// tertua, >24 jam), heartbeat terakhir, baris 918/919/920,
++// keberadaan tabel receipt/karantina, jumlah trigger skema.
++//
++// Klasifikasi jujur: endpoint_fail_closed_candidate hanya
++// menilai berkas di server ini. actual_route_proven selalu
++// false dari server saja — urutan rute + versi APK terpasang
++// di setiap device hanya terbukti dari inventaris device
++// (g57/ZTE/Aquos) oleh operator; tanpa itu rute aktual =
++// UNKNOWN dan jendela tidak dibuka atas dasar berkas saja.
++
++if (php_sapi_name() !== 'cli') {
++    http_response_code(403);
++    echo "forbidden\n";
++    exit;
++}
++error_reporting(E_ALL & ~E_DEPRECATED);
++date_default_timezone_set('Asia/Jakarta');
++$opts = getopt('', ['label:']);
++$label = mb_substr(trim((string)($opts['label'] ?? 'billing')), 0, 64);
++$root = dirname(__DIR__);
++
++$paths = [
++    'paylist/notify.php', 'paylist/containment_b.php',
++    'paylist/containment_release.php', 'paylist/paylist_match.php',
++    'paylist/paylist_apply.php', 'paylist/paylist_rematch.php',
++    'paylist/first_delivery_guard.php', 'paylist/disburse_guard.php',
++    'paylist/c2_fence.php', 'paylist/cross_receipt_guard.php',
++    'paylist/cross_receipt_check.php', 'paylist/route_inventory.php',
++    'paylist/catat.php', 'payment/index.php',
++    'bayarQR/notify.php', 'bayarQR/qris_match.php',
++    'bayarQR/containment_b.php', 'bayarQR/containment_release.php',
++    'bayarQR/qris_apply.php', 'bayarQR/qris_rematch.php',
++    'bayarQR/catat.php', 'bayarQR/first_delivery_guard.php',
++];
++$files = [];
++foreach ($paths as $rel) {
++    $full = $root . '/' . $rel;
++    $files[$rel] = is_file($full) ? hash_file('sha256', $full) : 'ABSENT';
++}
++$markers = [];
++foreach (['paylist/C2_FENCE', 'paylist/LEGACY_PAUSE',
++          'bayarQR/C2_FENCE', 'bayarQR/LEGACY_PAUSE'] as $rel) {
++    $markers[$rel] = file_exists($root . '/' . $rel) ? 'PRESENT' : 'ABSENT';
++}
++function a84_marker_count($root, $rel, $needle) {
++    $full = $root . '/' . $rel;
++    if (!is_file($full)) return null;
++    $body = (string)file_get_contents($full);
++    return substr_count(strtolower($body), strtolower($needle));
++}
++$notifyRel = is_file($root . '/paylist/notify.php')
++    ? 'paylist/notify.php' : 'bayarQR/notify.php';
++$codeMarkers = [];
++foreach (['route-hold', 'jeda legacy', 'first_delivery',
++          'pencairan', 'containment', 'ambiguous'] as $needle) {
++    $codeMarkers[$needle] = a84_marker_count($root, $notifyRel, $needle);
++}
++$failClosedCandidate = ($codeMarkers['route-hold'] ?? 0) > 0
++    && ($codeMarkers['jeda legacy'] ?? 0) > 0
++    && ($codeMarkers['first_delivery'] ?? 0) > 0
++    && $files['paylist/first_delivery_guard.php'] !== 'ABSENT'
++    && $files['paylist/cross_receipt_guard.php'] !== 'ABSENT';
++
++$out = [
++    'label' => $label,
++    'checked_at' => date('Y-m-d H:i:s'),
++    'notify_endpoint' => $notifyRel,
++    'files' => $files,
++    'markers' => $markers,
++    'code_markers' => $codeMarkers,
++    'endpoint_fail_closed_candidate' => $failClosedCandidate,
++    'actual_route_proven' => false,
++    'actual_route_note' => 'urutan rute/APK device tidak terbukti dari server; '
++        . 'inventaris device operator wajib sebelum GO (audit84 C4)',
++    'db' => null,
++];
++
++require_once $root . '/db_config.php';
++$db = $conn ?? ($mysqli ?? null);
++if ($db instanceof mysqli) {
++    $dbOut = ['reachable' => true];
++    try {
++        $r = $db->query('SELECT DATABASE() AS d');
++        $dbOut['database'] = $r ? (string)($r->fetch_assoc()['d'] ?? '') : '';
++        // Tabel log: paylist_log (WG) atau qris_notif_log (v2New).
++        $logTable = null;
++        foreach (['paylist_log', 'qris_notif_log'] as $t) {
++            $q = $db->query("SELECT COUNT(*) AS n FROM information_schema.tables "
++                . "WHERE table_schema = DATABASE() AND table_name = '$t'");
++            if ($q && (int)$q->fetch_assoc()['n'] === 1) { $logTable = $t; break; }
++        }
++        $dbOut['log_table'] = $logTable;
++        if ($logTable !== null) {
++            $devices = [];
++            $q = $db->query(
++                "SELECT device, source_pkg, match_status, COUNT(*) AS n, "
++                . "MAX(received_at) AS last_seen FROM `$logTable` "
++                . "GROUP BY device, source_pkg, match_status "
++                . "ORDER BY last_seen DESC LIMIT 100");
++            while ($q && ($row = $q->fetch_assoc())) {
++                $devices[] = [
++                    'device' => mb_substr((string)$row['device'], 0, 64),
++                    'source_pkg' => mb_substr((string)$row['source_pkg'], 0, 128),
++                    'match_status' => (string)$row['match_status'],
++                    'n' => (int)$row['n'],
++                    'last_seen' => $row['last_seen'],
++                ];
++            }
++            $dbOut['device_aggregates'] = $devices;
++            $q = $db->query(
++                "SELECT COUNT(*) AS backlog, MIN(received_at) AS oldest, "
++                . "SUM(received_at < NOW() - INTERVAL 24 HOUR) AS over_24h "
++                . "FROM `$logTable` WHERE applied_at IS NULL "
++                . "AND (match_status IN ('ambiguous','logged','matched') "
++                . "OR spent_of_log_id IS NOT NULL)");
++            $dbOut['queue'] = $q ? $q->fetch_assoc() : null;
++            if (is_array($dbOut['queue'])) {
++                $dbOut['queue']['backlog'] = (int)$dbOut['queue']['backlog'];
++                $dbOut['queue']['over_24h'] = (int)($dbOut['queue']['over_24h'] ?? 0);
++            }
++            $q = $db->query(
++                "SELECT MAX(received_at) AS last_heartbeat FROM `$logTable` "
++                . "WHERE amount IS NULL AND dedupe_key LIKE 'hb-%'");
++            $dbOut['last_heartbeat'] = $q
++                ? ($q->fetch_assoc()['last_heartbeat'] ?? null) : null;
++            $seed = [];
++            $q = $db->query(
++                "SELECT id, match_status, amount, applied_at FROM `$logTable` "
++                . "WHERE id IN (918,919,920) ORDER BY id");
++            while ($q && ($row = $q->fetch_assoc())) {
++                $seed[] = ['id' => (int)$row['id'],
++                    'match_status' => (string)$row['match_status'],
++                    'amount' => $row['amount'] === null ? null : (int)$row['amount'],
++                    'applied_at' => $row['applied_at']];
++            }
++            $dbOut['rows_918_920'] = $seed;
++        }
++        $tables = [];
++        foreach (['paylist_evidence_bindings', 'paylist_manual_releases',
++                  'paylist_receipt_claims', 'paylist_evidence_watch',
++                  'paylist_config'] as $t) {
++            $q = $db->query("SELECT COUNT(*) AS n FROM information_schema.tables "
++                . "WHERE table_schema = DATABASE() AND table_name = '$t'");
++            $tables[$t] = $q && (int)$q->fetch_assoc()['n'] === 1;
++        }
++        $dbOut['receipt_tables'] = $tables;
++        $q = $db->query('SELECT COUNT(*) AS n FROM information_schema.triggers '
++            . 'WHERE trigger_schema = DATABASE()');
++        $dbOut['trigger_count'] = $q ? (int)$q->fetch_assoc()['n'] : null;
++        $q = $db->query('SELECT COUNT(*) AS n FROM information_schema.tables '
++            . 'WHERE table_schema = DATABASE()');
++        $dbOut['table_count'] = $q ? (int)$q->fetch_assoc()['n'] : null;
++    } catch (Throwable $e) {
++        $dbOut['error'] = 'inventaris DB gagal sebagian (read-only)';
++    }
++    $out['db'] = $dbOut;
++}
++echo json_encode($out, JSON_UNESCAPED_SLASHES) . "\n";
++exit(0);
+diff -ruN audit83-work/final/payment/index.php audit84-final/final/payment/index.php
+--- audit83-work/final/payment/index.php	2026-12-17 14:11:28.855708283 +0000
++++ audit84-final/final/payment/index.php	2026-12-17 16:22:39.987916002 +0000
+@@ -525,7 +525,7 @@
+                 echo '<p class="text-xs text-gray-500 mb-2">Alert WA operator: pending ' . $ac['pending'] . ' · sending ' . $ac['sending'] . ' · sent ' . $ac['sent'] . ' · <span class="' . ($ac['failed'] > 0 ? 'text-red-600 font-semibold' : '') . '">failed ' . $ac['failed'] . '</span> · cancelled ' . $ac['cancelled'] . ' (detail: paylist/alert_status.php)</p>';
+             } catch (Throwable $e) {}
+             ?>
+-            <p class="text-sm text-gray-600 mb-3">Pembayaran yang tidak terlunasi otomatis: <b>AMBIGU</b> (karantina first-delivery — klasifikasi QRIS tidak terverifikasi provider, termasuk tepat satu kandidat tereservasi; atau lebih dari satu kandidat), <b>ROUTE-HOLD</b> (0 kandidat di billing ini; forwarding lintas billing ditahan audit83, event durabel di sini), <b>LOGGED</b> (tertahan dugaan/pencairan), atau <b>SPENT</b> (tertahan sebagai repost). Antrean ditinjau &le; 24 jam, tertua dulu — total <?= (int)$paylistTotal ?> baris, halaman <?= (int)$paylistPage ?> (parameter <code>paylist_page</code>). Resolve, force-match, dan lepas manual wajib memilih provider bukti + mengisi referensi bukti provider independen (mis. nomor transaksi merchant/bank, diverifikasi di luar notifikasi ini) + waktu bayar bukti (paid_at); referensi ternormalisasi terikat atomik ke baris ini (aktor/provider/bukti/paid_at/invoice/nominal) dan tidak bisa dipakai ulang untuk baris/invoice lain. Semua aksi tercatat di audit baris.</p>
++            <p class="text-sm text-gray-600 mb-3">Pembayaran yang tidak terlunasi otomatis: <b>AMBIGU</b> (karantina first-delivery — klasifikasi QRIS tidak terverifikasi provider, termasuk tepat satu kandidat tereservasi; atau lebih dari satu kandidat), <b>ROUTE-HOLD</b> (0 kandidat di billing ini; forwarding lintas billing ditahan audit83, event durabel di sini), <b>LEGACY-PAUSE</b> (ingress dijeda operator audit84; event durabel, pelepasan hanya CLI containment sesudah cek receipt kedua DB), <b>LOGGED</b> (tertahan dugaan/pencairan), atau <b>SPENT</b> (tertahan sebagai repost). Antrean ditinjau &le; 24 jam, tertua dulu — total <?= (int)$paylistTotal ?> baris, halaman <?= (int)$paylistPage ?> (parameter <code>paylist_page</code>). Resolve, force-match, dan lepas manual wajib memilih provider bukti + mengisi referensi bukti provider independen (mis. nomor transaksi merchant/bank, diverifikasi di luar notifikasi ini) + waktu bayar bukti (paid_at); referensi ternormalisasi terikat atomik ke baris ini (aktor/provider/bukti/paid_at/invoice/nominal) dan tidak bisa dipakai ulang untuk baris/invoice lain. Semua aksi tercatat di audit baris.</p>
+             <?php if (empty($paylistAksiRows)): ?>
+             <p class="text-sm text-gray-500 mb-4">Tidak ada baris yang menunggu tindakan.</p>
+             <?php else: ?>
+@@ -539,7 +539,7 @@
+                     <tr class="border-t">
+                         <td class="py-1 pr-3 whitespace-nowrap"><?= htmlspecialchars((string)$r['received_at'], ENT_QUOTES, 'UTF-8') ?></td>
+                         <td class="py-1 pr-3 whitespace-nowrap">Rp<?= number_format((int)$r['amount'], 0, ',', '.') ?></td>
+-                        <td class="py-1 pr-3"><?= $spent ? '<b style="color:#b45309">SPENT</b>' : (strpos((string)($r['apply_note'] ?? ''), 'audit83 route-hold') === 0 ? '<b style="color:#b91c1c">ROUTE-HOLD</b>' : ($r['match_status'] === 'ambiguous' ? '<b style="color:#b91c1c">AMBIGU</b>' : (strpos((string)($r['apply_note'] ?? ''), 'tertahan deadlock') === 0 ? '<b style="color:#b45309">TERTAHAN-DEADLOCK</b>' : '<span class="text-gray-500">LOGGED</span>'))) ?></td>
++                        <td class="py-1 pr-3"><?= $spent ? '<b style="color:#b45309">SPENT</b>' : (strpos((string)($r['apply_note'] ?? ''), 'audit84 jeda legacy') !== false ? '<b style="color:#b91c1c">LEGACY-PAUSE</b>' : (strpos((string)($r['apply_note'] ?? ''), 'audit83 route-hold') === 0 ? '<b style="color:#b91c1c">ROUTE-HOLD</b>' : ($r['match_status'] === 'ambiguous' ? '<b style="color:#b91c1c">AMBIGU</b>' : (strpos((string)($r['apply_note'] ?? ''), 'tertahan deadlock') === 0 ? '<b style="color:#b45309">TERTAHAN-DEADLOCK</b>' : '<span class="text-gray-500">LOGGED</span>')))) ?></td>
+                         <td class="py-1 pr-3 text-gray-600"><?= htmlspecialchars(mb_substr(trim((string)$r['raw_title'] . ' ' . (string)$r['raw_text']), 0, 90), ENT_QUOTES, 'UTF-8') ?><br><span class="text-xs"><?= htmlspecialchars(mb_substr((string)($r['apply_note'] ?? ''), 0, 160), ENT_QUOTES, 'UTF-8') ?></span></td>
+                         <td class="py-1 whitespace-nowrap">
+                             <?php if ($spent): ?>

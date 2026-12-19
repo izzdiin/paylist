@@ -1,0 +1,32 @@
+waktu 2026-12-13T09:54:12+07:00 tunggu alert tick + fence absent
+2026-12-13T09:45:52+07:00 ACK-OK label=alert generation=2388 exit=0 fence dibersihkan sesudah ack cocok
+2026-12-13T09:45:52+07:00 ACK-OK label=alert generation=2388 exit=0 fence dibersihkan sesudah ack cocok
+2026-12-13T09:45:52+07:00 ACK-OK label=alert generation=2388 exit=0 fence dibersihkan sesudah ack cocok
+2026-12-13T09:45:52+07:00 ACK-OK label=alert generation=2388 exit=0 fence dibersihkan sesudah ack cocok
+2026-12-13T09:45:52+07:00 ACK-OK label=alert generation=2388 exit=0 fence dibersihkan sesudah ack cocok
+2026-12-13T09:45:52+07:00 ACK-OK label=alert generation=2388 exit=0 fence dibersihkan sesudah ack cocok
+2026-12-13T09:45:52+07:00 ACK-OK label=alert generation=2388 exit=0 fence dibersihkan sesudah ack cocok
+2026-12-13T09:45:52+07:00 ACK-OK label=alert generation=2388 exit=0 fence dibersihkan sesudah ack cocok
+2026-12-13T09:45:52+07:00 ACK-OK label=alert generation=2388 exit=0 fence dibersihkan sesudah ack cocok
+2026-12-13T09:45:52+07:00 ACK-OK label=alert generation=2388 exit=0 fence dibersihkan sesudah ack cocok
+2026-12-13T09:45:52+07:00 ACK-OK label=alert generation=2388 exit=0 fence dibersihkan sesudah ack cocok
+2026-12-13T09:45:52+07:00 ACK-OK label=alert generation=2388 exit=0 fence dibersihkan sesudah ack cocok
+2026-12-13T09:45:52+07:00 ACK-OK label=alert generation=2388 exit=0 fence dibersihkan sesudah ack cocok
+2026-12-13T09:45:52+07:00 ACK-OK label=alert generation=2388 exit=0 fence dibersihkan sesudah ack cocok
+2026-12-13T09:45:52+07:00 ACK-OK label=alert generation=2388 exit=0 fence dibersihkan sesudah ack cocok
+2026-12-13T09:45:52+07:00 ACK-OK label=alert generation=2388 exit=0 fence dibersihkan sesudah ack cocok
+2026-12-13T09:45:52+07:00 ACK-OK label=alert generation=2388 exit=0 fence dibersihkan sesudah ack cocok
+2026-12-13T09:45:52+07:00 ACK-OK label=alert generation=2388 exit=0 fence dibersihkan sesudah ack cocok
+2026-12-13T09:45:52+07:00 ACK-OK label=alert generation=2388 exit=0 fence dibersihkan sesudah ack cocok
+2026-12-13T09:45:52+07:00 ACK-OK label=alert generation=2388 exit=0 fence dibersihkan sesudah ack cocok
+2026-12-13T09:55:52+07:00 ACK-OK label=alert generation=2408 exit=0 fence dibersihkan sesudah ack cocok
+2026-12-13T02:55:50+00:00 flush {"reaped":0,"sent":0,"failed":0,"requeued":0,"cancelled":0,"deadline_hit":0} failed_total=12
+2026-12-13T02:55:50+00:00 supervisor label=alert script=alert_worker.php leader_pid=7 leader_pgid=7 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=45 dur_s=0.231 timed_out=0 child_exit=0 fencing_event=- gene
+2026-12-13T02:55:50+00:00 ACK label=alert generation=2408 exit=0 verified_quiescence=1 job=paylist-job-2408-ec7c92
+FENCE-CLEARED clear-host ack terverifikasi generation=2408
+2026-12-13T09:55:52+07:00 ACK-OK label=alert generation=2408 exit=0 fence dibersihkan sesudah ack cocok
+FENCE-ABSENT
+ls: cannot access '/var/lock/paylist-staging-fence.host': No such file or directory
+promonotif-unauth 302 http://127.0.0.1:4600/member/login.php
+trafik-unauth 302 http://127.0.0.1:4600/member/login.php
+servicechange-unauth 302 http://127.0.0.1:4600/login.php

@@ -1,0 +1,119 @@
+=== KILL phasea ===
+/home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/local-kill-test.sh: line 26: /home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/paylist-staging-deploy.sh: Permission denied
+FAIL SIGKILL rc=126 tahap phasea
+PASS hash v1 utuh kill phasea (belum ada tulisan)
+/home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/local-kill-test.sh: line 28: /home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/paylist-staging-deploy.sh: Permission denied
+PASS recovery journal absen ditolak jujur rc=126
+=== KILL begin ===
+/home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/local-kill-test.sh: line 26: /home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/paylist-staging-deploy.sh: Permission denied
+FAIL SIGKILL rc=126 tahap begin
+FAIL deploy baru ditolak RECOVERY-REQUIRED rc=126
+/home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/local-kill-test.sh: line 28: /home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/paylist-staging-deploy.sh: Permission denied
+FAIL recovery rc0 tahap begin
+PASS hash persis v1 sesudah recovery begin
+FAIL recovery ulang idempoten rc0 begin
+=== KILL backup:3 ===
+/home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/local-kill-test.sh: line 26: /home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/paylist-staging-deploy.sh: Permission denied
+FAIL SIGKILL rc=126 tahap backup:3
+FAIL deploy baru ditolak RECOVERY-REQUIRED rc=126
+/home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/local-kill-test.sh: line 28: /home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/paylist-staging-deploy.sh: Permission denied
+FAIL recovery rc0 tahap backup:3
+PASS hash persis v1 sesudah recovery backup:3
+FAIL recovery ulang idempoten rc0 backup:3
+=== KILL stage:3 ===
+/home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/local-kill-test.sh: line 26: /home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/paylist-staging-deploy.sh: Permission denied
+FAIL SIGKILL rc=126 tahap stage:3
+FAIL deploy baru ditolak RECOVERY-REQUIRED rc=126
+/home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/local-kill-test.sh: line 28: /home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/paylist-staging-deploy.sh: Permission denied
+FAIL recovery rc0 tahap stage:3
+PASS hash persis v1 sesudah recovery stage:3
+FAIL recovery ulang idempoten rc0 stage:3
+=== KILL preflight:3 ===
+/home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/local-kill-test.sh: line 26: /home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/paylist-staging-deploy.sh: Permission denied
+FAIL SIGKILL rc=126 tahap preflight:3
+FAIL deploy baru ditolak RECOVERY-REQUIRED rc=126
+/home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/local-kill-test.sh: line 28: /home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/paylist-staging-deploy.sh: Permission denied
+FAIL recovery rc0 tahap preflight:3
+PASS hash persis v1 sesudah recovery preflight:3
+FAIL recovery ulang idempoten rc0 preflight:3
+=== KILL prerename:3 ===
+/home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/local-kill-test.sh: line 26: /home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/paylist-staging-deploy.sh: Permission denied
+FAIL SIGKILL rc=126 tahap prerename:3
+FAIL deploy baru ditolak RECOVERY-REQUIRED rc=126
+/home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/local-kill-test.sh: line 28: /home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/paylist-staging-deploy.sh: Permission denied
+FAIL recovery rc0 tahap prerename:3
+PASS hash persis v1 sesudah recovery prerename:3
+FAIL recovery ulang idempoten rc0 prerename:3
+=== KILL postrename:3 ===
+/home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/local-kill-test.sh: line 26: /home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/paylist-staging-deploy.sh: Permission denied
+FAIL SIGKILL rc=126 tahap postrename:3
+FAIL deploy baru ditolak RECOVERY-REQUIRED rc=126
+/home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/local-kill-test.sh: line 28: /home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/paylist-staging-deploy.sh: Permission denied
+FAIL recovery rc0 tahap postrename:3
+PASS hash persis v1 sesudah recovery postrename:3
+FAIL recovery ulang idempoten rc0 postrename:3
+=== KILL smoke ===
+/home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/local-kill-test.sh: line 26: /home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/paylist-staging-deploy.sh: Permission denied
+FAIL SIGKILL rc=126 tahap smoke
+FAIL deploy baru ditolak RECOVERY-REQUIRED rc=126
+/home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/local-kill-test.sh: line 28: /home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/paylist-staging-deploy.sh: Permission denied
+FAIL recovery rc0 tahap smoke
+PASS hash persis v1 sesudah recovery smoke
+FAIL recovery ulang idempoten rc0 smoke
+=== KILL rollback-begin ===
+/home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/local-kill-test.sh: line 26: /home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/paylist-staging-deploy.sh: Permission denied
+FAIL SIGKILL rc=126 tahap rollback-begin
+FAIL deploy baru ditolak RECOVERY-REQUIRED rc=126
+/home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/local-kill-test.sh: line 28: /home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/paylist-staging-deploy.sh: Permission denied
+FAIL recovery rc0 tahap rollback-begin
+PASS hash persis v1 sesudah recovery rollback-begin
+FAIL recovery ulang idempoten rc0 rollback-begin
+=== KILL rollback-file:6 ===
+/home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/local-kill-test.sh: line 26: /home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/paylist-staging-deploy.sh: Permission denied
+FAIL SIGKILL rc=126 tahap rollback-file:6
+FAIL deploy baru ditolak RECOVERY-REQUIRED rc=126
+/home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/local-kill-test.sh: line 28: /home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/paylist-staging-deploy.sh: Permission denied
+FAIL recovery rc0 tahap rollback-file:6
+PASS hash persis v1 sesudah recovery rollback-file:6
+FAIL recovery ulang idempoten rc0 rollback-file:6
+=== KILL rollback-file:1 ===
+/home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/local-kill-test.sh: line 26: /home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/paylist-staging-deploy.sh: Permission denied
+FAIL SIGKILL rc=126 tahap rollback-file:1
+FAIL deploy baru ditolak RECOVERY-REQUIRED rc=126
+/home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/local-kill-test.sh: line 28: /home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/paylist-staging-deploy.sh: Permission denied
+FAIL recovery rc0 tahap rollback-file:1
+PASS hash persis v1 sesudah recovery rollback-file:1
+FAIL recovery ulang idempoten rc0 rollback-file:1
+=== KILL deploy-ok ===
+/home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/local-kill-test.sh: line 26: /home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/paylist-staging-deploy.sh: Permission denied
+FAIL SIGKILL rc=126 tahap deploy-ok
+/home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/local-kill-test.sh: line 28: /home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/paylist-staging-deploy.sh: Permission denied
+FAIL recovery rc0 tahap deploy-ok
+  hash beda f1.php
+  hash beda f2.php
+  hash beda f3.php
+  hash beda f4.php
+  hash beda config.php
+  hash beda sub/config.php
+FAIL hash v2 utuh recovery deploy-ok
+FAIL kembali v1 rc0
+FAIL recovery ulang idempoten rc0 deploy-ok
+=== torn journal line ===
+FAIL kill smoke untuk torn rc=126
+/home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/local-kill-test.sh: line 28: /home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/paylist-staging-deploy.sh: Permission denied
+FAIL recovery abaikan baris robek terakhir rc0
+PASS hash v1 sesudah torn recovery
+=== sukses normal + journal terminal ===
+/home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/local-kill-test.sh: line 26: /home/hatch/workspace/pl28d-work/mvp-p1/audit49-work/rollback/paylist-staging-deploy.sh: Permission denied
+FAIL deploy sukses rc0
+  hash beda f1.php
+  hash beda f2.php
+  hash beda f3.php
+  hash beda f4.php
+  hash beda config.php
+  hash beda sub/config.php
+FAIL hash v2 deploy sukses
+FAIL journal DEPLOY_OK
+FAIL deploy kembali v1 rc0 (journal terminal diarsipkan)
+0
+LOCAL-PASS=13 LOCAL-FAIL=52

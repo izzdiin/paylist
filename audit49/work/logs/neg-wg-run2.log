@@ -1,0 +1,47 @@
+container_id=042a49af4abfe4de2b6a2f926d5b52f3ec745881ce1f8bd4c84e555f4198c050
+PASS helper URL tetap dari ID immutable
+PASS helper nama bukan ID ditolak
+== dummy env port loopback lain + gateway nyata (tidak pernah start) ==
+PASS helper env http://127.0.0.1:18098/send ditolak
+FENCING-GAGAL label=effect PAYLIST_WA_GATEWAY_URL di definisi container a49-dummy-port bukan URL stub tetap http://127.0.0.1:18099/send / tidak terbaca — fail-closed sebelum fence
+PASS job env http://127.0.0.1:18098/send ditolak 125 sebelum fence
+PASS helper env https://wawarga.netter.my.id/send ditolak
+FENCING-GAGAL label=effect PAYLIST_WA_GATEWAY_URL di definisi container a49-dummy-live bukan URL stub tetap http://127.0.0.1:18099/send / tidak terbaca — fail-closed sebelum fence
+PASS job env https://wawarga.netter.my.id/send ditolak 125 sebelum fence
+FAIL fence host absen sesudah dummy harap=[absen] dapat=[ada]
+== PRL_TEST_ENV label nyata ==
+FENCING-GAGAL label=effect PRL_TEST_ENV ditolak untuk label nyata (stub-only)
+PASS PRL_TEST_ENV label effect ditolak 125
+== stub hilang ==
+PASS identitas stub hilang gagal
+mode=hilang ok=0 mid= err=identitas stub WA tidak terbukti di 127.0.0.1:18099/identity (listener salah/hilang) — payload tidak dikirim, fail-closed
+PASS executor stub hilang fail-closed identitas
+== listener lokal salah di port tetap ==
+PASS identitas listener salah gagal
+mode=salah ok=0 mid= err=identitas stub WA tidak terbukti di 127.0.0.1:18099/identity (listener salah/hilang) — payload tidak dikirim, fail-closed
+PASS executor listener salah fail-closed identitas
+-- hits listener salah (harap hanya GET /identity, tanpa POST/payload) --
+GET /identity 
+GET /identity 
+PASS listener salah nol POST payload
+PASS listener salah semua hits probe GET identity saja
+== stub benar identitas tetap ==
+PASS identitas stub benar lolos
+mode=benar ok=1 mid=a49-stub-1 err=
+PASS executor stub benar terkirim stub
+POST /send
+PASS stub benar menerima tepat 1 POST payload
+== jalur alert terpisah wg ==
+1049:            CURLOPT_URL            => 'https://wa.netter.my.id/send/message',
+alert-tidak-memakai-env-stub
+127.0.0.1       wa.netter.my.id
+127.0.0.1       wawarga.netter.my.id
+mode=alert ok=0 mid= err=identitas stub WA tidak terbukti di 127.0.0.1:18099/identity (listener salah/hilang) — payload tidak dikirim, fail-closed
+alert mid= err=curl: Failed to connect to wa.netter.my.id port 443 after 1 ms: Could not connect to server
+PASS alert wg ke loopback ditolak, tanpa kirim live
+FENCE-CLEARED clear-host ack terverifikasi generation=2859
+2026-12-13T18:50:51+07:00 ACK-OK label=alert generation=2859 exit=0 fence dibersihkan sesudah ack cocok
+2026-12-13T18:55:46+07:00 alert dilewati: FENCE-ACTIVE host state=ok generation=2869 label=watchdog — clear-verify operator diperlukan
+FAIL fence host absen akhir (tunggu tick cron) harap=[absen] dapat=[ada]
+PASS tidak ada job container sisa
+HASIL NEGATIF A49 WG: 18 PASS, 2 FAIL

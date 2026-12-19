@@ -1,0 +1,9 @@
+[Unit]
+Description=Audit50 rekonsiliasi berkala egress deV2 staging (gagal = pause staging)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/dev2-egress-reconcile.sh
+TimeoutStartSec=120

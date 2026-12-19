@@ -1,0 +1,42 @@
+PASS latest kosong BLOCK normal
+PASS latest kosong terbukti untuk recovery
+PASS genesis CAS ack
+PASS exact tail genesis
+PASS cabang seq2 tanpa ancestry ditolak
+PASS lompat seq ditolak
+PASS prev_head salah ditolak
+PASS prev_checkpoint salah ditolak
+PASS reservasi seq1 ack
+PASS receipt_check tercheckpoint seq2
+PASS penulis basi seq2 cabang lain ditolak
+PASS retry persis receipt_check dedupe
+PASS exact tail sesudah receipt_check (release berikutnya lolos)
+PASS decision sesudah receipt_check ack
+PASS kind asing ditolak
+PASS HMAC salah ditolak append
+PASS latest tanpa auth sah ditolak
+PASS GET /latest tanpa HMAC 403
+PASS rute PUT tidak ada (501)
+PASS rute PATCH tidak ada (501)
+PASS rute DELETE tidak ada (501)
+PASS writer kedua store sama BLOCK flock
+PASS fsync gagal tidak ack
+PASS sink poisoned latest BLOCK
+PASS restart rantai verifikasi latest seq4
+PASS retry persis sesudah restart dedupe
+PASS store ditamper BLOCK load
+PASS marker 87 sah ok
+PASS payload_85_86 saja blocker
+PASS dedupe_86 saja blocker
+PASS dedupe_85 blocker
+PASS hash konflik bukan ok_87 blocker
+PASS tanpa reservasi blocker
+PASS total blocker unik 5
+PASS authority kedua tree identik
+PASS receipt_check kind checkpoint PHP
+PASS pre-gate+ack di audit_append
+PASS checkpoint-recover disabled operator
+PASS scan snapshot+dedupe85+legacy BLOCK
+PASS principal tanpa DELETE/DDL/ops tulis
+PASS trigger marker writer eksklusif
+TOTAL 41/0

@@ -1,0 +1,9 @@
+PASS node --check 1 blok inline render
+PASS judul Login WARGANET
+PASS form nomor+OTP+2 tombol ada
+PASS hidden csrf_token 64hex ada di form
+PASS validatePhoneNumber menolak awalan 0 (Swal + isian kosong)
+PASS validatePhoneNumber menerima awalan 62
+PASS isian OTP terisi
+PASS pageerror nol
+HASIL UI: 8 PASS, 0 FAIL

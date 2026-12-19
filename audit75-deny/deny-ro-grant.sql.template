@@ -1,0 +1,32 @@
+-- Audit73 — akun read-only khusus ekspor deny (host SUMBER).
+-- Template jendela: ganti semua <...> dengan nilai persis terverifikasi
+-- sebelum eksekusi. Bukan izin eksekusi produksi di luar jendela.
+--
+-- Aturan:
+-- 1. Host scope WAJIB persis host/IP pengekspor (mis. IP container
+--    staging yang ter-pin, atau hostname/IP host aplikasi produksi).
+--    '@%' dilarang sebagai default; subnet sempit hanya bila IP
+--    pengekspor terbukti tidak bisa di-pin dan dicatat alasannya.
+-- 2. Periksa akun yang sudah ada dulu. CREATE USER IF NOT EXISTS
+--    tidak boleh dipakai untuk memakai ulang diam-diam akun lama
+--    yang grant-nya lebih luas: beda dari template ini = STOP.
+-- 3. Hanya SELECT pada SATU database sumber. Tanpa tulis/DDL,
+--    tanpa GRANT OPTION, tanpa hak database lain.
+-- 4. Kata sandi dibuat operator (acak >=24 byte), hanya disimpan di
+--    ro-config mode 600 di luar webroot; tidak pernah di repo/log.
+-- 5. deny_cli.php export memverifikasi DATABASE()/CURRENT_USER()/
+--    @@hostname/@@server_id persis + menolak grant tulis/DDL,
+--    jadi --expect-user harus sama persis dengan akun di sini.
+--
+-- Pemeriksaan sebelum membuat (jalankan dan catat hasilnya):
+--   SELECT user, host FROM mysql.user WHERE user = 'paylist_deny_ro';
+--   SHOW GRANTS FOR 'paylist_deny_ro'@'<host-pengekspor-persis>';
+
+CREATE USER 'paylist_deny_ro'@'<host-pengekspor-persis>'
+    IDENTIFIED BY '<kata-sandi-acak-operator>';
+GRANT SELECT ON `<db-sumber>`.*
+    TO 'paylist_deny_ro'@'<host-pengekspor-persis>';
+
+-- Verifikasi sesudah membuat (harus persis dua baris: USAGE + SELECT
+-- satu database; baris lain apa pun = STOP dan cabut):
+--   SHOW GRANTS FOR 'paylist_deny_ro'@'<host-pengekspor-persis>';

@@ -1,0 +1,58 @@
+host=laptopgrt2 date=2026-12-19 22:06:49 WIB
+755 root:root 2873 /usr/local/bin/sync-from-laptopgrt.sh
+755 root:root 8512 /usr/local/bin/backup-to-drive.sh
+755 root:root 4096 /var/tmp/sync
+644 root:root 3039038 /var/tmp/sync/warganet.sql
+644 root:root 3038464 /var/tmp/sync/warganet.prev.sql
+644 root:root 11 /var/tmp/sync/last-sync-epoch
+644 root:root 0 /var/tmp/sync/sync.lock
+644 root:root 107137 /var/log/laptopgrt-sync.log
+644 root:root 17218 /var/log/backup-to-drive.log
+c000b0a8450615daaf168d9a068578268735f009b39c371530df2524c607db2b  /usr/local/bin/sync-from-laptopgrt.sh
+6cbe608038b56601afd03b0c4e1bd57ba3a4e5337c9072a9b3ae2f2f09d85170  /usr/local/bin/backup-to-drive.sh
+--procs--
+none
+--cron--
+anacron
+e2scrub_all
+laptopgrt2-backup
+laptopgrt2-sync
+paylist-deny-refresh
+wg-staging-a34-watchdog
+wg-staging-cb-retry-worker
+wg-staging-effect-worker
+--audit90--
+total 44396
+drwx------   2 root root     4096 Dec 18 15:46 .
+drwx------ 118 root root    20480 Dec 19 21:22 ..
+-rw-------   1 root root     3407 Dec 18 15:46 extract-v2.py
+-rw-------   1 root root     2066 Dec 18 15:40 inspect.py
+-rw-------   1 root root     4950 Dec 18 15:48 invariants.sql
+-rw-------   1 root root 29323317 Dec 18 15:40 mariadb-all-20261218.sql.gz
+-rwx------   1 root root     7761 Dec 18 15:46 restore-iso.sh
+-rw-------   1 root root     2985 Dec 18 15:44 restore-run1-fail.log
+-rw-------   1 root root     3038 Dec 18 15:45 restore-run2-tzheader.log
+-rw-------   1 root root     3180 Dec 18 15:48 restore-run.log
+-rw-------   1 root root 16069982 Dec 18 15:46 v2-only-20261218.sql.gz
+--docker--
+Docker version 26.1.5+dfsg1, build a72d7cd
+html-v2-php8:latest
+mariadb:11.8.9
+html-v2:latest
+html:latest
+mariadb:10.11.14
+mariadb:10.5.28
+--remote-lsf--
+2026-12-07/
+2026-12-08/
+2026-12-09/
+2026-12-10/
+2026-12-11/
+2026-12-12/
+2026-12-13/
+2026-12-14/
+2026-12-15/
+2026-12-16/
+2026-12-17/
+2026-12-18/
+2026-12-19/

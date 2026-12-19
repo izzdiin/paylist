@@ -1,0 +1,1126 @@
+=== A49 rollback SIGKILL drive deV2 dir=bayarQR port=4600 2026-12-13T19:26:59+07:00 host=warganet ===
+PASS: fence awal absen
+billing=deV2 log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+spent_total=73
+effect_outbox=0 effect_status=kosong alert_outbox=42 alert_status=sent=6,failed=12,cancelled=24 alert_pending=0 prov=0 alert_enabled=1
+PASS: log 918/919/920 logged 3/3 awal
+tool_awal=12d5ea956a484222981a5cd17e1f8d4337553d26eee9bc2115f1c754e8b0ee02 runlib=4684eca420cb667cd175dadd28c9e9605712438e5da12b03947e52983ddaf885 fence_php=c9c8487c397c73a15fdbd584d558c589cf5b51c7f4d5d84e2f3eb9897f6f0339 db_config_prefix=18c862834a48
+PASS: fixture a49rb belum ada
+MANUAL-LOCK-OK
+PASS: manual lock pasang alat
+alat audit49 sudah terpasang
+PASS: alat terpasang sha persis sumber audit49
+755 root:root /usr/local/bin/paylist-staging-deploy.sh
+--- alat install-v1 rc=0 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1702018, host warganet, mode install-new)
+FENCE-ACQUIRED label=deploy generation=3702 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=3702
+SPEC: 6 berkas (mode install-new)
+[A] bayarQR/a49rb/f1.php: live BELUM ADA (berkas baru, akan dipasang)
+[A] bayarQR/a49rb/f2.php: live BELUM ADA (berkas baru, akan dipasang)
+[A] bayarQR/a49rb/f3.php: live BELUM ADA (berkas baru, akan dipasang)
+[A] bayarQR/a49rb/f4.php: live BELUM ADA (berkas baru, akan dipasang)
+[A] bayarQR/a49rb/config.php: live BELUM ADA (berkas baru, akan dipasang)
+[A] bayarQR/a49rb/sub/config.php: live BELUM ADA (berkas baru, akan dipasang)
+JOURNAL-OK: /var/lib/paylist-staging-deploy/journal-deV2.jsonl BEGIN fsync (6 berkas, mode install-new)
+[B] bayarQR/a49rb/f1.php
+  [B1] install-new: tanpa .bak (tidak ada live sebelumnya; rollback = hapus berkas)
+  [B2] stage /var/www/html/bayarQR/a49rb/.f1.php.a35tmp sha cocok patch c71cf3341d04… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=c71cf3341d04… 644 www-data:www-data
+[B] bayarQR/a49rb/f2.php
+  [B1] install-new: tanpa .bak (tidak ada live sebelumnya; rollback = hapus berkas)
+  [B2] stage /var/www/html/bayarQR/a49rb/.f2.php.a35tmp sha cocok patch e87daa80dbb6… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=e87daa80dbb6… 644 www-data:www-data
+[B] bayarQR/a49rb/f3.php
+  [B1] install-new: tanpa .bak (tidak ada live sebelumnya; rollback = hapus berkas)
+  [B2] stage /var/www/html/bayarQR/a49rb/.f3.php.a35tmp sha cocok patch ab2a4e8d1cf7… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=ab2a4e8d1cf7… 644 www-data:www-data
+[B] bayarQR/a49rb/f4.php
+  [B1] install-new: tanpa .bak (tidak ada live sebelumnya; rollback = hapus berkas)
+  [B2] stage /var/www/html/bayarQR/a49rb/.f4.php.a35tmp sha cocok patch 4733b2f7afb1… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=4733b2f7afb1… 644 www-data:www-data
+[B] bayarQR/a49rb/config.php
+  [B1] install-new: tanpa .bak (tidak ada live sebelumnya; rollback = hapus berkas)
+  [B2] stage /var/www/html/bayarQR/a49rb/.config.php.a35tmp sha cocok patch bdb6634a0559… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r + include
+  [B5] rename atomik OK: live=bdb6634a0559… 644 www-data:www-data
+[B] bayarQR/a49rb/sub/config.php
+  [B1] install-new: tanpa .bak (tidak ada live sebelumnya; rollback = hapus berkas)
+  [B2] stage /var/www/html/bayarQR/a49rb/sub/.config.php.a35tmp sha cocok patch 1eef972d9b0a… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=1eef972d9b0a… 644 www-data:www-data
+[C] smoke http://127.0.0.1:4600/bayarQR/a49rb/f1.php -> 200 OK
+DEPLOY-OK: 6 berkas diubah, 0 sudah patch (idempotent)
+FENCE-CLEARED clear-host ack terverifikasi generation=3702
+FENCE-CLEARED deploy ack terverifikasi generation=3702 exit=0
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: install-new fixture v1 rc0
+PASS: hash fixture persis v1 (install-v1)
+PASS: mode/owner 644 www-data (install-v1)
+PASS: temp absen (install-v1) n=0
+PASS: fence absen install sukses (ack)
+PASS: journal DEPLOY_OK install
+PASS: state pembayaran/antrean/log918 identik (install-v1)
+=== KILL phasea ===
+/root/audit49-rollback-incoming/drive-a49-rollback.sh: line 87: 1704367 Killed                  "$TOOL" --lock "$LOCK" --container "$CTR" --fence-php "$FENCE_PHP" --backup-dir "$BACKUP" --bak-tag audit49 "$@" > "$WORK/last-tool.log" 2>&1
+--- alat kill-phasea rc=137 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1704367, host warganet, mode deploy)
+FENCE-ACQUIRED label=deploy generation=3703 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=3703
+SPEC: 6 berkas (mode deploy)
+[A] bayarQR/a49rb/f1.php: sha live cocok basis c71cf3341d04…
+[A] bayarQR/a49rb/f2.php: sha live cocok basis e87daa80dbb6…
+[A] bayarQR/a49rb/f3.php: sha live cocok basis ab2a4e8d1cf7…
+[A] bayarQR/a49rb/f4.php: sha live cocok basis 4733b2f7afb1…
+[A] bayarQR/a49rb/config.php: sha live cocok basis bdb6634a0559…
+[A] bayarQR/a49rb/sub/config.php: sha live cocok basis 1eef972d9b0a…
+INJEKSI-KILL: SIGKILL diri di tahap phasea indeks  (uji crash audit49)
+PASS: SIGKILL rc=137 tahap phasea
+PASS: fence kotor sesudah SIGKILL phasea (retensi)
+PASS: hash fixture persis v1 (kill-phasea)
+--- alat recover-phasea rc=1 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1704946, host warganet, mode deploy)
+RECOVERY: journal=/var/lib/paylist-staging-deploy/journal-deV2.jsonl state=TERMINAL:DEPLOY_OK
+RECOVERY-GAGAL: generasi fence 3703 != journal 3702 — ditolak
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: recovery journal terminal/absen ditolak jujur rc=1 phasea
+PASS: fence kotor dipertahankan (kill-phasea)
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=069cb4766b01
+FENCE-CLEARED generation=3703 label=deploy isolasi/restart+rekonsiliasi terverifikasi
+PASS: clear-verify (kill-phasea)
+PASS: fence absen sesudah clear (kill-phasea)
+PASS: state pembayaran/antrean/log918 identik (kill-phasea)
+=== KILL begin ===
+/root/audit49-rollback-incoming/drive-a49-rollback.sh: line 87: 1705174 Killed                  "$TOOL" --lock "$LOCK" --container "$CTR" --fence-php "$FENCE_PHP" --backup-dir "$BACKUP" --bak-tag audit49 "$@" > "$WORK/last-tool.log" 2>&1
+--- alat kill-begin rc=137 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1705174, host warganet, mode deploy)
+FENCE-ACQUIRED label=deploy generation=3704 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=3704
+SPEC: 6 berkas (mode deploy)
+[A] bayarQR/a49rb/f1.php: sha live cocok basis c71cf3341d04…
+[A] bayarQR/a49rb/f2.php: sha live cocok basis e87daa80dbb6…
+[A] bayarQR/a49rb/f3.php: sha live cocok basis ab2a4e8d1cf7…
+[A] bayarQR/a49rb/f4.php: sha live cocok basis 4733b2f7afb1…
+[A] bayarQR/a49rb/config.php: sha live cocok basis bdb6634a0559…
+[A] bayarQR/a49rb/sub/config.php: sha live cocok basis 1eef972d9b0a…
+JOURNAL-OK: /var/lib/paylist-staging-deploy/journal-deV2.jsonl BEGIN fsync (6 berkas, mode deploy)
+INJEKSI-KILL: SIGKILL diri di tahap begin indeks  (uji crash audit49)
+PASS: SIGKILL rc=137 tahap begin
+PASS: fence kotor sesudah SIGKILL begin (retensi)
+PASS: journal durable ada begin
+{"ts": "2026-12-13T12:28:03.855985+00:00", "phase": "BEGIN", "mode": "deploy", "container": "deV2", "generation": "3704", "container_id": "927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc", "backup_dir": "/usr/local/app/deV2/backup-audit49-rollback-20261213", "entries": [{"idx": 0, "rel": "bayarQR/a49rb/f1.php", "expect": "c71cf3341d0441d5472dbddbcdc821ddbd6b0323dd8944779e2eb90c7660f164", "patch": "1c39228dfce015138861476274f3269e9cefe75896b844f5af3f71e7110baea6", "already": 0, "live_before": "c71cf3341d0441d5472dbddbcdc821ddbd6b0323dd8944779e2eb90c7660f164"}, {"idx": 1, "rel": "bayarQR/a49rb/f2.php", "expect": "e87daa80dbb6dd8fbaf1fd2b3eccb0a698251923b5c5cf7df108cf0f5fb15d6f", "patch": "641a844882492f80f88bce83af9aa273adab00cf4641172dfbe9b7f5fad2b2fa", "already": 0, "live_before": "e87daa80dbb6dd8fbaf1fd2b3eccb0a698251923b5c5cf7df108cf0f5fb15d6f"}, {"idx": 2, "rel": "bayarQR/a49rb/f3.php", "expect": "ab2a4e8d1cf74bdd60b48dc6a8b1190cf2c95ccfdc41c486486f15f84bbb30ab", "patch": "10e832b864807a9ef88e65b7d0cb8cb1cac867d9739be8c15edc420a4e3719b4", "already": 0, "live_before": "ab2a4e8d1cf74bdd60b48dc6a8b1190cf2c95ccfdc41c486486f15f84bbb30ab"}, {"idx": 3, "rel": "bayarQR/a49rb/f4.php", "expect": "4733b2f7afb19a176198556e86e4a4b75b6ba9d4e32c954817427a76a1f4d98f", "patch": "0d8552b9b4372a104132844b1c8a24b505dc8a2bd8af1666c64d1c110b950735", "already": 0, "live_before": "4733b2f7afb19a176198556e86e4a4b75b6ba9d4e32c954817427a76a1f4d98f"}, {"idx": 4, "rel": "bayarQR/a49rb/config.php", "expect": "bdb6634a0559681520cb698f84299fa7b499687ad8d79632a811630c824b6e88", "patch": "f7249701018cbfc9a63a2d77f3f43369f844d74851a946a6b708edff27d1bcc2", "already": 0, "live_before": "bdb6634a0559681520cb698f84299fa7b499687ad8d79632a811630c824b6e88"}, {"idx": 5, "rel": "bayarQR/a49rb/sub/config.php", "expect": "1eef972d9b0ad0252261bd96ff6fff612771243395146f4ef93ef80d124b905f", "patch": "fe4f3d1521e7969a4d726833dad319299bce559c8aecf80b906a4d6bc7f7b09a", "already": 0, "live_before": "1eef972d9b0ad0252261bd96ff6fff612771243395146f4ef93ef80d124b905f"}]}
+--- alat blocked-begin rc=7 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1705433, host warganet, mode deploy)
+RECOVERY-REQUIRED: journal /var/lib/paylist-staging-deploy/journal-deV2.jsonl state=NONTERMINAL:BEGIN — deploy ditolak, jalankan --recover-rollback dulu (fence/aset dipertahankan)
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: deploy baru ditolak RECOVERY-REQUIRED rc=7 begin
+--- alat recover-begin rc=0 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1705449, host warganet, mode deploy)
+RECOVERY: journal=/var/lib/paylist-staging-deploy/journal-deV2.jsonl state=NONTERMINAL:BEGIN
+RECOVERY: identitas cocok container=deV2 generation=3704 fence=ok (fence DIPERTAHANKAN)
+  recovery bayarQR/a49rb/sub/config.php: sha sudah basis persis mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/config.php: sha sudah basis persis mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f4.php: sha sudah basis persis mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f3.php: sha sudah basis persis mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f2.php: sha sudah basis persis mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f1.php: sha sudah basis persis mode/owner 644 www-data:www-data
+RECOVERY-OK: rollback dari journal persis basis; fence DIPERTAHANKAN sampai clear-verify
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: recovery rc0 begin
+PASS: fence DIPERTAHANKAN sesudah recovery begin
+PASS: hash fixture persis v1 (recover-begin)
+PASS: mode/owner 644 www-data (recover-begin)
+PASS: temp absen (recover-begin) n=0
+PASS: fence kotor dipertahankan (kill-begin)
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=069cb4766b01
+FENCE-CLEARED generation=3704 label=deploy isolasi/restart+rekonsiliasi terverifikasi
+PASS: clear-verify (kill-begin)
+PASS: fence absen sesudah clear (kill-begin)
+PASS: state pembayaran/antrean/log918 identik (kill-begin)
+=== KILL backup:3 ===
+/root/audit49-rollback-incoming/drive-a49-rollback.sh: line 87: 1706590 Killed                  "$TOOL" --lock "$LOCK" --container "$CTR" --fence-php "$FENCE_PHP" --backup-dir "$BACKUP" --bak-tag audit49 "$@" > "$WORK/last-tool.log" 2>&1
+--- alat kill-backup:3 rc=137 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1706590, host warganet, mode deploy)
+FENCE-ACQUIRED label=deploy generation=3705 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=3705
+SPEC: 6 berkas (mode deploy)
+[A] bayarQR/a49rb/f1.php: sha live cocok basis c71cf3341d04…
+[A] bayarQR/a49rb/f2.php: sha live cocok basis e87daa80dbb6…
+[A] bayarQR/a49rb/f3.php: sha live cocok basis ab2a4e8d1cf7…
+[A] bayarQR/a49rb/f4.php: sha live cocok basis 4733b2f7afb1…
+[A] bayarQR/a49rb/config.php: sha live cocok basis bdb6634a0559…
+[A] bayarQR/a49rb/sub/config.php: sha live cocok basis 1eef972d9b0a…
+JOURNAL-OK: /var/lib/paylist-staging-deploy/journal-deV2.jsonl BEGIN fsync (6 berkas, mode deploy)
+[B] bayarQR/a49rb/f1.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f1.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f1.php.a35tmp sha cocok patch 1c39228dfce0… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=1c39228dfce0… 644 www-data:www-data
+[B] bayarQR/a49rb/f2.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f2.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f2.php.a35tmp sha cocok patch 641a84488249… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=641a84488249… 644 www-data:www-data
+[B] bayarQR/a49rb/f3.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f3.php.bak-20261213-audit49 sha cocok live
+INJEKSI-KILL: SIGKILL diri di tahap backup indeks 2 (uji crash audit49)
+PASS: SIGKILL rc=137 tahap backup:3
+PASS: fence kotor sesudah SIGKILL backup:3 (retensi)
+PASS: journal durable ada backup:3
+{"ts": "2026-12-13T12:28:38.395712+00:00", "phase": "VERIFIED_FILE", "idx": 1, "rel": "bayarQR/a49rb/f2.php", "bak": "/usr/local/app/deV2/backup-audit49-rollback-20261213/f2.php.bak-20261213-audit49"}
+{"ts": "2026-12-13T12:28:38.629859+00:00", "phase": "BACKUP_DONE", "idx": 2, "rel": "bayarQR/a49rb/f3.php", "bak": "/usr/local/app/deV2/backup-audit49-rollback-20261213/f3.php.bak-20261213-audit49"}
+--- alat blocked-backup:3 rc=7 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1707421, host warganet, mode deploy)
+RECOVERY-REQUIRED: journal /var/lib/paylist-staging-deploy/journal-deV2.jsonl state=NONTERMINAL:BACKUP_DONE — deploy ditolak, jalankan --recover-rollback dulu (fence/aset dipertahankan)
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: deploy baru ditolak RECOVERY-REQUIRED rc=7 backup:3
+--- alat recover-backup:3 rc=0 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1707437, host warganet, mode deploy)
+RECOVERY: journal=/var/lib/paylist-staging-deploy/journal-deV2.jsonl state=NONTERMINAL:BACKUP_DONE
+RECOVERY: identitas cocok container=deV2 generation=3705 fence=ok (fence DIPERTAHANKAN)
+  recovery bayarQR/a49rb/sub/config.php: sha sudah basis persis mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/config.php: sha sudah basis persis mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f4.php: sha sudah basis persis mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f3.php: sha sudah basis persis mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f2.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f1.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+RECOVERY-OK: rollback dari journal persis basis; fence DIPERTAHANKAN sampai clear-verify
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: recovery rc0 backup:3
+PASS: fence DIPERTAHANKAN sesudah recovery backup:3
+PASS: hash fixture persis v1 (recover-backup:3)
+PASS: mode/owner 644 www-data (recover-backup:3)
+PASS: temp absen (recover-backup:3) n=0
+PASS: fence kotor dipertahankan (kill-backup:3)
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=069cb4766b01
+FENCE-CLEARED generation=3705 label=deploy isolasi/restart+rekonsiliasi terverifikasi
+PASS: clear-verify (kill-backup:3)
+PASS: fence absen sesudah clear (kill-backup:3)
+PASS: state pembayaran/antrean/log918 identik (kill-backup:3)
+=== KILL stage:3 ===
+/root/audit49-rollback-incoming/drive-a49-rollback.sh: line 87: 1708996 Killed                  "$TOOL" --lock "$LOCK" --container "$CTR" --fence-php "$FENCE_PHP" --backup-dir "$BACKUP" --bak-tag audit49 "$@" > "$WORK/last-tool.log" 2>&1
+--- alat kill-stage:3 rc=137 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1708996, host warganet, mode deploy)
+FENCE-ACQUIRED label=deploy generation=3706 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=3706
+SPEC: 6 berkas (mode deploy)
+[A] bayarQR/a49rb/f1.php: sha live cocok basis c71cf3341d04…
+[A] bayarQR/a49rb/f2.php: sha live cocok basis e87daa80dbb6…
+[A] bayarQR/a49rb/f3.php: sha live cocok basis ab2a4e8d1cf7…
+[A] bayarQR/a49rb/f4.php: sha live cocok basis 4733b2f7afb1…
+[A] bayarQR/a49rb/config.php: sha live cocok basis bdb6634a0559…
+[A] bayarQR/a49rb/sub/config.php: sha live cocok basis 1eef972d9b0a…
+JOURNAL-OK: /var/lib/paylist-staging-deploy/journal-deV2.jsonl BEGIN fsync (6 berkas, mode deploy)
+[B] bayarQR/a49rb/f1.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f1.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f1.php.a35tmp sha cocok patch 1c39228dfce0… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=1c39228dfce0… 644 www-data:www-data
+[B] bayarQR/a49rb/f2.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f2.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f2.php.a35tmp sha cocok patch 641a84488249… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=641a84488249… 644 www-data:www-data
+[B] bayarQR/a49rb/f3.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f3.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f3.php.a35tmp sha cocok patch 10e832b86480… 644 www-data:www-data
+INJEKSI-KILL: SIGKILL diri di tahap stage indeks 2 (uji crash audit49)
+PASS: SIGKILL rc=137 tahap stage:3
+PASS: fence kotor sesudah SIGKILL stage:3 (retensi)
+PASS: journal durable ada stage:3
+{"ts": "2026-12-13T12:29:18.564665+00:00", "phase": "BACKUP_DONE", "idx": 2, "rel": "bayarQR/a49rb/f3.php", "bak": "/usr/local/app/deV2/backup-audit49-rollback-20261213/f3.php.bak-20261213-audit49"}
+{"ts": "2026-12-13T12:29:19.901867+00:00", "phase": "STAGED", "idx": 2, "rel": "bayarQR/a49rb/f3.php", "bak": "/usr/local/app/deV2/backup-audit49-rollback-20261213/f3.php.bak-20261213-audit49"}
+--- alat blocked-stage:3 rc=7 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1709915, host warganet, mode deploy)
+RECOVERY-REQUIRED: journal /var/lib/paylist-staging-deploy/journal-deV2.jsonl state=NONTERMINAL:STAGED — deploy ditolak, jalankan --recover-rollback dulu (fence/aset dipertahankan)
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: deploy baru ditolak RECOVERY-REQUIRED rc=7 stage:3
+--- alat recover-stage:3 rc=0 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1709931, host warganet, mode deploy)
+RECOVERY: journal=/var/lib/paylist-staging-deploy/journal-deV2.jsonl state=NONTERMINAL:STAGED
+RECOVERY: identitas cocok container=deV2 generation=3706 fence=ok (fence DIPERTAHANKAN)
+  recovery bayarQR/a49rb/sub/config.php: sha sudah basis persis mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/config.php: sha sudah basis persis mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f4.php: sha sudah basis persis mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f3.php: sha sudah basis persis mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f2.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f1.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+RECOVERY-OK: rollback dari journal persis basis; fence DIPERTAHANKAN sampai clear-verify
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: recovery rc0 stage:3
+PASS: fence DIPERTAHANKAN sesudah recovery stage:3
+PASS: hash fixture persis v1 (recover-stage:3)
+PASS: mode/owner 644 www-data (recover-stage:3)
+PASS: temp absen (recover-stage:3) n=0
+PASS: fence kotor dipertahankan (kill-stage:3)
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=069cb4766b01
+FENCE-CLEARED generation=3706 label=deploy isolasi/restart+rekonsiliasi terverifikasi
+PASS: clear-verify (kill-stage:3)
+PASS: fence absen sesudah clear (kill-stage:3)
+PASS: state pembayaran/antrean/log918 identik (kill-stage:3)
+=== KILL preflight:3 ===
+/root/audit49-rollback-incoming/drive-a49-rollback.sh: line 87: 1711293 Killed                  "$TOOL" --lock "$LOCK" --container "$CTR" --fence-php "$FENCE_PHP" --backup-dir "$BACKUP" --bak-tag audit49 "$@" > "$WORK/last-tool.log" 2>&1
+--- alat kill-preflight:3 rc=137 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1711293, host warganet, mode deploy)
+FENCE-ACQUIRED label=deploy generation=3707 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=3707
+SPEC: 6 berkas (mode deploy)
+[A] bayarQR/a49rb/f1.php: sha live cocok basis c71cf3341d04…
+[A] bayarQR/a49rb/f2.php: sha live cocok basis e87daa80dbb6…
+[A] bayarQR/a49rb/f3.php: sha live cocok basis ab2a4e8d1cf7…
+[A] bayarQR/a49rb/f4.php: sha live cocok basis 4733b2f7afb1…
+[A] bayarQR/a49rb/config.php: sha live cocok basis bdb6634a0559…
+[A] bayarQR/a49rb/sub/config.php: sha live cocok basis 1eef972d9b0a…
+JOURNAL-OK: /var/lib/paylist-staging-deploy/journal-deV2.jsonl BEGIN fsync (6 berkas, mode deploy)
+[B] bayarQR/a49rb/f1.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f1.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f1.php.a35tmp sha cocok patch 1c39228dfce0… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=1c39228dfce0… 644 www-data:www-data
+[B] bayarQR/a49rb/f2.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f2.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f2.php.a35tmp sha cocok patch 641a84488249… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=641a84488249… 644 www-data:www-data
+[B] bayarQR/a49rb/f3.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f3.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f3.php.a35tmp sha cocok patch 10e832b86480… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+INJEKSI-KILL: SIGKILL diri di tahap preflight indeks 2 (uji crash audit49)
+PASS: SIGKILL rc=137 tahap preflight:3
+PASS: fence kotor sesudah SIGKILL preflight:3 (retensi)
+PASS: journal durable ada preflight:3
+{"ts": "2026-12-13T12:30:01.295608+00:00", "phase": "STAGED", "idx": 2, "rel": "bayarQR/a49rb/f3.php", "bak": "/usr/local/app/deV2/backup-audit49-rollback-20261213/f3.php.bak-20261213-audit49"}
+{"ts": "2026-12-13T12:30:02.340590+00:00", "phase": "PREFLIGHT_OK", "idx": 2, "rel": "bayarQR/a49rb/f3.php", "bak": "/usr/local/app/deV2/backup-audit49-rollback-20261213/f3.php.bak-20261213-audit49"}
+--- alat blocked-preflight:3 rc=7 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1712420, host warganet, mode deploy)
+RECOVERY-REQUIRED: journal /var/lib/paylist-staging-deploy/journal-deV2.jsonl state=NONTERMINAL:PREFLIGHT_OK — deploy ditolak, jalankan --recover-rollback dulu (fence/aset dipertahankan)
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: deploy baru ditolak RECOVERY-REQUIRED rc=7 preflight:3
+--- alat recover-preflight:3 rc=0 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1712436, host warganet, mode deploy)
+RECOVERY: journal=/var/lib/paylist-staging-deploy/journal-deV2.jsonl state=NONTERMINAL:PREFLIGHT_OK
+RECOVERY: identitas cocok container=deV2 generation=3707 fence=ok (fence DIPERTAHANKAN)
+  recovery bayarQR/a49rb/sub/config.php: sha sudah basis persis mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/config.php: sha sudah basis persis mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f4.php: sha sudah basis persis mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f3.php: sha sudah basis persis mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f2.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f1.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+RECOVERY-OK: rollback dari journal persis basis; fence DIPERTAHANKAN sampai clear-verify
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: recovery rc0 preflight:3
+PASS: fence DIPERTAHANKAN sesudah recovery preflight:3
+PASS: hash fixture persis v1 (recover-preflight:3)
+PASS: mode/owner 644 www-data (recover-preflight:3)
+PASS: temp absen (recover-preflight:3) n=0
+PASS: fence kotor dipertahankan (kill-preflight:3)
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=069cb4766b01
+FENCE-CLEARED generation=3707 label=deploy isolasi/restart+rekonsiliasi terverifikasi
+PASS: clear-verify (kill-preflight:3)
+PASS: fence absen sesudah clear (kill-preflight:3)
+PASS: state pembayaran/antrean/log918 identik (kill-preflight:3)
+=== KILL prerename:3 ===
+/root/audit49-rollback-incoming/drive-a49-rollback.sh: line 87: 1713761 Killed                  "$TOOL" --lock "$LOCK" --container "$CTR" --fence-php "$FENCE_PHP" --backup-dir "$BACKUP" --bak-tag audit49 "$@" > "$WORK/last-tool.log" 2>&1
+--- alat kill-prerename:3 rc=137 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1713761, host warganet, mode deploy)
+FENCE-ACQUIRED label=deploy generation=3708 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=3708
+SPEC: 6 berkas (mode deploy)
+[A] bayarQR/a49rb/f1.php: sha live cocok basis c71cf3341d04…
+[A] bayarQR/a49rb/f2.php: sha live cocok basis e87daa80dbb6…
+[A] bayarQR/a49rb/f3.php: sha live cocok basis ab2a4e8d1cf7…
+[A] bayarQR/a49rb/f4.php: sha live cocok basis 4733b2f7afb1…
+[A] bayarQR/a49rb/config.php: sha live cocok basis bdb6634a0559…
+[A] bayarQR/a49rb/sub/config.php: sha live cocok basis 1eef972d9b0a…
+JOURNAL-OK: /var/lib/paylist-staging-deploy/journal-deV2.jsonl BEGIN fsync (6 berkas, mode deploy)
+[B] bayarQR/a49rb/f1.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f1.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f1.php.a35tmp sha cocok patch 1c39228dfce0… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=1c39228dfce0… 644 www-data:www-data
+[B] bayarQR/a49rb/f2.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f2.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f2.php.a35tmp sha cocok patch 641a84488249… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=641a84488249… 644 www-data:www-data
+[B] bayarQR/a49rb/f3.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f3.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f3.php.a35tmp sha cocok patch 10e832b86480… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+INJEKSI-KILL: SIGKILL diri di tahap prerename indeks 2 (uji crash audit49)
+PASS: SIGKILL rc=137 tahap prerename:3
+PASS: fence kotor sesudah SIGKILL prerename:3 (retensi)
+PASS: journal durable ada prerename:3
+{"ts": "2026-12-13T12:30:44.346306+00:00", "phase": "PREFLIGHT_OK", "idx": 2, "rel": "bayarQR/a49rb/f3.php", "bak": "/usr/local/app/deV2/backup-audit49-rollback-20261213/f3.php.bak-20261213-audit49"}
+{"ts": "2026-12-13T12:30:44.888687+00:00", "phase": "PRE_RENAME", "idx": 2, "rel": "bayarQR/a49rb/f3.php", "bak": "/usr/local/app/deV2/backup-audit49-rollback-20261213/f3.php.bak-20261213-audit49"}
+--- alat blocked-prerename:3 rc=7 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1714701, host warganet, mode deploy)
+RECOVERY-REQUIRED: journal /var/lib/paylist-staging-deploy/journal-deV2.jsonl state=NONTERMINAL:PRE_RENAME — deploy ditolak, jalankan --recover-rollback dulu (fence/aset dipertahankan)
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: deploy baru ditolak RECOVERY-REQUIRED rc=7 prerename:3
+--- alat recover-prerename:3 rc=0 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1714717, host warganet, mode deploy)
+RECOVERY: journal=/var/lib/paylist-staging-deploy/journal-deV2.jsonl state=NONTERMINAL:PRE_RENAME
+RECOVERY: identitas cocok container=deV2 generation=3708 fence=ok (fence DIPERTAHANKAN)
+  recovery bayarQR/a49rb/sub/config.php: sha sudah basis persis mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/config.php: sha sudah basis persis mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f4.php: sha sudah basis persis mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f3.php: sha sudah basis persis mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f2.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f1.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+RECOVERY-OK: rollback dari journal persis basis; fence DIPERTAHANKAN sampai clear-verify
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: recovery rc0 prerename:3
+PASS: fence DIPERTAHANKAN sesudah recovery prerename:3
+PASS: hash fixture persis v1 (recover-prerename:3)
+PASS: mode/owner 644 www-data (recover-prerename:3)
+PASS: temp absen (recover-prerename:3) n=0
+PASS: fence kotor dipertahankan (kill-prerename:3)
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=069cb4766b01
+FENCE-CLEARED generation=3708 label=deploy isolasi/restart+rekonsiliasi terverifikasi
+PASS: clear-verify (kill-prerename:3)
+PASS: fence absen sesudah clear (kill-prerename:3)
+PASS: state pembayaran/antrean/log918 identik (kill-prerename:3)
+=== KILL postrename:3 ===
+/root/audit49-rollback-incoming/drive-a49-rollback.sh: line 87: 1716275 Killed                  "$TOOL" --lock "$LOCK" --container "$CTR" --fence-php "$FENCE_PHP" --backup-dir "$BACKUP" --bak-tag audit49 "$@" > "$WORK/last-tool.log" 2>&1
+--- alat kill-postrename:3 rc=137 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1716275, host warganet, mode deploy)
+FENCE-ACQUIRED label=deploy generation=3709 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=3709
+SPEC: 6 berkas (mode deploy)
+[A] bayarQR/a49rb/f1.php: sha live cocok basis c71cf3341d04…
+[A] bayarQR/a49rb/f2.php: sha live cocok basis e87daa80dbb6…
+[A] bayarQR/a49rb/f3.php: sha live cocok basis ab2a4e8d1cf7…
+[A] bayarQR/a49rb/f4.php: sha live cocok basis 4733b2f7afb1…
+[A] bayarQR/a49rb/config.php: sha live cocok basis bdb6634a0559…
+[A] bayarQR/a49rb/sub/config.php: sha live cocok basis 1eef972d9b0a…
+JOURNAL-OK: /var/lib/paylist-staging-deploy/journal-deV2.jsonl BEGIN fsync (6 berkas, mode deploy)
+[B] bayarQR/a49rb/f1.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f1.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f1.php.a35tmp sha cocok patch 1c39228dfce0… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=1c39228dfce0… 644 www-data:www-data
+[B] bayarQR/a49rb/f2.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f2.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f2.php.a35tmp sha cocok patch 641a84488249… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=641a84488249… 644 www-data:www-data
+[B] bayarQR/a49rb/f3.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f3.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f3.php.a35tmp sha cocok patch 10e832b86480… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+INJEKSI-KILL: SIGKILL diri di tahap postrename indeks 2 (uji crash audit49)
+PASS: SIGKILL rc=137 tahap postrename:3
+PASS: fence kotor sesudah SIGKILL postrename:3 (retensi)
+PASS: journal durable ada postrename:3
+{"ts": "2026-12-13T12:31:29.870606+00:00", "phase": "PRE_RENAME", "idx": 2, "rel": "bayarQR/a49rb/f3.php", "bak": "/usr/local/app/deV2/backup-audit49-rollback-20261213/f3.php.bak-20261213-audit49"}
+{"ts": "2026-12-13T12:31:30.399413+00:00", "phase": "RENAMED", "idx": 2, "rel": "bayarQR/a49rb/f3.php", "bak": "/usr/local/app/deV2/backup-audit49-rollback-20261213/f3.php.bak-20261213-audit49"}
+--- alat blocked-postrename:3 rc=7 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1717304, host warganet, mode deploy)
+RECOVERY-REQUIRED: journal /var/lib/paylist-staging-deploy/journal-deV2.jsonl state=NONTERMINAL:RENAMED — deploy ditolak, jalankan --recover-rollback dulu (fence/aset dipertahankan)
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: deploy baru ditolak RECOVERY-REQUIRED rc=7 postrename:3
+--- alat recover-postrename:3 rc=0 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1717320, host warganet, mode deploy)
+RECOVERY: journal=/var/lib/paylist-staging-deploy/journal-deV2.jsonl state=NONTERMINAL:RENAMED
+RECOVERY: identitas cocok container=deV2 generation=3709 fence=ok (fence DIPERTAHANKAN)
+  recovery bayarQR/a49rb/sub/config.php: sha sudah basis persis mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/config.php: sha sudah basis persis mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f4.php: sha sudah basis persis mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f3.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f2.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f1.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+RECOVERY-OK: rollback dari journal persis basis; fence DIPERTAHANKAN sampai clear-verify
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: recovery rc0 postrename:3
+PASS: fence DIPERTAHANKAN sesudah recovery postrename:3
+PASS: hash fixture persis v1 (recover-postrename:3)
+PASS: mode/owner 644 www-data (recover-postrename:3)
+PASS: temp absen (recover-postrename:3) n=0
+PASS: fence kotor dipertahankan (kill-postrename:3)
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=069cb4766b01
+FENCE-CLEARED generation=3709 label=deploy isolasi/restart+rekonsiliasi terverifikasi
+PASS: clear-verify (kill-postrename:3)
+PASS: fence absen sesudah clear (kill-postrename:3)
+PASS: state pembayaran/antrean/log918 identik (kill-postrename:3)
+=== KILL smoke ===
+/root/audit49-rollback-incoming/drive-a49-rollback.sh: line 87: 1719072 Killed                  "$TOOL" --lock "$LOCK" --container "$CTR" --fence-php "$FENCE_PHP" --backup-dir "$BACKUP" --bak-tag audit49 "$@" > "$WORK/last-tool.log" 2>&1
+--- alat kill-smoke rc=137 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1719072, host warganet, mode deploy)
+FENCE-ACQUIRED label=deploy generation=3710 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=3710
+SPEC: 6 berkas (mode deploy)
+[A] bayarQR/a49rb/f1.php: sha live cocok basis c71cf3341d04…
+[A] bayarQR/a49rb/f2.php: sha live cocok basis e87daa80dbb6…
+[A] bayarQR/a49rb/f3.php: sha live cocok basis ab2a4e8d1cf7…
+[A] bayarQR/a49rb/f4.php: sha live cocok basis 4733b2f7afb1…
+[A] bayarQR/a49rb/config.php: sha live cocok basis bdb6634a0559…
+[A] bayarQR/a49rb/sub/config.php: sha live cocok basis 1eef972d9b0a…
+JOURNAL-OK: /var/lib/paylist-staging-deploy/journal-deV2.jsonl BEGIN fsync (6 berkas, mode deploy)
+[B] bayarQR/a49rb/f1.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f1.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f1.php.a35tmp sha cocok patch 1c39228dfce0… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=1c39228dfce0… 644 www-data:www-data
+[B] bayarQR/a49rb/f2.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f2.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f2.php.a35tmp sha cocok patch 641a84488249… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=641a84488249… 644 www-data:www-data
+[B] bayarQR/a49rb/f3.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f3.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f3.php.a35tmp sha cocok patch 10e832b86480… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=10e832b86480… 644 www-data:www-data
+[B] bayarQR/a49rb/f4.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f4.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f4.php.a35tmp sha cocok patch 0d8552b9b437… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=0d8552b9b437… 644 www-data:www-data
+[B] bayarQR/a49rb/config.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/config.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.config.php.a35tmp sha cocok patch f7249701018c… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r + include
+  [B5] rename atomik OK: live=f7249701018c… 644 www-data:www-data
+[B] bayarQR/a49rb/sub/config.php
+  [B1] nama .bak sudah ada milik lain — pakai /usr/local/app/deV2/backup-audit49-rollback-20261213/config.php.bak-20261213-audit49-1719072-5-1
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/config.php.bak-20261213-audit49-1719072-5-1 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/sub/.config.php.a35tmp sha cocok patch fe4f3d1521e7… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=fe4f3d1521e7… 644 www-data:www-data
+INJEKSI-KILL: SIGKILL diri di tahap smoke indeks  (uji crash audit49)
+PASS: SIGKILL rc=137 tahap smoke
+PASS: fence kotor sesudah SIGKILL smoke (retensi)
+PASS: journal durable ada smoke
+{"ts": "2026-12-13T12:32:33.425497+00:00", "phase": "RENAMED", "idx": 5, "rel": "bayarQR/a49rb/sub/config.php", "bak": "/usr/local/app/deV2/backup-audit49-rollback-20261213/config.php.bak-20261213-audit49-1719072-5-1"}
+{"ts": "2026-12-13T12:32:34.648666+00:00", "phase": "VERIFIED_FILE", "idx": 5, "rel": "bayarQR/a49rb/sub/config.php", "bak": "/usr/local/app/deV2/backup-audit49-rollback-20261213/config.php.bak-20261213-audit49-1719072-5-1"}
+--- alat blocked-smoke rc=7 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1721030, host warganet, mode deploy)
+RECOVERY-REQUIRED: journal /var/lib/paylist-staging-deploy/journal-deV2.jsonl state=NONTERMINAL:VERIFIED_FILE — deploy ditolak, jalankan --recover-rollback dulu (fence/aset dipertahankan)
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: deploy baru ditolak RECOVERY-REQUIRED rc=7 smoke
+--- alat recover-smoke rc=0 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1721046, host warganet, mode deploy)
+RECOVERY: journal=/var/lib/paylist-staging-deploy/journal-deV2.jsonl state=NONTERMINAL:VERIFIED_FILE
+RECOVERY: identitas cocok container=deV2 generation=3710 fence=ok (fence DIPERTAHANKAN)
+  recovery bayarQR/a49rb/sub/config.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/config.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f4.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f3.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f2.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f1.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+RECOVERY-OK: rollback dari journal persis basis; fence DIPERTAHANKAN sampai clear-verify
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: recovery rc0 smoke
+PASS: fence DIPERTAHANKAN sesudah recovery smoke
+PASS: hash fixture persis v1 (recover-smoke)
+PASS: mode/owner 644 www-data (recover-smoke)
+PASS: temp absen (recover-smoke) n=0
+PASS: fence kotor dipertahankan (kill-smoke)
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=069cb4766b01
+FENCE-CLEARED generation=3710 label=deploy isolasi/restart+rekonsiliasi terverifikasi
+PASS: clear-verify (kill-smoke)
+PASS: fence absen sesudah clear (kill-smoke)
+PASS: state pembayaran/antrean/log918 identik (kill-smoke)
+=== KILL rollback-begin ===
+/root/audit49-rollback-incoming/drive-a49-rollback.sh: line 87: 1723008 Killed                  "$TOOL" --lock "$LOCK" --container "$CTR" --fence-php "$FENCE_PHP" --backup-dir "$BACKUP" --bak-tag audit49 "$@" > "$WORK/last-tool.log" 2>&1
+--- alat kill-rollback-begin rc=137 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1723008, host warganet, mode deploy)
+FENCE-ACQUIRED label=deploy generation=3711 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=3711
+SPEC: 6 berkas (mode deploy)
+[A] bayarQR/a49rb/f1.php: sha live cocok basis c71cf3341d04…
+[A] bayarQR/a49rb/f2.php: sha live cocok basis e87daa80dbb6…
+[A] bayarQR/a49rb/f3.php: sha live cocok basis ab2a4e8d1cf7…
+[A] bayarQR/a49rb/f4.php: sha live cocok basis 4733b2f7afb1…
+[A] bayarQR/a49rb/config.php: sha live cocok basis bdb6634a0559…
+[A] bayarQR/a49rb/sub/config.php: sha live cocok basis 1eef972d9b0a…
+JOURNAL-OK: /var/lib/paylist-staging-deploy/journal-deV2.jsonl BEGIN fsync (6 berkas, mode deploy)
+[B] bayarQR/a49rb/f1.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f1.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f1.php.a35tmp sha cocok patch 1c39228dfce0… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=1c39228dfce0… 644 www-data:www-data
+[B] bayarQR/a49rb/f2.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f2.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f2.php.a35tmp sha cocok patch 641a84488249… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=641a84488249… 644 www-data:www-data
+[B] bayarQR/a49rb/f3.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f3.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f3.php.a35tmp sha cocok patch 10e832b86480… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=10e832b86480… 644 www-data:www-data
+[B] bayarQR/a49rb/f4.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f4.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f4.php.a35tmp sha cocok patch 0d8552b9b437… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=0d8552b9b437… 644 www-data:www-data
+[B] bayarQR/a49rb/config.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/config.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.config.php.a35tmp sha cocok patch f7249701018c… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r + include
+  [B5] rename atomik OK: live=f7249701018c… 644 www-data:www-data
+[B] bayarQR/a49rb/sub/config.php
+  [B1] nama .bak sudah ada milik lain — pakai /usr/local/app/deV2/backup-audit49-rollback-20261213/config.php.bak-20261213-audit49-1723008-5-1
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/config.php.bak-20261213-audit49-1723008-5-1 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/sub/.config.php.a35tmp sha cocok patch fe4f3d1521e7… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=fe4f3d1521e7… 644 www-data:www-data
+GAGAL: injeksi-kegagalan di smoke Fase C (uji rollback)
+== ROLLBACK (6 berkas) ==
+INJEKSI-KILL: SIGKILL diri di tahap rollback-begin indeks  (uji crash audit49)
+PASS: SIGKILL rc=137 tahap rollback-begin
+PASS: fence kotor sesudah SIGKILL rollback-begin (retensi)
+PASS: journal durable ada rollback-begin
+{"ts": "2026-12-13T12:33:44.602119+00:00", "phase": "VERIFIED_FILE", "idx": 5, "rel": "bayarQR/a49rb/sub/config.php", "bak": "/usr/local/app/deV2/backup-audit49-rollback-20261213/config.php.bak-20261213-audit49-1723008-5-1"}
+{"ts": "2026-12-13T12:33:44.793943+00:00", "phase": "ROLLBACK_BEGIN", "extra": "files=6"}
+--- alat blocked-rollback-begin rc=7 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1724900, host warganet, mode deploy)
+RECOVERY-REQUIRED: journal /var/lib/paylist-staging-deploy/journal-deV2.jsonl state=NONTERMINAL:ROLLBACK_BEGIN — deploy ditolak, jalankan --recover-rollback dulu (fence/aset dipertahankan)
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: deploy baru ditolak RECOVERY-REQUIRED rc=7 rollback-begin
+--- alat recover-rollback-begin rc=0 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1724916, host warganet, mode deploy)
+RECOVERY: journal=/var/lib/paylist-staging-deploy/journal-deV2.jsonl state=NONTERMINAL:ROLLBACK_BEGIN
+RECOVERY: identitas cocok container=deV2 generation=3711 fence=ok (fence DIPERTAHANKAN)
+  recovery bayarQR/a49rb/sub/config.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/config.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f4.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f3.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f2.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f1.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+RECOVERY-OK: rollback dari journal persis basis; fence DIPERTAHANKAN sampai clear-verify
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: recovery rc0 rollback-begin
+PASS: fence DIPERTAHANKAN sesudah recovery rollback-begin
+PASS: hash fixture persis v1 (recover-rollback-begin)
+PASS: mode/owner 644 www-data (recover-rollback-begin)
+PASS: temp absen (recover-rollback-begin) n=0
+PASS: fence kotor dipertahankan (kill-rollback-begin)
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=069cb4766b01
+FENCE-CLEARED generation=3711 label=deploy isolasi/restart+rekonsiliasi terverifikasi
+PASS: clear-verify (kill-rollback-begin)
+PASS: fence absen sesudah clear (kill-rollback-begin)
+PASS: state pembayaran/antrean/log918 identik (kill-rollback-begin)
+=== KILL rollback-file:6 ===
+/root/audit49-rollback-incoming/drive-a49-rollback.sh: line 87: 1726905 Killed                  "$TOOL" --lock "$LOCK" --container "$CTR" --fence-php "$FENCE_PHP" --backup-dir "$BACKUP" --bak-tag audit49 "$@" > "$WORK/last-tool.log" 2>&1
+--- alat kill-rollback-file:6 rc=137 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1726905, host warganet, mode deploy)
+FENCE-ACQUIRED label=deploy generation=3712 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=3712
+SPEC: 6 berkas (mode deploy)
+[A] bayarQR/a49rb/f1.php: sha live cocok basis c71cf3341d04…
+[A] bayarQR/a49rb/f2.php: sha live cocok basis e87daa80dbb6…
+[A] bayarQR/a49rb/f3.php: sha live cocok basis ab2a4e8d1cf7…
+[A] bayarQR/a49rb/f4.php: sha live cocok basis 4733b2f7afb1…
+[A] bayarQR/a49rb/config.php: sha live cocok basis bdb6634a0559…
+[A] bayarQR/a49rb/sub/config.php: sha live cocok basis 1eef972d9b0a…
+JOURNAL-OK: /var/lib/paylist-staging-deploy/journal-deV2.jsonl BEGIN fsync (6 berkas, mode deploy)
+[B] bayarQR/a49rb/f1.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f1.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f1.php.a35tmp sha cocok patch 1c39228dfce0… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=1c39228dfce0… 644 www-data:www-data
+[B] bayarQR/a49rb/f2.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f2.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f2.php.a35tmp sha cocok patch 641a84488249… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=641a84488249… 644 www-data:www-data
+[B] bayarQR/a49rb/f3.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f3.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f3.php.a35tmp sha cocok patch 10e832b86480… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=10e832b86480… 644 www-data:www-data
+[B] bayarQR/a49rb/f4.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f4.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f4.php.a35tmp sha cocok patch 0d8552b9b437… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=0d8552b9b437… 644 www-data:www-data
+[B] bayarQR/a49rb/config.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/config.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.config.php.a35tmp sha cocok patch f7249701018c… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r + include
+  [B5] rename atomik OK: live=f7249701018c… 644 www-data:www-data
+[B] bayarQR/a49rb/sub/config.php
+  [B1] nama .bak sudah ada milik lain — pakai /usr/local/app/deV2/backup-audit49-rollback-20261213/config.php.bak-20261213-audit49-1726905-5-1
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/config.php.bak-20261213-audit49-1726905-5-1 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/sub/.config.php.a35tmp sha cocok patch fe4f3d1521e7… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=fe4f3d1521e7… 644 www-data:www-data
+GAGAL: injeksi-kegagalan di smoke Fase C (uji rollback)
+== ROLLBACK (6 berkas) ==
+  rollback bayarQR/a49rb/sub/config.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+INJEKSI-KILL: SIGKILL diri di tahap rollback-file indeks 5 (uji crash audit49)
+PASS: SIGKILL rc=137 tahap rollback-file:6
+PASS: fence kotor sesudah SIGKILL rollback-file:6 (retensi)
+PASS: journal durable ada rollback-file:6
+{"ts": "2026-12-13T12:34:53.619789+00:00", "phase": "ROLLBACK_BEGIN", "extra": "files=6"}
+{"ts": "2026-12-13T12:35:00.054338+00:00", "phase": "ROLLBACK_FILE_DONE", "idx": 5, "rel": "bayarQR/a49rb/sub/config.php", "bak": "/usr/local/app/deV2/backup-audit49-rollback-20261213/config.php.bak-20261213-audit49-1726905-5-1"}
+--- alat blocked-rollback-file:6 rc=7 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1729420, host warganet, mode deploy)
+RECOVERY-REQUIRED: journal /var/lib/paylist-staging-deploy/journal-deV2.jsonl state=NONTERMINAL:ROLLBACK_FILE_DONE — deploy ditolak, jalankan --recover-rollback dulu (fence/aset dipertahankan)
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: deploy baru ditolak RECOVERY-REQUIRED rc=7 rollback-file:6
+--- alat recover-rollback-file:6 rc=0 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1729436, host warganet, mode deploy)
+RECOVERY: journal=/var/lib/paylist-staging-deploy/journal-deV2.jsonl state=NONTERMINAL:ROLLBACK_FILE_DONE
+RECOVERY: identitas cocok container=deV2 generation=3712 fence=ok (fence DIPERTAHANKAN)
+  recovery bayarQR/a49rb/sub/config.php: sha sudah basis persis mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/config.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f4.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f3.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f2.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f1.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+RECOVERY-OK: rollback dari journal persis basis; fence DIPERTAHANKAN sampai clear-verify
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: recovery rc0 rollback-file:6
+PASS: fence DIPERTAHANKAN sesudah recovery rollback-file:6
+PASS: hash fixture persis v1 (recover-rollback-file:6)
+PASS: mode/owner 644 www-data (recover-rollback-file:6)
+PASS: temp absen (recover-rollback-file:6) n=0
+PASS: fence kotor dipertahankan (kill-rollback-file:6)
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=069cb4766b01
+FENCE-CLEARED generation=3712 label=deploy isolasi/restart+rekonsiliasi terverifikasi
+PASS: clear-verify (kill-rollback-file:6)
+PASS: fence absen sesudah clear (kill-rollback-file:6)
+PASS: state pembayaran/antrean/log918 identik (kill-rollback-file:6)
+=== KILL rollback-file:1 ===
+/root/audit49-rollback-incoming/drive-a49-rollback.sh: line 87: 1731085 Killed                  "$TOOL" --lock "$LOCK" --container "$CTR" --fence-php "$FENCE_PHP" --backup-dir "$BACKUP" --bak-tag audit49 "$@" > "$WORK/last-tool.log" 2>&1
+--- alat kill-rollback-file:1 rc=137 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1731085, host warganet, mode deploy)
+FENCE-ACQUIRED label=deploy generation=3713 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=3713
+SPEC: 6 berkas (mode deploy)
+[A] bayarQR/a49rb/f1.php: sha live cocok basis c71cf3341d04…
+[A] bayarQR/a49rb/f2.php: sha live cocok basis e87daa80dbb6…
+[A] bayarQR/a49rb/f3.php: sha live cocok basis ab2a4e8d1cf7…
+[A] bayarQR/a49rb/f4.php: sha live cocok basis 4733b2f7afb1…
+[A] bayarQR/a49rb/config.php: sha live cocok basis bdb6634a0559…
+[A] bayarQR/a49rb/sub/config.php: sha live cocok basis 1eef972d9b0a…
+JOURNAL-OK: /var/lib/paylist-staging-deploy/journal-deV2.jsonl BEGIN fsync (6 berkas, mode deploy)
+[B] bayarQR/a49rb/f1.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f1.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f1.php.a35tmp sha cocok patch 1c39228dfce0… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=1c39228dfce0… 644 www-data:www-data
+[B] bayarQR/a49rb/f2.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f2.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f2.php.a35tmp sha cocok patch 641a84488249… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=641a84488249… 644 www-data:www-data
+[B] bayarQR/a49rb/f3.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f3.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f3.php.a35tmp sha cocok patch 10e832b86480… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=10e832b86480… 644 www-data:www-data
+[B] bayarQR/a49rb/f4.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f4.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f4.php.a35tmp sha cocok patch 0d8552b9b437… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=0d8552b9b437… 644 www-data:www-data
+[B] bayarQR/a49rb/config.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/config.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.config.php.a35tmp sha cocok patch f7249701018c… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r + include
+  [B5] rename atomik OK: live=f7249701018c… 644 www-data:www-data
+[B] bayarQR/a49rb/sub/config.php
+  [B1] nama .bak sudah ada milik lain — pakai /usr/local/app/deV2/backup-audit49-rollback-20261213/config.php.bak-20261213-audit49-1731085-5-1
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/config.php.bak-20261213-audit49-1731085-5-1 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/sub/.config.php.a35tmp sha cocok patch fe4f3d1521e7… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=fe4f3d1521e7… 644 www-data:www-data
+GAGAL: injeksi-kegagalan di smoke Fase C (uji rollback)
+== ROLLBACK (6 berkas) ==
+  rollback bayarQR/a49rb/sub/config.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  rollback bayarQR/a49rb/config.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  rollback bayarQR/a49rb/f4.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  rollback bayarQR/a49rb/f3.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  rollback bayarQR/a49rb/f2.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  rollback bayarQR/a49rb/f1.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+INJEKSI-KILL: SIGKILL diri di tahap rollback-file indeks 0 (uji crash audit49)
+PASS: SIGKILL rc=137 tahap rollback-file:1
+PASS: fence kotor sesudah SIGKILL rollback-file:1 (retensi)
+PASS: journal durable ada rollback-file:1
+{"ts": "2026-12-13T12:36:18.795434+00:00", "phase": "ROLLBACK_FILE_DONE", "idx": 1, "rel": "bayarQR/a49rb/f2.php", "bak": "/usr/local/app/deV2/backup-audit49-rollback-20261213/f2.php.bak-20261213-audit49"}
+{"ts": "2026-12-13T12:36:20.839493+00:00", "phase": "ROLLBACK_FILE_DONE", "idx": 0, "rel": "bayarQR/a49rb/f1.php", "bak": "/usr/local/app/deV2/backup-audit49-rollback-20261213/f1.php.bak-20261213-audit49"}
+--- alat blocked-rollback-file:1 rc=7 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1734258, host warganet, mode deploy)
+RECOVERY-REQUIRED: journal /var/lib/paylist-staging-deploy/journal-deV2.jsonl state=NONTERMINAL:ROLLBACK_FILE_DONE — deploy ditolak, jalankan --recover-rollback dulu (fence/aset dipertahankan)
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: deploy baru ditolak RECOVERY-REQUIRED rc=7 rollback-file:1
+--- alat recover-rollback-file:1 rc=0 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1734274, host warganet, mode deploy)
+RECOVERY: journal=/var/lib/paylist-staging-deploy/journal-deV2.jsonl state=NONTERMINAL:ROLLBACK_FILE_DONE
+RECOVERY: identitas cocok container=deV2 generation=3713 fence=ok (fence DIPERTAHANKAN)
+  recovery bayarQR/a49rb/sub/config.php: sha sudah basis persis mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/config.php: sha sudah basis persis mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f4.php: sha sudah basis persis mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f3.php: sha sudah basis persis mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f2.php: sha sudah basis persis mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f1.php: sha sudah basis persis mode/owner 644 www-data:www-data
+RECOVERY-OK: rollback dari journal persis basis; fence DIPERTAHANKAN sampai clear-verify
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: recovery rc0 rollback-file:1
+PASS: fence DIPERTAHANKAN sesudah recovery rollback-file:1
+PASS: hash fixture persis v1 (recover-rollback-file:1)
+PASS: mode/owner 644 www-data (recover-rollback-file:1)
+PASS: temp absen (recover-rollback-file:1) n=0
+PASS: fence kotor dipertahankan (kill-rollback-file:1)
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=069cb4766b01
+FENCE-CLEARED generation=3713 label=deploy isolasi/restart+rekonsiliasi terverifikasi
+PASS: clear-verify (kill-rollback-file:1)
+PASS: fence absen sesudah clear (kill-rollback-file:1)
+PASS: state pembayaran/antrean/log918 identik (kill-rollback-file:1)
+=== KILL deploy-ok ===
+/root/audit49-rollback-incoming/drive-a49-rollback.sh: line 87: 1735551 Killed                  "$TOOL" --lock "$LOCK" --container "$CTR" --fence-php "$FENCE_PHP" --backup-dir "$BACKUP" --bak-tag audit49 "$@" > "$WORK/last-tool.log" 2>&1
+--- alat kill-deploy-ok rc=137 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1735551, host warganet, mode deploy)
+FENCE-ACQUIRED label=deploy generation=3714 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=3714
+SPEC: 6 berkas (mode deploy)
+[A] bayarQR/a49rb/f1.php: sha live cocok basis c71cf3341d04…
+[A] bayarQR/a49rb/f2.php: sha live cocok basis e87daa80dbb6…
+[A] bayarQR/a49rb/f3.php: sha live cocok basis ab2a4e8d1cf7…
+[A] bayarQR/a49rb/f4.php: sha live cocok basis 4733b2f7afb1…
+[A] bayarQR/a49rb/config.php: sha live cocok basis bdb6634a0559…
+[A] bayarQR/a49rb/sub/config.php: sha live cocok basis 1eef972d9b0a…
+JOURNAL-OK: /var/lib/paylist-staging-deploy/journal-deV2.jsonl BEGIN fsync (6 berkas, mode deploy)
+[B] bayarQR/a49rb/f1.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f1.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f1.php.a35tmp sha cocok patch 1c39228dfce0… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=1c39228dfce0… 644 www-data:www-data
+[B] bayarQR/a49rb/f2.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f2.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f2.php.a35tmp sha cocok patch 641a84488249… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=641a84488249… 644 www-data:www-data
+[B] bayarQR/a49rb/f3.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f3.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f3.php.a35tmp sha cocok patch 10e832b86480… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=10e832b86480… 644 www-data:www-data
+[B] bayarQR/a49rb/f4.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f4.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f4.php.a35tmp sha cocok patch 0d8552b9b437… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=0d8552b9b437… 644 www-data:www-data
+[B] bayarQR/a49rb/config.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/config.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.config.php.a35tmp sha cocok patch f7249701018c… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r + include
+  [B5] rename atomik OK: live=f7249701018c… 644 www-data:www-data
+[B] bayarQR/a49rb/sub/config.php
+  [B1] nama .bak sudah ada milik lain — pakai /usr/local/app/deV2/backup-audit49-rollback-20261213/config.php.bak-20261213-audit49-1735551-5-1
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/config.php.bak-20261213-audit49-1735551-5-1 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/sub/.config.php.a35tmp sha cocok patch fe4f3d1521e7… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=fe4f3d1521e7… 644 www-data:www-data
+[C] smoke http://127.0.0.1:4600/bayarQR/a49rb/f1.php -> 200 OK
+INJEKSI-KILL: SIGKILL diri di tahap deploy-ok indeks  (uji crash audit49)
+PASS: SIGKILL rc=137 tahap deploy-ok
+PASS: fence kotor sesudah SIGKILL deploy-ok (retensi)
+PASS: journal durable ada deploy-ok
+{"ts": "2026-12-13T12:37:22.957477+00:00", "phase": "SMOKE_OK"}
+{"ts": "2026-12-13T12:37:23.151420+00:00", "phase": "DEPLOY_OK"}
+--- alat recover-deploy-ok rc=0 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1737742, host warganet, mode deploy)
+RECOVERY: journal=/var/lib/paylist-staging-deploy/journal-deV2.jsonl state=TERMINAL:DEPLOY_OK
+RECOVERY: identitas cocok container=deV2 generation=3714 fence=ok (fence DIPERTAHANKAN)
+  recovery-verify bayarQR/a49rb/f1.php: sha patch persis mode/owner 644 www-data:www-data
+  recovery-verify bayarQR/a49rb/f2.php: sha patch persis mode/owner 644 www-data:www-data
+  recovery-verify bayarQR/a49rb/f3.php: sha patch persis mode/owner 644 www-data:www-data
+  recovery-verify bayarQR/a49rb/f4.php: sha patch persis mode/owner 644 www-data:www-data
+  recovery-verify bayarQR/a49rb/config.php: sha patch persis mode/owner 644 www-data:www-data
+  recovery-verify bayarQR/a49rb/sub/config.php: sha patch persis mode/owner 644 www-data:www-data
+RECOVERY-OK: deploy terbukti utuh dari journal; fence DIPERTAHANKAN sampai clear-verify
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: recovery rc0 deploy-ok
+PASS: fence DIPERTAHANKAN sesudah recovery deploy-ok
+PASS: hash fixture persis v2 (recover-deploy-ok)
+PASS: mode/owner 644 www-data (recover-deploy-ok)
+PASS: fence kotor dipertahankan (kill-deploy-ok)
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=069cb4766b01
+FENCE-CLEARED generation=3714 label=deploy isolasi/restart+rekonsiliasi terverifikasi
+PASS: clear-verify (kill-deploy-ok)
+PASS: fence absen sesudah clear (kill-deploy-ok)
+--- alat v1back rc=0 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1738558, host warganet, mode deploy)
+FENCE-ACQUIRED label=deploy generation=3715 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=3715
+SPEC: 6 berkas (mode deploy)
+[A] bayarQR/a49rb/f1.php: sha live cocok basis 1c39228dfce0…
+[A] bayarQR/a49rb/f2.php: sha live cocok basis 641a84488249…
+[A] bayarQR/a49rb/f3.php: sha live cocok basis 10e832b86480…
+[A] bayarQR/a49rb/f4.php: sha live cocok basis 0d8552b9b437…
+[A] bayarQR/a49rb/config.php: sha live cocok basis f7249701018c…
+[A] bayarQR/a49rb/sub/config.php: sha live cocok basis fe4f3d1521e7…
+JOURNAL-OK: /var/lib/paylist-staging-deploy/journal-deV2.jsonl BEGIN fsync (6 berkas, mode deploy)
+[B] bayarQR/a49rb/f1.php
+  [B1] nama .bak sudah ada milik lain — pakai /usr/local/app/deV2/backup-audit49-rollback-20261213/f1.php.bak-20261213-audit49-1738558-0-1
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f1.php.bak-20261213-audit49-1738558-0-1 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f1.php.a35tmp sha cocok patch c71cf3341d04… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=c71cf3341d04… 644 www-data:www-data
+[B] bayarQR/a49rb/f2.php
+  [B1] nama .bak sudah ada milik lain — pakai /usr/local/app/deV2/backup-audit49-rollback-20261213/f2.php.bak-20261213-audit49-1738558-1-1
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f2.php.bak-20261213-audit49-1738558-1-1 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f2.php.a35tmp sha cocok patch e87daa80dbb6… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=e87daa80dbb6… 644 www-data:www-data
+[B] bayarQR/a49rb/f3.php
+  [B1] nama .bak sudah ada milik lain — pakai /usr/local/app/deV2/backup-audit49-rollback-20261213/f3.php.bak-20261213-audit49-1738558-2-1
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f3.php.bak-20261213-audit49-1738558-2-1 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f3.php.a35tmp sha cocok patch ab2a4e8d1cf7… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=ab2a4e8d1cf7… 644 www-data:www-data
+[B] bayarQR/a49rb/f4.php
+  [B1] nama .bak sudah ada milik lain — pakai /usr/local/app/deV2/backup-audit49-rollback-20261213/f4.php.bak-20261213-audit49-1738558-3-1
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f4.php.bak-20261213-audit49-1738558-3-1 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f4.php.a35tmp sha cocok patch 4733b2f7afb1… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=4733b2f7afb1… 644 www-data:www-data
+[B] bayarQR/a49rb/config.php
+  [B1] nama .bak sudah ada milik lain — pakai /usr/local/app/deV2/backup-audit49-rollback-20261213/config.php.bak-20261213-audit49-1738558-4-1
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/config.php.bak-20261213-audit49-1738558-4-1 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.config.php.a35tmp sha cocok patch bdb6634a0559… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r + include
+  [B5] rename atomik OK: live=bdb6634a0559… 644 www-data:www-data
+[B] bayarQR/a49rb/sub/config.php
+  [B1] nama .bak sudah ada milik lain — pakai /usr/local/app/deV2/backup-audit49-rollback-20261213/config.php.bak-20261213-audit49-1738558-5-1
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/config.php.bak-20261213-audit49-1738558-5-1 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/sub/.config.php.a35tmp sha cocok patch 1eef972d9b0a… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=1eef972d9b0a… 644 www-data:www-data
+[C] smoke http://127.0.0.1:4600/bayarQR/a49rb/f1.php -> 200 OK
+DEPLOY-OK: 6 berkas diubah, 0 sudah patch (idempotent)
+FENCE-CLEARED clear-host ack terverifikasi generation=3715
+FENCE-CLEARED deploy ack terverifikasi generation=3715 exit=0
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: kembali v1 sesudah deploy-ok rc0
+PASS: hash fixture persis v1 (v1back)
+PASS: state pembayaran/antrean/log918 identik (kill-deploy-ok)
+=== install-new SIGKILL postrename:2 ===
+/root/audit49-rollback-incoming/drive-a49-rollback.sh: line 87: 1740958 Killed                  "$TOOL" --lock "$LOCK" --container "$CTR" --fence-php "$FENCE_PHP" --backup-dir "$BACKUP" --bak-tag audit49 "$@" > "$WORK/last-tool.log" 2>&1
+--- alat kill-g rc=137 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1740958, host warganet, mode install-new)
+FENCE-ACQUIRED label=deploy generation=3716 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=3716
+SPEC: 3 berkas (mode install-new)
+[A] bayarQR/a49rb/g1.php: live BELUM ADA (berkas baru, akan dipasang)
+[A] bayarQR/a49rb/g2.php: live BELUM ADA (berkas baru, akan dipasang)
+[A] bayarQR/a49rb/g3.php: live BELUM ADA (berkas baru, akan dipasang)
+JOURNAL-OK: /var/lib/paylist-staging-deploy/journal-deV2.jsonl BEGIN fsync (3 berkas, mode install-new)
+[B] bayarQR/a49rb/g1.php
+  [B1] install-new: tanpa .bak (tidak ada live sebelumnya; rollback = hapus berkas)
+  [B2] stage /var/www/html/bayarQR/a49rb/.g1.php.a35tmp sha cocok patch 19f89fe8b941… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=19f89fe8b941… 644 www-data:www-data
+[B] bayarQR/a49rb/g2.php
+  [B1] install-new: tanpa .bak (tidak ada live sebelumnya; rollback = hapus berkas)
+  [B2] stage /var/www/html/bayarQR/a49rb/.g2.php.a35tmp sha cocok patch 8b3e0b655e04… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+INJEKSI-KILL: SIGKILL diri di tahap postrename indeks 1 (uji crash audit49)
+PASS: SIGKILL install-new rc=137
+--- alat recover-g rc=0 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1741547, host warganet, mode deploy)
+RECOVERY: journal=/var/lib/paylist-staging-deploy/journal-deV2.jsonl state=NONTERMINAL:RENAMED
+RECOVERY: identitas cocok container=deV2 generation=3716 fence=ok (fence DIPERTAHANKAN)
+  recovery bayarQR/a49rb/g3.php: berkas baru sudah absen
+  recovery bayarQR/a49rb/g2.php: berkas baru dihapus (kembali belum ada)
+  recovery bayarQR/a49rb/g1.php: berkas baru dihapus (kembali belum ada)
+RECOVERY-OK: rollback dari journal persis basis; fence DIPERTAHANKAN sampai clear-verify
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: recovery install-new rc0
+PASS: berkas install-new kembali absen semua
+PASS: fence kotor dipertahankan (kill-g)
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=069cb4766b01
+FENCE-CLEARED generation=3716 label=deploy isolasi/restart+rekonsiliasi terverifikasi
+PASS: clear-verify (kill-g)
+PASS: fence absen sesudah clear (kill-g)
+PASS: state pembayaran/antrean/log918 identik (kill-g)
+=== already-patched parsial SIGKILL smoke ===
+--- alat f1-v2 rc=0 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1742192, host warganet, mode deploy)
+FENCE-ACQUIRED label=deploy generation=3717 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=3717
+SPEC: 1 berkas (mode deploy)
+[A] bayarQR/a49rb/f1.php: sha live cocok basis c71cf3341d04…
+JOURNAL-OK: /var/lib/paylist-staging-deploy/journal-deV2.jsonl BEGIN fsync (1 berkas, mode deploy)
+[B] bayarQR/a49rb/f1.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f1.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f1.php.a35tmp sha cocok patch 1c39228dfce0… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=1c39228dfce0… 644 www-data:www-data
+[C] smoke http://127.0.0.1:4600/bayarQR/a49rb/f1.php -> 200 OK
+DEPLOY-OK: 1 berkas diubah, 0 sudah patch (idempotent)
+FENCE-CLEARED clear-host ack terverifikasi generation=3717
+FENCE-CLEARED deploy ack terverifikasi generation=3717 exit=0
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: deploy f1 v2 rc0
+PASS: hash fixture persis f1v2 (f1-v2)
+/root/audit49-rollback-incoming/drive-a49-rollback.sh: line 87: 1742967 Killed                  "$TOOL" --lock "$LOCK" --container "$CTR" --fence-php "$FENCE_PHP" --backup-dir "$BACKUP" --bak-tag audit49 "$@" > "$WORK/last-tool.log" 2>&1
+--- alat kill-partial rc=137 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1742967, host warganet, mode deploy)
+FENCE-ACQUIRED label=deploy generation=3718 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=3718
+SPEC: 6 berkas (mode deploy)
+[A] bayarQR/a49rb/f1.php: live SUDAH patch 1c39228dfce0… (idempotent, dilewati)
+[A] bayarQR/a49rb/f2.php: sha live cocok basis e87daa80dbb6…
+[A] bayarQR/a49rb/f3.php: sha live cocok basis ab2a4e8d1cf7…
+[A] bayarQR/a49rb/f4.php: sha live cocok basis 4733b2f7afb1…
+[A] bayarQR/a49rb/config.php: sha live cocok basis bdb6634a0559…
+[A] bayarQR/a49rb/sub/config.php: sha live cocok basis 1eef972d9b0a…
+JOURNAL-OK: /var/lib/paylist-staging-deploy/journal-deV2.jsonl BEGIN fsync (6 berkas, mode deploy)
+[B] bayarQR/a49rb/f2.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f2.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f2.php.a35tmp sha cocok patch 641a84488249… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=641a84488249… 644 www-data:www-data
+[B] bayarQR/a49rb/f3.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f3.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f3.php.a35tmp sha cocok patch 10e832b86480… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=10e832b86480… 644 www-data:www-data
+[B] bayarQR/a49rb/f4.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f4.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f4.php.a35tmp sha cocok patch 0d8552b9b437… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=0d8552b9b437… 644 www-data:www-data
+[B] bayarQR/a49rb/config.php
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/config.php.bak-20261213-audit49 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.config.php.a35tmp sha cocok patch f7249701018c… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r + include
+  [B5] rename atomik OK: live=f7249701018c… 644 www-data:www-data
+[B] bayarQR/a49rb/sub/config.php
+  [B1] nama .bak sudah ada milik lain — pakai /usr/local/app/deV2/backup-audit49-rollback-20261213/config.php.bak-20261213-audit49-1742967-5-1
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/config.php.bak-20261213-audit49-1742967-5-1 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/sub/.config.php.a35tmp sha cocok patch fe4f3d1521e7… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=fe4f3d1521e7… 644 www-data:www-data
+INJEKSI-KILL: SIGKILL diri di tahap smoke indeks  (uji crash audit49)
+PASS: SIGKILL parsial rc=137
+--- alat recover-partial rc=0 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1744693, host warganet, mode deploy)
+RECOVERY: journal=/var/lib/paylist-staging-deploy/journal-deV2.jsonl state=NONTERMINAL:VERIFIED_FILE
+RECOVERY: identitas cocok container=deV2 generation=3718 fence=ok (fence DIPERTAHANKAN)
+  recovery bayarQR/a49rb/sub/config.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/config.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f4.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f3.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f2.php: sha kembali basis = ya mode/owner 644 www-data:www-data
+  recovery bayarQR/a49rb/f1.php: already-patched pra-deploy, dibiarkan persis
+RECOVERY-OK: rollback dari journal persis basis; fence DIPERTAHANKAN sampai clear-verify
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: recovery parsial rc0
+PASS: hash fixture persis f1v2 (recover-partial)
+PASS: mode/owner 644 www-data (recover-partial)
+PASS: fence kotor dipertahankan (kill-partial)
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=069cb4766b01
+FENCE-CLEARED generation=3718 label=deploy isolasi/restart+rekonsiliasi terverifikasi
+PASS: clear-verify (kill-partial)
+PASS: fence absen sesudah clear (kill-partial)
+PASS: state pembayaran/antrean/log918 identik (kill-partial)
+--- alat f1-back2 rc=0 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1746461, host warganet, mode deploy)
+FENCE-ACQUIRED label=deploy generation=3719 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=3719
+SPEC: 1 berkas (mode deploy)
+[A] bayarQR/a49rb/f1.php: sha live cocok basis 1c39228dfce0…
+JOURNAL-OK: /var/lib/paylist-staging-deploy/journal-deV2.jsonl BEGIN fsync (1 berkas, mode deploy)
+[B] bayarQR/a49rb/f1.php
+  [B1] nama .bak sudah ada milik lain — pakai /usr/local/app/deV2/backup-audit49-rollback-20261213/f1.php.bak-20261213-audit49-1746461-0-1
+  [B1] backup /usr/local/app/deV2/backup-audit49-rollback-20261213/f1.php.bak-20261213-audit49-1746461-0-1 sha cocok live
+  [B2] stage /var/www/html/bayarQR/a49rb/.f1.php.a35tmp sha cocok patch c71cf3341d04… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=c71cf3341d04… 644 www-data:www-data
+[C] smoke http://127.0.0.1:4600/bayarQR/a49rb/f1.php -> 200 OK
+DEPLOY-OK: 1 berkas diubah, 0 sudah patch (idempotent)
+FENCE-CLEARED clear-host ack terverifikasi generation=3719
+FENCE-CLEARED deploy ack terverifikasi generation=3719 exit=0
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: f1 kembali v1 rc0
+PASS: hash fixture persis v1 (f1-back2)
+=== php -l www-data fixture+fence ===
+PASS: php -l www-data bersih
+PASS: bash -n alat akhir
+PASS: run-lib tidak berubah
+PASS: fence php tidak berubah
+PASS: db_config tidak berubah
+-rw------- 1 root root  1972 Dec 13 19:40 /var/lib/paylist-staging-deploy/journal-deV2.jsonl
+-rw------- 1 root root  5499 Dec 13 19:14 /var/lib/paylist-staging-deploy/journal-deV2.jsonl.archive-20261213191431-1658966
+-rw------- 1 root root  3099 Dec 13 19:14 /var/lib/paylist-staging-deploy/journal-deV2.jsonl.archive-20261213191458-1660561
+-rw------- 1 root root  5941 Dec 13 19:15 /var/lib/paylist-staging-deploy/journal-deV2.jsonl.archive-20261213191537-1662849
+-rw------- 1 root root  6130 Dec 13 19:16 /var/lib/paylist-staging-deploy/journal-deV2.jsonl.archive-20261213191617-1665272
+-rw------- 1 root root  6336 Dec 13 19:16 /var/lib/paylist-staging-deploy/journal-deV2.jsonl.archive-20261213191702-1667858
+-rw------- 1 root root  6532 Dec 13 19:17 /var/lib/paylist-staging-deploy/journal-deV2.jsonl.archive-20261213191743-1670300
+-rw------- 1 root root  6719 Dec 13 19:18 /var/lib/paylist-staging-deploy/journal-deV2.jsonl.archive-20261213191828-1672987
+-rw------- 1 root root 10957 Dec 13 19:19 /var/lib/paylist-staging-deploy/journal-deV2.jsonl.archive-20261213191938-1676913
+-rw------- 1 root root 11048 Dec 13 19:20 /var/lib/paylist-staging-deploy/journal-deV2.jsonl.archive-20261213192046-1680760
+-rw------- 1 root root 11287 Dec 13 19:21 /var/lib/paylist-staging-deploy/journal-deV2.jsonl.archive-20261213192159-1685280
+-rw------- 1 root root 12350 Dec 13 19:23 /var/lib/paylist-staging-deploy/journal-deV2.jsonl.archive-20261213192318-1689674
+-rw------- 1 root root  9701 Dec 13 19:23 /var/lib/paylist-staging-deploy/journal-deV2.jsonl.archive-20261213192407-1692637
+-rw------- 1 root root  9874 Dec 13 19:24 /var/lib/paylist-staging-deploy/journal-deV2.jsonl.archive-20261213192450-1694944
+-rw------- 1 root root  2597 Dec 13 19:25 /var/lib/paylist-staging-deploy/journal-deV2.jsonl.archive-20261213192516-1696265
+-rw------- 1 root root  1900 Dec 13 19:25 /var/lib/paylist-staging-deploy/journal-deV2.jsonl.archive-20261213192529-1696829
+-rw------- 1 root root  9678 Dec 13 19:26 /var/lib/paylist-staging-deploy/journal-deV2.jsonl.archive-20261213192627-1700311
+-rw------- 1 root root  1972 Dec 13 19:26 /var/lib/paylist-staging-deploy/journal-deV2.jsonl.archive-20261213192708-1702018
+-rw------- 1 root root  5499 Dec 13 19:27 /var/lib/paylist-staging-deploy/journal-deV2.jsonl.archive-20261213192803-1705174
+-rw------- 1 root root  3099 Dec 13 19:28 /var/lib/paylist-staging-deploy/journal-deV2.jsonl.archive-20261213192828-1706590
+aset .bak di backup: 32 berkas (dipertahankan)
+=== cleanup fixture ===
+MANUAL-LOCK-OK
+PASS: manual lock cleanup
+PASS: fixture a49rb dibersihkan
+PASS: fence absen akhir
+root4600 302
+PASS: state pembayaran/antrean/log918 identik (akhir)
+DRIVE-PASS=191 DRIVE-FAIL=0

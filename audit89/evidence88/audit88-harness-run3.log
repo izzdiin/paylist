@@ -1,0 +1,168 @@
+AUDIT88 mulai waktu=2026-12-18T09:10:12+07:00 host=laptopgrt2
+TLS wg ca_fp=37:82:7C:C3:B4:11:2B:E3:81:82:B8:56:E4:3A:EB:B9:DC:E4:0C:A4:B1:7D:9D:79:F3:4A:90:88:5E:88:DB:7A
+TLS wg server_san=IPAddress:172.21.0.98,DNS:a88-db-wg
+TLS v2 ca_fp=EF:A5:02:0D:E5:3D:C9:1A:ED:20:C6:AA:C8:45:A8:4B:BA:3D:0E:E9:E2:DD:48:E6:E6:4B:72:46:BC:EE:73:21
+TLS v2 server_san=IPAddress:172.21.0.99,DNS:a88-db-v2
+PASS DB wg iso hidup 172.21.0.98
+PASS DB v2 iso hidup 172.21.0.99
+GRANT wg:
+GRANT USAGE ON *.* TO `a88_ro_wg`@`172.%` IDENTIFIED BY PASSWORD 'REDACTED' REQUIRE SSL
+GRANT SELECT ON `a88_wg_iso`.* TO `a88_ro_wg`@`172.%`
+GRANT USAGE ON *.* TO `a88_writer_wg`@`172.%` IDENTIFIED BY PASSWORD 'REDACTED' REQUIRE SSL
+GRANT SELECT, INSERT, UPDATE, DELETE ON `a88_wg_iso`.* TO `a88_writer_wg`@`172.%`
+GRANT v2:
+GRANT USAGE ON *.* TO `a88_ro_v2`@`172.%` IDENTIFIED BY PASSWORD 'REDACTED' REQUIRE SSL
+GRANT SELECT ON `a88_v2_iso`.* TO `a88_ro_v2`@`172.%`
+GRANT USAGE ON *.* TO `a88_writer_v2`@`172.%` IDENTIFIED BY PASSWORD 'REDACTED' REQUIRE SSL
+GRANT SELECT, INSERT, UPDATE, DELETE ON `a88_v2_iso`.* TO `a88_writer_v2`@`172.%`
+mounts exec=[] nonexec=[]
+PASS setup host executor (tree audit87 + db_config 0640 grup)
+PASS setup host non-executor (tanpa config/journal/lock/CA)
+init: {"ok":true,"applied":false,"note":"genesis journal terprovisi; owner pin identitas ini ke config sebelum release_enabled=true (audit87)","journal_identity":{"device":118,"inode":10361147,"genesis_sha256":"ff1d3fcff8bcded62d4436f2f62d36a85333daa49fee3a18564d72bbbe21a64d"},"lock_identity":{"device":118,"inode":10361146}}
+PASS journal genesis init operator uid1000 (release_enabled=false)
+stat provisi executor (mode uid gid path):
+750 1000 1005 /srv/a88
+750 1000 1005 /srv/a88/authority
+640 1000 1005 /srv/a88/paylist-release-authority.json
+660 1000 1005 /srv/a88/authority/release.lock
+660 1000 1005 /srv/a88/authority/cross-audit.jsonl
+644 1000 1005 /srv/a88/authority/ca-wg.pem
+644 1000 1005 /srv/a88/authority/ca-v2.pem
+640 1000 1005 /srv/a88/html/db_config.php
+probe operator: {"ok":true,"executor":"warganet","environment":"staging","active_role":"operator","digest":"c80b2d7423765a12aa6be7234261479221ff23096feae148aac65905abe177f1","journal_ok":true,"seq":0,"uid":1000}
+PASS config+journal valid operator uid1000
+probe backup: {"ok":true,"executor":"warganet","environment":"staging","active_role":"operator","digest":"c80b2d7423765a12aa6be7234261479221ff23096feae148aac65905abe177f1","journal_ok":true,"seq":0,"uid":1001}
+PASS config+journal terbaca backup uid1001 via grup 1005
+PASS uid luar 1002 tidak bisa membaca config
+PASS uid luar 1002 tidak bisa membaca journal/db_config
+probe uid luar: {"ok":true,"executor":"warganet","environment":"staging","active_role":"operator","digest":"c80b2d7423765a12aa6be7234261479221ff23096feae148aac65905abe177f1","journal_ok":true,"seq":0,"uid":1002}
+FAIL probe-config uid luar fail-closed
+FAIL route_inventory executor: executor warganet, rute aktual UNKNOWN jujur
+PASS route_inventory tanpa secret
+nonexec probe: {"ok":false,"err":"config otoritas release tidak ada di path tetap luar webroot \u2014 release QRIS manual disabled fail-closed (audit86)"}
+PASS non-executor tanpa config fail-closed
+nonexec run: 
+Fatal error: Uncaught mysqli_sql_exception: Connection timed out in /srv/a88/html/db_config.php:7
+Stack trace:
+#0 /srv/a88/html/db_config.php(7): mysqli->__construct('172.21.0.99', 'a88_primary_v2', Object(SensitiveParameterValue), 'a88_v2_iso', 3306)
+#1 /srv/a88/harness/audit88-harness.php(148): require('/srv/a88/html/d...')
+#2 {main}
+  thrown in /srv/a88/html/db_config.php on line 7
+FAIL release dari host non-executor BLOCK_DISABLED inner tidak jalan
+conn warganet ro: {"ok":false,"err":"koneksi ro billing 'warganet' gagal/timeout \u2014 BLOCK fail-closed (audit87)"}
+FAIL koneksi warganet ro TLS terverifikasi + pin + grant scoped
+FAIL RO warganet ro menolak INSERT
+conn warganet writer: {"ok":false,"err":"koneksi writer billing 'warganet' gagal/timeout \u2014 BLOCK fail-closed (audit87)"}
+FAIL koneksi warganet writer TLS terverifikasi + pin + grant scoped
+FAIL writer warganet writer DML ok, DDL ditolak
+conn v2new ro: {"ok":false,"err":"koneksi ro billing 'v2new' gagal/timeout \u2014 BLOCK fail-closed (audit87)"}
+FAIL koneksi v2new ro TLS terverifikasi + pin + grant scoped
+FAIL RO v2new ro menolak INSERT
+conn v2new writer: {"ok":false,"err":"koneksi writer billing 'v2new' gagal/timeout \u2014 BLOCK fail-closed (audit87)"}
+FAIL koneksi v2new writer TLS terverifikasi + pin + grant scoped
+FAIL writer v2new writer DML ok, DDL ditolak
+plain warganet ro: 
+Fatal error: Uncaught mysqli_sql_exception: Connection timed out in /srv/a88/harness/audit88-harness.php:96
+Stack trace:
+#0 /srv/a88/harness/audit88-harness.php(96): mysqli->real_connect('172.21.0.98', 'a88_ro_wg', Object(SensitiveParameterValue), 'a88_wg_iso', 3306, NULL, 0)
+#1 {main}
+  thrown in /srv/a88/harness/audit88-harness.php on line 96
+FAIL koneksi plain tanpa TLS warganet ro ditolak REQUIRE SSL
+cross warganet ro: 
+Fatal error: Uncaught mysqli_sql_exception: Connection timed out in /srv/a88/harness/audit88-harness.php:96
+Stack trace:
+#0 /srv/a88/harness/audit88-harness.php(96): mysqli->real_connect('172.21.0.99', 'a88_ro_wg', Object(SensitiveParameterValue), 'a88_v2_iso', 3306, NULL, 1073743872)
+#1 {main}
+  thrown in /srv/a88/harness/audit88-harness.php on line 96
+FAIL kredensial warganet ro ke host DB billing lain ditolak
+plain v2new writer: 
+Fatal error: Uncaught mysqli_sql_exception: Connection timed out in /srv/a88/harness/audit88-harness.php:96
+Stack trace:
+#0 /srv/a88/harness/audit88-harness.php(96): mysqli->real_connect('172.21.0.99', 'a88_writer_v2', Object(SensitiveParameterValue), 'a88_v2_iso', 3306, NULL, 0)
+#1 {main}
+  thrown in /srv/a88/harness/audit88-harness.php on line 96
+FAIL koneksi plain tanpa TLS v2new writer ditolak REQUIRE SSL
+cross v2new writer: 
+Fatal error: Uncaught mysqli_sql_exception: Connection timed out in /srv/a88/harness/audit88-harness.php:96
+Stack trace:
+#0 /srv/a88/harness/audit88-harness.php(96): mysqli->real_connect('172.21.0.98', 'a88_writer_v2', Object(SensitiveParameterValue), 'a88_wg_iso', 3306, NULL, 1073743872)
+#1 {main}
+  thrown in /srv/a88/harness/audit88-harness.php on line 96
+FAIL kredensial v2new writer ke host DB billing lain ditolak
+negatives: {"cases":[{"case":"require_tls_false_remote","blocked":true,"how":"config","err":"ro billing 'v2new' host remote wajib require_tls=true (false hanya localhost) \u2014 release disabled fail-closed (audit86)"},{"case":"ssl_verify_host_salah","blocked":true,"how":"config","err":"writer.ssl_verify_host billing 'v2new' wajib persis writer.host (identitas sertifikat dipin) \u2014 release disabled fail-closed (audit87)"},{"case":"ca_ditukar_antar_host","blocked":true,"how":"conn","err":"koneksi ro billing 'v2new' gagal/timeout \u2014 BLOCK fail-closed (audit87)"},{"case":"ro_user_writer","blocked":true,"how":"conn","err":"koneksi ro billing 'v2new' gagal/timeout \u2014 BLOCK fail-closed (audit87)"},{"case":"writer_user_ro","blocked":true,"how":"conn","err":"koneksi writer billing 'v2new' gagal/timeout \u2014 BLOCK fail-closed (audit87)"},{"case":"uid_tidak_disjoint","blocked":true,"how":"config","err":"cli_actor_uids operator dan backup wajib disjoint (uid berbeda per aktor) \u2014 release disabled fail-closed (audit87)"},{"case":"trusted_group_gid_salah","blocked":true,"how":"config","err":"config otoritas release ownership/mode/symlink/parent tidak aman (0640 grup terpin, tanpa bit other) \u2014 release disabled fail-closed (audit87"},{"case":"account_kosong","blocked":true,"how":"config","err":"pin billing 'v2new' config wajib schema+server_id+hostname+account+other \u2014 release disabled fail-closed (audit86)"},{"case":"server_id_salah","blocked":true,"how":"conn","err":"koneksi ro billing 'v2new' gagal/timeout \u2014 BLOCK fail-closed (audit87)"},{"case":"hostname_salah","blocked":true,"how":"conn","err":"koneksi ro billing 'v2new' gagal/timeout \u2014 BLOCK fail-closed (audit87)"},{"case":"shared_filesystem_false","blocked":true,"how":"config","err":"release_enabled/shared_filesystem config tidak true \u2014 release disabled fail-closed (audit86)"},{"case":"release_enabled_false","blocked":true,"how":"config","err":"release_enabled/shared_filesystem config tidak true \u2014 release disabled fail-closed (audit86)"},{"case":"lock_identity_inode_salah","blocked":true,"how":"config","err":"lock_path identitas device/inode tidak persis pin config (berkas diganti/host-local/rollback) \u2014 BLOCK kontinuitas, rekonsiliasi owner wajib "},{"case":"journal_genesis_salah","blocked":true,"how":"journal","err":"genesis journal tidak persis pin config \u2014 BLOCK kontinuitas (audit87)"},{"case":"password_ro_salah","blocked":true,"how":"conn","err":"koneksi ro billing 'v2new' gagal/timeout \u2014 BLOCK fail-closed (audit87)"}],"restored_ok":true,"digest_restored":"c80b2d7423765a12aa6be7234261479221ff23096feae148aac65905abe177f1"}
+negatives blocked/total/restored: 15 15 True
+PASS 15 mutasi config/CA/grant/uid/grup/pin/identitas semua BLOCK + config pulih
+lock waiter timeout: {"ok":false,"err":"lock otoritas release sibuk melewati timeout \u2014 ditolak fail-closed, nol kredit baru (audit87)","wait_ms":2008}
+PASS lock contention: backup menunggu lalu BLOCK timeout fail-closed
+holder: LOCK_HELD uid=1000
+{"ok":true,"wait_ms":0}
+lock waiter sukses: {"ok":true,"wait_ms":974,"appended":true,"uid":1000}
+PASS lock contention: operator menunggu 974ms lalu append journal di bawah lock
+append konkuren ok=6/6
+{"ok":true,"wait_ms":0,"appended":true,"uid":1000}
+{"ok":true,"wait_ms":385,"appended":true,"uid":1001}
+{"ok":true,"wait_ms":531,"appended":true,"uid":1000}
+{"ok":true,"wait_ms":304,"appended":true,"uid":1001}
+{"ok":true,"wait_ms":445,"appended":true,"uid":1000}
+{"ok":true,"wait_ms":428,"appended":true,"uid":1001}
+PASS 6 append journal konkuren uid bergantian terserialisasi lock
+journal: {"ok":true,"records":8,"kinds":["authority_genesis","audit88_lock_probe","audit88_lock_probe","audit88_lock_probe","audit88_lock_probe","audit88_lock_probe","audit88_lock_probe","audit88_lock_probe"]}
+PASS rantai hash journal utuh sesudah contention (backup baca)
+flock lokal nonexec saat lock executor dipegang: rc=0 durasi=308ms
+PASS BUKTI NEGATIF: flock host lain tidak contend (shared lock antar-host TIDAK ada)
+nonexec config-saja: {"ok":false,"err":"lock_path config wajib pra-provisi absolut di luar webroot, parent aman, bukan symlink, mode 0660 grup authority terpin owner tepercaya \u2014 hilang = BLOCK, tidak dibuat ulang kosong (audit87)"}
+PASS salinan config saja di non-executor BLOCK (journal/lock/CA absen)
+660 1000 1005 82 10361852 /srv/a88/authority/release.lock
+660 1000 1005 82 10361853 /srv/a88/authority/cross-audit.jsonl
+660 1000 1005 76 10361146 /srv/a88/authority/release.lock
+660 1000 1005 76 10361147 /srv/a88/authority/cross-audit.jsonl
+nonexec salinan-penuh run: 
+Fatal error: Uncaught mysqli_sql_exception: Connection timed out in /srv/a88/html/db_config.php:7
+Stack trace:
+#0 /srv/a88/html/db_config.php(7): mysqli->__construct('172.21.0.99', 'a88_primary_v2', Object(SensitiveParameterValue), 'a88_v2_iso', 3306)
+#1 /srv/a88/harness/audit88-harness.php(148): require('/srv/a88/html/d...')
+#2 {main}
+  thrown in /srv/a88/html/db_config.php on line 7
+FAIL salinan provisi penuh di non-executor tetap BLOCK (identitas/non-executor), inner tidak jalan
+PASS non-executor kembali tanpa provisi sesudah salinan dihapus
+run-release wg->v2: 
+Fatal error: Uncaught mysqli_sql_exception: Connection timed out in /srv/a88/html/db_config.php:7
+Stack trace:
+#0 /srv/a88/html/db_config.php(7): mysqli->__construct('172.21.0.98', 'a88_primary_wg', Object(SensitiveParameterValue), 'a88_wg_iso', 3306)
+#1 /srv/a88/harness/audit88-harness.php(148): require('/srv/a88/html/d...')
+#2 {main}
+  thrown in /srv/a88/html/db_config.php on line 7
+FAIL executor warganet release tujuan v2new antar-host via writer TLS tepat sekali
+v2 applied=0 wg origin_pending=0
+FAIL efek DB: log v2 applied 1, origin wg pending ingress-visible 1
+conn v2 saat DB mati: {"ok":false,"err":"koneksi ro billing 'v2new' gagal/timeout \u2014 BLOCK fail-closed (audit87)"}
+PASS DB v2 mati: koneksi RO BLOCK fail-closed
+run-release saat DB v2 mati: 
+Fatal error: Uncaught mysqli_sql_exception: Connection timed out in /srv/a88/html/db_config.php:7
+Stack trace:
+#0 /srv/a88/html/db_config.php(7): mysqli->__construct('172.21.0.98', 'a88_primary_wg', Object(SensitiveParameterValue), 'a88_wg_iso', 3306)
+#1 /srv/a88/harness/audit88-harness.php(148): require('/srv/a88/html/d...')
+#2 {main}
+  thrown in /srv/a88/html/db_config.php on line 7
+FAIL DB v2 mati: release BLOCK sebelum settlement, inner tidak jalan
+journal records sebelum=8 sesudah=8
+PASS journal tidak bergerak saat release BLOCK DB mati
+PASS DB v2 hidup lagi
+conn v2 pulih: {"ok":false,"err":"koneksi ro billing 'v2new' gagal/timeout \u2014 BLOCK fail-closed (audit87)"}
+FAIL koneksi RO v2 pulih sesudah DB hidup lagi
+journal hilang: {"ok":false,"err":"audit_log_path config wajib pra-provisi absolut di luar webroot, parent aman, bukan symlink, mode 0660 grup authority terpin owner tepercaya \u2014 hilang = BLOCK, tidak dibuat ulang kosong (audit87)"}
+PASS journal hilang BLOCK, tidak dibuat ulang
+lock hilang: {"ok":false,"err":"lock_path config wajib pra-provisi absolut di luar webroot, parent aman, bukan symlink, mode 0660 grup authority terpin owner tepercaya \u2014 hilang = BLOCK, tidak dibuat ulang kosong (audit87)"}
+PASS lockfile hilang BLOCK, tidak dibuat ulang
+config 0666: {"ok":false,"err":"config otoritas release ownership/mode/symlink/parent tidak aman (0640 grup terpin, tanpa bit other) \u2014 release disabled fail-closed (audit87)"}
+PASS config mode 0666 BLOCK
+probe akhir: {"ok":true,"executor":"warganet","environment":"staging","active_role":"operator","digest":"c80b2d7423765a12aa6be7234261479221ff23096feae148aac65905abe177f1","journal_ok":true,"seq":7,"uid":1000}
+PASS provisi pulih persis sesudah negatif berkas
+seed 918-920 a88_wg_iso utuh=3
+PASS 918/919/920 lestari a88_wg_iso
+seed 918-920 a88_v2_iso utuh=3
+PASS 918/919/920 lestari a88_v2_iso
+journal akhir: {"ok":true,"records":8,"kinds":["authority_genesis","audit88_lock_probe","audit88_lock_probe","audit88_lock_probe","audit88_lock_probe","audit88_lock_probe","audit88_lock_probe","audit88_lock_probe"]}
+container iso sisa=0 berkas secret/tls sisa=0 (wajib 0)
+PASS cleanup container+secret iso terverifikasi
+AUDIT88 PASS=29 FAIL=20 waktu=2026-12-18T09:18:40+07:00

@@ -1,0 +1,49 @@
+kandidat wg notify sha256=bf686ae9f7e848c8960da95fa2bd7fe34d9791b237efc3f46fe5282af62504e1
+kandidat v2 notify sha256=f70e79778871c8f17f9b1c6dba84c96312cc69c82b7d29cd3323a47c965056cd
+kandidat wg guard sha256=0934521c554398acc58e61eca3404a0d0015aaea0a6a4dd952af3feb241fbcb0
+kandidat v2 guard sha256=fe7c5fc2f1f9afa1f769c60a84bfda8262afe068713be1d89ae6b78d750d91f1
+legacy wg notify sha256=6e4682a853098f232309e1759f2be409fbf2dd77e763d79bf9476fdfe2eacebf
+legacy v2 notify sha256=7569ac53d0f440e20f6711cf1dd5a2a7c07ae3c556ddda762d5873ae23b0813f
+dev2-schema sha256=6337f236556cb077ca16cc6623c24fd56982251c6a165630b50ec38dd04be98a
+network iso a93-net 172.29.0.0/16 dibuat waktu=2026-12-18T21:57:00+07:00
+PASS DB iso hidup 172.29.0.98
+skema wg staging schema-only + v2 deV2 + DDL tuple terimpor waktu=2026-12-18T21:59:33+07:00
+lint PHP kandidat+harness+legacy:
+lint_fail=0
+PASS lint PHP tree kandidat audit89+harness+legacy audit80
+PASS web SAPI WG kandidat hidup :18601
+PASS web SAPI v2 kandidat hidup :18602
+PASS stub hold eksternal 503 hidup :18603
+AUDIT93 INGRESS mulai waktu=2026-12-18T21:59:47+07:00
+PASS 0 seed 918/919/920 kedua DB iso + marker awal ABSENT
+PASS 1a pause WG LEGACY_PAUSE: ambiguous durabel tak terikat nol kredit (kandidat persis tidak di-bind) [resp={"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":0,"quarantined":true,"route_hold":true,"legacy_pause":true}} row={"id":10035,"amount":132848,"match_status":"ambiguous","matched_id_pelanggan":null,"matched_id_payment":null,"applied_at":null,"apply_note":"audit83 route-hold lintas billing: audit84 jeda legacy: ingress pembayaran dijeda operator (cutover\/rollback); event durabel di antrean operator, forwarding ditahan, nol matcher\/binding\/auto-apply; SLA review <=24 jam"}]
+FAIL 1b duplikat persis selama pause: ack ambiguous tepat 1 baris nol kredit [null]
+FAIL 1c duplikat payload beda selama pause: HTTP 500 park rute sama, baris utuh [http=200 <br />
+<b>Warning</b>:  require_once(/srv/a93/wg/html/paylist/../payment/kode_unik_alloc.php): Failed to open stream: No such file or directory in <b>/srv/a93/wg/html/paylist/paylist_match.php</b> on line <b>5</b><br />
+<br />
+<b>Warning</b>:  http_response_code(): Cannot set response code - headers already sent (output started at /srv/a93/wg/html/paylist/paylist_match.php:5) in <b>/srv/a93/wg/html/paylist/notify.php</b> on line <b>255</b><br />
+{"ok":false,"error":"quarantine_failed_retry"}]
+PASS 1d heartbeat selama pause tetap logged (liveness) [{"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"logged"}}]
+PASS 1e pencairan selama pause: ack ambiguous, logged non-pembayaran, nol kredit [resp={"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":0,"quarantined":true,"legacy_pause":true,"disbursement":true}} row={"id":10039,"amount":132848,"match_status":"logged","matched_id_pelanggan":null,"matched_id_payment":null,"applied_at":null,"apply_note":"notifikasi pencairan dana (non-pembayaran) \u2014 tidak dicocokkan (audit80)"}]
+PASS 2a pause v2 PAYLIST_INGRESS_HOLD luar webroot: ambiguous durabel tak terikat nol kredit [resp={"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":0,"quarantined":true,"route_hold":true,"legacy_pause":true}} row={"id":5930,"amount":133856,"match_status":"ambiguous","matched_id_pelanggan":null,"matched_id_proforma":null,"applied_at":null,"apply_note":"audit83 route-hold lintas billing: audit84 jeda legacy: ingress pembayaran dijeda operator (cutover\/rollback); event durabel di antrean operator, forwarding ditahan, nol matcher\/binding\/auto-apply; SLA review <=24 jam"}]
+PASS 2b duplikat persis pause v2: ack ambiguous 1 baris [{"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"ambiguous","candidates":0,"quarantined":true,"route_hold":true,"legacy_pause":true}}]
+PASS 2c heartbeat v2 selama pause tetap logged [{"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"logged"}}]
+PASS 2d route_inventory wg: marker pause PRESENT terbaca, actual_route_proven=false [markers={"paylist\/C2_FENCE":"ABSENT","paylist\/LEGACY_PAUSE":"PRESENT","bayarQR\/C2_FENCE":"ABSENT","bayarQR\/LEGACY_PAUSE":"ABSENT","..\/PAYLIST_INGRESS_HOLD":"ABSENT","..\/paylist-release-authority.json":"ABSENT"}]
+PASS 2d route_inventory v2: marker pause PRESENT terbaca, actual_route_proven=false [markers={"paylist\/C2_FENCE":"ABSENT","paylist\/LEGACY_PAUSE":"ABSENT","bayarQR\/C2_FENCE":"ABSENT","bayarQR\/LEGACY_PAUSE":"ABSENT","..\/PAYLIST_INGRESS_HOLD":"PRESENT","..\/paylist-release-authority.json":"ABSENT"}]
+PASS 3a custody: event pause WG tidak ada di v2, event pause v2 tidak ada di WG (nol forward)
+FAIL 4a resume WG duplikat persis: dinilai ulang karantina (terikat kandidat) tetap ambiguous nol auto-apply [resp=null row={"id":10035,"amount":132848,"match_status":"ambiguous","matched_id_pelanggan":null,"matched_id_payment":null,"applied_at":null,"apply_note":"audit83 route-hold lintas billing: audit84 jeda legacy: ingress pembayaran dijeda operator (cutover\/rollback); event durabel di antrean operator, forwarding ditahan, nol matcher\/binding\/auto-apply; SLA review <=24 jam"}]
+PASS 4b resume v2 duplikat persis: tetap ambiguous durabel nol auto-apply 1 baris [resp={"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"ambiguous","candidates":0,"quarantined":true,"route_hold":true}} row={"id":5930,"amount":133856,"match_status":"ambiguous","matched_id_pelanggan":null,"matched_id_proforma":null,"applied_at":null,"apply_note":"audit83 route-hold lintas billing: audit84 jeda legacy: ingress pembayaran dijeda operator (cutover\/rollback); event durabel di antrean operator, forwarding ditahan, nol matcher\/binding\/auto-apply; SLA review <=24 jam"}]
+FAIL 4c event baru sesudah resume WG: first-delivery karantina terikat nol auto-apply [resp=null row={"id":10041,"amount":134864,"match_status":"logged","matched_id_pelanggan":null,"matched_id_payment":null,"applied_at":null,"apply_note":null}]
+FAIL 4d 0 kandidat WG tanpa pause: route-hold ambiguous tak terikat, rantai berhenti (v2 nol baris) [resp=null row={"id":10042,"amount":987654,"match_status":"logged","matched_id_pelanggan":null,"matched_id_payment":null,"applied_at":null,"apply_note":null}]
+PASS 5a hold eksternal stub 503 x2: antrean lestari di disk attempts=2 next=0, nol baris WG/v2, nol kredit [queue={"dedupe_key":"A93-QUEUE-1","amount":135872,"next":0,"attempts":2,"routes":["wg","v2"]}]
+PASS 5b resume rute sama ke kandidat berjeda: ambiguous terminal, antrean terkuras, 1 baris hold WG, v2 nol, nol kredit [resp={"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":0,"quarantined":true,"route_hold":true,"legacy_pause":true}} row={"id":10043,"amount":135872,"match_status":"ambiguous","matched_id_pelanggan":null,"matched_id_payment":null,"applied_at":null,"apply_note":"audit83 route-hold lintas billing: audit84 jeda legacy: ingress pembayaran dijeda operator (cutover\/rollback); event durabel di antrean operator, forwarding ditahan, nol matcher\/binding\/auto-apply; SLA review <=24 jam"}]
+PASS 6a notify legacy audit80 persis hash tidak memuat LEGACY_PAUSE/PAYLIST_INGRESS_HOLD
+PASS 6b rollback + hold eksternal 503: event ditolak, nol baris, nol kredit, antrean klien utuh (simulasi 5a) [http=503]
+PASS 6c FAIL-terbukti marker-saja rollback: notify legacy MENGABAIKAN marker (bukan hold jeda tak terikat) [http=200 resp=null row={"id":10044,"amount":136880,"match_status":"logged","matched_id_pelanggan":null,"matched_id_payment":null,"applied_at":null,"apply_note":null} fin={"status":"UNPAID","pemasukan":0,"poin":7,"masa":5}]
+PASS 6d kandidat notify dipulihkan hash persis, marker dicabut, baris rollback tidak dihapus/di-replay
+PASS 7a 918/919/920 lestari logged amount/applied NULL kedua DB
+PASS 7b nol pemasukan fixture audit93 kedua DB (kecuali kemungkinan apply legacy 6c dicatat terpisah) [finRollback={"status":"UNPAID","pemasukan":0,"poin":7,"masa":5}]
+AUDIT93-INGRESS PASS=19 FAIL=5
+container iso sisa=0 network iso sisa=0 berkas secret/skema sisa=0 (wajib 0)
+PASS cleanup container+network+secret iso terverifikasi
+AUDIT93 INGRESS PASS=25 FAIL=5 (runner=6/0 harness=19/5 rc=1) waktu=2026-12-18T21:59:56+07:00

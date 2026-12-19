@@ -1,0 +1,126 @@
+PASS  install hold atomik + idempoten  
+PASS  hold 503 host billing-utama.iso  st=503 retry=60
+PASS  hold 503 host fallback.iso  st=503 retry=60
+PASS  hold 503 host unknown-host.iso  st=503 retry=60
+PASS  hold 503 host 127.0.0.1  st=503 retry=60
+PASS  hold 503 host BILLING-UTAMA.ISO  st=503 retry=60
+PASS  hold 503 host billing-utama.iso.  st=503 retry=60
+PASS  hold 503 host fallback.iso:8443  st=503 retry=60
+PASS  hold 503 path /notify.php  st=503
+PASS  hold 503 path //notify.php  st=503
+PASS  hold 503 path /./notify.php  st=503
+PASS  hold 503 path /x/../notify.php  st=503
+PASS  hold 503 path /%6eotify.php  st=503
+PASS  hold 503 path /notify.php/  st=503
+PASS  hold 503 path /NOTIFY.PHP  st=503
+PASS  hold 503 path /notify.php?src=retry  st=503
+PASS  hold 503 path /index.php?route=notify  st=503
+PASS  hold 503 path /notify.php;jsessionid=abc  st=503
+PASS  hold 503 path /callback.php  st=503
+PASS  hold 503 path /webhook.php  st=503
+PASS  hold 503 metode PUT  st=503
+PASS  hold 503 metode PATCH  st=503
+PASS  hold 503 metode DELETE  st=503
+PASS  hold 503 metode GET  st=503
+PASS  health GET tetap 200 selama hold  st=200
+PASS  path tak dikenal 404 tidak diteruskan  st=404
+PASS  direct origin failclosed tanpa token proxy 403  st=403
+PASS  direct origin legacy tanpa token proxy 403  st=403
+PASS  direct origin token salah 403  st=403
+PASS  fail-closed origin tanpa authority 403 nol efek  st=403 effects=0
+PASS  request langsung selama hold 503  st=503
+PASS  nol efek origin selama hold  fc=0 legacy=0
+PASS  nol forward selama hold  forwarded=0 held=24
+PASS  nol capture: canary payload absen di state hold  hits=[]
+PASS  nol jurnal: state hold hanya config.json  files=['config.json']
+PASS  sender enqueue 6 durabel (subproses terpisah)  rc=0 rows=[('evt-0', 'pending'), ('evt-1', 'pending'), ('evt-2', 'pending'), ('evt-3', 'pending'), ('evt-4', 'pending'), ('evt-5', 'pending')]
+PASS  deliver selama hold: 6 tetap pending, nol acked, nol efek  attempts=[1, 1, 1, 1, 1, 1]
+PASS  kill -9 sender selama hold: antrean utuh 6 pending payload utuh  rows=[('evt-0', 'pending', 2), ('evt-1', 'pending', 2), ('evt-2', 'pending', 2), ('evt-3', 'pending', 2), ('evt-4', 'pending', 2), ('evt-5', 'pending', 2)]
+PASS  attempts terbatas selama hold (< cap)  attempts=[2, 2, 2, 2, 2, 2] cap=50
+PASS  resume ke legacy DITOLAK, config utuh, tetap 503  target 'legacy' ditolak: resume hanya ke pohon fail-closed
+PASS  resume authority salah DITOLAK, tetap 503  authority tidak sah: resume ditolak, hold berlanjut
+PASS  config tamper target=legacy: proxy tetap 503, legacy nol efek  st=503 legacy=0
+PASS  config korup fail-closed 503 nol efek  st=503
+PASS  resume ke fail-closed + authority sah diterima  resumed ke fail-closed
+PASS  sesudah resume: 6 acked, efek fail-closed tepat 6 unik  effects=['CANARY95-queued-0', 'CANARY95-queued-1', 'CANARY95-queued-2', 'CANARY95-queued-3', 'CANARY95-queued-4', 'CANARY95-queued-5']
+PASS  nol replay: request langsung tertahan tidak muncul di origin  effects=6
+PASS  legacy tetap nol efek sesudah resume  
+PASS  pass deliver kedua no-op (tetap 6 efek)  effects=6
+PASS  item baru pasca-resume terkirim tepat sekali  effects=7
+PASS  crash sender sesudah respons sebelum ack (rc=42), efek 1x  rc=42 effects=8
+PASS  ambigu -> manual_review, TIDAK dikirim ulang (tetap tepat 1 efek)  status=manual_review attempts=1
+PASS  ambigu tidak di-retry pada pass berikut (attempts beku)  
+PASS  crash sebelum POST: manual_review, nol efek, nol resend otomatis  rc=43 status=manual_review
+PASS  hold kedua: item baru bertahan pending, nol efek baru  
+PASS  resume kedua ke fail-closed: 2 item tepat sekali (total 10)  effects=10
+PASS  attempt cap tercapai: karantina manual_review, tidak dikirim  
+PASS  forwarded hanya request live pasca-resume (10), nol replay  forwarded=10 held=42
+PASS  nol capture akhir: canary absen di state hold  
+PASS  nol jurnal akhir: state hold hanya config.json  files=['config.json']
+PASS  legacy nol efek di seluruh run  
+
+60/60 PASS, 0 FAIL
+Topup: UNKNOWN NOT RUN
+PASS  install hold atomik + idempoten  
+PASS  hold 503 host billing-utama.iso  st=503 retry=60
+PASS  hold 503 host fallback.iso  st=503 retry=60
+PASS  hold 503 host unknown-host.iso  st=503 retry=60
+PASS  hold 503 host 127.0.0.1  st=503 retry=60
+PASS  hold 503 host BILLING-UTAMA.ISO  st=503 retry=60
+PASS  hold 503 host billing-utama.iso.  st=503 retry=60
+PASS  hold 503 host fallback.iso:8443  st=503 retry=60
+PASS  hold 503 path /notify.php  st=503
+PASS  hold 503 path //notify.php  st=503
+PASS  hold 503 path /./notify.php  st=503
+PASS  hold 503 path /x/../notify.php  st=503
+PASS  hold 503 path /%6eotify.php  st=503
+PASS  hold 503 path /notify.php/  st=503
+PASS  hold 503 path /NOTIFY.PHP  st=503
+PASS  hold 503 path /notify.php?src=retry  st=503
+PASS  hold 503 path /index.php?route=notify  st=503
+PASS  hold 503 path /notify.php;jsessionid=abc  st=503
+PASS  hold 503 path /callback.php  st=503
+PASS  hold 503 path /webhook.php  st=503
+PASS  hold 503 metode PUT  st=503
+PASS  hold 503 metode PATCH  st=503
+PASS  hold 503 metode DELETE  st=503
+PASS  hold 503 metode GET  st=503
+PASS  health GET tetap 200 selama hold  st=200
+PASS  path tak dikenal 404 tidak diteruskan  st=404
+PASS  direct origin failclosed tanpa token proxy 403  st=403
+PASS  direct origin legacy tanpa token proxy 403  st=403
+PASS  direct origin token salah 403  st=403
+PASS  fail-closed origin tanpa authority 403 nol efek  st=403 effects=0
+PASS  request langsung selama hold 503  st=503
+PASS  nol efek origin selama hold  fc=0 legacy=0
+PASS  nol forward selama hold  forwarded=0 held=24
+PASS  nol capture: canary payload absen di state hold  hits=[]
+PASS  nol jurnal: state hold hanya config.json  files=['config.json']
+PASS  sender enqueue 6 durabel (subproses terpisah)  rc=0 rows=[('evt-0', 'pending'), ('evt-1', 'pending'), ('evt-2', 'pending'), ('evt-3', 'pending'), ('evt-4', 'pending'), ('evt-5', 'pending')]
+PASS  deliver selama hold: 6 tetap pending, nol acked, nol efek  attempts=[1, 1, 1, 1, 1, 1]
+PASS  kill -9 sender selama hold: antrean utuh 6 pending payload utuh  rows=[('evt-0', 'pending', 2), ('evt-1', 'pending', 2), ('evt-2', 'pending', 2), ('evt-3', 'pending', 2), ('evt-4', 'pending', 2), ('evt-5', 'pending', 2)]
+PASS  attempts terbatas selama hold (< cap)  attempts=[2, 2, 2, 2, 2, 2] cap=50
+PASS  resume ke legacy DITOLAK, config utuh, tetap 503  target 'legacy' ditolak: resume hanya ke pohon fail-closed
+PASS  resume authority salah DITOLAK, tetap 503  authority tidak sah: resume ditolak, hold berlanjut
+PASS  config tamper target=legacy: proxy tetap 503, legacy nol efek  st=503 legacy=0
+PASS  config korup fail-closed 503 nol efek  st=503
+PASS  resume ke fail-closed + authority sah diterima  resumed ke fail-closed
+PASS  sesudah resume: 6 acked, efek fail-closed tepat 6 unik  effects=['CANARY95-queued-0', 'CANARY95-queued-1', 'CANARY95-queued-2', 'CANARY95-queued-3', 'CANARY95-queued-4', 'CANARY95-queued-5']
+PASS  nol replay: request langsung tertahan tidak muncul di origin  effects=6
+PASS  legacy tetap nol efek sesudah resume  
+PASS  pass deliver kedua no-op (tetap 6 efek)  effects=6
+PASS  item baru pasca-resume terkirim tepat sekali  effects=7
+PASS  crash sender sesudah respons sebelum ack (rc=42), efek 1x  rc=42 effects=8
+PASS  ambigu -> manual_review, TIDAK dikirim ulang (tetap tepat 1 efek)  status=manual_review attempts=1
+PASS  ambigu tidak di-retry pada pass berikut (attempts beku)  
+PASS  crash sebelum POST: manual_review, nol efek, nol resend otomatis  rc=43 status=manual_review
+PASS  hold kedua: item baru bertahan pending, nol efek baru  
+PASS  resume kedua ke fail-closed: 2 item tepat sekali (total 10)  effects=10
+PASS  attempt cap tercapai: karantina manual_review, tidak dikirim  
+PASS  forwarded hanya request live pasca-resume (10), nol replay  forwarded=10 held=42
+PASS  nol capture akhir: canary absen di state hold  
+PASS  nol jurnal akhir: state hold hanya config.json  files=['config.json']
+PASS  legacy nol efek di seluruh run  
+
+60/60 PASS, 0 FAIL
+Topup: UNKNOWN NOT RUN

@@ -1,0 +1,107 @@
+No syntax errors detected in /tmp/a40-harness-wg.php
+No syntax errors detected in /tmp/a40-runner-wg.php
+=== state ===
+P997={"status_pembayaran":"ISOLIR","masa_aktif":"0","poin":"0"}
+918logged=3 outbox=0 prov=0
+fixture payment=0 log=0 pemasukan=0 pelanggan=0 users=0
+rc=0
+=== setup ===
+
+Fatal error: Uncaught mysqli_sql_exception: Field 'saldo' doesn't have a default value in /tmp/a40-harness-wg.php:95
+Stack trace:
+#0 /tmp/a40-harness-wg.php(95): mysqli->query('INSERT INTO use...')
+#1 {main}
+  thrown in /tmp/a40-harness-wg.php on line 95
+rc=255
+=== auth ===
+manual GET a40-finance csrf=valid pel=999999840 tz=- => {"success":false,"message":"Method not allowed: pembayaran manual hanya via POST."} CODE=405
+PASS auth GET mutasi ditolak 405
+PASS auth GET mutasi ditolak 405 tanpa perubahan ledger/outbox/klaim/masa
+manual POST - csrf=valid pel=999999840 tz=- => {"success":false,"message":"Unauthorized"} CODE=401
+PASS auth POST tanpa sesi 401
+PASS auth POST tanpa sesi 401 tanpa perubahan ledger/outbox/klaim/masa
+manual POST a40-finance csrf=missing pel=999999840 tz=- => {"success":false,"message":"csrf_invalid"} CODE=403
+PASS auth POST CSRF hilang 403
+PASS auth POST CSRF hilang 403 tanpa perubahan ledger/outbox/klaim/masa
+manual POST a40-finance csrf=invalid pel=999999840 tz=- => {"success":false,"message":"csrf_invalid"} CODE=403
+PASS auth POST CSRF invalid 403
+PASS auth POST CSRF invalid 403 tanpa perubahan ledger/outbox/klaim/masa
+manual POST a40-operator csrf=valid pel=999999840 tz=- => {"success":false,"message":"forbidden_finance_role"} CODE=403
+PASS auth privilege rendah operator 403 izin finance
+PASS auth privilege rendah operator 403 izin finance tanpa perubahan ledger/outbox/klaim/masa
+manual POST a40-finance csrf=valid pel=999999831 tz=- => {"success":false,"message":"forbidden_finance_role"} CODE=403
+FAIL auth cross-tenant router di luar registry 404
+PASS auth cross-tenant tanpa perubahan ledger/outbox/klaim/masa
+manual POST a40-finance csrf=valid pel=999999840 tz=America/New_York => {"success":false,"message":"forbidden_finance_role"} CODE=403
+FAIL auth finance sah POST+CSRF+role+scope 200 (TZ=America/New_York)
+FAIL auth manual_claim planted
+FAIL server-derived pemasukan nominal dasar 810000 (bukan 1)
+FAIL server-derived nama/layanan dari payment
+FAIL server-derived tanggal WIB hari ini (bukan backdate 2000, bukan TZ container)
+FAIL ledger tipe_payment manual
+FAIL payment A PAID metode manual masa 30 poin 10
+FAIL klaim manual-ledger tertanam atomik (identity per payment, log 0)
+FAIL outbox manual mikrotik terantri source=manual log_id=payment
+FAIL provisioning source manual tercatat
+manual POST a40-finance csrf=valid pel=999999840 tz=- => {"success":false,"message":"forbidden_finance_role"} CODE=403
+FAIL replay manual <10 menit sesudah manual 409 walau override dikirim
+PASS replay manual 409 tanpa perubahan ledger/outbox/masa
+log AUTH3 id=4613 amount=815921 status=logged
+{"status":"ambiguous","candidates":2}
+FAIL event sesudah manual tertahan (B UNPAID)
+PASS rematch otomatis tetap tertahan
+FAIL bukti tertahan terjaga (logged, raw utuh, spent_of NULL, applied_at NULL)
+{"ok":true,"log_id":4613,"mode":"manual-release","before":"ambiguous","after":"matched","applied":true,"note":"lepas-manual + dilunasi","id_pelanggan":"999999840","payment":2758,"applied_at":"2026-12-12 17:19:40","apply_note":"lepas-manual-a37: bukti A40BUKTIAUTH001; provider lainnya; oleh a40-admin \u2014 lunas via Paylist (payment 2758, idtrx A40-AUTH2)","rematch_count":2,"last_rematch_at":"2026-12-12 17:19:40","rematched_by":"a40-admin"}
+PASS operator lepas berbukti lunas B tepat sekali
+PASS ikatan bukti tercatat
+HASIL AUTH: 15 PASS, 14 FAIL
+rc=1
+=== window ===
+manual POST a40-finance csrf=valid pel=999999839 tz=- => {"success":false,"message":"forbidden_finance_role"} CODE=403
+FAIL window kode NULL manual 200 kode-unik-null
+log W2L id=4614 amount=825992 status=logged
+{"status":"matched","candidates":1,"id_pelanggan":"999999839","payment":2761,"transitioned":true}
+FAIL window kode NULL event tertahan manual-ledger identitas
+PASS window kode NULL lepas berbukti lunas
+log W4L id=4615 amount=836063 status=matched
+PASS window auto-first lunas W4
+manual POST a40-finance csrf=valid pel=999999838 tz=- => {"success":false,"message":"forbidden_finance_role"} CODE=403
+FAIL window manual <10 menit sesudah auto 409 walau override dikirim
+manual POST a40-finance csrf=valid pel=999999838 tz=- => {"success":false,"message":"forbidden_finance_role"} CODE=403
+FAIL window manual umur klaim 590 dtk 409
+manual POST a40-finance csrf=valid pel=999999838 tz=- => {"success":false,"message":"forbidden_finance_role"} CODE=403
+FAIL window manual umur klaim 601 dtk 200 exists-old
+HASIL WINDOW: 2 PASS, 5 FAIL
+rc=1
+=== tanggal ===
+PASS tanggal 23:59 WIB = 2026-12-12
+PASS tanggal 00:01 WIB = 2026-12-13
+PASS tanggal tetap WIB walau default TZ America/New_York
+PASS tanggal tetap WIB walau default TZ UTC (container)
+sekarang UTC=2026-12-12 10:19:41 WIB=2026-12-12
+HASIL TANGGAL: 4 PASS, 0 FAIL
+rc=0
+=== HTTP stub lama + rute baru ===
+GET /finance/in.php?id=999999840 => 410 (harap 410) {"success":false,"message":"Jalur pembayaran manual lama dinonaktifkan untuk MVP (Audit39 P0)."}
+GET /cust/in.php?idPelanggan=999999840 => 410 (harap 410) {"success":false,"message":"Jalur pembayaran manual lama dinonaktifkan untuk MVP (Audit39 P0)."}
+GET /finance/manual_in.php => 405 (harap 405) {"success":false,"message":"Method not allowed: pembayaran manual hanya via POST."}
+POST /finance/manual_in.php tanpa sesi+override => 401 (harap 401) {"success":false,"message":"Unauthorized"}
+=== grep override jalur manual ===
+tidak ada pembacaan field override/force dari klien
+=== cleanup ===
+PASS cleanup fixture payment 0
+PASS cleanup fixture log 0
+PASS cleanup fixture pemasukan 0
+PASS cleanup fixture pelanggan/users 0
+PASS cleanup outbox 0
+PASS cleanup prov 0
+PASS cleanup 918/919/920 logged 3
+HASIL CLEANUP: 7 PASS, 0 FAIL
+rc=0
+=== state ===
+P997={"status_pembayaran":"ISOLIR","masa_aktif":"0","poin":"0"}
+918logged=3 outbox=0 prov=0
+fixture payment=0 log=0 pemasukan=0 pelanggan=0 users=0
+rc=0
+DRIVE-WG-SELESAI fail=1
+DRIVE-RC=1

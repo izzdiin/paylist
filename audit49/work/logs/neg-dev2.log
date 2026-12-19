@@ -1,0 +1,60 @@
+flock+intent dipegang selama uji negatif
+container_id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc
+PASS helper env absen deV2 kosong (fail-closed worker)
+PASS helper nama bukan ID ditolak
+PASS helper env http://127.0.0.1:18098/send ditolak
+PASS helper env https://wa.netter.my.id/send ditolak
+== stub hilang (alert) ==
+PASS endpoint env hilang null
+PASS endpoint bukan tetap ditolak http://127.0.0.1:18098/send/image
+PASS endpoint bukan tetap ditolak http://127.0.0.1:18099/send
+PASS endpoint bukan tetap ditolak http://192.168.11.5:18099/send/image
+PASS endpoint bukan tetap ditolak http://staging-sink:18099/send/image
+PASS endpoint bukan tetap ditolak https://wa.netter.my.id/send/image
+PASS endpoint bukan tetap ditolak http://localhost:18099/send/image
+PASS endpoint tetap image persis
+PASS endpoint tetap message persis
+alert mode=hilang mid= err=identitas stub WA tidak terbukti di 127.0.0.1:18099/identity (listener salah/hilang) — payload alert tidak dikirim, fail-closed
+PASS alert hilang fail-closed identitas
+HASIL NEGATIF A49 DEV2-PHP mode=hilang: 10 PASS, 0 FAIL
+PASS php hilang rc
+== listener lokal salah (alert) ==
+PASS endpoint env hilang null
+PASS endpoint bukan tetap ditolak http://127.0.0.1:18098/send/image
+PASS endpoint bukan tetap ditolak http://127.0.0.1:18099/send
+PASS endpoint bukan tetap ditolak http://192.168.11.5:18099/send/image
+PASS endpoint bukan tetap ditolak http://staging-sink:18099/send/image
+PASS endpoint bukan tetap ditolak https://wa.netter.my.id/send/image
+PASS endpoint bukan tetap ditolak http://localhost:18099/send/image
+PASS endpoint tetap image persis
+PASS endpoint tetap message persis
+alert mode=salah mid= err=identitas stub WA tidak terbukti di 127.0.0.1:18099/identity (listener salah/hilang) — payload alert tidak dikirim, fail-closed
+PASS alert salah fail-closed identitas
+HASIL NEGATIF A49 DEV2-PHP mode=salah: 10 PASS, 0 FAIL
+PASS php salah rc
+-- hits listener salah --
+GET /identity 
+PASS listener salah nol POST payload alert
+PASS listener salah semua hits probe GET identity
+== stub benar (alert) ==
+PASS identitas stub benar lolos (run-lib)
+PASS endpoint env hilang null
+PASS endpoint bukan tetap ditolak http://127.0.0.1:18098/send/image
+PASS endpoint bukan tetap ditolak http://127.0.0.1:18099/send
+PASS endpoint bukan tetap ditolak http://192.168.11.5:18099/send/image
+PASS endpoint bukan tetap ditolak http://staging-sink:18099/send/image
+PASS endpoint bukan tetap ditolak https://wa.netter.my.id/send/image
+PASS endpoint bukan tetap ditolak http://localhost:18099/send/image
+PASS endpoint tetap image persis
+PASS endpoint tetap message persis
+alert mode=benar mid=a49-alert-stub-1 err=
+PASS alert stub benar terkirim stub
+HASIL NEGATIF A49 DEV2-PHP mode=benar: 10 PASS, 0 FAIL
+PASS php benar rc
+POST /send/message
+PASS stub benar tepat 1 POST alert
+== alert deV2 env/container ==
+env WA stub container deV2 absen (alert/effect fail-closed tanpa env harness)
+["bill.netterhome.net:172.20.0.250","web.whatsapp.com:172.20.0.250","wa.netter.my.id:172.20.0.250","api.fonnte.com:172.20.0.250","app.sandbox.midtrans.com:172.20.0.250","app.midtrans.com:172.20.0.250","assets.tripay.co.id:172.20.0.250","wawarga.netter.my.id:172.20.0.250","tripay.co.id:172.20.0.250","api.sandbox.midtrans.com:172.20.0.250","nominatim.openstreetmap.org:172.20.0.250","router.project-osrm.org:172.20.0.250","api.midtrans.com:172.20.0.250","www.google.com:172.20.0.250","smtp.zoho.com:172.20.0.250"]
+PASS fence host absen akhir
+HASIL NEGATIF A49 DEV2-SHELL: 12 PASS, 0 FAIL

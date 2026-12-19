@@ -1,0 +1,57 @@
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 219629, host warganet, mode deploy)
+SPEC: 6 berkas (mode deploy)
+[A] finance/in.php: sha live cocok basis cb8c57e7272d…
+[A] cust/in.php: sha live cocok basis 34d841c86fce…
+[A] finance/status.php: sha live cocok basis a9708031c08c…
+[A] index.php: sha live cocok basis 09a3afce1766…
+[A] ajax/index2.php: sha live cocok basis 90736ec4adfb…
+[A] finance/history_proforma.php: sha live cocok basis 70988b3611bc…
+[B] finance/in.php
+  [B1] backup /usr/local/app/deV2/backup-audit39-20261212/in.php.bak-20261211-audit39 sha cocok live
+  [B2] stage /var/www/html/finance/.in.php.a35tmp sha cocok patch 6fd7f511e10f… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=6fd7f511e10f… 644 www-data:www-data
+[B] cust/in.php
+  [B1] nama .bak sudah ada milik lain — pakai /usr/local/app/deV2/backup-audit39-20261212/in.php.bak-20261211-audit39-219629
+  [B1] backup /usr/local/app/deV2/backup-audit39-20261212/in.php.bak-20261211-audit39-219629 sha cocok live
+  [B2] stage /var/www/html/cust/.in.php.a35tmp sha cocok patch 3908c265ae71… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=3908c265ae71… 644 www-data:www-data
+[B] finance/status.php
+  [B1] backup /usr/local/app/deV2/backup-audit39-20261212/status.php.bak-20261211-audit39 sha cocok live
+  [B2] stage /var/www/html/finance/.status.php.a35tmp sha cocok patch 70e4a2fd5ac4… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=70e4a2fd5ac4… 644 www-data:www-data
+[B] index.php
+  [B1] backup /usr/local/app/deV2/backup-audit39-20261212/index.php.bak-20261211-audit39 sha cocok live
+  [B2] stage /var/www/html/.index.php.a35tmp sha cocok patch 82b3e3e73c5e… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=82b3e3e73c5e… 644 www-data:www-data
+[B] ajax/index2.php
+  [B1] backup /usr/local/app/deV2/backup-audit39-20261212/index2.php.bak-20261211-audit39 sha cocok live
+  [B2] stage /var/www/html/ajax/.index2.php.a35tmp sha cocok patch 66c59608b756… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=66c59608b756… 644 www-data:www-data
+[B] finance/history_proforma.php
+  [B1] backup /usr/local/app/deV2/backup-audit39-20261212/history_proforma.php.bak-20261211-audit39 sha cocok live
+  [B2] stage /var/www/html/finance/.history_proforma.php.a35tmp sha cocok patch 2f4118688cda… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=2f4118688cda… 644 www-data:www-data
+[C] smoke http://127.0.0.1:4600/bayar.php -> 200 OK
+[C] auth probe http://127.0.0.1:4600/bayarQR/notify.php POST {} -> 401 OK
+DEPLOY-OK: 6 berkas diubah, 0 sudah patch (idempotent)
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+singlewriter rc=0
+6fd7f511e10fc85c8a2ba353c77e6f214d8fd14d448a8de87fddbfad99b43dc7  /var/www/html/finance/in.php
+3908c265ae71fad24ce81f8a55657fbe425a9cb625f72d7315f1de07e9011373  /var/www/html/cust/in.php
+70e4a2fd5ac4d423ba868b0d7eb4debec3d80d82685f6fff23d82a2949df2cdf  /var/www/html/finance/status.php
+82b3e3e73c5e4995a5d06ff71899eada88bbfac3993db53c43806ab7b0d13ab0  /var/www/html/index.php
+66c59608b75646291265418b666f4ce11b67e7cac04e8afa2967753f8c4e8b53  /var/www/html/ajax/index2.php
+2f4118688cdac505b4f5c6c126ba302211a17aabb24abf12dde57de5c2bd36b2  /var/www/html/finance/history_proforma.php
+total 148
+-rw-r--r-- 1 root root 14196 Nov 12 09:05 history_proforma.php.bak-20261211-audit39
+-rw-r--r-- 1 root root 38413 Nov 13 07:35 index2.php.bak-20261211-audit39
+-rw-r--r-- 1 root root 59274 Nov 29 12:35 index.php.bak-20261211-audit39
+-rw-r--r-- 1 root root 13328 Dec 12 14:16 in.php.bak-20261211-audit39
+-rw-r--r-- 1 root root  8673 Nov 19 12:05 in.php.bak-20261211-audit39-219629
+-rw-r--r-- 1 root root  2418 Dec 23  2023 status.php.bak-20261211-audit39

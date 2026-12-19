@@ -1,0 +1,16 @@
+host=laptopgrt2 2026-12-13T19:41:06+07:00
+12d5ea956a484222981a5cd17e1f8d4337553d26eee9bc2115f1c754e8b0ee02  /usr/local/bin/paylist-staging-deploy.sh
+755 root:root /usr/local/bin/paylist-staging-deploy.sh
+600 root:root /var/lib/paylist-staging-deploy/journal-warganet-staging.jsonl
+{"ts": "2026-12-13T12:21:51.299159+00:00", "phase": "DEPLOY_OK"}
+-rw-r--r-- 1 root root 65 Dec 13 19:21 /var/lock/paylist-staging-deploy-intent
+-rw-r--r-- 1 root root  5 Dec 13 19:41 /var/lock/paylist-staging-generation
+-rw-r--r-- 1 root root  0 Dec 13 19:41 /var/lock/paylist-staging-singlewriter.lock
+drive-a49-rollback pid=1305245 started=2026-12-13T19:21:54+07:00
+gen=2994
+FENCE-ABSENT
+fence-rc=0
+fixture-absen
+root3110 302
+warganet-staging Up 31 minutes
+iqra-staging Up 22 hours

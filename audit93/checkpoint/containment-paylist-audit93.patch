@@ -1,0 +1,33 @@
+--- /home/hatch/workspace/pl28d-work/mvp-p1/audit92-work/takeover/merged-final/paylist/containment_release.php	2026-12-18 12:28:18.490990137 +0000
++++ merged-final/paylist/containment_release.php	2026-12-18 14:56:55.936102552 +0000
+@@ -86,7 +86,7 @@
+         }
+     }
+ }
+-$opts = getopt('', array('list', 'limit:', 'offset:', 'log:', 'payment:', 'actor:', 'evidence:', 'paid-at:', 'target:', 'provider:', 'handoff-hold-dedupe:', 'close-hold', 'destination-billing:', 'origin-billing:', 'init-journal', 'journal-identity', 'journal-backup:', 'journal-restore:', 'journal-reconcile', 'journal-anchor-provision', 'journal-anchor-recover', 'trusted-recorded-seq:', 'trusted-recorded-head:'));
++$opts = getopt('', array('list', 'limit:', 'offset:', 'log:', 'payment:', 'actor:', 'evidence:', 'paid-at:', 'target:', 'provider:', 'handoff-hold-dedupe:', 'close-hold', 'destination-billing:', 'origin-billing:', 'init-journal', 'journal-identity', 'journal-backup:', 'journal-restore:', 'journal-reconcile', 'journal-anchor-provision', 'journal-anchor-recover', 'checkpoint-recover', 'trusted-recorded-seq:', 'trusted-recorded-head:'));
+ if (isset($opts['list'])) {
+     [$db, $connErr90] = paylist_release_authority_cli_conn($treeBilling91, 'ro');
+     if (!($db instanceof mysqli)) {
+@@ -121,7 +121,8 @@
+     || isset($opts['journal-reconcile']) || isset($opts['init-journal'])
+     || isset($opts['journal-identity'])
+     || isset($opts['journal-anchor-provision'])
+-    || isset($opts['journal-anchor-recover']);
++    || isset($opts['journal-anchor-recover'])
++    || isset($opts['checkpoint-recover']);
+ if (!$journalMode90) {
+     // Audit91: entry eksekutor terpin RO (executor_billing
+     // config), apa pun tree CLI ini; destination/origin +
+@@ -151,6 +152,11 @@
+         isset($opts['journal-anchor-provision']) ? 'provision' : 'recover',
+         $opts['trusted-recorded-seq'] ?? null,
+         $opts['trusted-recorded-head'] ?? null);
++} elseif (isset($opts['checkpoint-recover'])) {
++    // Audit93: pulihkan suffix checkpoint tertunda, hanya
++    // operator CLI release_enabled=false (dicek otoritas).
++    $res = paylist_release_authority_checkpoint_recover(
++        (string)($opts['actor'] ?? ''));
+ } elseif (isset($opts['journal-reconcile'])) {
+     $res = paylist_release_authority_journal_reconcile((string)($opts['actor'] ?? ''));
+ } elseif (isset($opts['init-journal'])) {

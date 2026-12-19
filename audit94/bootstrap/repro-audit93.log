@@ -1,0 +1,6 @@
+established latest seq 1
+store dihapus, ada? False
+BUG store auto-create sesudah hilang? True records 0
+signed empty diterima recovery? None
+BUG kandidat lama tail seq2 ter-push, ack appended kredit iso 1
+REPRODUCED

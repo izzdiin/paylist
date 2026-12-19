@@ -1,0 +1,10 @@
+CA fixture dibuat waktu=2026-12-18T09:17:23+07:00
+DB iso hidup 172.21.0.88:3306 waktu=2026-12-18T09:18:03+07:00
+DB iso+RO/writer per-skema dibuat
+skema wg+v2+DDL tuple terimpor waktu=2026-12-18T09:18:50+07:00
+lint PHP tree bayarQR+paylist88+harness:
+LINT FAIL /tmp/parity-harness.php
+
+Parse error: syntax error, unexpected string content "", expecting "-" or identifier or variable or number in /tmp/parity-harness.php on line 65
+Errors parsing /tmp/parity-harness.php
+lint_fail=1

@@ -1,0 +1,57 @@
+dev2-schema sha256=6337f236556cb077ca16cc6623c24fd56982251c6a165630b50ec38dd04be98a
+final bayarQR/release_authority.php sha256=3a507f5afec0dd690435afd857b1fe5a921bf97e3809831bc1bd0d1b88a1d3e2
+final paylist/release_authority.php sha256=3a507f5afec0dd690435afd857b1fe5a921bf97e3809831bc1bd0d1b88a1d3e2
+final bayarQR/containment_release.php sha256=ac383020d2d38edfc2624dccd79fe0142d84a685071155752065c2251f8642a4
+final paylist/containment_release.php sha256=8679518557f894eb94c6632a3c4d88afff0d1a9c2e121521804bd6c24c0ac119
+final bayarQR/containment_b.php sha256=398465c2ff6aea496a37a4d89a650e5cdb8843bd5c27003cf37c22ccd0c36b68
+final paylist/containment_b.php sha256=2a860ef51575c191cf9eaa9d81323dc7ee88e666c3a91a40aabdc099f25f32d2
+final bayarQR/qris_apply.php sha256=07fcb6d45ed4b49957c24b4d46bc49da0ad9c613bb012d3a205d08e1dcc92285
+helper poin asli deV2 sha256=5cb9090b0d51e37055246e9d1ce4aa2064933bd292a75a8172f48bd6877d73a2
+helper kontak asli deV2 sha256=0c40a4d256db3ca7d88bf9e1baf5150424229927f89b54487d130a440dc3dbc8
+network iso a91-net 172.26.0.0/16 dibuat (staging-net tidak diubah)
+AUDIT91 CLI mulai waktu=2026-12-18T19:03:39+07:00 host=laptopgrt2
+TLS wg ca_fp=EC:AA:0C:5B:2F:0C:2F:F2:12:07:7F:8B:59:11:4E:0C:8E:8B:47:8E:E7:7B:D8:D4:C9:E6:3C:B0:E0:10:53:05
+TLS wg server_san=IPAddress:172.26.0.98,DNS:a91-db-wg
+TLS v2 ca_fp=83:D4:4B:01:95:32:1B:61:BE:D4:DB:E4:FB:C0:3A:42:2A:55:7B:A6:88:CC:D5:31:ED:37:91:B5:A5:65:84:90
+TLS v2 server_san=IPAddress:172.26.0.99,DNS:a91-db-v2
+PASS DB wg iso hidup 172.26.0.98
+PASS DB v2 iso hidup 172.26.0.99
+user DB scoped dibuat (RO SELECT REQUIRE SSL, writer DML REQUIRE SSL, admin per-skema; tanpa user primer web)
+grants wg (hash redaksi): GRANT USAGE ON *.* TO `a91_ro_wg`@`172.%` IDENTIFIED BY PASSWORD '<redacted>' REQUIRE SSL
+GRANT SELECT ON `a91_wg_iso`.* TO `a91_ro_wg`@`172.%`
+GRANT USAGE ON *.* TO `a91_writer_wg`@`172.%` IDENTIFIED BY PASSWORD '<redacted>' REQUIRE SSL
+GRANT SELECT, INSERT, UPDATE, DELETE ON `a91_wg_iso`.* TO `a91_writer_wg`@`172.%`
+FAIL grant RO/writer wg scoped skema saja tanpa *.*
+grants v2 (hash redaksi): GRANT USAGE ON *.* TO `a91_ro_v2`@`172.%` IDENTIFIED BY PASSWORD '<redacted>' REQUIRE SSL
+GRANT SELECT ON `a91_v2_iso`.* TO `a91_ro_v2`@`172.%`
+GRANT USAGE ON *.* TO `a91_writer_v2`@`172.%` IDENTIFIED BY PASSWORD '<redacted>' REQUIRE SSL
+GRANT SELECT, INSERT, UPDATE, DELETE ON `a91_v2_iso`.* TO `a91_writer_v2`@`172.%`
+FAIL grant RO/writer v2 scoped skema saja tanpa *.*
+skema wg (staging schema-only) + v2 (deV2) + DDL tuple qris terimpor waktu=2026-12-18T19:07:53+07:00
+mounts exec=[] nonexec=[]
+PASS setup executor kedua tree final db_config salah 0640 grup web
+PASS setup non-executor kedua tree final tanpa provisi otoritas
+lint PHP final kedua tree+helper+harness+probe:
+lint_fail=0
+PASS lint PHP tree final kedua+harness
+PASS non-executor tanpa config/journal/lock/CA
+nonexec bayarQR release: {"ok":false,"applied":false,"authority_decision":"BLOCK_DISABLED","note":"config otoritas release tidak ada di path tetap luar webroot \u2014 release QRIS manual disabled fail-closed (audit86)"}
+PASS wrong host non-executor bayarQR release BLOCK_DISABLED nol kredit
+nonexec bayarQR list: {"ok":false,"applied":false,"authority_decision":"BLOCK_DISABLED","note":"config otoritas release tidak ada di path tetap luar webroot \u2014 release QRIS manual disabled fail-closed (audit86)"}
+PASS wrong host non-executor bayarQR list BLOCK
+nonexec paylist release: {"ok":false,"applied":false,"authority_decision":"BLOCK_DISABLED","note":"config otoritas release tidak ada di path tetap luar webroot \u2014 release QRIS manual disabled fail-closed (audit86)"}
+PASS wrong host non-executor paylist release BLOCK_DISABLED nol kredit
+nonexec paylist list: {"ok":false,"applied":false,"authority_decision":"BLOCK_DISABLED","note":"config otoritas release tidak ada di path tetap luar webroot \u2014 release QRIS manual disabled fail-closed (audit86)"}
+PASS wrong host non-executor paylist list BLOCK
+init-journal bayarQR (release_enabled=false): {"ok":false,"applied":false,"note":"journal_anchor_provisioned sudah true tetapi genesis belum terpin \u2014 config inkonsisten, init ditolak, rekonsiliasi owner wajib (audit91)","authority_decision":"BLOCK_JOURNAL"}
+FAIL genesis journal operator uid1000 via bayarQR config disabled
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; d=json.load(sys.stdin); print(d["journal_identity"]["device"], d["journal_identity"]["inode"], d["journal_identity"]["genesis_sha256"], d["lock_identity"]["device"], d["lock_identity"]["inode"])
+                                                   ~^^^^^^^^^^^^^^^^^^^^
+KeyError: 'journal_identity'
+Traceback (most recent call last):
+  File "/root/audit91-work/audit91-cli-gen-config.py", line 55, in <module>
+    "journal_identity": {"device": int(jdev), "inode": int(jino),
+                                   ~~~^^^^^^
+ValueError: invalid literal for int() with base 10: ''

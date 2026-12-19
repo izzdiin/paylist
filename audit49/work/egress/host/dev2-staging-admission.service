@@ -1,0 +1,14 @@
+[Unit]
+Description=Audit49 admisi container staging deV2 sesudah egress terverifikasi (restart=no)
+After=docker.service dev2-egress-prearm.service dev2-egress-firewall.service
+Requires=docker.service dev2-egress-prearm.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/dev2-staging-admission.sh
+RemainAfterExit=yes
+TimeoutStartSec=180
+
+[Install]
+WantedBy=multi-user.target

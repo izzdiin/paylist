@@ -1,0 +1,52 @@
+LOCK-OK fence absen
+--- repro leader-child run 1 2026-12-13T03:35:15+07:00 ---
+leader-exit child-spawned marker=/tmp/a38-marker-leader
+2026-12-12T20:35:16+00:00 supervisor label=a38 script=a38-stub-leader-child.php leader_pid=19275 leader_pgid=19269 observed_pids=1 observed_pgids=0 observed_sids=1 deadline_s=20 dur_s=0.129 timed_out=0 child_exit=0 fencing_event=- generation=0 verified_quiescence=1
+supervisor rc=0
+  19277       1   19275   19275 S    sh              sh -c sleep 30; touch '/tmp/a38-marker-leader'
+  19278   19277   19275   19275 S    sleep           sleep 30
+FENCE-ABSENT
+fence_rc=0
+--- repro leader-child run 2 2026-12-13T03:35:19+07:00 ---
+leader-exit child-spawned marker=/tmp/a38-marker-leader
+2026-12-12T20:35:19+00:00 supervisor label=a38 script=a38-stub-leader-child.php leader_pid=19314 leader_pgid=19308 observed_pids=1 observed_pgids=0 observed_sids=1 deadline_s=20 dur_s=0.116 timed_out=0 child_exit=0 fencing_event=- generation=0 verified_quiescence=1
+supervisor rc=0
+  19316       1   19314   19314 S    sh              sh -c sleep 30; touch '/tmp/a38-marker-leader'
+  19317   19316   19314   19314 S    sleep           sleep 30
+FENCE-ABSENT
+fence_rc=0
+--- repro leader-child run 3 2026-12-13T03:35:22+07:00 ---
+leader-exit child-spawned marker=/tmp/a38-marker-leader
+2026-12-12T20:35:22+00:00 supervisor label=a38 leader exit normal tetapi descendant masih hidup — TERM descendant/pgid teramati
+2026-12-12T20:35:22+00:00 supervisor label=a38 script=a38-stub-leader-child.php leader_pid=19353 leader_pgid=19353 observed_pids=3 observed_pgids=1 observed_sids=1 deadline_s=20 dur_s=0.179 timed_out=0 child_exit=0 fencing_event=descendant-sesudah-leader-exit generation=0 verified_quiescence=1
+2026-12-12T20:35:22+00:00 FENCING-EVENT label=a38 descendant-sesudah-leader-exit terkandung, quiescence terverifikasi, fence container dibersihkan
+supervisor rc=125
+tidak ada survivor
+FENCE-ABSENT
+fence_rc=0
+--- repro leader-child run 4 2026-12-13T03:35:25+07:00 ---
+leader-exit child-spawned marker=/tmp/a38-marker-leader
+2026-12-12T20:35:25+00:00 supervisor label=a38 script=a38-stub-leader-child.php leader_pid=19393 leader_pgid=19387 observed_pids=1 observed_pgids=0 observed_sids=1 deadline_s=20 dur_s=0.125 timed_out=0 child_exit=0 fencing_event=- generation=0 verified_quiescence=1
+supervisor rc=0
+  19395       1   19393   19393 S    sh              sh -c sleep 30; touch '/tmp/a38-marker-leader'
+  19396   19395   19393   19393 S    sleep           sleep 30
+FENCE-ABSENT
+fence_rc=0
+--- repro leader-child run 5 2026-12-13T03:35:28+07:00 ---
+leader-exit child-spawned marker=/tmp/a38-marker-leader
+2026-12-12T20:35:28+00:00 supervisor label=a38 script=a38-stub-leader-child.php leader_pid=19432 leader_pgid=19426 observed_pids=1 observed_pgids=0 observed_sids=1 deadline_s=20 dur_s=0.119 timed_out=0 child_exit=0 fencing_event=- generation=0 verified_quiescence=1
+supervisor rc=0
+  19434       1   19432   19432 S    sh              sh -c sleep 30; touch '/tmp/a38-marker-leader'
+  19435   19434   19432   19432 S    sleep           sleep 30
+FENCE-ABSENT
+fence_rc=0
+--- repro leader-child run 6 2026-12-13T03:35:31+07:00 ---
+leader-exit child-spawned marker=/tmp/a38-marker-leader
+2026-12-12T20:35:31+00:00 supervisor label=a38 script=a38-stub-leader-child.php leader_pid=19471 leader_pgid=19465 observed_pids=1 observed_pgids=0 observed_sids=1 deadline_s=20 dur_s=0.148 timed_out=0 child_exit=0 fencing_event=- generation=0 verified_quiescence=1
+supervisor rc=0
+  19473       1   19471   19471 S    sh              sh -c sleep 30; touch '/tmp/a38-marker-leader'
+  19474   19473   19471   19471 S    sleep           sleep 30
+FENCE-ABSENT
+fence_rc=0
+ls: cannot access '/tmp/a38-marker-leader': No such file or directory
+REPRO-SELESAI failrun=0

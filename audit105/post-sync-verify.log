@@ -1,0 +1,26 @@
+check=2026-12-19 22:31:23 WIB
+700 root:root 4096 /var/tmp/sync
+600 root:root 3039612 /var/tmp/sync/warganet.sql
+600 root:root 3039038 /var/tmp/sync/warganet.prev.sql
+600 root:root 11 /var/tmp/sync/last-sync-epoch
+600 root:root 0 /var/tmp/sync/sync.lock
+600 root:root 107137 /var/log/laptopgrt-sync.log
+600 root:root 17218 /var/log/backup-to-drive.log
+d68a61d8fba07dc0be474cd3eca3afb16ff7260cd27f6d01a2a56de2c20afaff  /usr/local/bin/sync-from-laptopgrt.sh
+82707f207767ccf78c4af7d08e2cc517f8b8f1c4c071c96a85f2d6e9480ea0dc  /usr/local/bin/backup-to-drive.sh
+[2026-12-19 22:00:51] === sync DB warganet SELESAI ===
+[2026-12-19 22:30:02] === sync DB warganet dimulai ===
+[2026-12-19 22:30:13] dump OK: 3.0M, 39 tabel
+[2026-12-19 22:30:57] restore OK: 39 tabel di warganet
+[2026-12-19 22:30:57] === sync DB warganet SELESAI ===
+read_dump_rc=1 (harap !=0)
+-rw------- 1 root root 29323317 Dec 18 15:40 /root/audit90-v2new-restore/mariadb-all-20261218.sql.gz
+
+/root/audit105-backup/:
+total 308
+drwx------   3 root root   4096 Dec 19 22:08 .
+drwx------ 120 root root  20480 Dec 19 22:10 ..
+-rw-------   1 root root   4351 Dec 19 22:07 apply-permission.sh
+-rw-------   1 root root 271547 Dec 18 04:30 mariadb-warganet-20261218.sql.gz
+drwx------   2 root root   4096 Dec 19 22:07 patched
+-rw-------   1 root root   3594 Dec 19 22:09 restore-iso.sh

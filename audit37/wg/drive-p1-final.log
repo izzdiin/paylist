@@ -1,0 +1,135 @@
+lock dipegang inode=6
+=== setup ===
+PASS setup log 918/919/920 logged=3
+PASS setup tabel klaim ada
+HASIL SETUP: 2 PASS, 0 FAIL
+{"code":"SUCCESS","results":{"message_id":"A37MSG-cd66384d4a40"}}
+FAKE-MT-UP
+=== P1 long worker + child, supervisor timeout=3 ===
+long-worker pid=1725 child=1726
+2026-12-12T04:33:52+00:00 supervisor label=longtest script=a37-long-worker.php pid=1725 pgid=1725 timeout_s=3 dur_s=3.833 timed_out=1 term=1 kill=0 child_exit=-1 verified_no_survivors=1
+supervisor long rc=124 dur=4s (harap 124, ~3-8s)
+PASS long supervisor exit 124 timeout
+proses tersisa=0 marker=0
+PASS long tidak ada PHP/child tersisa
+PASS long marker tidak tertulis
+flock bebas sesudah supervisor
+PASS flock bebas sesudah timeout
+=== P1 WA stub SUKSES ===
+=== ext-wa-prep WA1 1000000 ===
+fixture EXTWA1 pel=999999907 payment=2489 log=4323 amount=1007121
+PASS ext-wa apply
+PASS ext-wa outbox WA pending
+EXT-LOG=4323 EXT-WA=1117 EXT-PAY=2489
+HASIL EXT-WA-PREP: 2 PASS, 0 FAIL
+2026-12-12T11:33:55+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":1,"failed":0,"requeued":0,"skipped":0,"cancelled":0,"by_kind":{"mikrotik":0,"wa":1,"email":0}} failed_total=0 pending_total=0
+2026-12-12T04:33:55+00:00 supervisor label=wa-success script=effect_worker.php pid=1765 pgid=1765 timeout_s=50 dur_s=0.152 timed_out=0 term=0 kill=0 child_exit=0 verified_no_survivors=1
+tick wa-success rc=0
+=== ext-check 1117 sent ===
+outbox {"id":"1117","log_id":"4323","kind":"wa","status":"sent","attempts":"1","message_id":"A37MSG-d9fdf7b311b9","last_error":null}
+PASS ext outbox 1117 status=sent
+HASIL EXT-CHECK: 1 PASS, 0 FAIL
+wa-store: {"a37-ping":"A37MSG-cd66384d4a40","_sends":2,"wg:effect-4323-wa":"A37MSG-d9fdf7b311b9"}
+=== P1 WA respons TIDAK PASTI (stub terima, respons > timeout klien) ===
+=== ext-wa-prep WA2 1010000 ===
+fixture EXTWA2 pel=999999907 payment=2490 log=4324 amount=1017191
+PASS ext-wa apply
+PASS ext-wa outbox WA pending
+EXT-LOG=4324 EXT-WA=1119 EXT-PAY=2490
+HASIL EXT-WA-PREP: 2 PASS, 0 FAIL
+2026-12-12T11:34:06+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":1,"skipped":0,"cancelled":0,"by_kind":{"mikrotik":0,"wa":1,"email":0}} failed_total=0 pending_total=1
+2026-12-12T04:34:06+00:00 supervisor label=wa-uncertain script=effect_worker.php pid=1794 pgid=1794 timeout_s=50 dur_s=10.124 timed_out=0 term=0 kill=0 child_exit=0 verified_no_survivors=1
+tick wa-uncertain-1 rc=0 (curl timeout 10 dtk, supervisor 50)
+=== ext-check 1119 pending ===
+outbox {"id":"1119","log_id":"4324","kind":"wa","status":"pending","attempts":"1","message_id":null,"last_error":"curl: Operation timed out after 10002 milliseconds with 0 bytes received"}
+PASS ext outbox 1119 status=pending
+HASIL EXT-CHECK: 1 PASS, 0 FAIL
+=== clear-backoff 1119 ===
+backoff dipangkas outbox=1119
+2026-12-12T11:34:08+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":1,"failed":0,"requeued":0,"skipped":0,"cancelled":0,"by_kind":{"mikrotik":0,"wa":1,"email":0}} failed_total=0 pending_total=0
+2026-12-12T04:34:08+00:00 supervisor label=wa-uncertain-retry script=effect_worker.php pid=1813 pgid=1813 timeout_s=50 dur_s=1.359 timed_out=0 term=0 kill=0 child_exit=0 verified_no_survivors=1
+tick wa-uncertain-retry rc=0
+=== ext-check 1119 sent ===
+outbox {"id":"1119","log_id":"4324","kind":"wa","status":"sent","attempts":"2","message_id":"A37MSG-188f6e40dd58","last_error":null}
+PASS ext outbox 1119 status=sent
+HASIL EXT-CHECK: 1 PASS, 0 FAIL
+wa-store: {"a37-ping":"A37MSG-cd66384d4a40","_sends":3,"wg:effect-4323-wa":"A37MSG-d9fdf7b311b9","wg:effect-4324-wa":"A37MSG-188f6e40dd58"}
+report sent fixture=2 (harap 2: WA1+WA2, tanpa duplikat uncertain)
+PASS wa uncertain report tepat 2 tanpa duplikat
+=== P1 MikroTik fake SUKSES ===
+=== ext-mt-prep MT1 1020000 ===
+fixture EXTMT1 pel=999999906 payment=2491 log=4325 amount=1027262
+PASS ext-mt apply
+PASS ext-mt outbox MT pending + prov pending
+EXT-LOG=4325 EXT-MT=1122 EXT-PROV=451 EXT-PEL=999999906
+HASIL EXT-MT-PREP: 2 PASS, 0 FAIL
+2026-12-12T11:34:09+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":1,"failed":0,"requeued":0,"skipped":0,"cancelled":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}} failed_total=0 pending_total=0
+2026-12-12T04:34:09+00:00 supervisor label=mt-success script=effect_worker.php pid=1846 pgid=1846 timeout_s=50 dur_s=0.555 timed_out=0 term=0 kill=0 child_exit=0 verified_no_survivors=1
+tick mt-success rc=0
+=== ext-check 1122 sent ===
+outbox {"id":"1122","log_id":"4325","kind":"mikrotik","status":"sent","attempts":"1","message_id":null,"last_error":null}
+PASS ext outbox 1122 status=sent
+HASIL EXT-CHECK: 1 PASS, 0 FAIL
+fake state: {"secrets":{"999999906":{".id":"*1","profile":"A37-Profile","comment":"A37 Test"}},"profiles":["A37-Profile","ISOLIR"]}
+PASS mt profil berubah ke A37-Profile
+=== P1 MikroTik lambat: supervisor timeout=3 di tengah print ===
+=== ext-mt-prep MT2 1030000 ===
+fixture EXTMT2 pel=999999906 payment=2492 log=4326 amount=1037332
+PASS ext-mt apply
+PASS ext-mt outbox MT pending + prov pending
+EXT-LOG=4326 EXT-MT=1124 EXT-PROV=452 EXT-PEL=999999906
+HASIL EXT-MT-PREP: 2 PASS, 0 FAIL
+2026-12-12T04:34:13+00:00 supervisor label=mt-slow script=effect_worker.php pid=1883 pgid=1883 timeout_s=3 dur_s=3.076 timed_out=1 term=1 kill=0 child_exit=-1 verified_no_survivors=1
+supervisor mt-slow rc=124 dur=3s (harap 124)
+PASS mt-slow supervisor timeout 124
+PASS mt-slow tidak ada PHP worker tersisa
+menunggu 10 dtk: pastikan tidak ada tulis router sesudah flock lepas...
+fake state sesudah tunggu: {"secrets":{"999999906":{".id":"*1","profile":"ISOLIR","comment":""}},"profiles":["A37-Profile","ISOLIR"]}
+fake log: {"ts":1797050050.907213,"conn":3,"cmd":["\/login","=name=a37","=password=<redacted>"]}
+{"ts":1797050050.953868,"conn":3,"cmd":["\/ppp\/profile\/print","?name=A37-Profile"]}
+{"ts":1797050051.042084,"conn":3,"cmd":["\/ppp\/secret\/print","?name=999999906"]}
+PASS mt-slow profil TIDAK berubah sesudah flock lepas
+=== sesudah timeout: watchdog + deploy idempotent + requeue ===
+2026-12-12T11:34:24+07:00 a34_watchdog {"reaped":0,"reaped_skipped_alive":0,"outbox_cancelled_mikrotik":0,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-12 11:34:09","heartbeat_stale":false,"anomaly":[]}
+2026-12-12T04:34:24+00:00 supervisor label=watchdog script=mikrotik_watchdog.php pid=1926 pgid=1926 timeout_s=50 dur_s=0.102 timed_out=0 term=0 kill=0 child_exit=0 verified_no_survivors=1
+watchdog rc=0 (2=anomali heartbeat/stuck dapat diterima, dicatat)
+deploy idempotent rc=0
+[C] auth probe http://127.0.0.1:3110/paylist/notify.php POST {} -> 401 OK
+DEPLOY-OK: 0 berkas diubah, 5 sudah patch (idempotent)
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+klaim MT2 dituakan 200 dtk
+[A35-REAP] outbox=1124 kind=mikrotik klaim basi direap ke pending
+[A34-WATCHDOG] reaped sending basi: 1
+2026-12-12T11:34:27+07:00 a34_watchdog {"reaped":1,"reaped_skipped_alive":0,"outbox_cancelled_mikrotik":0,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-12 11:34:09","heartbeat_stale":false,"anomaly":[]}
+2026-12-12T04:34:27+00:00 supervisor label=watchdog script=mikrotik_watchdog.php pid=2012 pgid=2012 timeout_s=50 dur_s=0.102 timed_out=0 term=0 kill=0 child_exit=0 verified_no_survivors=1
+watchdog reap rc=0
+2026-12-12T11:34:27+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":1,"failed":0,"requeued":0,"skipped":0,"cancelled":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}} failed_total=0 pending_total=0
+2026-12-12T04:34:27+00:00 supervisor label=mt-retry script=effect_worker.php pid=2020 pgid=2020 timeout_s=50 dur_s=0.556 timed_out=0 term=0 kill=0 child_exit=0 verified_no_survivors=1
+tick mt-retry rc=0
+=== ext-check 1124 sent ===
+outbox {"id":"1124","log_id":"4326","kind":"mikrotik","status":"sent","attempts":"2","message_id":null,"last_error":null}
+PASS ext outbox 1124 status=sent
+HASIL EXT-CHECK: 1 PASS, 0 FAIL
+fake state akhir: {"secrets":{"999999906":{".id":"*1","profile":"A37-Profile","comment":"A37 Test"}},"profiles":["A37-Profile","ISOLIR"]}
+PASS mt-retry profil A37-Profile sesudah reap
+prov+outbox dibuat failed untuk uji requeue
+requeue di bawah lock:
+{"ok":true,"prov":452,"force":false,"actor":"a37","message":"provisioning 452 kembali pending (requeue ke-1, force=tidak), outbox mikrotik direset: 1 — dicatat audit oleh a37"}
+=== ext-check 1124 pending ===
+outbox {"id":"1124","log_id":"4326","kind":"mikrotik","status":"pending","attempts":"0","message_id":null,"last_error":null}
+PASS ext outbox 1124 status=pending
+HASIL EXT-CHECK: 1 PASS, 0 FAIL
+=== cleanup ===
+PASS cleanup fixture payment 0
+PASS cleanup fixture log 0
+PASS cleanup fixture pemasukan 0
+PASS cleanup klaim fixture 0
+PASS cleanup rilis fixture 0
+PASS cleanup admin fixture 0
+PASS cleanup P997 ISOLIR/0/0
+PASS cleanup log 918/919/920 logged=3
+HASIL CLEANUP: 8 PASS, 0 FAIL
+kill stub pid=1699 php -S 127.0.0.1:18099 /tmp/a37-wa-stub.php 
+kill stub pid=1710 php /tmp/a37-fake-mt.php --dir=/tmp/a37fake --port=7128 --maxdetik=1800 
+stub-dibersihkan
+DRIVE-A37-P1: SEMUA LULUS

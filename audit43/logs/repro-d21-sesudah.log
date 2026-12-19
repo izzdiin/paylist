@@ -1,0 +1,57 @@
+LOCK-OK fence absen
+--- repro leader-child run 1 2026-12-13T03:36:36+07:00 ---
+leader-exit child-spawned marker=/tmp/a38-marker-leader
+2026-12-12T20:36:37+00:00 supervisor label=a38 leader exit normal tetapi descendant masih hidup — TERM descendant/pgid teramati
+2026-12-12T20:36:37+00:00 supervisor label=a38 script=a38-stub-leader-child.php leader_pid=19725 leader_pgid=19725 observed_pids=3 observed_pgids=1 observed_sids=1 deadline_s=20 dur_s=0.175 timed_out=0 child_exit=0 fencing_event=descendant-sesudah-leader-exit generation=0 verified_quiescence=1
+2026-12-12T20:36:37+00:00 FENCING-EVENT label=a38 descendant-sesudah-leader-exit terkandung, quiescence terverifikasi, fence container dibersihkan
+supervisor rc=125
+tidak ada survivor
+FENCE-ABSENT
+fence_rc=0
+--- repro leader-child run 2 2026-12-13T03:36:39+07:00 ---
+leader-exit child-spawned marker=/tmp/a38-marker-leader
+2026-12-12T20:36:40+00:00 supervisor label=a38 leader exit normal tetapi descendant masih hidup — TERM descendant/pgid teramati
+2026-12-12T20:36:40+00:00 supervisor label=a38 script=a38-stub-leader-child.php leader_pid=19762 leader_pgid=19762 observed_pids=3 observed_pgids=1 observed_sids=1 deadline_s=20 dur_s=0.183 timed_out=0 child_exit=0 fencing_event=descendant-sesudah-leader-exit generation=0 verified_quiescence=1
+2026-12-12T20:36:40+00:00 FENCING-EVENT label=a38 descendant-sesudah-leader-exit terkandung, quiescence terverifikasi, fence container dibersihkan
+supervisor rc=125
+tidak ada survivor
+FENCE-ABSENT
+fence_rc=0
+--- repro leader-child run 3 2026-12-13T03:36:42+07:00 ---
+leader-exit child-spawned marker=/tmp/a38-marker-leader
+2026-12-12T20:36:43+00:00 supervisor label=a38 leader exit normal tetapi descendant masih hidup — TERM descendant/pgid teramati
+2026-12-12T20:36:43+00:00 supervisor label=a38 script=a38-stub-leader-child.php leader_pid=19802 leader_pgid=19802 observed_pids=3 observed_pgids=1 observed_sids=1 deadline_s=20 dur_s=0.174 timed_out=0 child_exit=0 fencing_event=descendant-sesudah-leader-exit generation=0 verified_quiescence=1
+2026-12-12T20:36:43+00:00 FENCING-EVENT label=a38 descendant-sesudah-leader-exit terkandung, quiescence terverifikasi, fence container dibersihkan
+supervisor rc=125
+tidak ada survivor
+FENCE-ABSENT
+fence_rc=0
+--- repro leader-child run 4 2026-12-13T03:36:45+07:00 ---
+leader-exit child-spawned marker=/tmp/a38-marker-leader
+2026-12-12T20:36:46+00:00 supervisor label=a38 leader exit normal tetapi descendant masih hidup — TERM descendant/pgid teramati
+2026-12-12T20:36:46+00:00 supervisor label=a38 script=a38-stub-leader-child.php leader_pid=19841 leader_pgid=19841 observed_pids=3 observed_pgids=1 observed_sids=1 deadline_s=20 dur_s=0.174 timed_out=0 child_exit=0 fencing_event=descendant-sesudah-leader-exit generation=0 verified_quiescence=1
+2026-12-12T20:36:46+00:00 FENCING-EVENT label=a38 descendant-sesudah-leader-exit terkandung, quiescence terverifikasi, fence container dibersihkan
+supervisor rc=125
+tidak ada survivor
+FENCE-ABSENT
+fence_rc=0
+--- repro leader-child run 5 2026-12-13T03:36:48+07:00 ---
+leader-exit child-spawned marker=/tmp/a38-marker-leader
+2026-12-12T20:36:49+00:00 supervisor label=a38 leader exit normal tetapi descendant masih hidup — TERM descendant/pgid teramati
+2026-12-12T20:36:49+00:00 supervisor label=a38 script=a38-stub-leader-child.php leader_pid=19879 leader_pgid=19879 observed_pids=3 observed_pgids=1 observed_sids=1 deadline_s=20 dur_s=0.173 timed_out=0 child_exit=0 fencing_event=descendant-sesudah-leader-exit generation=0 verified_quiescence=1
+2026-12-12T20:36:49+00:00 FENCING-EVENT label=a38 descendant-sesudah-leader-exit terkandung, quiescence terverifikasi, fence container dibersihkan
+supervisor rc=125
+tidak ada survivor
+FENCE-ABSENT
+fence_rc=0
+--- repro leader-child run 6 2026-12-13T03:36:52+07:00 ---
+leader-exit child-spawned marker=/tmp/a38-marker-leader
+2026-12-12T20:36:52+00:00 supervisor label=a38 leader exit normal tetapi descendant masih hidup — TERM descendant/pgid teramati
+2026-12-12T20:36:52+00:00 supervisor label=a38 script=a38-stub-leader-child.php leader_pid=19918 leader_pgid=19918 observed_pids=3 observed_pgids=1 observed_sids=1 deadline_s=20 dur_s=0.174 timed_out=0 child_exit=0 fencing_event=descendant-sesudah-leader-exit generation=0 verified_quiescence=1
+2026-12-12T20:36:52+00:00 FENCING-EVENT label=a38 descendant-sesudah-leader-exit terkandung, quiescence terverifikasi, fence container dibersihkan
+supervisor rc=125
+tidak ada survivor
+FENCE-ABSENT
+fence_rc=0
+ls: cannot access '/tmp/a38-marker-leader': No such file or directory
+REPRO-SELESAI failrun=0

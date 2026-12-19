@@ -1,0 +1,17 @@
+No syntax errors detected in /iso/html/paylist/release_authority.php
+No syntax errors detected in /iso/html/paylist/php-gate94.php
+PASS config pin bootstrap sah lolos validate
+PASS config pin established sah lolos validate
+PASS config lama tanpa pin BLOCK validate
+PASS pin authority tak persis BLOCK
+PASS pin genesis tak persis BLOCK
+PASS mode provisi asing BLOCK
+PASS gerbang bootstrap tail0 genesis lolos
+PASS gerbang bootstrap kandidat lama tail2 BLOCK
+PASS gerbang established tail0 BLOCK
+PASS gerbang established kandidat lama tail2 BLOCK
+PASS gerbang tanpa pin BLOCK
+TOTAL 11/0
+php-gate rc=0
+remote-rc=0
+ls: cannot access '/root/audit94-bootstrap-iso': No such file or directory

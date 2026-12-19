@@ -1,0 +1,217 @@
+--- audit80-work/wg/paylist_match.php	2026-12-17 01:43:06.323665479 +0000
++++ audit80-work/wg/paylist_match.php.patched	2026-12-17 01:48:10.433402777 +0000
+@@ -74,6 +74,35 @@
+     return $dasarInt + (int)ceil($dasarInt * 0.007) + (int)$kode;
+ }
+ 
++// Audit80 (insiden Dudin 89049, 16 Des 2026): notifikasi PENCAIRAN
++// DANA merchant (GoPay Merchant: judul "Pencairan dana berhasil",
++// teks "Proses pencairan dana sebesar Rp... telah selesai") BUKAN
++// pembayaran pelanggan. Nominal pencairan bisa sama persis dengan
++// nominal transaksi (satu-satunya transaksi hari itu) sehingga
++// tanpa saringan ini ia cocok ke tagihan UNPAID berkode dan
++// melunasi kedua kalinya. Frasa sempit "pencairan dana"
++// (case-insensitive, spasi fleksibel) pada judul/teks; notifikasi
++// pembayaran asli tidak memuat frasa ini. Baris pencairan tetap
++// tercatat di log untuk audit, tetapi tidak pernah jadi kandidat
++// match/apply dan tidak bisa dilepas lewat rematch/force-match/
++// resolve/pelepasan manual.
++function paylist_is_disbursement_notification($title, $text) {
++    // Per bidang, bukan gabungan: frasa yang terbelah judul/teks
++    // bukan notifikasi pencairan.
++    return preg_match('/pencairan\s+dana/i', (string)$title) === 1
++        || preg_match('/pencairan\s+dana/i', (string)$text) === 1;
++}
++function paylist_log_is_disbursement(mysqli $db, $logId) {
++    $sel = $db->prepare("SELECT raw_title, raw_text FROM paylist_log WHERE id = ?");
++    if ($sel === false) { return true; } // fail-closed
++    $logId = (int)$logId;
++    $sel->bind_param('i', $logId);
++    $sel->execute();
++    $row = $sel->get_result()->fetch_assoc();
++    $sel->close();
++    return $row ? paylist_is_disbursement_notification($row['raw_title'] ?? '', $row['raw_text'] ?? '') : false;
++}
++
+ // Dasar nominal dari satu baris payment warganet: kolom tagihan
+ // (model warganet tidak punya total_tagihan/komponen di tabel payment).
+ function paylist_base_from_payment_row($row) {
+@@ -732,6 +761,17 @@
+     if ($amount === null || (int)$amount <= 0) {
+         return ['status' => 'logged', 'candidates' => 0, 'note' => 'tanpa nominal'];
+     }
++
++    // Audit80: pencairan dana bukan pembayaran — tercatat untuk
++    // audit, tidak pernah jadi kandidat match/apply.
++    if (paylist_is_disbursement_notification($log['raw_title'] ?? '', $log['raw_text'] ?? '')) {
++        $note = 'notifikasi pencairan dana (non-pembayaran) — tidak dicocokkan (audit80)';
++        $upd = $db->prepare("UPDATE paylist_log SET match_status = 'logged', matched_id_pelanggan = NULL, matched_id_payment = NULL, apply_note = ? WHERE id = ? AND applied_at IS NULL");
++        $upd->bind_param('si', $note, $logId);
++        $upd->execute();
++        $upd->close();
++        return ['status' => 'logged', 'candidates' => 0, 'disbursement' => true, 'note' => $note];
++    }
+     // Penjaga repost: baris yang sudah ditandai terpakai tidak pernah
+     // dicocokkan lagi; baris yang sidiknya sama dengan pembayaran yang
+     // sudah diterapkan dan tiba berdekatan ditahan sebagai repost —
+@@ -1461,6 +1501,14 @@
+             $out['note'] = 'sudah diterapkan — tidak ada yang dicocokkan ulang';
+             return $out;
+         }
++
++        // Audit80: baris pencairan dana tidak pernah dilepas ke pelunasan.
++        if (paylist_log_is_disbursement($db, $logId)) {
++            $db->rollback();
++            $out['after'] = $log['match_status'];
++            $out['note'] = 'notifikasi pencairan dana (non-pembayaran) — re-match ditolak (audit80)';
++            return $out;
++        }
+         // Penjaga repost: baris yang struknya sudah terpakai tidak bisa
+         // di-re-match (termasuk dari hook kelahiran kode). Jalan keluar
+         // operator untuk pembayaran yang memang berbeda adalah pelunasan
+@@ -2302,6 +2350,14 @@
+             $out['note'] = 'sudah diterapkan — resolve tidak berlaku';
+             return $out;
+         }
++
++        // Audit80: baris pencairan dana tidak pernah dilepas ke pelunasan.
++        if (paylist_log_is_disbursement($db, $logId)) {
++            $db->rollback();
++            $out['after'] = $log['match_status'];
++            $out['note'] = 'notifikasi pencairan dana (non-pembayaran) — resolve ditolak (audit80)';
++            return $out;
++        }
+         if (empty($log['spent_of_log_id'])) {
+             $db->rollback();
+             $out['note'] = 'baris tidak bertanda spent — gunakan re-match biasa';
+@@ -2484,6 +2540,14 @@
+             $out['note'] = 'sudah diterapkan — force-match tidak berlaku';
+             return $out;
+         }
++
++        // Audit80: baris pencairan dana tidak pernah dilepas ke pelunasan.
++        if (paylist_log_is_disbursement($db, $logId)) {
++            $db->rollback();
++            $out['after'] = $log['match_status'];
++            $out['note'] = 'notifikasi pencairan dana (non-pembayaran) — force-match ditolak (audit80)';
++            return $out;
++        }
+         if (!empty($log['spent_of_log_id'])) {
+             $db->rollback();
+             $out['note'] = 'baris spent — gunakan resolve tertaut, bukan force-match';
+@@ -2678,6 +2742,14 @@
+             $out['note'] = 'sudah diterapkan — pelepasan manual tidak berlaku lagi (rematch tercegah)';
+             return $out;
+         }
++
++        // Audit80: baris pencairan dana tidak pernah dilepas ke pelunasan.
++        if (paylist_log_is_disbursement($db, $logId)) {
++            $db->rollback();
++            $out['after'] = $log['match_status'];
++            $out['note'] = 'notifikasi pencairan dana (non-pembayaran) — pelepasan manual ditolak (audit80)';
++            return $out;
++        }
+         if (!empty($log['spent_of_log_id'])) { $db->rollback(); $out['note'] = 'baris spent — gunakan resolve tertaut, bukan pelepasan manual'; return $out; }
+         if (!in_array($log['match_status'], ['logged', 'ambiguous', 'matched'], true)) {
+             $db->rollback(); $out['note'] = 'status ' . $log['match_status'] . ' tidak bisa dilepas manual'; return $out;
+--- audit80-work/dev2/qris_match.php	2026-12-17 01:43:29.397666238 +0000
++++ audit80-work/dev2/qris_match.php.patched	2026-12-17 01:48:10.440611869 +0000
+@@ -95,6 +95,35 @@
+     return $dasarInt + (int)ceil($dasarInt * 0.007) + (int)$kode;
+ }
+ 
++// Audit80 (insiden Dudin 89049, 16 Des 2026): notifikasi PENCAIRAN
++// DANA merchant (GoPay Merchant: judul "Pencairan dana berhasil",
++// teks "Proses pencairan dana sebesar Rp... telah selesai") BUKAN
++// pembayaran pelanggan. Nominal pencairan bisa sama persis dengan
++// nominal transaksi (satu-satunya transaksi hari itu) sehingga
++// tanpa saringan ini ia cocok ke tagihan UNPAID berkode dan
++// melunasi kedua kalinya. Frasa sempit "pencairan dana"
++// (case-insensitive, spasi fleksibel) pada judul/teks; notifikasi
++// pembayaran asli tidak memuat frasa ini. Baris pencairan tetap
++// tercatat di log untuk audit, tetapi tidak pernah jadi kandidat
++// match/apply dan tidak bisa dilepas lewat rematch/force-match/
++// resolve/pelepasan manual.
++function qris_is_disbursement_notification($title, $text) {
++    // Per bidang, bukan gabungan: frasa yang terbelah judul/teks
++    // bukan notifikasi pencairan.
++    return preg_match('/pencairan\s+dana/i', (string)$title) === 1
++        || preg_match('/pencairan\s+dana/i', (string)$text) === 1;
++}
++function qris_log_is_disbursement(mysqli $db, $logId) {
++    $sel = $db->prepare("SELECT raw_title, raw_text FROM qris_notif_log WHERE id = ?");
++    if ($sel === false) { return true; } // fail-closed
++    $logId = (int)$logId;
++    $sel->bind_param('i', $logId);
++    $sel->execute();
++    $row = $sel->get_result()->fetch_assoc();
++    $sel->close();
++    return $row ? qris_is_disbursement_notification($row['raw_title'] ?? '', $row['raw_text'] ?? '') : false;
++}
++
+ // Dasar nominal dari satu baris proforma, rumus yang sama dengan matcher
+ // (total_tagihan bila ada, bila tidak hitung ulang dari komponen).
+ function qris_base_from_proforma_row($row) {
+@@ -1685,6 +1714,17 @@
+     if ($amount === null || (int)$amount <= 0) {
+         return ['status' => 'logged', 'candidates' => 0, 'note' => 'tanpa nominal'];
+     }
++
++    // Audit80: pencairan dana bukan pembayaran — tercatat untuk
++    // audit, tidak pernah jadi kandidat match/apply.
++    if (qris_is_disbursement_notification($log['raw_title'] ?? '', $log['raw_text'] ?? '')) {
++        $note = 'notifikasi pencairan dana (non-pembayaran) — tidak dicocokkan (audit80)';
++        $upd = $db->prepare("UPDATE qris_notif_log SET match_status = 'logged', matched_id_pelanggan = NULL, matched_id_proforma = NULL, apply_note = ? WHERE id = ? AND applied_at IS NULL");
++        $upd->bind_param('si', $note, $logId);
++        $upd->execute();
++        $upd->close();
++        return ['status' => 'logged', 'candidates' => 0, 'disbursement' => true, 'note' => $note];
++    }
+     // Penjaga repost: baris yang sudah ditandai terpakai tidak pernah
+     // dicocokkan lagi; baris yang sidiknya sama dengan pembayaran yang
+     // sudah diterapkan dan tiba berdekatan ditahan sebagai repost —
+@@ -2451,6 +2491,14 @@
+             $out['note'] = 'sudah diterapkan — tidak ada yang dicocokkan ulang';
+             return $out;
+         }
++
++        // Audit80: baris pencairan dana tidak pernah dilepas ke pelunasan.
++        if (qris_log_is_disbursement($db, $logId)) {
++            $db->rollback();
++            $out['after'] = $log['match_status'];
++            $out['note'] = 'notifikasi pencairan dana (non-pembayaran) — re-match ditolak (audit80)';
++            return $out;
++        }
+         // Audit34: baris bertanda spent TIDAK boleh di-re-match (jalurnya
+         // resolve tertaut qris_resolve_spent) — dipulihkan dari .bak.
+         if (!empty($log['spent_of_log_id'])) {
+@@ -2960,6 +3008,14 @@
+             $out['note'] = 'sudah diterapkan — resolve tidak berlaku';
+             return $out;
+         }
++
++        // Audit80: baris pencairan dana tidak pernah dilepas ke pelunasan.
++        if (qris_log_is_disbursement($db, $logId)) {
++            $db->rollback();
++            $out['after'] = $log['match_status'];
++            $out['note'] = 'notifikasi pencairan dana (non-pembayaran) — resolve ditolak (audit80)';
++            return $out;
++        }
+         if (empty($log['spent_of_log_id'])) {
+             $db->rollback();
+             $out['note'] = 'baris tidak bertanda spent — gunakan re-match biasa';
+@@ -3139,6 +3195,14 @@
+             $out['note'] = 'sudah diterapkan — force-match tidak berlaku';
+             return $out;
+         }
++
++        // Audit80: baris pencairan dana tidak pernah dilepas ke pelunasan.
++        if (qris_log_is_disbursement($db, $logId)) {
++            $db->rollback();
++            $out['after'] = $log['match_status'];
++            $out['note'] = 'notifikasi pencairan dana (non-pembayaran) — force-match ditolak (audit80)';
++            return $out;
++        }
+         if (!empty($log['spent_of_log_id'])) {
+             $db->rollback();
+             $out['note'] = 'baris spent — gunakan resolve tertaut, bukan force-match';

@@ -1,0 +1,87 @@
+=== drive-a40-p35-wg host=laptopgrt2.netter.my.id sub=a40drive-p35 cmd=./drive-ringkas-wg.sh 2026-12-12T10:43:20+00:00 ===
+No syntax errors detected in /tmp/a40-backfill-wg.php
+No syntax errors detected in /tmp/a40-index-wg.php
+No syntax errors detected in /tmp/a40-harness-wg.php
+sha paylist_match live: 8464f33c0faa55f7b1686418ac80ec97395f337586ff06b61ad7c465ad3f276d  /var/www/html/paylist/paylist_match.php
+=== /tmp/a40-harness-wg.php state ===
+P997={"status_pembayaran":"ISOLIR","masa_aktif":"0","poin":"0"}
+918logged=3 outbox=0 klaim=61
+rc=0
+=== /tmp/a40-backfill-wg.php map ===
+PETA wg ledger-manual>7hari baris=19 nominal-turunan-unik=4 baris-uncovered=0 klaim-total=61 klaim-backfill-manual=19 account=warganet
+MAP-OK
+rc=0
+=== /tmp/a40-backfill-wg.php verify ===
+PETA wg ledger-manual>7hari baris=19 nominal-turunan-unik=4 baris-uncovered=0 klaim-total=61 klaim-backfill-manual=19 account=warganet
+VERIFY uncovered=0 PASS
+rc=0
+=== /tmp/a40-index-wg.php explain sesudah ===
+EXPLAIN[sesudah] SELECT m.id_pembayaran, m.idtrx, m.id_pelanggan, m.tagihan, m.tanggal_pembayaran, p.id AS payment_id, p.tagihan AS p_tagihan, p.kode_unik FROM pemasukan m LEFT JOIN payment p ON p.idtrx = m.idtrx WHERE m.tipe_payment = 'manual' AND m.tanggal_pembayaran BETWEEN DATE_SUB(CURDATE(), INTERVAL 7 DAY) AND DATE_ADD(CURDATE(), INTERVAL 1 DAY) AND (CAST(m.tagihan AS DECIMAL(14,2)) = 614501 OR CAST(m.tagihan AS DECIMAL(14,2)) = 610000 OR m.id_pelanggan = 999999870 OR p.kode_unik IS NOT NULL) ORDER BY m.tanggal_pembayaran DESC, m.id_pembayaran DESC
+EXPLAIN[sesudah] table=m type=range possible_keys=id_pelanggan,idx_a40_ledger_manual key=idx_a40_ledger_manual key_len=206 rows=1 Extra=Using index condition; Using filesort
+EXPLAIN[sesudah] table=p type=ref possible_keys=idx_a40_payment_idtrx key=idx_a40_payment_idtrx key_len=1022 rows=1 Extra=Using where
+EXPLAIN[sesudah-idtrx] SELECT COUNT(*) AS n FROM pemasukan WHERE idtrx = 'INV-A40-TIDAK-ADA'
+EXPLAIN[sesudah-idtrx] table=pemasukan type=ref possible_keys=idx_a40_pemasukan_idtrx key=idx_a40_pemasukan_idtrx key_len=1023 rows=1 Extra=Using where; Using index
+index pemasukan PRIMARY(id_pembayaran)
+index pemasukan id_pelanggan(id_pelanggan)
+index pemasukan idx_a40_ledger_manual(tipe_payment)
+index pemasukan idx_a40_ledger_manual(tanggal_pembayaran)
+index pemasukan idx_a40_ledger_manual(id_pelanggan)
+index pemasukan idx_a40_pemasukan_idtrx(idtrx)
+index payment PRIMARY(id)
+index payment idx_kode_unik(kode_unik)
+index payment idx_a40_payment_idtrx(idtrx)
+rc=0
+=== /tmp/a40-harness-wg.php setup ===
+PASS setup nominal fixture 916511 belum terklaim
+PASS setup nominal fixture 930000 belum terklaim
+PASS setup nominal fixture 936653 belum terklaim
+PASS setup nominal fixture 956794 belum terklaim
+PASS setup 918/919/920 logged 3
+HASIL SETUP: 5 PASS, 0 FAIL
+rc=0
+=== backfill fixture legacy ===
+=== /tmp/a40-backfill-wg.php backfill ===
+PETA wg ledger-manual>7hari baris=21 nominal-turunan-unik=6 baris-uncovered=2 klaim-total=61 klaim-backfill-manual=19 account=warganet
+BACKFILL wg klaim-sebelum=61 klaim-baru=2 dilewati-sudah-ada=19 kunci-nominal-baru=2 klaim-sesudah=63 uncovered-sebelum=2
+PETA wg ledger-manual>7hari baris=21 nominal-turunan-unik=6 baris-uncovered=0 klaim-total=63 klaim-backfill-manual=21 account=warganet
+BACKFILL uncovered-sesudah=0 PASS
+rc=0
+=== /tmp/a40-harness-wg.php replay ===
+PASS replay B klaim backfill tertanam
+log B1 id=4828 amount=916511
+{"status":"logged","candidates":0,"suspected":true,"via":"a37-spent-claim","suspected_of":null,"loser_noted":true}
+PASS replay B legacy>7hari tertahan karantina, kandidat UNPAID
+{"ok":true,"log_id":4828,"before":"logged","after":"logged","applied":false,"note":"tetap logged \u2014 tidak ada kandidat yang cocok","candidates":0,"applied_at":null,"apply_note":"diduga pembayaran ganda (A37 klaim spent): nominal sama sudah diklaim pembayaran sebelumnya pada akun yang sama \u2014 ditahan untuk tinjauan operator; lepas manual berbukti bila memang pembayaran berbeda","rematch_count":1,"last_rematch_at":"2026-12-12 17:43:46","rematched_by":"a40-operator"}
+PASS replay B rematch otomatis tetap tertahan
+{"ok":true,"log_id":4828,"mode":"manual-release","before":"logged","after":"matched","applied":true,"note":"lepas-manual + dilunasi","id_pelanggan":"999999840","payment":2962,"applied_at":"2026-12-12 17:43:46","apply_note":"lepas-manual-a37: bukti BUKTI-A40-B-00000001; provider gopay; oleh a40-operator \u2014 lunas via Paylist (payment 2962, idtrx A40-B1)","rematch_count":2,"last_rematch_at":"2026-12-12 17:43:46","rematched_by":"a40-operator"}
+PASS replay B pembayaran asli berbeda lepas berbukti lunas
+log B2 id=4829 amount=916511
+{"status":"logged","candidates":0,"spent":true,"spent_of":4828}
+PASS replay B kedua sesudah lepas tetap tertahan, B2 UNPAID (tidak lunas ganda)
+PASS residual E klaim tagihan-dasar tertanam
+log E1 id=4830 amount=936653
+{"status":"matched","candidates":1,"id_pelanggan":"999999839","payment":2964,"transitioned":true}
+RESIDUAL-E hasil match={"status":"matched","candidates":1,"id_pelanggan":"999999839","payment":2964,"transitioned":true} applied={"applied":true,"note":"lunas via Paylist (payment 2964, idtrx A40-E1)","attempts":1} payment=PAID
+PASS RESIDUAL-E-TERBUKTI dasar-saja>7hari event nominal-harapan lunas (wg tanpa pindai identitas ledger)
+log L1 id=4831 amount=956794
+{"status":"matched","candidates":1,"id_pelanggan":"999999838","payment":2965,"transitioned":true}
+PASS sah L nominal berbeda tanpa klaim lunas normal
+HASIL REPLAY: 8 PASS, 0 FAIL
+rc=0
+=== /tmp/a40-harness-wg.php cleanup ===
+PASS cleanup fixture payment/log/pemasukan/pelanggan 0
+PASS cleanup klaim fixture 0
+PASS cleanup outbox 0
+PASS cleanup 918/919/920 logged 3
+HASIL CLEANUP: 4 PASS, 0 FAIL
+rc=0
+=== /tmp/a40-backfill-wg.php verify ===
+PETA wg ledger-manual>7hari baris=19 nominal-turunan-unik=4 baris-uncovered=0 klaim-total=61 klaim-backfill-manual=19 account=warganet
+VERIFY uncovered=0 PASS
+rc=0
+=== /tmp/a40-harness-wg.php state ===
+P997={"status_pembayaran":"ISOLIR","masa_aktif":"0","poin":"0"}
+918logged=3 outbox=0 klaim=61
+rc=0
+DRIVE-RINGKAS-WG-SELESAI fail=0
+=== drive-a40-p35-wg SELESAI rc=0 2026-12-12T10:43:47+00:00 ===

@@ -1,0 +1,13 @@
+[Unit]
+Description=Audit49 deny persisten egress deV2 staging sebelum docker (FORWARD+INPUT)
+Before=docker.service
+After=network-pre.target
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/dev2-egress-firewall.sh prearm
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

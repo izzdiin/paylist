@@ -1,0 +1,28 @@
+skema staging bytes=79977 waktu=2026-12-19T11:50:20+07:00
+DB iso hidup + skema terimpor waktu=2026-12-19T11:51:30+07:00
+No syntax errors detected in /tmp/audit99-harness.php
+No syntax errors detected in /tmp/a99-html/paylist/paylist_match.php
+No syntax errors detected in /tmp/a99-html/paylist/paylist_apply.php
+No syntax errors detected in /tmp/a99-html/paylist/first_delivery_guard.php
+No syntax errors detected in /tmp/a99-html/payment/kode_unik_alloc.php
+ab236d379f66fd5ca9258543ab1af40fde1ce93f6e2ab425dc7be865a5531915  paylist/paylist_match.php
+fdf90c6a01e27e727c34c3d66a890a3aa33441c923ead30a8e9e87dfa53e98a4  paylist/paylist_apply.php
+bf686ae9f7e848c8960da95fa2bd7fe34d9791b237efc3f46fe5282af62504e1  paylist/notify.php
+93a2b5b1aec6199aef93dc019baf3892c2dd5a3ff7cbe6ec0c0c02663b8e074b  payment/checkout.php
+=== HARNESS AUDIT99 ===
+AUDIT99 src=/tmp/a99-html waktu=2026-12-19T11:51:34+07:00
+seed t1=9616 amtT1=50451 t2=9617 amtT2=75627 c2=9619 c1=9620 amtC1=100803 paid12=20200,21208,22216,23224,24232,25240,26248,27256,28264,29272,30280,31288
+PASS A1 kandidat nominal T1 tepat 1 = topup UNPAID berkode (eksklusi TIDAK ada) [hits=1]
+PASS A2 query kandidat tidak memilih kolom layanan (matcher buta layanan)
+PASS A3 nominal sama topup vs pelanggan = 2 kandidat bersaing [9617,9619]
+PASS A4 12 topup PAID berkode = 0 kandidat (tidak kredit ulang) [hits=0]
+PASS A5 topup UNPAID tanpa kode bukan kandidat (nominal T1 tetap 1 hit)
+
+Fatal error: Uncaught mysqli_sql_exception: Column count doesn't match value count at row 1 in /tmp/audit99-harness.php:75
+Stack trace:
+#0 /tmp/audit99-harness.php(75): mysqli->prepare('INSERT INTO pay...')
+#1 /tmp/audit99-harness.php(100): mklog(Object(mysqli), 'A99-E1', 50451)
+#2 {main}
+  thrown in /tmp/audit99-harness.php on line 75
+rc_a99=255 waktu=2026-12-19T11:51:35+07:00
+container iso sisa=0 (wajib 0)

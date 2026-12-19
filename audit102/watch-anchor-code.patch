@@ -1,0 +1,58 @@
+Audit102 R2 — usulan patch sempit (BELUM diterapkan ke tree
+kandidat/produksi; terkopling validated-watch-contract.sql
++ keputusan owner). Hanya jangkar auto notify yang berubah;
+watch_add manual operator/writer tetap INSERT langsung.
+
+--- a/paylist/paylist_match.php
++++ b/paylist/paylist_match.php
+@@ paylist_evidence_watch_add()
+ function paylist_evidence_watch_add(mysqli $db, $digits, $provider, $logId, $targetId) {
++    // Audit102 R2: jangkar auto principal notify wajib lewat
++    // prosedur tervalidasi (account/provider/target tetap,
++    // digit persis receipt_ref log belum ter-apply). Grant
++    // INSERT watch langsung dicabut dari notify; fallback
++    // INSERT di bawah hanya berhasil untuk writer/operator
++    // yang memang memegang grant itu, notify fail-closed.
++    if ($provider === 'auto' && (int)$targetId === 0) {
++        $call = $db->prepare(
++            "CALL paylist_notify_watch_anchor(?, ?)");
++        if ($call !== false) {
++            $call->bind_param('si', $digits, $logId);
++            $ok = false; $errno = 0;
++            try {
++                $ok = $call->execute();
++                if (!$ok) $errno = (int)$call->errno;
++            } catch (Throwable $e) {
++                $errno = (int)$e->getCode();
++                if ($errno === 0) $errno = (int)$db->errno;
++            }
++            $call->close();
++            // Konsumsi hasil CALL berikutnya bila ada agar
++            // koneksi bersih untuk query owner di bawah.
++            while ($db->more_results() && $db->next_result()) {
++                $r = $db->store_result();
++                if ($r) $r->free();
++            }
++            if ($ok) return [true, null];
++            if ($errno === 1062) {
++                $owner = paylist_evidence_watch_find($db, $digits);
++                if ($owner && (int)$owner['log_id'] === (int)$logId)
++                    return [true, null];
++                return [false, $owner];
++            }
++            if ($errno === 1644) return [false, null]; // SIGNAL validasi
++            // 1305 prosedur absen / 1370 EXECUTE ditolak:
++            // lanjut fallback INSERT (writer saja yang bisa).
++            if (!in_array($errno, [1305, 1370], true)) {
++                throw new RuntimeException(
++                    'watch anchor gagal errno ' . $errno);
++            }
++        }
++    }
+     // INSERT polos (bukan IGNORE): PK (digits, account) adalah
+     ... (sisa fungsi tidak berubah)
+
+Catatan v2: cermin qris_notify_watch_anchor pada matcher v2
+aktual — kode v2 tidak ada di tree audit101, patch v2 NOT RUN
+dan wajib diverifikasi terhadap qris_match aktual (paritas v2
+residual terpisah, jangan tebak nama fungsi/account).

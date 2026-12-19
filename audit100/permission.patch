@@ -1,0 +1,54 @@
+--- a/usr/local/bin/sync-from-laptopgrt.sh
++++ b/usr/local/bin/sync-from-laptopgrt.sh
+@@ -7,6 +7,8 @@
+ set -u
+ set -o pipefail
+ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++# Audit100-B permission privat: berkas baru (dump/log/state/lock) 600.
++umask 077
+ 
+ LOG=/var/log/laptopgrt-sync.log
+ STAGE=/var/tmp/sync
+@@ -14,6 +16,12 @@
+ PREV="$STAGE/warganet.prev.sql"
+ STATE="$STAGE/last-sync-epoch"
+ mkdir -p "$STAGE"
++# Direktori lama bisa 755; mkdir -p tidak memperbaikinya.
++chmod 700 "$STAGE"
++# Berkas lama bisa 644; truncasi/append tidak mengubah mode.
++for f in "$LOG" "$DUMP" "$PREV" "$STATE" "$STAGE/sync.lock"; do
++  [ -e "$f" ] && chmod 600 "$f"
++done
+ 
+ log() { echo "[$(date '+%F %T')] $*" | tee -a "$LOG"; }
+ fail() { log "GAGAL: $*"; exit 1; }
+@@ -38,7 +46,7 @@
+ fi
+ 
+ # 1. Tarik dump dari laptopgrt (streaming, dump lama disimpan sebagai rollback).
+-[ -f "$DUMP" ] && mv "$DUMP" "$PREV"
++[ -f "$DUMP" ] && mv "$DUMP" "$PREV" && chmod 600 "$PREV"
+ ssh laptopgrt 'bash /home/warganet/bin/sync-dump.sh' > "$DUMP" 2>>"$LOG" \
+   || fail "dump dari laptopgrt gagal"
+ 
+--- a/usr/local/bin/backup-to-drive.sh
++++ b/usr/local/bin/backup-to-drive.sh
+@@ -12,6 +12,8 @@
+ set -o pipefail
+ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+ export RCLONE_CONFIG=/root/.config/rclone/rclone.conf
++# Audit100-B permission privat: log/.tmp baru 600.
++umask 077
+ 
+ REMOTE="crypt:"
+ TODAY=$(date +%F)
+@@ -19,6 +21,9 @@
+ LOG=/var/log/backup-to-drive.log
+ 
+ log() { echo "[$(date '+%F %T')] $*" | tee -a "$LOG"; }
++# Log lama bisa 644 (cron >> membuatnya sebelum skrip jalan);
++# append tidak mengubah mode, jadi perbaiki eksplisit.
++[ -e "$LOG" ] && chmod 600 "$LOG"
+ fail() { log "GAGAL: $*"; exit 1; }
+ 
+ # Potong log ke 2000 baris terakhir agar tidak membesar tanpa batas.

@@ -1,0 +1,49 @@
+--- /home/hatch/workspace/pl28d-work/mvp-p1/audit91-work/merged-final/paylist/release_authority.php	2026-12-18 12:28:20.848188052 +0000
++++ scan-patched.php	2026-12-18 13:12:06.143222790 +0000
+@@ -2468,6 +2468,21 @@
+         [$conn, $schema, $cerr] = paylist_release_authority_billing_conn($cfg, $billing, 'ro');
+         if ($cerr !== null) return ['BLOCK_PIN_MISMATCH', $cerr, $stats];
+         try {
++            // Audit92: snapshot RO konsisten per DB. Sesi sudah
++            // READ ONLY terverifikasi billing_conn; seluruh COUNT
++            // + paging marker/ops billing ini di dalam satu
++            // transaksi snapshot InnoDB, bukan COUNT sebelum/
++            // sesudah sebagai bukti stabil. Lintas DB tidak
++            // atomik: pemanggil memegang lock otoritas tunggal
++            // selama scan dan mutasi marker hanya oleh otoritas
++            // di bawah lock itu; ingress notify hanya menambah
++            // baris log non-marker. Return divergensi menutup
++            // koneksi = rollback transaksi RO implisit; jalur
++            // sukses COMMIT eksplisit di akhir billing.
++            if (!$conn->query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ')
++                || !$conn->query('START TRANSACTION WITH CONSISTENT SNAPSHOT')) {
++                throw new RuntimeException('snapshot RO konsisten gagal dimulai');
++            }
+             $tb = paylist_release_authority_tables($cfg, $billing);
+             // --- Scan log marker: keyset id ASC tuntas ---
+             $logWhere = "(apply_note LIKE 'audit87 origin-pending:%'"
+@@ -2605,6 +2620,9 @@
+                 }
+                 if (count($rows) < $pageSize) break;
+             }
++            // Di dalam snapshot yang sama COUNT stabil; cek ini
++            // membuktikan paging tuntas terhadap snapshot, bukan
++            // ketiadaan mutasi konkuren (audit92).
+             if ($scannedLog !== $expectedLog
+                 || $countOf($tb['log'], $logWhere) !== $expectedLog) {
+                 $conn->close();
+@@ -2691,9 +2709,14 @@
+                 return ['BLOCK_UNVERIFIABLE', "scan divergensi journal-DB billing '$billing' ops tidak tuntas (discan $scannedOps dari $expectedOps / berubah saat scan) — BLOCK fail-closed (audit90)", $stats];
+             }
+         } catch (Throwable $e) {
++            try { $conn->rollback(); } catch (Throwable $i) {}
+             try { $conn->close(); } catch (Throwable $i) {}
+             return ['BLOCK_UNVERIFIABLE', "scan divergensi journal-DB billing '$billing' gagal — BLOCK fail-closed (audit90)", $stats];
+         }
++        if (!$conn->commit()) {
++            $conn->close();
++            return ['BLOCK_UNVERIFIABLE', "scan divergensi journal-DB billing '$billing' snapshot RO gagal COMMIT — BLOCK fail-closed (audit92)", $stats];
++        }
+         $conn->close();
+     }
+     return [null, null, $stats];

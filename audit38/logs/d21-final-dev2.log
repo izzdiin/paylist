@@ -1,0 +1,38 @@
+host=warganet 2026-12-12T14:27:40+07:00
+== /var/log/dev2-effect-worker.log
+2026-12-12T14:24:01+07:00 worker dilewati: intent deploy aktif
+2026-12-12T14:25:01+07:00 worker dilewati: intent deploy aktif
+2026-12-12T07:26:02+00:00 effect_flush {"reaped":0,"sent":0,"failed":0,"requeued":0,"skipped":0,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":0,"wa":0,"email":0}} failed_total=0 pending_total=0
+2026-12-12T07:26:02+00:00 supervisor label=effect_worker script=effect_worker.php leader_pid=6863 leader_pgid=6863 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=45 dur_s=0.247 timed_out=0 child_exit=0 fencing_event=- verified_quiescence=1
+2026-12-12T07:27:02+00:00 effect_flush {"reaped":0,"sent":0,"failed":0,"requeued":0,"skipped":0,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":0,"wa":0,"email":0}} failed_total=0 pending_total=0
+2026-12-12T07:27:02+00:00 supervisor label=effect_worker script=effect_worker.php leader_pid=6909 leader_pgid=6909 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=45 dur_s=0.251 timed_out=0 child_exit=0 fencing_event=- verified_quiescence=1
+== /var/log/dev2-a34-watchdog.log
+2026-12-12T07:25:32+00:00 a34_watchdog {"reaped":0,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-12 07:23:03","heartbeat_stale":false,"anomaly":[]}
+2026-12-12T07:25:32+00:00 supervisor label=mikrotik_watchdog script=mikrotik_watchdog.php leader_pid=6707 leader_pgid=6707 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=25 dur_s=0.189 timed_out=0 child_exit=0 fencing_event=- verified_quiescence=1
+2026-12-12T07:26:32+00:00 a34_watchdog {"reaped":0,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-12 07:26:02","heartbeat_stale":false,"anomaly":[]}
+2026-12-12T07:26:32+00:00 supervisor label=mikrotik_watchdog script=mikrotik_watchdog.php leader_pid=6885 leader_pgid=6885 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=25 dur_s=0.189 timed_out=0 child_exit=0 fencing_event=- verified_quiescence=1
+2026-12-12T07:27:32+00:00 a34_watchdog {"reaped":0,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-12 07:27:02","heartbeat_stale":false,"anomaly":[]}
+2026-12-12T07:27:32+00:00 supervisor label=mikrotik_watchdog script=mikrotik_watchdog.php leader_pid=6930 leader_pgid=6930 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=25 dur_s=0.19 timed_out=0 child_exit=0 fencing_event=- verified_quiescence=1
+== /var/log/dev2-alert-worker.log
+2026-12-12T07:05:46+00:00 flush {"reaped":0,"sent":0,"failed":0,"requeued":0,"cancelled":0,"deadline_hit":0} failed_total=12
+2026-12-12T07:10:47+00:00 flush {"reaped":0,"sent":0,"failed":0,"requeued":0,"cancelled":0,"deadline_hit":0} failed_total=12
+2026-12-12T07:15:47+00:00 flush {"reaped":0,"sent":0,"failed":0,"requeued":0,"cancelled":0,"deadline_hit":0} failed_total=12
+2026-12-12T14:20:46+07:00 alert dilewati: intent deploy aktif
+2026-12-12T07:25:47+00:00 flush {"reaped":0,"sent":0,"failed":0,"requeued":0,"cancelled":0,"deadline_hit":0} failed_total=12
+2026-12-12T07:25:47+00:00 supervisor label=alert_worker script=alert_worker.php leader_pid=6730 leader_pgid=6730 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=45 dur_s=0.245 timed_out=0 child_exit=0 fencing_event=- verified_quiescence=1
+ls: cannot access '/var/lock/paylist-staging-fence.host': No such file or directory
+ls: cannot access '/var/lock/paylist-staging-deploy-intent': No such file or directory
+FENCE-ABSENT
+fence rc=0
+d71cad928921a1e1805d44f5bfca4d9fd6012854254e67cde7bd213d128e3b32  /var/www/html/bayarQR/paylist_fence.php
+d51c9a0a4aa75d580ed712308843cbacf310bae819feaaf0d5437b9bf1951d47  /var/www/html/bayarQR/run_bounded.php
+82f8fee7c5ed373ee5af47b84b379c9688b814ac30b468b8575effca4e32e519  /var/www/html/bayarQR/effect_worker.php
+91dd3cfc8df1f72421efbb8bc6dab9c9853c20cc83e88d574edba35c0b4aee7a  /var/www/html/bayarQR/mikrotik_watchdog.php
+00131207d23997e9b7538f2bde5d8c621e217a5290de91499ed36bed9fbe7881  /var/www/html/bayarQR/alert_worker.php
+7ac2d3b1270085e0216a99f23b18d2393dfa0f13fa677d2ec8ab944a47130e63  /var/www/html/bayarQR/mikrotik_requeue.php
+2fb5ba601e2efaf1467234da8b371f7bf37ea7195b6dbd7cf0486584df2bf916  /usr/local/bin/paylist-dev2-cron.sh
+e1b3de7e7def2572a890c01d3b2166ab653813c0ce03614094d32a528096eaa8  /usr/local/bin/paylist-staging-fence.sh
+5d351b6b9c03d8b2d12d4139de7e2ad28193496baa5277317b8f7edd1f665a2a  /usr/local/bin/paylist-staging-requeue.sh
+2c3bb26d1bfae0fb1df613ab9bccca340618d9840570ec14e808c7fab8366a03  /usr/local/bin/paylist-staging-deploy.sh
+ls: cannot access '/tmp/a38-*': No such file or directory
+notify 401

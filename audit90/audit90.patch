@@ -1,0 +1,2582 @@
+--- a/final/bayarQR/release_authority.php
++++ b/final/bayarQR/release_authority.php
+@@ -1,4 +1,20 @@
+ <?php
++// Audit90-A staging: (1) CLI-only level OS — web_identity
++// uid/gid terpin config wajib disjoint dari operator/backup/
++// trusted owner/grup authority, semua uid/gid non-root,
++// parent journal/lock/backup strict tanpa bit other (web di
++// luar grup authority tidak bisa melintasi/membaca config/
++// journal/lock/anchor), sumber otoritas tidak writable web,
++// --list/--journal-identity hanya uid operator/backup.
++// (2) Journal: scan divergensi tuntas berpaginasi keyset
++// (tanpa LIMIT 500 tanpa ORDER BY), marker korup/tak terparse
++// = BLOCK (bukan skip diam), korespondensi reservasi/tuple
++// penuh (bukan hash presence), anchor head/seq di luar
++// journal (tail-loss journal-only terdeteksi; restore tanpa
++// journal aktif valid wajib kandidat persis anchor, selain
++// itu BLOCK freshness), manifest restore tervalidasi aman,
++// temp+post-swap head/hash diverifikasi terhadap snapshot
++// kandidat yang sama, bukti swap gagal dipreservasi.
+ // Audit89 journal+web: owner setuju executor-host-only +
+ // CLI-only. Release/closure/check/init/backup/restore/
+ // reconcile journal HANYA CLI aktor terdaftar ber-uid
+@@ -190,7 +206,7 @@
+ }
+ // Parent aman: direktori nyata (bukan symlink), di luar
+ // webroot, owner tepercaya, tidak group/world-writable.
+-function paylist_release_authority_parent_ok($path, $trustedUid, $trustedGid = null) {
++function paylist_release_authority_parent_ok($path, $trustedUid, $trustedGid = null, $strictAuthority = false) {
+     if (!is_string($path) || $path === '' || $path[0] !== '/') return false;
+     $dir = dirname($path);
+     if (is_link($dir) || !is_dir($dir)) return false;
+@@ -200,10 +216,21 @@
+     if ($real === $wr || strpos($real . '/', $wr . '/') === 0) return false;
+     $st = @stat($real);
+     if ($st === false) return false;
+-    if (($st['mode'] & 0022) !== 0) return false;
+-    // Aktor uid berbeda wajib bisa melintasi parent: grup
+-    // authority terpin dengan bit group-x, atau other-x.
+-    if ($trustedGid !== null
++    if ($strictAuthority) {
++        // Grup authority boleh write (operator+backup dua uid
++        // menulis anchor/backup di direktori yang sama);
++        // world-write tetap dilarang, bit other nol di bawah.
++        if (($st['mode'] & 0002) !== 0) return false;
++    } elseif (($st['mode'] & 0022) !== 0) return false;
++    if ($strictAuthority) {
++        // Audit90: parent journal/lock/backup/anchor wajib
++        // grup authority persis, group-x, NOL bit other —
++        // uid web di luar grup tidak bisa melintasi sama
++        // sekali (bukan hanya berkasnya yang tertutup).
++        if ($trustedGid === null || (int)$st['gid'] !== (int)$trustedGid
++            || ($st['mode'] & 0070) !== 0070
++            || ($st['mode'] & 0007) !== 0) return false;
++    } elseif ($trustedGid !== null
+         && !((int)$st['gid'] === (int)$trustedGid && ($st['mode'] & 0010) !== 0)
+         && ($st['mode'] & 0001) === 0) return false;
+     $owner = (int)$st['uid'];
+@@ -248,7 +275,7 @@
+     $owner = (int)$st['uid'];
+     if ($owner !== paylist_release_authority_euid()
+         && ($trustedUid === null || $owner !== (int)$trustedUid)) return false;
+-    if (!paylist_release_authority_parent_ok($path, $trustedUid, $trustedGid)) return false;
++    if (!paylist_release_authority_parent_ok($path, $trustedUid, $trustedGid, true)) return false;
+     if (!function_exists('openssl_x509_parse')) return false;
+     $pem = @file_get_contents($path);
+     if (!is_string($pem) || strpos($pem, '-----BEGIN CERTIFICATE-----') === false) return false;
+@@ -305,12 +332,12 @@
+         return [null, 'journal_identity.genesis_sha256 config wajib hash genesis terpin — release disabled fail-closed (audit87)'];
+     }
+     $trustedUid = $cfg['trusted_owner_uid'] ?? null;
+-    if (!is_int($trustedUid) || $trustedUid < 0) {
+-        return [null, 'trusted_owner_uid config wajib integer >=0 — release disabled fail-closed (audit86)'];
++    if (!is_int($trustedUid) || $trustedUid <= 0) {
++        return [null, 'trusted_owner_uid config wajib integer >0 non-root (operator least-privilege) — release disabled fail-closed (audit90)'];
+     }
+     $trustedGid = $cfg['trusted_group_gid'] ?? null;
+-    if (!is_int($trustedGid) || $trustedGid < 0) {
+-        return [null, 'trusted_group_gid config wajib integer >=0 (grup authority operator+backup) — release disabled fail-closed (audit87)'];
++    if (!is_int($trustedGid) || $trustedGid <= 0) {
++        return [null, 'trusted_group_gid config wajib integer >0 (grup authority operator+backup, bukan grup web/root) — release disabled fail-closed (audit90)'];
+     }
+     if (!paylist_release_authority_file_ok($path, $trustedUid, true, $trustedGid, false)
+         || !paylist_release_authority_parent_ok($path, $trustedUid, $trustedGid)) {
+@@ -320,12 +347,12 @@
+     foreach (['lock_path', 'audit_log_path'] as $k) {
+         $p = $cfg[$k] ?? '';
+         if ($k === 'audit_log_path' && $allowJournalUnpinned) {
+-            if (!paylist_release_authority_parent_ok($p, $trustedUid, $trustedGid)) {
+-                return [null, 'audit_log_path parent tidak aman/luar webroot — BLOCK restore (audit89)'];
++            if (!paylist_release_authority_parent_ok($p, $trustedUid, $trustedGid, true)) {
++                return [null, 'audit_log_path parent tidak aman/luar webroot/strict grup authority tanpa bit other — BLOCK restore (audit90)'];
+             }
+             continue;
+         }
+-        if (!paylist_release_authority_parent_ok($p, $trustedUid, $trustedGid)
++        if (!paylist_release_authority_parent_ok($p, $trustedUid, $trustedGid, true)
+             || !paylist_release_authority_file_ok($p, $trustedUid, true, $trustedGid, true)) {
+             return [null, "$k config wajib pra-provisi absolut di luar webroot, parent aman, bukan symlink, mode 0660 grup authority terpin owner tepercaya — hilang = BLOCK, tidak dibuat ulang kosong (audit87)"];
+         }
+@@ -368,8 +395,8 @@
+             return [null, 'cli_actor_uids config wajib allowlist uid untuk operator dan backup — release disabled fail-closed (audit86)'];
+         }
+         foreach ($uids as $u) {
+-            if (!is_int($u) || $u < 0) {
+-                return [null, 'cli_actor_uids config wajib integer >=0 — release disabled fail-closed (audit86)'];
++            if (!is_int($u) || $u <= 0) {
++                return [null, 'cli_actor_uids config wajib integer >0 non-root (operator/backup least-privilege, bukan root) — release disabled fail-closed (audit90)'];
+             }
+         }
+         if (count($uids) !== count(array_unique($uids))) {
+@@ -381,6 +408,38 @@
+     if (count(array_intersect($uidMap[$operator], $uidMap[$backup])) > 0) {
+         return [null, 'cli_actor_uids operator dan backup wajib disjoint (uid berbeda per aktor) — release disabled fail-closed (audit87)'];
+     }
++    // Audit90 poin 1: identitas web terpin wajib disjoint
++    // total dari otoritas. Tanpa pin ini config tidak bisa
++    // membuktikan web SAPI bukan operator (audit89: web
++    // uid1000 = uid CLI Izzudin + grup authority).
++    $webIdent = $cfg['web_identity'] ?? null;
++    if (!is_array($webIdent)
++        || !is_int($webIdent['uid'] ?? null) || (int)$webIdent['uid'] <= 0
++        || !is_int($webIdent['gid'] ?? null) || (int)$webIdent['gid'] <= 0) {
++        return [null, 'web_identity {uid,gid} config wajib integer >0 terpin (uid/gid proses web aktual) — release disabled fail-closed (audit90)'];
++    }
++    $webUid = (int)$webIdent['uid']; $webGid = (int)$webIdent['gid'];
++    if ($webUid === $trustedUid || $webGid === $trustedGid
++        || in_array($webUid, $uidMap[$operator], true)
++        || in_array($webUid, $uidMap[$backup], true)) {
++        return [null, 'web_identity wajib disjoint dari trusted_owner_uid, trusted_group_gid, dan cli_actor_uids operator/backup (web bukan operator, di luar grup authority) — release disabled fail-closed (audit90)'];
++    }
++    // Sumber otoritas tidak boleh writable uid/gid web:
++    // owner tepercaya/root, tanpa group/world-write, bukan
++    // milik web, grup web tanpa bit write.
++    foreach ([__FILE__, __DIR__ . '/containment_release.php'] as $srcFile) {
++        if (!is_file($srcFile) || is_link($srcFile)) {
++            return [null, 'sumber otoritas release hilang/symlink — release disabled fail-closed (audit90)'];
++        }
++        $sst = @stat($srcFile);
++        if ($sst === false || ($sst['mode'] & 0022) !== 0
++            || (int)$sst['uid'] === $webUid
++            || ((int)$sst['gid'] === $webGid && ($sst['mode'] & 0020) !== 0)
++            || !in_array((int)$sst['uid'], [0, $trustedUid, paylist_release_authority_euid()], true)) {
++            return [null, 'sumber otoritas release writable web/owner tidak tepercaya — release disabled fail-closed (audit90)'];
++        }
++    }
++    $cfg['_web_uid'] = $webUid; $cfg['_web_gid'] = $webGid;
+     $billings = is_array($cfg['billings'] ?? null) ? $cfg['billings'] : [];
+     if (count($billings) < 2) {
+         return [null, 'peta billing config wajib >=2 entri — release disabled fail-closed (audit86)'];
+@@ -497,6 +556,9 @@
+     }
+     if (php_sapi_name() === 'cli') {
+         $uid = paylist_release_authority_euid();
++        if ($uid === (int)($cfg['_web_uid'] ?? -1)) {
++            return [false, 'uid CLI adalah uid web terpin — direct CLI release dari identitas web ditolak nol kredit (audit90)', 'BLOCK_ACTOR'];
++        }
+         $allowed = $cfg['cli_actor_uids'][$actor] ?? [];
+         if ($uid < 0 || !in_array($uid, $allowed, true)) {
+             return [false, 'uid CLI aktor tidak di allowlist config — ditolak nol kredit baru (audit86)', 'BLOCK_ACTOR'];
+@@ -738,7 +800,141 @@
+ // Hilang/kosong/terpotong/rollback-ke-prefix-tanpa-genesis/
+ // diganti = error BLOCK (tidak pernah dibaca sebagai kosong).
+ // [records|null, errorNote]
+-function paylist_release_authority_audit_read(array $cfg) {
++// Audit90: anchor head/seq journal DI LUAR berkas journal
++// (audit_log_path . '.head-anchor.json', direktori authority
++// strict 0660 grup authority). Diperbarui atomik tiap append
++// durabel. Tail-loss journal-only (reservasi/keputusan belum
++// jadi marker DB) terdeteksi: anchor di depan journal =
++// BLOCK. Restore tanpa journal aktif valid wajib kandidat
++// persis anchor; anchor hilang = freshness tak terbukti =
++// BLOCK eksplisit (bukan blank genesis/stale backup).
++function paylist_release_journal_anchor_path(array $cfg) {
++    return (string)$cfg['audit_log_path'] . '.head-anchor.json';
++}
++function paylist_release_journal_anchor_read(array $cfg) {
++    // [anchor|null, errorNote|null, missingBool]
++    $path = paylist_release_journal_anchor_path($cfg);
++    if (!file_exists($path) && !is_link($path)) {
++        return [null, 'anchor head journal hilang — freshness journal tidak terbukti independen, BLOCK (audit90)', true];
++    }
++    if (is_link($path) || !is_file($path)
++        || !paylist_release_authority_parent_ok($path, $cfg['trusted_owner_uid'], $cfg['trusted_group_gid'], true)
++        || !paylist_release_authority_file_ok($path, $cfg['trusted_owner_uid'], true, $cfg['trusted_group_gid'], true)) {
++        return [null, 'anchor head journal ownership/mode/symlink/parent tidak aman — BLOCK (audit90)', false];
++    }
++    $size = @filesize($path);
++    $raw = ($size !== false && $size >= 2 && $size <= 65536)
++        ? @file_get_contents($path) : false;
++    $a = is_string($raw) ? json_decode(trim($raw), true) : null;
++    if (!is_array($a) || ($a['kind'] ?? '') !== 'journal_head_anchor'
++        || ($a['version'] ?? null) !== 1
++        || (string)($a['authority_id'] ?? '') !== (string)$cfg['authority_id']
++        || (string)($a['genesis_sha256'] ?? '') !== (string)$cfg['journal_identity']['genesis_sha256']
++        || !is_int($a['seq'] ?? null) || (int)$a['seq'] < 0
++        || !is_int($a['records'] ?? null) || (int)$a['records'] !== (int)$a['seq'] + 1
++        || preg_match('/^[0-9a-f]{64}$/', (string)($a['head_sha256'] ?? '')) !== 1) {
++        return [null, 'anchor head journal korup/tidak persis authority/genesis — BLOCK fail-closed (audit90)', false];
++    }
++    return [$a, null, false];
++}
++function paylist_release_journal_anchor_write(array $cfg, array $records) {
++    if (!function_exists('fsync') || count($records) === 0) return false;
++    $tail = $records[count($records) - 1];
++    $anchor = ['kind' => 'journal_head_anchor', 'version' => 1,
++        'authority_id' => (string)$cfg['authority_id'],
++        'genesis_sha256' => (string)$cfg['journal_identity']['genesis_sha256'],
++        'seq' => (int)$tail['seq'],
++        'head_sha256' => (string)$tail['record_sha256'],
++        'records' => count($records),
++        'updated_at' => date('Y-m-d H:i:s')];
++    $json = json_encode($anchor, JSON_UNESCAPED_SLASHES);
++    if ($json === false) return false;
++    $path = paylist_release_journal_anchor_path($cfg);
++    $tmp = $path . '.tmp-' . getmypid();
++    if (file_exists($tmp) || is_link($tmp)) return false;
++    $fh = @fopen($tmp, 'xb');
++    if ($fh === false) return false;
++    $ok = false;
++    try {
++        $ok = fwrite($fh, $json . "\n") === strlen($json) + 1
++            && fflush($fh) && fsync($fh);
++    } catch (Throwable $e) { $ok = false; }
++    fclose($fh);
++    if (!$ok || !@chgrp($tmp, (int)$cfg['trusted_group_gid'])
++        || !@chmod($tmp, 0660)
++        || !@rename($tmp, $path)
++        || !paylist_release_authority_fsync_dir(dirname($path))) {
++        @unlink($tmp);
++        return false;
++    }
++    return true;
++}
++// [ok, errorNote|null, anchor|null] — anchor di depan /
++// cabang lain selalu BLOCK; anchor di belakang hanya bila
++// $allowBehind (reconcile eksplisit sesudah divergensi lulus,
++// crash antara fsync journal dan tulis anchor).
++function paylist_release_journal_anchor_verify(array $cfg, array $records, $allowMissing = false, $allowBehind = false) {
++    [$anchor, $err, $missing] = paylist_release_journal_anchor_read($cfg);
++    if ($missing) {
++        return $allowMissing ? [true, null, null] : [false, $err, null];
++    }
++    if ($err !== null) return [false, $err, null];
++    $tail = $records[count($records) - 1];
++    if ((int)$anchor['seq'] > (int)$tail['seq']) {
++        return [false, 'anchor head seq ' . (int)$anchor['seq']
++            . ' di depan journal seq ' . (int)$tail['seq']
++            . ' — tail-loss/rollback journal terdeteksi, BLOCK, nol kredit baru, restore backup persis anchor + re-pin + reconcile wajib (audit90)', $anchor];
++    }
++    if ((string)$records[(int)$anchor['seq']]['record_sha256'] !== (string)$anchor['head_sha256']) {
++        return [false, 'anchor head tidak ada persis pada seq-nya di journal (cabang lain) — BLOCK divergensi journal (audit90)', $anchor];
++    }
++    if ((int)$anchor['seq'] < (int)$tail['seq'] && !$allowBehind) {
++        return [false, 'anchor head seq ' . (int)$anchor['seq']
++            . ' tertinggal journal seq ' . (int)$tail['seq']
++            . ' (crash sesudah fsync journal sebelum anchor?) — BLOCK sampai journal-reconcile eksplisit lulus divergensi (audit90)', $anchor];
++    }
++    return [true, null, $anchor];
++}
++// Parse+verifikasi rantai dari bytes snapshot tunggal
++// (kandidat/temp/aktif): baris kosong/terpotong/tanpa
++// newline akhir = korup BLOCK, bukan skip.
++function paylist_release_journal_parse_records(array $cfg, $bytes) {
++    if (!is_string($bytes) || $bytes === '' || substr($bytes, -1) !== "\n") {
++        return [null, 'journal kosong/terpotong tanpa newline akhir — BLOCK fail-closed (audit90)'];
++    }
++    $lines = explode("\n", substr($bytes, 0, -1));
++    $records = [];
++    foreach ($lines as $line) {
++        if (trim($line) === '') {
++            return [null, 'baris kosong journal — BLOCK rantai rusak (audit90)'];
++        }
++        $rec = json_decode(trim($line), true);
++        if (!is_array($rec) || !isset($rec['kind'])) {
++            return [null, 'baris journal rusak/terpotong — BLOCK fail-closed (audit90)'];
++        }
++        $records[] = $rec;
++    }
++    if (count($records) === 0) {
++        return [null, 'journal kosong tanpa genesis — BLOCK, blank genesis dilarang (audit90)'];
++    }
++    $prev = str_repeat('0', 64);
++    foreach ($records as $i => $rec) {
++        if ((int)($rec['seq'] ?? -1) !== $i
++            || (string)($rec['prev_sha256'] ?? '') !== $prev
++            || (string)($rec['authority_id'] ?? '') !== (string)$cfg['authority_id']
++            || (string)($rec['record_sha256'] ?? '') !== paylist_release_journal_record_hash($rec)) {
++            return [null, 'rantai hash journal putus pada seq ' . $i . ' (rollback/edit/truncate) — BLOCK kontinuitas (audit90)'];
++        }
++        $prev = (string)$rec['record_sha256'];
++    }
++    $g = $records[0];
++    if (($g['kind'] ?? '') !== 'authority_genesis'
++        || (string)$g['record_sha256'] !== (string)$cfg['journal_identity']['genesis_sha256']) {
++        return [null, 'genesis journal tidak persis pin config — BLOCK, genesis baru/blank dilarang (audit90)'];
++    }
++    return [$records, null];
++}
++function paylist_release_authority_audit_read(array $cfg, $anchorMode = 'strict') {
+     $path = (string)$cfg['audit_log_path'];
+     if (!file_exists($path)) {
+         return [null, 'journal otoritas hilang — BLOCK kontinuitas, tidak dibuat ulang kosong; rekonsiliasi DB+journal owner wajib (audit87)'];
+@@ -754,40 +950,21 @@
+     }
+     $fh = @fopen($path, 'rb');
+     if ($fh === false) return [null, 'journal otoritas tidak terbaca — BLOCK (audit87)'];
+-    $records = []; $err = null;
++    $bytes = false;
+     try {
+         if (!flock($fh, LOCK_SH)) throw new RuntimeException('flock baca journal gagal');
+-        while (($line = fgets($fh)) !== false) {
+-            if (trim($line) === '') { $err = 'baris kosong journal — BLOCK rantai rusak (audit87)'; break; }
+-            $rec = json_decode(trim($line), true);
+-            if (!is_array($rec) || !isset($rec['kind'])) {
+-                $err = 'baris journal rusak/terpotong — BLOCK fail-closed (audit87)';
+-                break;
+-            }
+-            $records[] = $rec;
+-        }
++        $bytes = stream_get_contents($fh);
+         flock($fh, LOCK_UN);
+-    } catch (Throwable $e) {
+-        $err = 'baca journal gagal — BLOCK fail-closed (audit87)';
+-    } finally { fclose($fh); }
+-    if ($err !== null) return [null, $err];
+-    if (count($records) === 0) {
+-        return [null, 'journal otoritas kosong tanpa genesis — BLOCK kontinuitas, tidak diinisialisasi ulang diam-diam (audit87)'];
+-    }
+-    $prev = str_repeat('0', 64);
+-    foreach ($records as $i => $rec) {
+-        if ((int)($rec['seq'] ?? -1) !== $i
+-            || (string)($rec['prev_sha256'] ?? '') !== $prev
+-            || (string)($rec['authority_id'] ?? '') !== (string)$cfg['authority_id']
+-            || (string)($rec['record_sha256'] ?? '') !== paylist_release_journal_record_hash($rec)) {
+-            return [null, 'rantai hash journal putus pada seq ' . $i . ' (rollback/edit/truncate) — BLOCK kontinuitas (audit87)'];
+-        }
+-        $prev = (string)$rec['record_sha256'];
++    } catch (Throwable $e) { $bytes = false; }
++    finally { fclose($fh); }
++    if (!is_string($bytes)) {
++        return [null, 'baca journal gagal — BLOCK fail-closed (audit87)'];
+     }
+-    $genesis = $records[0];
+-    if (($genesis['kind'] ?? '') !== 'authority_genesis'
+-        || (string)$genesis['record_sha256'] !== (string)$cfg['journal_identity']['genesis_sha256']) {
+-        return [null, 'genesis journal tidak persis pin config — BLOCK kontinuitas (audit87)'];
++    [$records, $perr] = paylist_release_journal_parse_records($cfg, $bytes);
++    if ($perr !== null) return [null, $perr];
++    if ($anchorMode === 'strict') {
++        [$aok, $aerr] = paylist_release_journal_anchor_verify($cfg, $records);
++        if (!$aok) return [null, $aerr];
+     }
+     return [$records, null];
+ }
+@@ -798,7 +975,7 @@
+ function paylist_release_authority_audit_append(array $cfg, array $record) {
+     if (!function_exists('fsync')) return false;
+     $path = (string)$cfg['audit_log_path'];
+-    if (!paylist_release_authority_parent_ok($path, $cfg['trusted_owner_uid'], $cfg['trusted_group_gid'])
++    if (!paylist_release_authority_parent_ok($path, $cfg['trusted_owner_uid'], $cfg['trusted_group_gid'], true)
+         || !paylist_release_authority_file_ok($path, $cfg['trusted_owner_uid'], true, $cfg['trusted_group_gid'], true)) {
+         return false;
+     }
+@@ -848,53 +1025,41 @@
+         if ($locked) flock($fh, LOCK_UN);
+         fclose($fh);
+     }
+-    return $ok;
++    if (!$ok) return false;
++    // Anchor head diperbarui atomik sesudah append durabel;
++    // gagal anchor = append dilaporkan gagal fail-closed
++    // (record mungkin sudah durabel; retry idempoten dan
++    // reconcile eksplisit memulihkan anchor tertinggal).
++    $records[] = $record;
++    return paylist_release_journal_anchor_write($cfg, $records);
+ }
+ 
+-// Audit89: verifikasi berkas journal kandidat (backup/temp)
+-// tanpa pin inode: rantai seq/prev/hash + authority +
+-// genesis persis pin. [records|null, errorNote]
++// Audit89/90: verifikasi berkas journal kandidat
++// (backup/temp) tanpa pin inode: snapshot bytes tunggal di
++// bawah flock, rantai seq/prev/hash + authority + genesis
++// persis pin. [records|null, errorNote, bytes|null]
+ function paylist_release_journal_read_candidate(array $cfg, $path) {
+     if (is_link($path) || !is_file($path)) {
+-        return [null, 'berkas journal kandidat hilang/symlink — BLOCK (audit89)'];
++        return [null, 'berkas journal kandidat hilang/symlink — BLOCK (audit89)', null];
+     }
+     if (!paylist_release_authority_file_ok($path, $cfg['trusted_owner_uid'], true, $cfg['trusted_group_gid'], true)) {
+-        return [null, 'berkas journal kandidat ownership/mode tidak aman (0660 grup authority) — BLOCK (audit89)'];
++        return [null, 'berkas journal kandidat ownership/mode tidak aman (0660 grup authority) — BLOCK (audit89)', null];
+     }
+     $fh = @fopen($path, 'rb');
+-    if ($fh === false) return [null, 'berkas journal kandidat tidak terbaca — BLOCK (audit89)'];
+-    $records = []; $err = null;
++    if ($fh === false) return [null, 'berkas journal kandidat tidak terbaca — BLOCK (audit89)', null];
++    $bytes = false;
+     try {
+         if (!flock($fh, LOCK_SH)) throw new RuntimeException('flock');
+-        while (($line = fgets($fh)) !== false) {
+-            if (trim($line) === '') { $err = 'baris kosong journal kandidat — BLOCK (audit89)'; break; }
+-            $rec = json_decode(trim($line), true);
+-            if (!is_array($rec) || !isset($rec['kind'])) { $err = 'baris journal kandidat rusak/terpotong — BLOCK (audit89)'; break; }
+-            $records[] = $rec;
+-        }
++        $bytes = stream_get_contents($fh);
+         flock($fh, LOCK_UN);
+-    } catch (Throwable $e) { $err = 'baca journal kandidat gagal — BLOCK (audit89)'; }
++    } catch (Throwable $e) { $bytes = false; }
+     finally { fclose($fh); }
+-    if ($err !== null) return [null, $err];
+-    if (count($records) === 0) {
+-        return [null, 'journal kandidat kosong tanpa genesis — BLOCK, blank genesis dilarang (audit89)'];
++    if (!is_string($bytes)) {
++        return [null, 'baca journal kandidat gagal — BLOCK (audit89)', null];
+     }
+-    $prev = str_repeat('0', 64);
+-    foreach ($records as $i => $rec) {
+-        if ((int)($rec['seq'] ?? -1) !== $i
+-            || (string)($rec['prev_sha256'] ?? '') !== $prev
+-            || (string)($rec['authority_id'] ?? '') !== (string)$cfg['authority_id']
+-            || (string)($rec['record_sha256'] ?? '') !== paylist_release_journal_record_hash($rec)) {
+-            return [null, 'rantai hash journal kandidat putus seq ' . $i . ' — BLOCK (audit89)'];
+-        }
+-        $prev = (string)$rec['record_sha256'];
+-    }
+-    $g = $records[0];
+-    if (($g['kind'] ?? '') !== 'authority_genesis'
+-        || (string)$g['record_sha256'] !== (string)$cfg['journal_identity']['genesis_sha256']) {
+-        return [null, 'genesis journal kandidat tidak persis pin config — BLOCK, genesis baru/blank dilarang (audit89)'];
+-    }
+-    return [$records, null];
++    [$records, $perr] = paylist_release_journal_parse_records($cfg, $bytes);
++    if ($perr !== null) return [null, $perr, null];
++    return [$records, null, $bytes];
+ }
+ // Aktor journal CLI: operator/backup terdaftar (backup hanya
+ // untuk backup/reconcile; restore operator saja di pemanggil).
+@@ -910,6 +1075,9 @@
+             . ' terdaftar — BLOCK (audit89)', 'BLOCK_ACTOR'];
+     }
+     $uid = paylist_release_authority_euid();
++    if ($uid === (int)($cfg['_web_uid'] ?? -1)) {
++        return [false, 'uid CLI adalah uid web terpin — operasi journal dari identitas web ditolak (audit90)', 'BLOCK_ACTOR'];
++    }
+     $allowed = $cfg['cli_actor_uids'][$actor] ?? [];
+     if ($uid < 0 || !in_array($uid, $allowed, true)) {
+         return [false, 'uid CLI aktor journal tidak di allowlist — BLOCK (audit89)', 'BLOCK_ACTOR'];
+@@ -924,7 +1092,7 @@
+ function paylist_release_journal_dest_ok(array $cfg, $path) {
+     $path = trim((string)$path);
+     if ($path === '' || $path[0] !== '/'
+-        || !paylist_release_authority_parent_ok($path, $cfg['trusted_owner_uid'], $cfg['trusted_group_gid'])) {
++        || !paylist_release_authority_parent_ok($path, $cfg['trusted_owner_uid'], $cfg['trusted_group_gid'], true)) {
+         return false;
+     }
+     $canon = function ($p) {
+@@ -999,9 +1167,10 @@
+             $out['note'] = 'tulis/fsync/mode backup journal gagal, salinan parsial dihapus — BLOCK (audit89)';
+             $out['authority_decision'] = 'BLOCK_JOURNAL_BACKUP'; return $out;
+         }
+-        [$brec, $berr] = paylist_release_journal_read_candidate($cfg, $dest);
++        [$brec, $berr, $bbytes] = paylist_release_journal_read_candidate($cfg, $dest);
+         if ($berr !== null || count($brec) !== count($records)
+-            || (string)$brec[count($brec) - 1]['record_sha256'] !== (string)$tail['record_sha256']) {
++            || (string)$brec[count($brec) - 1]['record_sha256'] !== (string)$tail['record_sha256']
++            || !is_string($bbytes) || !hash_equals(hash('sha256', $bytes), hash('sha256', $bbytes))) {
+             @unlink($dest);
+             $out['note'] = 'verifikasi ulang backup journal gagal, salinan dihapus — BLOCK (audit89)';
+             $out['authority_decision'] = 'BLOCK_JOURNAL_BACKUP'; return $out;
+@@ -1034,12 +1203,47 @@
+             $out['authority_decision'] = 'BLOCK_JOURNAL_BACKUP'; return $out;
+         }
+         $out['ok'] = true;
++        $out['anchor_seq'] = (int)$tail['seq'];
++        $out['anchor_head_sha256'] = (string)$tail['record_sha256'];
+         $out['backup_path'] = $dest;
+         $out['manifest'] = $manifest;
+         $out['note'] = 'backup journal terverifikasi rantai+head di bawah lock; restore wajib release_enabled=false + re-pin + reconcile (audit89)';
+         return $out;
+     } finally { paylist_release_authority_unlock($lockFh); }
+ }
++// Audit90: manifest backup dibaca aman — berkas reguler
++// bukan symlink, 0660 grup authority, parent strict,
++// ukuran terbatas, field bertipe persis. [manifest|null, err]
++function paylist_release_journal_manifest_read(array $cfg, $path) {
++    if (is_link($path) || !is_file($path)
++        || !paylist_release_authority_parent_ok($path, $cfg['trusted_owner_uid'], $cfg['trusted_group_gid'], true)
++        || !paylist_release_authority_file_ok($path, $cfg['trusted_owner_uid'], true, $cfg['trusted_group_gid'], true)) {
++        return [null, 'manifest backup journal hilang/symlink/ownership/mode/parent tidak aman — restore BLOCK (audit90)'];
++    }
++    $size = @filesize($path);
++    $raw = ($size !== false && $size >= 2 && $size <= 65536)
++        ? @file_get_contents($path) : false;
++    $man = is_string($raw) ? json_decode(trim($raw), true) : null;
++    $actors = [(string)$cfg['actors']['operator'], (string)$cfg['actors']['backup']];
++    if (!is_array($man)
++        || ($man['kind'] ?? '') !== 'journal_backup_manifest'
++        || ($man['version'] ?? null) !== 1
++        || (string)($man['authority_id'] ?? '') !== (string)$cfg['authority_id']
++        || (string)($man['executor_billing'] ?? '') !== (string)$cfg['executor_billing']
++        || (string)($man['genesis_sha256'] ?? '') !== (string)$cfg['journal_identity']['genesis_sha256']
++        || !is_int($man['seq'] ?? null) || (int)$man['seq'] < 0
++        || !is_int($man['records'] ?? null) || (int)$man['records'] !== (int)$man['seq'] + 1
++        || !is_int($man['bytes'] ?? null) || (int)$man['bytes'] <= 0
++        || preg_match('/^[0-9a-f]{64}$/', (string)($man['head_sha256'] ?? '')) !== 1
++        || preg_match('/^[0-9a-f]{64}$/', (string)($man['file_sha256'] ?? '')) !== 1
++        || !is_int($man['source_device'] ?? null) || (int)$man['source_device'] < 0
++        || !is_int($man['source_inode'] ?? null) || (int)$man['source_inode'] <= 0
++        || !in_array(trim((string)($man['actor'] ?? '')), $actors, true)
++        || preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', (string)($man['created_at'] ?? '')) !== 1) {
++        return [null, 'manifest backup journal korup/field tidak persis authority/genesis/aktor/tipe — restore BLOCK (audit90)'];
++    }
++    return [$man, null];
++}
+ // Restore journal: HANYA CLI operator, release_enabled=false,
+ // di bawah lock yang sama (tidak ada old/new bersamaan di
+ // audit path). Kandidat diverifikasi rantai/genesis/manifest
+@@ -1078,24 +1282,20 @@
+             $out['authority_decision'] = 'BLOCK_CONFIG_CHANGED'; return $out;
+         }
+         $cfg = $cfg2;
+-        [$records, $rerr] = paylist_release_journal_read_candidate($cfg, $src);
+-        if ($rerr !== null) {
++        [$records, $rerr, $bytes] = paylist_release_journal_read_candidate($cfg, $src);
++        if ($rerr !== null || !is_string($bytes)) {
+             $out['note'] = $rerr; $out['authority_decision'] = 'BLOCK_JOURNAL'; return $out;
+         }
+         $tail = $records[count($records) - 1];
+-        $bytes = @file_get_contents($src);
+-        $manRaw = @file_get_contents($src . '.manifest.json');
+-        $man = is_string($manRaw) ? json_decode(trim($manRaw), true) : null;
+-        if (!is_string($bytes) || !is_array($man)
+-            || ($man['kind'] ?? '') !== 'journal_backup_manifest'
+-            || (string)($man['authority_id'] ?? '') !== (string)$cfg['authority_id']
+-            || (string)($man['genesis_sha256'] ?? '') !== (string)$cfg['journal_identity']['genesis_sha256']
+-            || (int)($man['seq'] ?? -1) !== (int)$tail['seq']
+-            || (string)($man['head_sha256'] ?? '') !== (string)$tail['record_sha256']
+-            || (int)($man['records'] ?? -1) !== count($records)
+-            || (int)($man['bytes'] ?? -1) !== strlen($bytes)
+-            || (string)($man['file_sha256'] ?? '') !== hash('sha256', $bytes)) {
+-            $out['note'] = 'manifest backup journal absen/tidak persis kandidat (head/seq/hash) — restore BLOCK (audit89)';
++        [$man, $manErr] = paylist_release_journal_manifest_read($cfg, $src . '.manifest.json');
++        if ($manErr !== null
++            || (int)$man['seq'] !== (int)$tail['seq']
++            || !hash_equals((string)$man['head_sha256'], (string)$tail['record_sha256'])
++            || (int)$man['records'] !== count($records)
++            || (int)$man['bytes'] !== strlen($bytes)
++            || !hash_equals((string)$man['file_sha256'], hash('sha256', $bytes))) {
++            $out['note'] = ($manErr !== null ? $manErr . '; ' : '')
++                . 'manifest backup journal tidak persis snapshot kandidat (head/seq/records/bytes/file_sha256) — restore BLOCK, journal aktif tidak disentuh (audit90)';
+             $out['authority_decision'] = 'BLOCK_JOURNAL_RESTORE'; return $out;
+         }
+         // Stale terhadap journal aktif valid: kandidat wajib
+@@ -1103,22 +1303,63 @@
+         // lebih pendek / cabang lain = stale/divergen).
+         $auditPath = (string)$cfg['audit_log_path'];
+         $currentExists = file_exists($auditPath) || is_link($auditPath);
++        $curRec = null;
+         if ($currentExists && !is_link($auditPath) && is_file($auditPath)
+             && filesize($auditPath) > 0) {
+             [$curRec, $curErr] = paylist_release_journal_read_candidate($cfg, $auditPath);
+-            if ($curErr === null) {
+-                $curTail = $curRec[count($curRec) - 1];
+-                $idx = (int)$curTail['seq'];
+-                if ($idx >= count($records)
+-                    || (string)$records[$idx]['record_sha256'] !== (string)$curTail['record_sha256']) {
+-                    $out['note'] = 'backup journal stale/divergen terhadap journal aktif seq '
+-                        . $idx . ' (kandidat seq ' . (int)$tail['seq']
+-                        . ') — restore ditolak, journal aktif tidak disentuh, nol kredit baru (audit89)';
+-                    $out['authority_decision'] = 'BLOCK_JOURNAL_STALE'; return $out;
+-                }
++            if ($curErr !== null) $curRec = null;
++        }
++        [$anchor, $anchorErr, $anchorMissing] =
++            paylist_release_journal_anchor_read($cfg);
++        if ($curRec !== null) {
++            // Journal aktif valid: kandidat wajib memuat head
++            // aktif persis (prefix lebih pendek/cabang = stale)
++            // dan tidak tertinggal anchor.
++            $curTail = $curRec[count($curRec) - 1];
++            $idx = (int)$curTail['seq'];
++            if ($idx >= count($records)
++                || (string)$records[$idx]['record_sha256'] !== (string)$curTail['record_sha256']) {
++                $out['note'] = 'backup journal stale/divergen terhadap journal aktif seq '
++                    . $idx . ' (kandidat seq ' . (int)$tail['seq']
++                    . ') — restore ditolak, journal aktif tidak disentuh, nol kredit baru (audit89)';
++                $out['authority_decision'] = 'BLOCK_JOURNAL_STALE'; return $out;
++            }
++            if (!$anchorMissing && $anchorErr !== null) {
++                $out['note'] = $anchorErr . ' — restore BLOCK, journal aktif tidak disentuh (audit90)';
++                $out['authority_decision'] = 'BLOCK_JOURNAL_STALE'; return $out;
++            }
++            if ($anchor !== null
++                && ((int)$anchor['seq'] >= count($records)
++                    || (string)$records[(int)$anchor['seq']]['record_sha256'] !== (string)$anchor['head_sha256'])) {
++                $out['note'] = 'backup journal tertinggal/cabang terhadap anchor head seq '
++                    . (int)$anchor['seq'] . ' (kandidat seq ' . (int)$tail['seq']
++                    . ') — restore ditolak tail-loss, journal aktif tidak disentuh (audit90)';
++                $out['authority_decision'] = 'BLOCK_JOURNAL_STALE'; return $out;
++            }
++        } else {
++            // Audit90: journal aktif hilang/korup/kosong.
++            // Freshness wajib terbukti independen dari anchor
++            // di luar journal: kandidat persis anchor
++            // head/seq. Anchor hilang/korup atau kandidat
++            // lebih lama (tail-loss journal-only sebelum
++            // marker DB) / lebih baru tak terverifikasi =
++            // BLOCK eksplisit, bukan stale backup diterima.
++            if ($anchorMissing || $anchorErr !== null || $anchor === null) {
++                $out['note'] = 'journal aktif hilang/korup dan '
++                    . ($anchorErr ?? 'anchor tidak terbukti')
++                    . ' — freshness kandidat tidak terbukti independen, restore BLOCK, release tetap disabled, rekonsiliasi owner wajib (audit90)';
++                $out['authority_decision'] = 'BLOCK_JOURNAL_STALE'; return $out;
++            }
++            if ((int)$tail['seq'] !== (int)$anchor['seq']
++                || !hash_equals((string)$tail['record_sha256'], (string)$anchor['head_sha256'])) {
++                $out['note'] = 'backup journal seq ' . (int)$tail['seq']
++                    . ' tidak persis anchor head seq ' . (int)$anchor['seq']
++                    . ' saat journal aktif hilang/korup — tail-loss/stale tidak dapat dibedakan, restore BLOCK, bukti aktif/anchor dipreservasi (audit90)';
++                $out['authority_decision'] = 'BLOCK_JOURNAL_STALE'; return $out;
+             }
+         }
+-        [$divDec, $divNote] = paylist_release_authority_journal_db_divergence_records($cfg, $records);
++        [$divDec, $divNote, $divStats] = paylist_release_authority_journal_db_divergence_records($cfg, $records);
++        $out['journal_scan'] = $divStats;
+         if ($divDec !== null) {
+             $out['note'] = $divNote . ' — restore backup stale/divergen ditolak sebelum swap, journal aktif tidak disentuh (audit89)';
+             $out['authority_decision'] = $divDec; return $out;
+@@ -1145,15 +1386,30 @@
+             $wok = true;
+         } catch (Throwable $e) { $wok = false; }
+         finally { fclose($fh); }
++        $preserveFailed = function ($tmpPath) use ($auditPath) {
++            // Audit90: bukti swap gagal dipreservasi, tidak
++            // dihapus diam-diam.
++            if (!file_exists($tmpPath) && !is_link($tmpPath)) return null;
++            $failed = $auditPath . '.restore-failed-' . date('YmdHis') . '-' . getmypid();
++            if (file_exists($failed) || is_link($failed)) return $tmpPath;
++            return @rename($tmpPath, $failed) ? $failed : $tmpPath;
++        };
+         if (!$wok || !@chgrp($tmp, (int)$cfg['trusted_group_gid']) || !@chmod($tmp, 0660)) {
+-            @unlink($tmp);
+-            $out['note'] = 'tulis temp restore gagal — BLOCK (audit89)';
++            $out['failed_evidence_path'] = $preserveFailed($tmp);
++            $out['note'] = 'tulis temp restore gagal, bukti dipreservasi — BLOCK (audit90)';
+             $out['authority_decision'] = 'BLOCK_JOURNAL_RESTORE'; return $out;
+         }
+-        [$trec, $terr] = paylist_release_journal_read_candidate($cfg, $tmp);
+-        if ($terr !== null || count($trec) !== count($records)) {
+-            @unlink($tmp);
+-            $out['note'] = 'verifikasi temp restore gagal — BLOCK (audit89)';
++        // Temp diverifikasi terhadap snapshot kandidat +
++        // manifest yang sama: rantai, records, seq, head,
++        // dan file_sha256 persis (bukan count saja).
++        [$trec, $terr, $tbytes] = paylist_release_journal_read_candidate($cfg, $tmp);
++        if ($terr !== null || count($trec) !== count($records)
++            || !is_string($tbytes)
++            || !hash_equals((string)$man['file_sha256'], hash('sha256', $tbytes))
++            || (int)$trec[count($trec) - 1]['seq'] !== (int)$man['seq']
++            || !hash_equals((string)$trec[count($trec) - 1]['record_sha256'], (string)$man['head_sha256'])) {
++            $out['failed_evidence_path'] = $preserveFailed($tmp);
++            $out['note'] = 'verifikasi temp restore head/hash terhadap manifest+kandidat gagal, bukti dipreservasi — BLOCK (audit90)';
+             $out['authority_decision'] = 'BLOCK_JOURNAL_RESTORE'; return $out;
+         }
+         $quarantine = null;
+@@ -1161,17 +1417,29 @@
+             $quarantine = $auditPath . '.quarantine-' . date('YmdHis') . '-' . getmypid();
+             if (file_exists($quarantine) || is_link($quarantine)
+                 || !@rename($auditPath, $quarantine)) {
+-                @unlink($tmp);
+-                $out['note'] = 'karantina journal lama gagal — restore BLOCK, tidak ada old/new bersamaan di audit path (audit89)';
++                $out['failed_evidence_path'] = $preserveFailed($tmp);
++                $out['note'] = 'karantina journal lama gagal, temp dipreservasi — restore BLOCK, tidak ada old/new bersamaan di audit path (audit90)';
+                 $out['authority_decision'] = 'BLOCK_JOURNAL_RESTORE'; return $out;
+             }
+         }
+         if (!@rename($tmp, $auditPath)
+             || !paylist_release_authority_fsync_dir(dirname($auditPath))) {
+             if ($quarantine !== null && !file_exists($auditPath)) @rename($quarantine, $auditPath);
+-            @unlink($tmp);
++            $out['failed_evidence_path'] = $preserveFailed($tmp);
++            $out['quarantine_path'] = $quarantine;
+             paylist_release_authority_fsync_dir(dirname($auditPath));
+-            $out['note'] = 'swap restore gagal, journal lama dipulihkan bila ada — BLOCK (audit89)';
++            $out['note'] = 'swap restore gagal, journal lama dipulihkan bila ada, bukti temp dipreservasi — BLOCK (audit90)';
++            $out['authority_decision'] = 'BLOCK_JOURNAL_RESTORE'; return $out;
++        }
++        // Verifikasi post-swap terhadap manifest yang sama.
++        [$prec, $perr2, $pbytes] = paylist_release_journal_read_candidate($cfg, $auditPath);
++        if ($perr2 !== null || !is_string($pbytes)
++            || !hash_equals((string)$man['file_sha256'], hash('sha256', $pbytes))
++            || (int)$prec[count($prec) - 1]['seq'] !== (int)$man['seq']
++            || !hash_equals((string)$prec[count($prec) - 1]['record_sha256'], (string)$man['head_sha256'])
++            || !paylist_release_journal_anchor_write($cfg, $prec)) {
++            $out['quarantine_path'] = $quarantine;
++            $out['note'] = 'verifikasi post-swap head/hash/anchor restore gagal — BLOCK, release tetap disabled, karantina+bukti dipreservasi, rekonsiliasi owner wajib (audit90)';
+             $out['authority_decision'] = 'BLOCK_JOURNAL_RESTORE'; return $out;
+         }
+         $st = stat($auditPath);
+@@ -1206,15 +1474,34 @@
+             $out['authority_decision'] = 'BLOCK_CONFIG_CHANGED'; return $out;
+         }
+         $cfg = $cfg2;
+-        [$records, $rerr] = paylist_release_authority_audit_read($cfg);
++        [$records, $rerr] = paylist_release_authority_audit_read($cfg, 'reconcile');
+         if ($rerr !== null) {
+             $out['note'] = $rerr; $out['authority_decision'] = 'BLOCK_JOURNAL'; return $out;
+         }
+-        [$divDec, $divNote] = paylist_release_authority_journal_db_divergence_records($cfg, $records);
++        // Anchor di depan/cabang = tail-loss BLOCK; anchor
++        // hilang/tertinggal hanya dipulihkan di sini (CLI
++        // operator/backup eksplisit) sesudah divergensi
++        // tuntas lulus — bukan diam-diam di jalur release.
++        [$aok, $aerr, $anchor] = paylist_release_journal_anchor_verify(
++            $cfg, $records, true, true);
++        if (!$aok) {
++            $out['note'] = $aerr; $out['authority_decision'] = 'BLOCK_JOURNAL_STALE'; return $out;
++        }
++        [$divDec, $divNote, $divStats] = paylist_release_authority_journal_db_divergence_records($cfg, $records);
++        $out['journal_scan'] = $divStats;
+         if ($divDec !== null) {
+             $out['note'] = $divNote; $out['authority_decision'] = $divDec; return $out;
+         }
+         $tail = $records[count($records) - 1];
++        if ($anchor === null || (int)$anchor['seq'] !== (int)$tail['seq']) {
++            if (!paylist_release_journal_anchor_write($cfg, $records)) {
++                $out['note'] = 'tulis anchor head journal gagal sesudah reconcile — BLOCK (audit90)';
++                $out['authority_decision'] = 'BLOCK_JOURNAL'; return $out;
++            }
++            $out['anchor_refreshed'] = true;
++        }
++        $out['anchor_seq'] = (int)$tail['seq'];
++        $out['anchor_head_sha256'] = (string)$tail['record_sha256'];
+         $out['ok'] = true;
+         $out['seq'] = (int)$tail['seq'];
+         $out['head_sha256'] = (string)$tail['record_sha256'];
+@@ -1266,14 +1553,30 @@
+         return $out;
+     }
+     $trustedUid = $cfg['trusted_owner_uid'] ?? null;
+-    if (!is_int($trustedUid)) { $out['note'] = 'trusted_owner_uid wajib integer — ditolak (audit87)'; return $out; }
++    if (!is_int($trustedUid) || $trustedUid <= 0) { $out['note'] = 'trusted_owner_uid wajib integer >0 non-root — ditolak (audit90)'; return $out; }
+     $trustedGid = $cfg['trusted_group_gid'] ?? null;
+-    if (!is_int($trustedGid) || $trustedGid < 0) { $out['note'] = 'trusted_group_gid wajib integer >=0 — ditolak (audit87)'; return $out; }
++    if (!is_int($trustedGid) || $trustedGid <= 0) { $out['note'] = 'trusted_group_gid wajib integer >0 — ditolak (audit90)'; return $out; }
++    $webIdent = $cfg['web_identity'] ?? null;
++    $allCliUids = [];
++    foreach (($cfg['cli_actor_uids'] ?? []) as $uu) {
++        if (is_array($uu)) $allCliUids = array_merge($allCliUids, $uu);
++    }
++    if (!is_array($webIdent) || !is_int($webIdent['uid'] ?? null)
++        || (int)$webIdent['uid'] <= 0 || !is_int($webIdent['gid'] ?? null)
++        || (int)$webIdent['gid'] <= 0
++        || (int)$webIdent['uid'] === $trustedUid
++        || (int)$webIdent['gid'] === $trustedGid
++        || in_array((int)$webIdent['uid'], $allCliUids, true)
++        || paylist_release_authority_euid() === (int)$webIdent['uid']) {
++        $out['note'] = 'web_identity wajib terpin disjoint operator/backup/trusted/grup authority dan init bukan uid web — ditolak (audit90)';
++        $out['authority_decision'] = 'BLOCK_ACTOR';
++        return $out;
++    }
+     $lockPath = (string)($cfg['lock_path'] ?? '');
+     $auditPath = (string)($cfg['audit_log_path'] ?? '');
+     foreach ([$lockPath, $auditPath] as $pp) {
+-        if (!paylist_release_authority_parent_ok($pp, $trustedUid, $trustedGid)) {
+-            $out['note'] = 'parent lock/journal init tidak aman/luar webroot — ditolak (audit87)';
++        if (!paylist_release_authority_parent_ok($pp, $trustedUid, $trustedGid, true)) {
++            $out['note'] = 'parent lock/journal init wajib strict grup authority tanpa bit other di luar webroot — ditolak (audit90)';
+             return $out;
+         }
+     }
+@@ -1323,6 +1626,15 @@
+     } catch (Throwable $e) { $ok = false; }
+     finally { flock($fh, LOCK_UN); fclose($fh); }
+     if (!$ok) { $out['note'] = 'genesis journal gagal tertulis durabel — ditolak (audit87)'; return $out; }
++    $anchorCfg = ['audit_log_path' => $auditPath,
++        'authority_id' => $authorityId,
++        'journal_identity' => ['genesis_sha256' => $genesis['record_sha256']],
++        'trusted_group_gid' => $trustedGid];
++    if (!paylist_release_journal_anchor_write($anchorCfg, [$genesis])) {
++        $out['note'] = 'anchor head genesis gagal tertulis — init BLOCK, journal genesis dipreservasi untuk rekonsiliasi owner (audit90)';
++        $out['authority_decision'] = 'BLOCK_JOURNAL';
++        return $out;
++    }
+     $js = stat($auditPath); $ls = stat($lockPath);
+     $out['ok'] = true;
+     $out['journal_identity'] = ['device' => (int)$js['dev'], 'inode' => (int)$js['ino'],
+@@ -1337,7 +1649,10 @@
+     [$records, $rerr] = paylist_release_authority_audit_read($cfg);
+     if ($rerr !== null) return ['ok' => false, 'applied' => false, 'note' => $rerr];
+     $tail = $records[count($records) - 1];
++    [$anchor] = paylist_release_journal_anchor_read($cfg);
+     return ['ok' => true, 'applied' => false,
++        'anchor_seq' => $anchor !== null ? (int)$anchor['seq'] : null,
++        'anchor_head_sha256' => $anchor !== null ? (string)$anchor['head_sha256'] : null,
+         'authority_id' => $cfg['authority_id'],
+         'executor_billing' => $cfg['executor_billing'],
+         'journal_identity' => $cfg['journal_identity'],
+@@ -1346,12 +1661,56 @@
+         'note' => 'journal berantai terverifikasi read-only (audit87)'];
+ }
+ 
++// Audit90: gate CLI operator/backup (uid allowlist, bukan
++// uid web) untuk mode baca antrean/identitas journal.
++// [ok, errorNote, decision, cfg|null]
++function paylist_release_authority_cli_operator_ok() {
++    if (php_sapi_name() !== 'cli') {
++        return [false, 'mode CLI operator hanya CLI host eksekutor — web SAPI BLOCK_CLI_ONLY (audit90)', 'BLOCK_CLI_ONLY', null];
++    }
++    [$cfg, $err] = paylist_release_authority_config(['allow_disabled' => true]);
++    if ($cfg === null) return [false, $err, 'BLOCK_DISABLED', null];
++    $uid = paylist_release_authority_euid();
++    if ($uid === (int)($cfg['_web_uid'] ?? -1)) {
++        return [false, 'uid CLI adalah uid web terpin — antrean/identitas journal dari identitas web ditolak (audit90)', 'BLOCK_ACTOR', null];
++    }
++    $union = array_merge(
++        $cfg['cli_actor_uids'][$cfg['actors']['operator']] ?? [],
++        $cfg['cli_actor_uids'][$cfg['actors']['backup']] ?? []);
++    if ($uid <= 0 || !in_array($uid, $union, true)) {
++        return [false, 'uid CLI bukan operator/backup terdaftar — antrean/identitas journal ditolak (audit90)', 'BLOCK_ACTOR', null];
++    }
++    return [true, null, null, $cfg];
++}
++// Audit90: koneksi CLI operator/backup dari config otoritas
++// (RO untuk antrean, writer billing tree untuk release) —
++// CLI tidak membaca db_config primer web, sehingga backup
++// uid berbeda tidak perlu akses kredensial web dan web uid
++// tidak bisa membuka koneksi ini (config tak terbaca web).
++// [mysqli|null, errorNote|null]
++function paylist_release_authority_cli_conn($billing, $kind) {
++    if (php_sapi_name() !== 'cli') {
++        return [null, 'koneksi CLI otoritas hanya CLI host eksekutor — BLOCK_CLI_ONLY (audit90)'];
++    }
++    [$cfg, $err] = paylist_release_authority_config(['allow_disabled' => true]);
++    if ($cfg === null) return [null, $err];
++    if (paylist_release_authority_euid() === (int)($cfg['_web_uid'] ?? -1)) {
++        return [null, 'uid CLI adalah uid web terpin — koneksi otoritas ditolak (audit90)'];
++    }
++    if (!isset($cfg['billings'][$billing])) {
++        return [null, 'billing CLI tidak terdaftar config — BLOCK (audit90)'];
++    }
++    [$conn, $schema, $cerr] = paylist_release_authority_billing_conn($cfg, $billing, $kind);
++    if ($cerr !== null) return [null, $cerr];
++    return [$conn, null];
++}
++
+ // Lock eksklusif timeout fail-closed + instrumentasi wait.
+ function paylist_release_authority_lock(array $cfg) {
+     $path = (string)$cfg['lock_path'];
+-    if (!paylist_release_authority_parent_ok($path, $cfg['trusted_owner_uid'], $cfg['trusted_group_gid'])
++    if (!paylist_release_authority_parent_ok($path, $cfg['trusted_owner_uid'], $cfg['trusted_group_gid'], true)
+         || !paylist_release_authority_file_ok($path, $cfg['trusted_owner_uid'], true, $cfg['trusted_group_gid'], true)) {
+-        return [null, 0, 'lockfile otoritas hilang/ownership/mode/symlink/parent tidak aman — ditolak fail-closed, tidak dibuat ulang (audit87)'];
++        return [null, 0, 'lockfile otoritas hilang/ownership/mode/symlink/parent strict tidak aman — ditolak fail-closed, tidak dibuat ulang (audit90)'];
+     }
+     $fh = @fopen($path, 'cb');
+     if ($fh === false) {
+@@ -1589,69 +1948,324 @@
+     return ['ALLOW_OPERATOR_SINGLE', $record, null, $closeAll];
+ }
+ 
+-// Divergensi journal vs DB: marker origin-pending/closed,
+-// payload handoff, dan tuple DB ber-origin_hash di kedua DB
+-// wajib punya reservasi journal. Journal rollback/hilang
+-// sesudah efek DB = BLOCK, bukan reservasi baru diam-diam.
+-// [decision|null, note] — kegagalan koneksi RO bukan
+-// divergensi journal; label keputusan harus persis sebab.
++// Divergensi journal vs DB (audit90): scan TUNTAS
++// berpaginasi keyset ORDER BY kunci stabil (log id ASC,
++// ops operation_key_hash ASC), halaman terbatas, hitung
++// sebelum/sesudah wajib sama dengan yang discan — scan tak
++// lengkap = BLOCK_UNVERIFIABLE, bukan truncasi diam.
++// Marker yang cocok pola tetapi korup/tak terparse (note
++// origin-pending/handoff-closed rusak, payload handoff
++// JSON rusak/field hilang, ops origin_hash kosong/rusak,
++// dedupe handoff tanpa payload sah) = BLOCK_JOURNAL_
++// DIVERGED, bukan skip. Korespondensi penuh reservasi/
++// tuple: origin billing/log/dedupe/hash hitung ulang,
++// destination/payment/target/amount/provider/paid_at/
++// evidence/aktor tuple DB persis reservasi journal.
++// [decision|null, note, stats]
++function paylist_release_tuple84_canonical_hash(array $t) {
++    $cands = array_values(array_unique(array_map('intval', (array)($t['candidates'] ?? []))));
++    sort($cands);
++    $snap = array_values(array_unique(array_map('intval', (array)($t['ledger_snapshot_ids'] ?? []))));
++    sort($snap);
++    $canon = [
++        'v' => 84,
++        'log_id' => (int)($t['log_id'] ?? 0),
++        'payment_id' => (int)($t['payment_id'] ?? 0),
++        'target' => (string)($t['target'] ?? ''),
++        'amount' => (int)($t['amount'] ?? 0),
++        'actor' => (string)($t['actor'] ?? ''),
++        'provider' => (string)($t['provider'] ?? ''),
++        'evidence_key' => (string)($t['evidence_key'] ?? ''),
++        'evidence_sha256' => hash('sha256', (string)($t['evidence_key'] ?? '')),
++        'paid_at' => trim((string)($t['paid_at'] ?? '')),
++        'paid_at_tz' => 'Asia/Jakarta',
++        'action' => (string)($t['action'] ?? ''),
++        'candidates' => $cands,
++        'ledger_snapshot_ids' => $snap,
++    ];
++    $j = json_encode($canon, JSON_UNESCAPED_SLASHES);
++    return $j === false ? '' : hash('sha256', $j);
++}
+ function paylist_release_authority_journal_db_divergence(array $cfg) {
+     [$records, $err] = paylist_release_authority_audit_read($cfg);
+-    if ($err !== null) return ['BLOCK_JOURNAL', $err];
++    if ($err !== null) return ['BLOCK_JOURNAL', $err, null];
+     return paylist_release_authority_journal_db_divergence_records($cfg, $records);
+ }
+ function paylist_release_authority_journal_db_divergence_records(array $cfg, array $records) {
++    $stats = ['reservations' => 0, 'scanned_log' => 0,
++        'scanned_ops' => 0, 'page_size' => 200];
++    $diverged = function ($msg) use (&$stats) {
++        return ['BLOCK_JOURNAL_DIVERGED', $msg
++            . ' — BLOCK, rekonsiliasi journal+DB owner SLA <=24 jam, nol kredit baru (audit90)', $stats];
++    };
++    // Peta reservasi tervalidasi penuh; reservasi korup/
++    // duplikat tuple berbeda = divergensi journal sendiri.
+     $reserved = [];
+     foreach ($records as $rec) {
+-        if (($rec['kind'] ?? '') === 'origin_reservation') {
+-            $reserved[(string)$rec['origin_hash']] = true;
+-        }
+-    }
++        if (($rec['kind'] ?? '') !== 'origin_reservation') continue;
++        $stats['reservations']++;
++        $h = (string)($rec['origin_hash'] ?? '');
++        $tuple = is_array($rec['tuple'] ?? null)
++            ? paylist_release_tuple_immutable($rec['tuple']) : null;
++        if (preg_match('/^[0-9a-f]{64}$/', $h) !== 1 || $tuple === null
++            || !isset($cfg['billings'][(string)($rec['origin_billing'] ?? '')])
++            || (int)($rec['origin_log_id'] ?? 0) <= 0
++            || (string)($rec['origin_dedupe_key'] ?? '') === ''
++            || paylist_release_origin_hash($rec['origin_billing'],
++                (int)$rec['origin_log_id'], (string)$rec['origin_dedupe_key']) !== $h
++            || (string)($rec['tuple_sha256'] ?? '') !== paylist_release_tuple_immutable_hash($tuple)
++            || !isset($cfg['billings'][$tuple['destination_billing']])
++            || $tuple['destination_payment_id'] <= 0
++            || $tuple['destination_target'] === ''
++            || $tuple['amount'] <= 0
++            || preg_match('/^[0-9a-f]{64}$/', $tuple['evidence_sha256']) !== 1
++            || !in_array($tuple['provider'], ['shopeepay', 'gopay', 'lainnya'], true)
++            || preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $tuple['paid_at']) !== 1) {
++            return $diverged('reservasi journal seq ' . (int)($rec['seq'] ?? -1)
++                . ' korup/tidak persis origin/tuple hitung ulang');
++        }
++        if (isset($reserved[$h])) {
++            return $diverged("reservasi journal duplikat origin_hash=$h");
++        }
++        $rec['_tuple'] = $tuple;
++        $reserved[$h] = $rec;
++    }
++    $actors = [(string)$cfg['actors']['operator'], (string)$cfg['actors']['backup']];
++    $pageSize = 200;
++    $maxScan = 100000;
+     foreach (array_keys($cfg['billings']) as $billing) {
+         [$conn, $schema, $cerr] = paylist_release_authority_billing_conn($cfg, $billing, 'ro');
+-        if ($cerr !== null) return ['BLOCK_PIN_MISMATCH', $cerr];
++        if ($cerr !== null) return ['BLOCK_PIN_MISMATCH', $cerr, $stats];
+         try {
+             $tb = paylist_release_authority_tables($cfg, $billing);
+-            $queries = [
+-                "SELECT apply_note AS marker, payload_json AS payload FROM `$schema`.`{$tb['log']}` "
+-                . "WHERE apply_note LIKE 'audit87 origin-pending:%' "
+-                . "OR apply_note LIKE 'audit87 handoff-closed:%' "
+-                . "OR apply_note LIKE 'audit86 handoff-closed:%' "
+-                . "OR payload_json LIKE '%audit87_handoff%' "
+-                . "OR payload_json LIKE '%audit86_handoff%' LIMIT 500",
+-                "SELECT NULL AS marker, result_json AS payload FROM `$schema`.`{$tb['ops']}` "
+-                . "WHERE result_json LIKE '%\"origin_hash\"%' LIMIT 500",
+-            ];
+-            foreach ($queries as $sql) {
+-                $r = $conn->query($sql);
+-                if (!$r) throw new RuntimeException('scan marker gagal');
+-                while ($row = $r->fetch_assoc()) {
+-                    $hashes = [];
+-                    if (preg_match_all('/origin_hash=([0-9a-f]{64})/', (string)($row['marker'] ?? ''), $m)) {
+-                        $hashes = array_merge($hashes, $m[1]);
+-                    }
+-                    $doc = json_decode((string)($row['payload'] ?? ''), true);
+-                    if (is_array($doc)) {
+-                        foreach (['audit87_handoff', 'audit86_handoff'] as $k) {
+-                            if (!empty($doc[$k]['origin_hash'])) $hashes[] = (string)$doc[$k]['origin_hash'];
++            // --- Scan log marker: keyset id ASC tuntas ---
++            $logWhere = "(apply_note LIKE 'audit87 origin-pending:%'"
++                . " OR apply_note LIKE 'audit87 handoff-closed:%'"
++                . " OR apply_note LIKE 'audit86 handoff-closed:%'"
++                . " OR apply_note LIKE 'audit85 handoff-closed:%'"
++                . " OR payload_json LIKE '%audit87!_handoff%' ESCAPE '!'"
++                . " OR payload_json LIKE '%audit86!_handoff%' ESCAPE '!'"
++                . " OR payload_json LIKE '%audit85!_handoff%' ESCAPE '!'"
++                . " OR dedupe_key LIKE 'audit87-handoff:%'"
++                . " OR dedupe_key LIKE 'audit86-handoff:%')";
++            $countOf = function ($table, $where) use ($conn, $schema) {
++                $r = $conn->query("SELECT COUNT(*) AS n FROM `$schema`.`$table` WHERE $where");
++                if (!$r) throw new RuntimeException('count scan gagal');
++                $row = $r->fetch_assoc();
++                $r->close();
++                return (int)$row['n'];
++            };
++            $expectedLog = $countOf($tb['log'], $logWhere);
++            if ($expectedLog > $maxScan) {
++                $conn->close();
++                return ['BLOCK_UNVERIFIABLE', "scan divergensi journal-DB billing '$billing' marker log $expectedLog melebihi batas tuntas $maxScan — BLOCK fail-closed, arsip/rekonsiliasi owner wajib, bukan truncasi (audit90)", $stats];
++            }
++            $lastId = 0; $scannedLog = 0;
++            while (true) {
++                $st = $conn->prepare(
++                    "SELECT id, dedupe_key, amount, apply_note, payload_json"
++                    . " FROM `$schema`.`{$tb['log']}` WHERE $logWhere AND id > ?"
++                    . " ORDER BY id ASC LIMIT ?");
++                if ($st === false) throw new RuntimeException('prepare scan log gagal');
++                $st->bind_param('ii', $lastId, $pageSize);
++                if (!$st->execute()) { $st->close(); throw new RuntimeException('scan log gagal'); }
++                $res = $st->get_result();
++                $rows = [];
++                while ($res && ($row = $res->fetch_assoc())) $rows[] = $row;
++                $st->close();
++                if (count($rows) === 0) break;
++                foreach ($rows as $row) {
++                    $scannedLog++; $stats['scanned_log']++;
++                    $lastId = (int)$row['id'];
++                    $note = (string)($row['apply_note'] ?? '');
++                    $markers = 0;
++                    // Marker note origin-pending / handoff-closed
++                    if (strpos($note, 'audit87 origin-pending:') === 0) {
++                        $markers++;
++                        if (preg_match('/^audit87 origin-pending: origin_hash=([0-9a-f]{64}) destination=([A-Za-z0-9_-]+) payment=(\d+);/', $note, $m) !== 1) {
++                            $conn->close();
++                            return $diverged("marker origin-pending korup billing '$billing' log " . (int)$row['id']);
++                        }
++                        $resv = $reserved[$m[1]] ?? null;
++                        if ($resv === null) {
++                            $conn->close();
++                            return $diverged("marker DB billing '$billing' log " . (int)$row['id'] . " origin_hash={$m[1]} tanpa reservasi journal (journal rollback/hilang/tail-loss)");
++                        }
++                        $t = $resv['_tuple'];
++                        if ((string)$resv['origin_billing'] !== $billing
++                            || (int)$resv['origin_log_id'] !== (int)$row['id']
++                            || (string)$resv['origin_dedupe_key'] !== (string)$row['dedupe_key']
++                            || $t['destination_billing'] !== $m[2]
++                            || $t['destination_payment_id'] !== (int)$m[3]
++                            || (int)($row['amount'] ?? 0) !== $t['amount']) {
++                            $conn->close();
++                            return $diverged("marker origin-pending billing '$billing' log " . (int)$row['id'] . " origin_hash={$m[1]} tidak berkorespondensi reservasi/tuple journal");
++                        }
++                    } elseif (preg_match('/^audit(87|86|85) handoff-closed:/', $note) === 1) {
++                        $markers++;
++                        if (preg_match('/^audit87 handoff-closed: origin_hash=([0-9a-f]{64}) billing=([A-Za-z0-9_-]+) payment=(\d+) evidence_sha256=([0-9a-f]{64}) aktor=([^;]+);/', $note, $m) !== 1) {
++                            $conn->close();
++                            return $diverged("marker handoff-closed korup/legacy tak terparse billing '$billing' log " . (int)$row['id']);
++                        }
++                        $resv = $reserved[$m[1]] ?? null;
++                        if ($resv === null) {
++                            $conn->close();
++                            return $diverged("marker DB billing '$billing' log " . (int)$row['id'] . " origin_hash={$m[1]} tanpa reservasi journal (journal rollback/hilang/tail-loss)");
++                        }
++                        $t = $resv['_tuple'];
++                        if ((string)$resv['origin_billing'] !== $billing
++                            || (int)$resv['origin_log_id'] !== (int)$row['id']
++                            || (string)$resv['origin_dedupe_key'] !== (string)$row['dedupe_key']
++                            || $t['destination_billing'] !== $m[2]
++                            || $t['destination_payment_id'] !== (int)$m[3]
++                            || $t['evidence_sha256'] !== $m[4]
++                            || !in_array(trim($m[5]), $actors, true)
++                            || (int)($row['amount'] ?? 0) !== $t['amount']) {
++                            $conn->close();
++                            return $diverged("marker handoff-closed billing '$billing' log " . (int)$row['id'] . " origin_hash={$m[1]} tidak berkorespondensi reservasi/tuple journal");
+                         }
+-                        if (!empty($doc['origin_hash'])) $hashes[] = (string)$doc['origin_hash'];
+                     }
+-                    foreach (array_unique($hashes) as $h) {
+-                        if (empty($reserved[$h])) {
++                    // Payload handoff / dedupe handoff
++                    $payloadRaw = (string)($row['payload_json'] ?? '');
++                    $isHandoffDedupe = preg_match('/^audit(87|86)-handoff:([0-9a-f]{64})$/', (string)$row['dedupe_key'], $dm) === 1;
++                    $hasHandoffKey = strpos($payloadRaw, 'audit87_handoff') !== false
++                        || strpos($payloadRaw, 'audit86_handoff') !== false
++                        || strpos($payloadRaw, 'audit85_handoff') !== false;
++                    if ($isHandoffDedupe || $hasHandoffKey
++                        || preg_match('/^audit(87|86)-handoff:/', (string)$row['dedupe_key']) === 1) {
++                        $markers++;
++                        $doc = json_decode($payloadRaw, true);
++                        $link = is_array($doc)
++                            ? ($doc['audit87_handoff'] ?? $doc['audit86_handoff'] ?? $doc['audit85_handoff'] ?? null)
++                            : null;
++                        if (!is_array($link)
++                            || preg_match('/^[0-9a-f]{64}$/', (string)($link['origin_hash'] ?? '')) !== 1
++                            || (string)($link['from_billing'] ?? '') === ''
++                            || (int)($link['hold_log_id'] ?? 0) <= 0
++                            || (string)($link['hold_dedupe_key'] ?? '') === ''
++                            || preg_match('/^[0-9a-f]{64}$/', (string)($link['evidence_sha256'] ?? '')) !== 1
++                            || !$isHandoffDedupe
++                            || $dm[2] !== (string)$link['origin_hash']) {
+                             $conn->close();
+-                            return ['BLOCK_JOURNAL_DIVERGED', "marker DB billing '$billing' origin_hash=$h tanpa reservasi journal (journal rollback/hilang/divergensi) — BLOCK, rekonsiliasi journal+DB owner SLA <=24 jam, nol kredit baru (audit87)"];
++                            return $diverged("payload/dedupe handoff korup billing '$billing' log " . (int)$row['id']);
+                         }
++                        $resv = $reserved[(string)$link['origin_hash']] ?? null;
++                        if ($resv === null) {
++                            $conn->close();
++                            return $diverged("payload handoff billing '$billing' log " . (int)$row['id'] . " origin_hash={$link['origin_hash']} tanpa reservasi journal (journal rollback/hilang/tail-loss)");
++                        }
++                        $t = $resv['_tuple'];
++                        if ((string)$resv['origin_billing'] !== (string)$link['from_billing']
++                            || (int)$resv['origin_log_id'] !== (int)$link['hold_log_id']
++                            || (string)$resv['origin_dedupe_key'] !== (string)$link['hold_dedupe_key']
++                            || $t['destination_billing'] !== $billing
++                            || $t['evidence_sha256'] !== (string)$link['evidence_sha256']
++                            || (int)($row['amount'] ?? 0) !== $t['amount']
++                            || (isset($link['reconciled_by'])
++                                && !in_array(trim((string)$link['reconciled_by']), $actors, true))) {
++                            $conn->close();
++                            return $diverged("payload handoff billing '$billing' log " . (int)$row['id'] . " origin_hash={$link['origin_hash']} tidak berkorespondensi reservasi/tuple journal");
++                        }
++                    }
++                    if ($markers === 0) {
++                        $conn->close();
++                        return $diverged("baris marker billing '$billing' log " . (int)$row['id'] . " cocok scan tetapi tanpa marker terparse (korup)");
+                     }
+                 }
++                if (count($rows) < $pageSize) break;
++            }
++            if ($scannedLog !== $expectedLog
++                || $countOf($tb['log'], $logWhere) !== $expectedLog) {
++                $conn->close();
++                return ['BLOCK_UNVERIFIABLE', "scan divergensi journal-DB billing '$billing' log tidak tuntas (discan $scannedLog dari $expectedLog / berubah saat scan) — BLOCK fail-closed (audit90)", $stats];
++            }
++            // --- Scan ops tuple: keyset operation_key_hash ASC ---
++            $opsWhere = "result_json LIKE '%\"origin!_hash\"%' ESCAPE '!'";
++            $expectedOps = $countOf($tb['ops'], $opsWhere);
++            if ($expectedOps > $maxScan) {
++                $conn->close();
++                return ['BLOCK_UNVERIFIABLE', "scan divergensi journal-DB billing '$billing' ops $expectedOps melebihi batas tuntas $maxScan — BLOCK fail-closed, bukan truncasi (audit90)", $stats];
++            }
++            $lastKey = ''; $scannedOps = 0;
++            while (true) {
++                $st = $conn->prepare(
++                    "SELECT operation_key_hash, account, actor, payment_id,"
++                    . " id_pelanggan, state, result_code, result_json, idtrx, amount"
++                    . " FROM `$schema`.`{$tb['ops']}` WHERE $opsWhere"
++                    . " AND operation_key_hash > ?"
++                    . " ORDER BY operation_key_hash ASC LIMIT ?");
++                if ($st === false) throw new RuntimeException('prepare scan ops gagal');
++                $st->bind_param('si', $lastKey, $pageSize);
++                if (!$st->execute()) { $st->close(); throw new RuntimeException('scan ops gagal'); }
++                $res = $st->get_result();
++                $rows = [];
++                while ($res && ($row = $res->fetch_assoc())) $rows[] = $row;
++                $st->close();
++                if (count($rows) === 0) break;
++                foreach ($rows as $row) {
++                    $scannedOps++; $stats['scanned_ops']++;
++                    $lastKey = (string)$row['operation_key_hash'];
++                    $doc = json_decode((string)($row['result_json'] ?? ''), true);
++                    if (!is_array($doc)
++                        || ($doc['kind'] ?? '') !== 'paylist-release84'
++                        || !is_array($doc['tuple'] ?? null)
++                        || preg_match('/^[0-9a-f]{64}$/', (string)($doc['origin_hash'] ?? '')) !== 1
++                        || preg_match('/^[0-9a-f]{64}$/', (string)($doc['tuple_sha256'] ?? '')) !== 1) {
++                        $conn->close();
++                        return $diverged("tuple ops korup billing '$billing' operation_key_hash=$lastKey (origin_hash kosong/rusak bukan skip)");
++                    }
++                    $resv = $reserved[(string)$doc['origin_hash']] ?? null;
++                    if ($resv === null) {
++                        $conn->close();
++                        return $diverged("tuple ops billing '$billing' origin_hash={$doc['origin_hash']} tanpa reservasi journal (journal rollback/hilang/tail-loss)");
++                    }
++                    $t = $resv['_tuple'];
++                    $dt = $doc['tuple'];
++                    $targetInt = preg_match('/^\d+$/', $t['destination_target'])
++                        && (float)$t['destination_target'] <= 2147483647
++                        ? (int)$t['destination_target'] : 0;
++                    $expKey = hash('sha256', "paylist-release84\0"
++                        . (string)$cfg['billings'][$billing]['account'] . "\0"
++                        . (int)($dt['log_id'] ?? 0));
++                    if ((string)$doc['tuple_sha256'] !== paylist_release_tuple84_canonical_hash($dt)
++                        || $t['destination_billing'] !== $billing
++                        || (int)($dt['payment_id'] ?? 0) !== $t['destination_payment_id']
++                        || (string)($dt['target'] ?? '') !== $t['destination_target']
++                        || (int)($dt['amount'] ?? 0) !== $t['amount']
++                        || (string)($dt['provider'] ?? '') !== $t['provider']
++                        || trim((string)($dt['paid_at'] ?? '')) !== $t['paid_at']
++                        || (string)($dt['evidence_sha256'] ?? '') !== $t['evidence_sha256']
++                        || hash('sha256', (string)($dt['evidence_key'] ?? '')) !== $t['evidence_sha256']
++                        || (string)($dt['actor'] ?? '') === ''
++                        || ((string)($resv['actor'] ?? '') !== ''
++                            && (string)$dt['actor'] !== (string)$resv['actor'])
++                        || !in_array((string)($dt['action'] ?? ''), ['resolve', 'forcematch', 'manual-release', 'containment'], true)
++                        || (int)($dt['log_id'] ?? 0) <= 0
++                        || $lastKey !== $expKey
++                        || (string)$row['account'] !== (string)$cfg['billings'][$billing]['account']
++                        || (string)$row['actor'] !== (string)$dt['actor']
++                        || (int)$row['payment_id'] !== $t['destination_payment_id']
++                        || (int)($row['amount'] ?? 0) !== $t['amount']
++                        || (int)$row['id_pelanggan'] !== $targetInt
++                        || !in_array((string)$row['state'], ['bound', 'settled', 'rejected'], true)) {
++                        $conn->close();
++                        return $diverged("tuple ops billing '$billing' origin_hash={$doc['origin_hash']} tidak berkorespondensi reservasi/tuple journal");
++                    }
++                }
++                if (count($rows) < $pageSize) break;
++            }
++            if ($scannedOps !== $expectedOps
++                || $countOf($tb['ops'], $opsWhere) !== $expectedOps) {
++                $conn->close();
++                return ['BLOCK_UNVERIFIABLE', "scan divergensi journal-DB billing '$billing' ops tidak tuntas (discan $scannedOps dari $expectedOps / berubah saat scan) — BLOCK fail-closed (audit90)", $stats];
+             }
+         } catch (Throwable $e) {
+             try { $conn->close(); } catch (Throwable $i) {}
+-            return ['BLOCK_UNVERIFIABLE', "scan divergensi journal-DB billing '$billing' gagal — BLOCK fail-closed (audit87)"];
++            return ['BLOCK_UNVERIFIABLE', "scan divergensi journal-DB billing '$billing' gagal — BLOCK fail-closed (audit90)", $stats];
+         }
+         $conn->close();
+     }
+-    return [null, null];
++    return [null, null, $stats];
+ }
+ 
+ // Tandai origin pending ingress-visible (CAS snapshot,
+--- a/final/bayarQR/containment_release.php
++++ b/final/bayarQR/containment_release.php
+@@ -47,10 +47,11 @@
+     exit;
+ }
+ error_reporting(E_ALL & ~E_DEPRECATED);
+-require_once __DIR__ . '/../db_config.php';
+-$db = $conn ?? ($mysqli ?? null);
+-if (!($db instanceof mysqli)) { fwrite(STDERR, "db_unavailable\n"); exit(2); }
+ require_once __DIR__ . '/containment_b.php';
++// Audit90: billing tree ini untuk koneksi CLI otoritas
++// (RO antrean / writer release), bukan db_config web.
++$treeBilling90 = 'v2new';
++$db = null;
+ 
+ foreach ($argv as $arg) {
+     if (strpos((string)$arg, '--cross-db') === 0
+@@ -61,8 +62,29 @@
+         exit(1);
+     }
+ }
++// Audit90: antrean/identitas journal hanya CLI uid
++// operator/backup terdaftar (bukan uid web walau db_config
++// primer terbaca web untuk notify karantina).
++foreach ($argv as $arg90) {
++    if ($arg90 === '--list' || $arg90 === '--journal-identity') {
++        [$gateOk, $gateNote, $gateDec] = paylist_release_authority_cli_operator_ok();
++        if (!$gateOk) {
++            echo json_encode(['ok' => false, 'applied' => false,
++                'authority_decision' => $gateDec, 'note' => $gateNote],
++                JSON_UNESCAPED_SLASHES) . "\n";
++            exit(1);
++        }
++    }
++}
+ $opts = getopt('', array('list', 'limit:', 'offset:', 'log:', 'payment:', 'proforma:', 'actor:', 'evidence:', 'paid-at:', 'target:', 'provider:', 'handoff-hold-dedupe:', 'close-hold', 'destination-billing:', 'origin-billing:', 'init-journal', 'journal-identity', 'journal-backup:', 'journal-restore:', 'journal-reconcile'));
+ if (isset($opts['list'])) {
++    [$db, $connErr90] = paylist_release_authority_cli_conn($treeBilling90, 'ro');
++    if (!($db instanceof mysqli)) {
++        echo json_encode(['ok' => false, 'applied' => false,
++            'authority_decision' => 'BLOCK_DISABLED', 'note' => $connErr90],
++            JSON_UNESCAPED_SLASHES) . "\n";
++        exit(1);
++    }
+     // Audit83 B5: tidak ada antrean terdampar diam-diam —
+     // semua baris belum diterapkan berstatus keputusan tahan
+     // (ambiguous/logged/spent) tampil tertua dulu (SLA 24 jam)
+@@ -85,6 +107,18 @@
+     echo "quarantine_total=$total shown=$n offset=$offset limit=$limit sla_review_max=24h\n";
+     exit(0);
+ }
++$journalMode90 = isset($opts['journal-backup']) || isset($opts['journal-restore'])
++    || isset($opts['journal-reconcile']) || isset($opts['init-journal'])
++    || isset($opts['journal-identity']);
++if (!$journalMode90) {
++    [$db, $connErr90] = paylist_release_authority_cli_conn($treeBilling90, 'writer');
++    if (!($db instanceof mysqli)) {
++        echo json_encode(['ok' => false, 'applied' => false,
++            'authority_decision' => 'BLOCK_DISABLED', 'note' => $connErr90],
++            JSON_UNESCAPED_SLASHES) . "\n";
++        exit(1);
++    }
++}
+ if (isset($opts['journal-backup'])) {
+     $res = paylist_release_authority_journal_backup(
+         (string)($opts['actor'] ?? ''), (string)$opts['journal-backup']);
+--- a/final/paylist/release_authority.php
++++ b/final/paylist/release_authority.php
+@@ -1,4 +1,20 @@
+ <?php
++// Audit90-A staging: (1) CLI-only level OS — web_identity
++// uid/gid terpin config wajib disjoint dari operator/backup/
++// trusted owner/grup authority, semua uid/gid non-root,
++// parent journal/lock/backup strict tanpa bit other (web di
++// luar grup authority tidak bisa melintasi/membaca config/
++// journal/lock/anchor), sumber otoritas tidak writable web,
++// --list/--journal-identity hanya uid operator/backup.
++// (2) Journal: scan divergensi tuntas berpaginasi keyset
++// (tanpa LIMIT 500 tanpa ORDER BY), marker korup/tak terparse
++// = BLOCK (bukan skip diam), korespondensi reservasi/tuple
++// penuh (bukan hash presence), anchor head/seq di luar
++// journal (tail-loss journal-only terdeteksi; restore tanpa
++// journal aktif valid wajib kandidat persis anchor, selain
++// itu BLOCK freshness), manifest restore tervalidasi aman,
++// temp+post-swap head/hash diverifikasi terhadap snapshot
++// kandidat yang sama, bukti swap gagal dipreservasi.
+ // Audit89 journal+web: owner setuju executor-host-only +
+ // CLI-only. Release/closure/check/init/backup/restore/
+ // reconcile journal HANYA CLI aktor terdaftar ber-uid
+@@ -190,7 +206,7 @@
+ }
+ // Parent aman: direktori nyata (bukan symlink), di luar
+ // webroot, owner tepercaya, tidak group/world-writable.
+-function paylist_release_authority_parent_ok($path, $trustedUid, $trustedGid = null) {
++function paylist_release_authority_parent_ok($path, $trustedUid, $trustedGid = null, $strictAuthority = false) {
+     if (!is_string($path) || $path === '' || $path[0] !== '/') return false;
+     $dir = dirname($path);
+     if (is_link($dir) || !is_dir($dir)) return false;
+@@ -200,10 +216,21 @@
+     if ($real === $wr || strpos($real . '/', $wr . '/') === 0) return false;
+     $st = @stat($real);
+     if ($st === false) return false;
+-    if (($st['mode'] & 0022) !== 0) return false;
+-    // Aktor uid berbeda wajib bisa melintasi parent: grup
+-    // authority terpin dengan bit group-x, atau other-x.
+-    if ($trustedGid !== null
++    if ($strictAuthority) {
++        // Grup authority boleh write (operator+backup dua uid
++        // menulis anchor/backup di direktori yang sama);
++        // world-write tetap dilarang, bit other nol di bawah.
++        if (($st['mode'] & 0002) !== 0) return false;
++    } elseif (($st['mode'] & 0022) !== 0) return false;
++    if ($strictAuthority) {
++        // Audit90: parent journal/lock/backup/anchor wajib
++        // grup authority persis, group-x, NOL bit other —
++        // uid web di luar grup tidak bisa melintasi sama
++        // sekali (bukan hanya berkasnya yang tertutup).
++        if ($trustedGid === null || (int)$st['gid'] !== (int)$trustedGid
++            || ($st['mode'] & 0070) !== 0070
++            || ($st['mode'] & 0007) !== 0) return false;
++    } elseif ($trustedGid !== null
+         && !((int)$st['gid'] === (int)$trustedGid && ($st['mode'] & 0010) !== 0)
+         && ($st['mode'] & 0001) === 0) return false;
+     $owner = (int)$st['uid'];
+@@ -248,7 +275,7 @@
+     $owner = (int)$st['uid'];
+     if ($owner !== paylist_release_authority_euid()
+         && ($trustedUid === null || $owner !== (int)$trustedUid)) return false;
+-    if (!paylist_release_authority_parent_ok($path, $trustedUid, $trustedGid)) return false;
++    if (!paylist_release_authority_parent_ok($path, $trustedUid, $trustedGid, true)) return false;
+     if (!function_exists('openssl_x509_parse')) return false;
+     $pem = @file_get_contents($path);
+     if (!is_string($pem) || strpos($pem, '-----BEGIN CERTIFICATE-----') === false) return false;
+@@ -305,12 +332,12 @@
+         return [null, 'journal_identity.genesis_sha256 config wajib hash genesis terpin — release disabled fail-closed (audit87)'];
+     }
+     $trustedUid = $cfg['trusted_owner_uid'] ?? null;
+-    if (!is_int($trustedUid) || $trustedUid < 0) {
+-        return [null, 'trusted_owner_uid config wajib integer >=0 — release disabled fail-closed (audit86)'];
++    if (!is_int($trustedUid) || $trustedUid <= 0) {
++        return [null, 'trusted_owner_uid config wajib integer >0 non-root (operator least-privilege) — release disabled fail-closed (audit90)'];
+     }
+     $trustedGid = $cfg['trusted_group_gid'] ?? null;
+-    if (!is_int($trustedGid) || $trustedGid < 0) {
+-        return [null, 'trusted_group_gid config wajib integer >=0 (grup authority operator+backup) — release disabled fail-closed (audit87)'];
++    if (!is_int($trustedGid) || $trustedGid <= 0) {
++        return [null, 'trusted_group_gid config wajib integer >0 (grup authority operator+backup, bukan grup web/root) — release disabled fail-closed (audit90)'];
+     }
+     if (!paylist_release_authority_file_ok($path, $trustedUid, true, $trustedGid, false)
+         || !paylist_release_authority_parent_ok($path, $trustedUid, $trustedGid)) {
+@@ -320,12 +347,12 @@
+     foreach (['lock_path', 'audit_log_path'] as $k) {
+         $p = $cfg[$k] ?? '';
+         if ($k === 'audit_log_path' && $allowJournalUnpinned) {
+-            if (!paylist_release_authority_parent_ok($p, $trustedUid, $trustedGid)) {
+-                return [null, 'audit_log_path parent tidak aman/luar webroot — BLOCK restore (audit89)'];
++            if (!paylist_release_authority_parent_ok($p, $trustedUid, $trustedGid, true)) {
++                return [null, 'audit_log_path parent tidak aman/luar webroot/strict grup authority tanpa bit other — BLOCK restore (audit90)'];
+             }
+             continue;
+         }
+-        if (!paylist_release_authority_parent_ok($p, $trustedUid, $trustedGid)
++        if (!paylist_release_authority_parent_ok($p, $trustedUid, $trustedGid, true)
+             || !paylist_release_authority_file_ok($p, $trustedUid, true, $trustedGid, true)) {
+             return [null, "$k config wajib pra-provisi absolut di luar webroot, parent aman, bukan symlink, mode 0660 grup authority terpin owner tepercaya — hilang = BLOCK, tidak dibuat ulang kosong (audit87)"];
+         }
+@@ -368,8 +395,8 @@
+             return [null, 'cli_actor_uids config wajib allowlist uid untuk operator dan backup — release disabled fail-closed (audit86)'];
+         }
+         foreach ($uids as $u) {
+-            if (!is_int($u) || $u < 0) {
+-                return [null, 'cli_actor_uids config wajib integer >=0 — release disabled fail-closed (audit86)'];
++            if (!is_int($u) || $u <= 0) {
++                return [null, 'cli_actor_uids config wajib integer >0 non-root (operator/backup least-privilege, bukan root) — release disabled fail-closed (audit90)'];
+             }
+         }
+         if (count($uids) !== count(array_unique($uids))) {
+@@ -381,6 +408,38 @@
+     if (count(array_intersect($uidMap[$operator], $uidMap[$backup])) > 0) {
+         return [null, 'cli_actor_uids operator dan backup wajib disjoint (uid berbeda per aktor) — release disabled fail-closed (audit87)'];
+     }
++    // Audit90 poin 1: identitas web terpin wajib disjoint
++    // total dari otoritas. Tanpa pin ini config tidak bisa
++    // membuktikan web SAPI bukan operator (audit89: web
++    // uid1000 = uid CLI Izzudin + grup authority).
++    $webIdent = $cfg['web_identity'] ?? null;
++    if (!is_array($webIdent)
++        || !is_int($webIdent['uid'] ?? null) || (int)$webIdent['uid'] <= 0
++        || !is_int($webIdent['gid'] ?? null) || (int)$webIdent['gid'] <= 0) {
++        return [null, 'web_identity {uid,gid} config wajib integer >0 terpin (uid/gid proses web aktual) — release disabled fail-closed (audit90)'];
++    }
++    $webUid = (int)$webIdent['uid']; $webGid = (int)$webIdent['gid'];
++    if ($webUid === $trustedUid || $webGid === $trustedGid
++        || in_array($webUid, $uidMap[$operator], true)
++        || in_array($webUid, $uidMap[$backup], true)) {
++        return [null, 'web_identity wajib disjoint dari trusted_owner_uid, trusted_group_gid, dan cli_actor_uids operator/backup (web bukan operator, di luar grup authority) — release disabled fail-closed (audit90)'];
++    }
++    // Sumber otoritas tidak boleh writable uid/gid web:
++    // owner tepercaya/root, tanpa group/world-write, bukan
++    // milik web, grup web tanpa bit write.
++    foreach ([__FILE__, __DIR__ . '/containment_release.php'] as $srcFile) {
++        if (!is_file($srcFile) || is_link($srcFile)) {
++            return [null, 'sumber otoritas release hilang/symlink — release disabled fail-closed (audit90)'];
++        }
++        $sst = @stat($srcFile);
++        if ($sst === false || ($sst['mode'] & 0022) !== 0
++            || (int)$sst['uid'] === $webUid
++            || ((int)$sst['gid'] === $webGid && ($sst['mode'] & 0020) !== 0)
++            || !in_array((int)$sst['uid'], [0, $trustedUid, paylist_release_authority_euid()], true)) {
++            return [null, 'sumber otoritas release writable web/owner tidak tepercaya — release disabled fail-closed (audit90)'];
++        }
++    }
++    $cfg['_web_uid'] = $webUid; $cfg['_web_gid'] = $webGid;
+     $billings = is_array($cfg['billings'] ?? null) ? $cfg['billings'] : [];
+     if (count($billings) < 2) {
+         return [null, 'peta billing config wajib >=2 entri — release disabled fail-closed (audit86)'];
+@@ -497,6 +556,9 @@
+     }
+     if (php_sapi_name() === 'cli') {
+         $uid = paylist_release_authority_euid();
++        if ($uid === (int)($cfg['_web_uid'] ?? -1)) {
++            return [false, 'uid CLI adalah uid web terpin — direct CLI release dari identitas web ditolak nol kredit (audit90)', 'BLOCK_ACTOR'];
++        }
+         $allowed = $cfg['cli_actor_uids'][$actor] ?? [];
+         if ($uid < 0 || !in_array($uid, $allowed, true)) {
+             return [false, 'uid CLI aktor tidak di allowlist config — ditolak nol kredit baru (audit86)', 'BLOCK_ACTOR'];
+@@ -738,7 +800,141 @@
+ // Hilang/kosong/terpotong/rollback-ke-prefix-tanpa-genesis/
+ // diganti = error BLOCK (tidak pernah dibaca sebagai kosong).
+ // [records|null, errorNote]
+-function paylist_release_authority_audit_read(array $cfg) {
++// Audit90: anchor head/seq journal DI LUAR berkas journal
++// (audit_log_path . '.head-anchor.json', direktori authority
++// strict 0660 grup authority). Diperbarui atomik tiap append
++// durabel. Tail-loss journal-only (reservasi/keputusan belum
++// jadi marker DB) terdeteksi: anchor di depan journal =
++// BLOCK. Restore tanpa journal aktif valid wajib kandidat
++// persis anchor; anchor hilang = freshness tak terbukti =
++// BLOCK eksplisit (bukan blank genesis/stale backup).
++function paylist_release_journal_anchor_path(array $cfg) {
++    return (string)$cfg['audit_log_path'] . '.head-anchor.json';
++}
++function paylist_release_journal_anchor_read(array $cfg) {
++    // [anchor|null, errorNote|null, missingBool]
++    $path = paylist_release_journal_anchor_path($cfg);
++    if (!file_exists($path) && !is_link($path)) {
++        return [null, 'anchor head journal hilang — freshness journal tidak terbukti independen, BLOCK (audit90)', true];
++    }
++    if (is_link($path) || !is_file($path)
++        || !paylist_release_authority_parent_ok($path, $cfg['trusted_owner_uid'], $cfg['trusted_group_gid'], true)
++        || !paylist_release_authority_file_ok($path, $cfg['trusted_owner_uid'], true, $cfg['trusted_group_gid'], true)) {
++        return [null, 'anchor head journal ownership/mode/symlink/parent tidak aman — BLOCK (audit90)', false];
++    }
++    $size = @filesize($path);
++    $raw = ($size !== false && $size >= 2 && $size <= 65536)
++        ? @file_get_contents($path) : false;
++    $a = is_string($raw) ? json_decode(trim($raw), true) : null;
++    if (!is_array($a) || ($a['kind'] ?? '') !== 'journal_head_anchor'
++        || ($a['version'] ?? null) !== 1
++        || (string)($a['authority_id'] ?? '') !== (string)$cfg['authority_id']
++        || (string)($a['genesis_sha256'] ?? '') !== (string)$cfg['journal_identity']['genesis_sha256']
++        || !is_int($a['seq'] ?? null) || (int)$a['seq'] < 0
++        || !is_int($a['records'] ?? null) || (int)$a['records'] !== (int)$a['seq'] + 1
++        || preg_match('/^[0-9a-f]{64}$/', (string)($a['head_sha256'] ?? '')) !== 1) {
++        return [null, 'anchor head journal korup/tidak persis authority/genesis — BLOCK fail-closed (audit90)', false];
++    }
++    return [$a, null, false];
++}
++function paylist_release_journal_anchor_write(array $cfg, array $records) {
++    if (!function_exists('fsync') || count($records) === 0) return false;
++    $tail = $records[count($records) - 1];
++    $anchor = ['kind' => 'journal_head_anchor', 'version' => 1,
++        'authority_id' => (string)$cfg['authority_id'],
++        'genesis_sha256' => (string)$cfg['journal_identity']['genesis_sha256'],
++        'seq' => (int)$tail['seq'],
++        'head_sha256' => (string)$tail['record_sha256'],
++        'records' => count($records),
++        'updated_at' => date('Y-m-d H:i:s')];
++    $json = json_encode($anchor, JSON_UNESCAPED_SLASHES);
++    if ($json === false) return false;
++    $path = paylist_release_journal_anchor_path($cfg);
++    $tmp = $path . '.tmp-' . getmypid();
++    if (file_exists($tmp) || is_link($tmp)) return false;
++    $fh = @fopen($tmp, 'xb');
++    if ($fh === false) return false;
++    $ok = false;
++    try {
++        $ok = fwrite($fh, $json . "\n") === strlen($json) + 1
++            && fflush($fh) && fsync($fh);
++    } catch (Throwable $e) { $ok = false; }
++    fclose($fh);
++    if (!$ok || !@chgrp($tmp, (int)$cfg['trusted_group_gid'])
++        || !@chmod($tmp, 0660)
++        || !@rename($tmp, $path)
++        || !paylist_release_authority_fsync_dir(dirname($path))) {
++        @unlink($tmp);
++        return false;
++    }
++    return true;
++}
++// [ok, errorNote|null, anchor|null] — anchor di depan /
++// cabang lain selalu BLOCK; anchor di belakang hanya bila
++// $allowBehind (reconcile eksplisit sesudah divergensi lulus,
++// crash antara fsync journal dan tulis anchor).
++function paylist_release_journal_anchor_verify(array $cfg, array $records, $allowMissing = false, $allowBehind = false) {
++    [$anchor, $err, $missing] = paylist_release_journal_anchor_read($cfg);
++    if ($missing) {
++        return $allowMissing ? [true, null, null] : [false, $err, null];
++    }
++    if ($err !== null) return [false, $err, null];
++    $tail = $records[count($records) - 1];
++    if ((int)$anchor['seq'] > (int)$tail['seq']) {
++        return [false, 'anchor head seq ' . (int)$anchor['seq']
++            . ' di depan journal seq ' . (int)$tail['seq']
++            . ' — tail-loss/rollback journal terdeteksi, BLOCK, nol kredit baru, restore backup persis anchor + re-pin + reconcile wajib (audit90)', $anchor];
++    }
++    if ((string)$records[(int)$anchor['seq']]['record_sha256'] !== (string)$anchor['head_sha256']) {
++        return [false, 'anchor head tidak ada persis pada seq-nya di journal (cabang lain) — BLOCK divergensi journal (audit90)', $anchor];
++    }
++    if ((int)$anchor['seq'] < (int)$tail['seq'] && !$allowBehind) {
++        return [false, 'anchor head seq ' . (int)$anchor['seq']
++            . ' tertinggal journal seq ' . (int)$tail['seq']
++            . ' (crash sesudah fsync journal sebelum anchor?) — BLOCK sampai journal-reconcile eksplisit lulus divergensi (audit90)', $anchor];
++    }
++    return [true, null, $anchor];
++}
++// Parse+verifikasi rantai dari bytes snapshot tunggal
++// (kandidat/temp/aktif): baris kosong/terpotong/tanpa
++// newline akhir = korup BLOCK, bukan skip.
++function paylist_release_journal_parse_records(array $cfg, $bytes) {
++    if (!is_string($bytes) || $bytes === '' || substr($bytes, -1) !== "\n") {
++        return [null, 'journal kosong/terpotong tanpa newline akhir — BLOCK fail-closed (audit90)'];
++    }
++    $lines = explode("\n", substr($bytes, 0, -1));
++    $records = [];
++    foreach ($lines as $line) {
++        if (trim($line) === '') {
++            return [null, 'baris kosong journal — BLOCK rantai rusak (audit90)'];
++        }
++        $rec = json_decode(trim($line), true);
++        if (!is_array($rec) || !isset($rec['kind'])) {
++            return [null, 'baris journal rusak/terpotong — BLOCK fail-closed (audit90)'];
++        }
++        $records[] = $rec;
++    }
++    if (count($records) === 0) {
++        return [null, 'journal kosong tanpa genesis — BLOCK, blank genesis dilarang (audit90)'];
++    }
++    $prev = str_repeat('0', 64);
++    foreach ($records as $i => $rec) {
++        if ((int)($rec['seq'] ?? -1) !== $i
++            || (string)($rec['prev_sha256'] ?? '') !== $prev
++            || (string)($rec['authority_id'] ?? '') !== (string)$cfg['authority_id']
++            || (string)($rec['record_sha256'] ?? '') !== paylist_release_journal_record_hash($rec)) {
++            return [null, 'rantai hash journal putus pada seq ' . $i . ' (rollback/edit/truncate) — BLOCK kontinuitas (audit90)'];
++        }
++        $prev = (string)$rec['record_sha256'];
++    }
++    $g = $records[0];
++    if (($g['kind'] ?? '') !== 'authority_genesis'
++        || (string)$g['record_sha256'] !== (string)$cfg['journal_identity']['genesis_sha256']) {
++        return [null, 'genesis journal tidak persis pin config — BLOCK, genesis baru/blank dilarang (audit90)'];
++    }
++    return [$records, null];
++}
++function paylist_release_authority_audit_read(array $cfg, $anchorMode = 'strict') {
+     $path = (string)$cfg['audit_log_path'];
+     if (!file_exists($path)) {
+         return [null, 'journal otoritas hilang — BLOCK kontinuitas, tidak dibuat ulang kosong; rekonsiliasi DB+journal owner wajib (audit87)'];
+@@ -754,40 +950,21 @@
+     }
+     $fh = @fopen($path, 'rb');
+     if ($fh === false) return [null, 'journal otoritas tidak terbaca — BLOCK (audit87)'];
+-    $records = []; $err = null;
++    $bytes = false;
+     try {
+         if (!flock($fh, LOCK_SH)) throw new RuntimeException('flock baca journal gagal');
+-        while (($line = fgets($fh)) !== false) {
+-            if (trim($line) === '') { $err = 'baris kosong journal — BLOCK rantai rusak (audit87)'; break; }
+-            $rec = json_decode(trim($line), true);
+-            if (!is_array($rec) || !isset($rec['kind'])) {
+-                $err = 'baris journal rusak/terpotong — BLOCK fail-closed (audit87)';
+-                break;
+-            }
+-            $records[] = $rec;
+-        }
++        $bytes = stream_get_contents($fh);
+         flock($fh, LOCK_UN);
+-    } catch (Throwable $e) {
+-        $err = 'baca journal gagal — BLOCK fail-closed (audit87)';
+-    } finally { fclose($fh); }
+-    if ($err !== null) return [null, $err];
+-    if (count($records) === 0) {
+-        return [null, 'journal otoritas kosong tanpa genesis — BLOCK kontinuitas, tidak diinisialisasi ulang diam-diam (audit87)'];
+-    }
+-    $prev = str_repeat('0', 64);
+-    foreach ($records as $i => $rec) {
+-        if ((int)($rec['seq'] ?? -1) !== $i
+-            || (string)($rec['prev_sha256'] ?? '') !== $prev
+-            || (string)($rec['authority_id'] ?? '') !== (string)$cfg['authority_id']
+-            || (string)($rec['record_sha256'] ?? '') !== paylist_release_journal_record_hash($rec)) {
+-            return [null, 'rantai hash journal putus pada seq ' . $i . ' (rollback/edit/truncate) — BLOCK kontinuitas (audit87)'];
+-        }
+-        $prev = (string)$rec['record_sha256'];
++    } catch (Throwable $e) { $bytes = false; }
++    finally { fclose($fh); }
++    if (!is_string($bytes)) {
++        return [null, 'baca journal gagal — BLOCK fail-closed (audit87)'];
+     }
+-    $genesis = $records[0];
+-    if (($genesis['kind'] ?? '') !== 'authority_genesis'
+-        || (string)$genesis['record_sha256'] !== (string)$cfg['journal_identity']['genesis_sha256']) {
+-        return [null, 'genesis journal tidak persis pin config — BLOCK kontinuitas (audit87)'];
++    [$records, $perr] = paylist_release_journal_parse_records($cfg, $bytes);
++    if ($perr !== null) return [null, $perr];
++    if ($anchorMode === 'strict') {
++        [$aok, $aerr] = paylist_release_journal_anchor_verify($cfg, $records);
++        if (!$aok) return [null, $aerr];
+     }
+     return [$records, null];
+ }
+@@ -798,7 +975,7 @@
+ function paylist_release_authority_audit_append(array $cfg, array $record) {
+     if (!function_exists('fsync')) return false;
+     $path = (string)$cfg['audit_log_path'];
+-    if (!paylist_release_authority_parent_ok($path, $cfg['trusted_owner_uid'], $cfg['trusted_group_gid'])
++    if (!paylist_release_authority_parent_ok($path, $cfg['trusted_owner_uid'], $cfg['trusted_group_gid'], true)
+         || !paylist_release_authority_file_ok($path, $cfg['trusted_owner_uid'], true, $cfg['trusted_group_gid'], true)) {
+         return false;
+     }
+@@ -848,53 +1025,41 @@
+         if ($locked) flock($fh, LOCK_UN);
+         fclose($fh);
+     }
+-    return $ok;
++    if (!$ok) return false;
++    // Anchor head diperbarui atomik sesudah append durabel;
++    // gagal anchor = append dilaporkan gagal fail-closed
++    // (record mungkin sudah durabel; retry idempoten dan
++    // reconcile eksplisit memulihkan anchor tertinggal).
++    $records[] = $record;
++    return paylist_release_journal_anchor_write($cfg, $records);
+ }
+ 
+-// Audit89: verifikasi berkas journal kandidat (backup/temp)
+-// tanpa pin inode: rantai seq/prev/hash + authority +
+-// genesis persis pin. [records|null, errorNote]
++// Audit89/90: verifikasi berkas journal kandidat
++// (backup/temp) tanpa pin inode: snapshot bytes tunggal di
++// bawah flock, rantai seq/prev/hash + authority + genesis
++// persis pin. [records|null, errorNote, bytes|null]
+ function paylist_release_journal_read_candidate(array $cfg, $path) {
+     if (is_link($path) || !is_file($path)) {
+-        return [null, 'berkas journal kandidat hilang/symlink — BLOCK (audit89)'];
++        return [null, 'berkas journal kandidat hilang/symlink — BLOCK (audit89)', null];
+     }
+     if (!paylist_release_authority_file_ok($path, $cfg['trusted_owner_uid'], true, $cfg['trusted_group_gid'], true)) {
+-        return [null, 'berkas journal kandidat ownership/mode tidak aman (0660 grup authority) — BLOCK (audit89)'];
++        return [null, 'berkas journal kandidat ownership/mode tidak aman (0660 grup authority) — BLOCK (audit89)', null];
+     }
+     $fh = @fopen($path, 'rb');
+-    if ($fh === false) return [null, 'berkas journal kandidat tidak terbaca — BLOCK (audit89)'];
+-    $records = []; $err = null;
++    if ($fh === false) return [null, 'berkas journal kandidat tidak terbaca — BLOCK (audit89)', null];
++    $bytes = false;
+     try {
+         if (!flock($fh, LOCK_SH)) throw new RuntimeException('flock');
+-        while (($line = fgets($fh)) !== false) {
+-            if (trim($line) === '') { $err = 'baris kosong journal kandidat — BLOCK (audit89)'; break; }
+-            $rec = json_decode(trim($line), true);
+-            if (!is_array($rec) || !isset($rec['kind'])) { $err = 'baris journal kandidat rusak/terpotong — BLOCK (audit89)'; break; }
+-            $records[] = $rec;
+-        }
++        $bytes = stream_get_contents($fh);
+         flock($fh, LOCK_UN);
+-    } catch (Throwable $e) { $err = 'baca journal kandidat gagal — BLOCK (audit89)'; }
++    } catch (Throwable $e) { $bytes = false; }
+     finally { fclose($fh); }
+-    if ($err !== null) return [null, $err];
+-    if (count($records) === 0) {
+-        return [null, 'journal kandidat kosong tanpa genesis — BLOCK, blank genesis dilarang (audit89)'];
++    if (!is_string($bytes)) {
++        return [null, 'baca journal kandidat gagal — BLOCK (audit89)', null];
+     }
+-    $prev = str_repeat('0', 64);
+-    foreach ($records as $i => $rec) {
+-        if ((int)($rec['seq'] ?? -1) !== $i
+-            || (string)($rec['prev_sha256'] ?? '') !== $prev
+-            || (string)($rec['authority_id'] ?? '') !== (string)$cfg['authority_id']
+-            || (string)($rec['record_sha256'] ?? '') !== paylist_release_journal_record_hash($rec)) {
+-            return [null, 'rantai hash journal kandidat putus seq ' . $i . ' — BLOCK (audit89)'];
+-        }
+-        $prev = (string)$rec['record_sha256'];
+-    }
+-    $g = $records[0];
+-    if (($g['kind'] ?? '') !== 'authority_genesis'
+-        || (string)$g['record_sha256'] !== (string)$cfg['journal_identity']['genesis_sha256']) {
+-        return [null, 'genesis journal kandidat tidak persis pin config — BLOCK, genesis baru/blank dilarang (audit89)'];
+-    }
+-    return [$records, null];
++    [$records, $perr] = paylist_release_journal_parse_records($cfg, $bytes);
++    if ($perr !== null) return [null, $perr, null];
++    return [$records, null, $bytes];
+ }
+ // Aktor journal CLI: operator/backup terdaftar (backup hanya
+ // untuk backup/reconcile; restore operator saja di pemanggil).
+@@ -910,6 +1075,9 @@
+             . ' terdaftar — BLOCK (audit89)', 'BLOCK_ACTOR'];
+     }
+     $uid = paylist_release_authority_euid();
++    if ($uid === (int)($cfg['_web_uid'] ?? -1)) {
++        return [false, 'uid CLI adalah uid web terpin — operasi journal dari identitas web ditolak (audit90)', 'BLOCK_ACTOR'];
++    }
+     $allowed = $cfg['cli_actor_uids'][$actor] ?? [];
+     if ($uid < 0 || !in_array($uid, $allowed, true)) {
+         return [false, 'uid CLI aktor journal tidak di allowlist — BLOCK (audit89)', 'BLOCK_ACTOR'];
+@@ -924,7 +1092,7 @@
+ function paylist_release_journal_dest_ok(array $cfg, $path) {
+     $path = trim((string)$path);
+     if ($path === '' || $path[0] !== '/'
+-        || !paylist_release_authority_parent_ok($path, $cfg['trusted_owner_uid'], $cfg['trusted_group_gid'])) {
++        || !paylist_release_authority_parent_ok($path, $cfg['trusted_owner_uid'], $cfg['trusted_group_gid'], true)) {
+         return false;
+     }
+     $canon = function ($p) {
+@@ -999,9 +1167,10 @@
+             $out['note'] = 'tulis/fsync/mode backup journal gagal, salinan parsial dihapus — BLOCK (audit89)';
+             $out['authority_decision'] = 'BLOCK_JOURNAL_BACKUP'; return $out;
+         }
+-        [$brec, $berr] = paylist_release_journal_read_candidate($cfg, $dest);
++        [$brec, $berr, $bbytes] = paylist_release_journal_read_candidate($cfg, $dest);
+         if ($berr !== null || count($brec) !== count($records)
+-            || (string)$brec[count($brec) - 1]['record_sha256'] !== (string)$tail['record_sha256']) {
++            || (string)$brec[count($brec) - 1]['record_sha256'] !== (string)$tail['record_sha256']
++            || !is_string($bbytes) || !hash_equals(hash('sha256', $bytes), hash('sha256', $bbytes))) {
+             @unlink($dest);
+             $out['note'] = 'verifikasi ulang backup journal gagal, salinan dihapus — BLOCK (audit89)';
+             $out['authority_decision'] = 'BLOCK_JOURNAL_BACKUP'; return $out;
+@@ -1034,12 +1203,47 @@
+             $out['authority_decision'] = 'BLOCK_JOURNAL_BACKUP'; return $out;
+         }
+         $out['ok'] = true;
++        $out['anchor_seq'] = (int)$tail['seq'];
++        $out['anchor_head_sha256'] = (string)$tail['record_sha256'];
+         $out['backup_path'] = $dest;
+         $out['manifest'] = $manifest;
+         $out['note'] = 'backup journal terverifikasi rantai+head di bawah lock; restore wajib release_enabled=false + re-pin + reconcile (audit89)';
+         return $out;
+     } finally { paylist_release_authority_unlock($lockFh); }
+ }
++// Audit90: manifest backup dibaca aman — berkas reguler
++// bukan symlink, 0660 grup authority, parent strict,
++// ukuran terbatas, field bertipe persis. [manifest|null, err]
++function paylist_release_journal_manifest_read(array $cfg, $path) {
++    if (is_link($path) || !is_file($path)
++        || !paylist_release_authority_parent_ok($path, $cfg['trusted_owner_uid'], $cfg['trusted_group_gid'], true)
++        || !paylist_release_authority_file_ok($path, $cfg['trusted_owner_uid'], true, $cfg['trusted_group_gid'], true)) {
++        return [null, 'manifest backup journal hilang/symlink/ownership/mode/parent tidak aman — restore BLOCK (audit90)'];
++    }
++    $size = @filesize($path);
++    $raw = ($size !== false && $size >= 2 && $size <= 65536)
++        ? @file_get_contents($path) : false;
++    $man = is_string($raw) ? json_decode(trim($raw), true) : null;
++    $actors = [(string)$cfg['actors']['operator'], (string)$cfg['actors']['backup']];
++    if (!is_array($man)
++        || ($man['kind'] ?? '') !== 'journal_backup_manifest'
++        || ($man['version'] ?? null) !== 1
++        || (string)($man['authority_id'] ?? '') !== (string)$cfg['authority_id']
++        || (string)($man['executor_billing'] ?? '') !== (string)$cfg['executor_billing']
++        || (string)($man['genesis_sha256'] ?? '') !== (string)$cfg['journal_identity']['genesis_sha256']
++        || !is_int($man['seq'] ?? null) || (int)$man['seq'] < 0
++        || !is_int($man['records'] ?? null) || (int)$man['records'] !== (int)$man['seq'] + 1
++        || !is_int($man['bytes'] ?? null) || (int)$man['bytes'] <= 0
++        || preg_match('/^[0-9a-f]{64}$/', (string)($man['head_sha256'] ?? '')) !== 1
++        || preg_match('/^[0-9a-f]{64}$/', (string)($man['file_sha256'] ?? '')) !== 1
++        || !is_int($man['source_device'] ?? null) || (int)$man['source_device'] < 0
++        || !is_int($man['source_inode'] ?? null) || (int)$man['source_inode'] <= 0
++        || !in_array(trim((string)($man['actor'] ?? '')), $actors, true)
++        || preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', (string)($man['created_at'] ?? '')) !== 1) {
++        return [null, 'manifest backup journal korup/field tidak persis authority/genesis/aktor/tipe — restore BLOCK (audit90)'];
++    }
++    return [$man, null];
++}
+ // Restore journal: HANYA CLI operator, release_enabled=false,
+ // di bawah lock yang sama (tidak ada old/new bersamaan di
+ // audit path). Kandidat diverifikasi rantai/genesis/manifest
+@@ -1078,24 +1282,20 @@
+             $out['authority_decision'] = 'BLOCK_CONFIG_CHANGED'; return $out;
+         }
+         $cfg = $cfg2;
+-        [$records, $rerr] = paylist_release_journal_read_candidate($cfg, $src);
+-        if ($rerr !== null) {
++        [$records, $rerr, $bytes] = paylist_release_journal_read_candidate($cfg, $src);
++        if ($rerr !== null || !is_string($bytes)) {
+             $out['note'] = $rerr; $out['authority_decision'] = 'BLOCK_JOURNAL'; return $out;
+         }
+         $tail = $records[count($records) - 1];
+-        $bytes = @file_get_contents($src);
+-        $manRaw = @file_get_contents($src . '.manifest.json');
+-        $man = is_string($manRaw) ? json_decode(trim($manRaw), true) : null;
+-        if (!is_string($bytes) || !is_array($man)
+-            || ($man['kind'] ?? '') !== 'journal_backup_manifest'
+-            || (string)($man['authority_id'] ?? '') !== (string)$cfg['authority_id']
+-            || (string)($man['genesis_sha256'] ?? '') !== (string)$cfg['journal_identity']['genesis_sha256']
+-            || (int)($man['seq'] ?? -1) !== (int)$tail['seq']
+-            || (string)($man['head_sha256'] ?? '') !== (string)$tail['record_sha256']
+-            || (int)($man['records'] ?? -1) !== count($records)
+-            || (int)($man['bytes'] ?? -1) !== strlen($bytes)
+-            || (string)($man['file_sha256'] ?? '') !== hash('sha256', $bytes)) {
+-            $out['note'] = 'manifest backup journal absen/tidak persis kandidat (head/seq/hash) — restore BLOCK (audit89)';
++        [$man, $manErr] = paylist_release_journal_manifest_read($cfg, $src . '.manifest.json');
++        if ($manErr !== null
++            || (int)$man['seq'] !== (int)$tail['seq']
++            || !hash_equals((string)$man['head_sha256'], (string)$tail['record_sha256'])
++            || (int)$man['records'] !== count($records)
++            || (int)$man['bytes'] !== strlen($bytes)
++            || !hash_equals((string)$man['file_sha256'], hash('sha256', $bytes))) {
++            $out['note'] = ($manErr !== null ? $manErr . '; ' : '')
++                . 'manifest backup journal tidak persis snapshot kandidat (head/seq/records/bytes/file_sha256) — restore BLOCK, journal aktif tidak disentuh (audit90)';
+             $out['authority_decision'] = 'BLOCK_JOURNAL_RESTORE'; return $out;
+         }
+         // Stale terhadap journal aktif valid: kandidat wajib
+@@ -1103,22 +1303,63 @@
+         // lebih pendek / cabang lain = stale/divergen).
+         $auditPath = (string)$cfg['audit_log_path'];
+         $currentExists = file_exists($auditPath) || is_link($auditPath);
++        $curRec = null;
+         if ($currentExists && !is_link($auditPath) && is_file($auditPath)
+             && filesize($auditPath) > 0) {
+             [$curRec, $curErr] = paylist_release_journal_read_candidate($cfg, $auditPath);
+-            if ($curErr === null) {
+-                $curTail = $curRec[count($curRec) - 1];
+-                $idx = (int)$curTail['seq'];
+-                if ($idx >= count($records)
+-                    || (string)$records[$idx]['record_sha256'] !== (string)$curTail['record_sha256']) {
+-                    $out['note'] = 'backup journal stale/divergen terhadap journal aktif seq '
+-                        . $idx . ' (kandidat seq ' . (int)$tail['seq']
+-                        . ') — restore ditolak, journal aktif tidak disentuh, nol kredit baru (audit89)';
+-                    $out['authority_decision'] = 'BLOCK_JOURNAL_STALE'; return $out;
+-                }
++            if ($curErr !== null) $curRec = null;
++        }
++        [$anchor, $anchorErr, $anchorMissing] =
++            paylist_release_journal_anchor_read($cfg);
++        if ($curRec !== null) {
++            // Journal aktif valid: kandidat wajib memuat head
++            // aktif persis (prefix lebih pendek/cabang = stale)
++            // dan tidak tertinggal anchor.
++            $curTail = $curRec[count($curRec) - 1];
++            $idx = (int)$curTail['seq'];
++            if ($idx >= count($records)
++                || (string)$records[$idx]['record_sha256'] !== (string)$curTail['record_sha256']) {
++                $out['note'] = 'backup journal stale/divergen terhadap journal aktif seq '
++                    . $idx . ' (kandidat seq ' . (int)$tail['seq']
++                    . ') — restore ditolak, journal aktif tidak disentuh, nol kredit baru (audit89)';
++                $out['authority_decision'] = 'BLOCK_JOURNAL_STALE'; return $out;
++            }
++            if (!$anchorMissing && $anchorErr !== null) {
++                $out['note'] = $anchorErr . ' — restore BLOCK, journal aktif tidak disentuh (audit90)';
++                $out['authority_decision'] = 'BLOCK_JOURNAL_STALE'; return $out;
++            }
++            if ($anchor !== null
++                && ((int)$anchor['seq'] >= count($records)
++                    || (string)$records[(int)$anchor['seq']]['record_sha256'] !== (string)$anchor['head_sha256'])) {
++                $out['note'] = 'backup journal tertinggal/cabang terhadap anchor head seq '
++                    . (int)$anchor['seq'] . ' (kandidat seq ' . (int)$tail['seq']
++                    . ') — restore ditolak tail-loss, journal aktif tidak disentuh (audit90)';
++                $out['authority_decision'] = 'BLOCK_JOURNAL_STALE'; return $out;
++            }
++        } else {
++            // Audit90: journal aktif hilang/korup/kosong.
++            // Freshness wajib terbukti independen dari anchor
++            // di luar journal: kandidat persis anchor
++            // head/seq. Anchor hilang/korup atau kandidat
++            // lebih lama (tail-loss journal-only sebelum
++            // marker DB) / lebih baru tak terverifikasi =
++            // BLOCK eksplisit, bukan stale backup diterima.
++            if ($anchorMissing || $anchorErr !== null || $anchor === null) {
++                $out['note'] = 'journal aktif hilang/korup dan '
++                    . ($anchorErr ?? 'anchor tidak terbukti')
++                    . ' — freshness kandidat tidak terbukti independen, restore BLOCK, release tetap disabled, rekonsiliasi owner wajib (audit90)';
++                $out['authority_decision'] = 'BLOCK_JOURNAL_STALE'; return $out;
++            }
++            if ((int)$tail['seq'] !== (int)$anchor['seq']
++                || !hash_equals((string)$tail['record_sha256'], (string)$anchor['head_sha256'])) {
++                $out['note'] = 'backup journal seq ' . (int)$tail['seq']
++                    . ' tidak persis anchor head seq ' . (int)$anchor['seq']
++                    . ' saat journal aktif hilang/korup — tail-loss/stale tidak dapat dibedakan, restore BLOCK, bukti aktif/anchor dipreservasi (audit90)';
++                $out['authority_decision'] = 'BLOCK_JOURNAL_STALE'; return $out;
+             }
+         }
+-        [$divDec, $divNote] = paylist_release_authority_journal_db_divergence_records($cfg, $records);
++        [$divDec, $divNote, $divStats] = paylist_release_authority_journal_db_divergence_records($cfg, $records);
++        $out['journal_scan'] = $divStats;
+         if ($divDec !== null) {
+             $out['note'] = $divNote . ' — restore backup stale/divergen ditolak sebelum swap, journal aktif tidak disentuh (audit89)';
+             $out['authority_decision'] = $divDec; return $out;
+@@ -1145,15 +1386,30 @@
+             $wok = true;
+         } catch (Throwable $e) { $wok = false; }
+         finally { fclose($fh); }
++        $preserveFailed = function ($tmpPath) use ($auditPath) {
++            // Audit90: bukti swap gagal dipreservasi, tidak
++            // dihapus diam-diam.
++            if (!file_exists($tmpPath) && !is_link($tmpPath)) return null;
++            $failed = $auditPath . '.restore-failed-' . date('YmdHis') . '-' . getmypid();
++            if (file_exists($failed) || is_link($failed)) return $tmpPath;
++            return @rename($tmpPath, $failed) ? $failed : $tmpPath;
++        };
+         if (!$wok || !@chgrp($tmp, (int)$cfg['trusted_group_gid']) || !@chmod($tmp, 0660)) {
+-            @unlink($tmp);
+-            $out['note'] = 'tulis temp restore gagal — BLOCK (audit89)';
++            $out['failed_evidence_path'] = $preserveFailed($tmp);
++            $out['note'] = 'tulis temp restore gagal, bukti dipreservasi — BLOCK (audit90)';
+             $out['authority_decision'] = 'BLOCK_JOURNAL_RESTORE'; return $out;
+         }
+-        [$trec, $terr] = paylist_release_journal_read_candidate($cfg, $tmp);
+-        if ($terr !== null || count($trec) !== count($records)) {
+-            @unlink($tmp);
+-            $out['note'] = 'verifikasi temp restore gagal — BLOCK (audit89)';
++        // Temp diverifikasi terhadap snapshot kandidat +
++        // manifest yang sama: rantai, records, seq, head,
++        // dan file_sha256 persis (bukan count saja).
++        [$trec, $terr, $tbytes] = paylist_release_journal_read_candidate($cfg, $tmp);
++        if ($terr !== null || count($trec) !== count($records)
++            || !is_string($tbytes)
++            || !hash_equals((string)$man['file_sha256'], hash('sha256', $tbytes))
++            || (int)$trec[count($trec) - 1]['seq'] !== (int)$man['seq']
++            || !hash_equals((string)$trec[count($trec) - 1]['record_sha256'], (string)$man['head_sha256'])) {
++            $out['failed_evidence_path'] = $preserveFailed($tmp);
++            $out['note'] = 'verifikasi temp restore head/hash terhadap manifest+kandidat gagal, bukti dipreservasi — BLOCK (audit90)';
+             $out['authority_decision'] = 'BLOCK_JOURNAL_RESTORE'; return $out;
+         }
+         $quarantine = null;
+@@ -1161,17 +1417,29 @@
+             $quarantine = $auditPath . '.quarantine-' . date('YmdHis') . '-' . getmypid();
+             if (file_exists($quarantine) || is_link($quarantine)
+                 || !@rename($auditPath, $quarantine)) {
+-                @unlink($tmp);
+-                $out['note'] = 'karantina journal lama gagal — restore BLOCK, tidak ada old/new bersamaan di audit path (audit89)';
++                $out['failed_evidence_path'] = $preserveFailed($tmp);
++                $out['note'] = 'karantina journal lama gagal, temp dipreservasi — restore BLOCK, tidak ada old/new bersamaan di audit path (audit90)';
+                 $out['authority_decision'] = 'BLOCK_JOURNAL_RESTORE'; return $out;
+             }
+         }
+         if (!@rename($tmp, $auditPath)
+             || !paylist_release_authority_fsync_dir(dirname($auditPath))) {
+             if ($quarantine !== null && !file_exists($auditPath)) @rename($quarantine, $auditPath);
+-            @unlink($tmp);
++            $out['failed_evidence_path'] = $preserveFailed($tmp);
++            $out['quarantine_path'] = $quarantine;
+             paylist_release_authority_fsync_dir(dirname($auditPath));
+-            $out['note'] = 'swap restore gagal, journal lama dipulihkan bila ada — BLOCK (audit89)';
++            $out['note'] = 'swap restore gagal, journal lama dipulihkan bila ada, bukti temp dipreservasi — BLOCK (audit90)';
++            $out['authority_decision'] = 'BLOCK_JOURNAL_RESTORE'; return $out;
++        }
++        // Verifikasi post-swap terhadap manifest yang sama.
++        [$prec, $perr2, $pbytes] = paylist_release_journal_read_candidate($cfg, $auditPath);
++        if ($perr2 !== null || !is_string($pbytes)
++            || !hash_equals((string)$man['file_sha256'], hash('sha256', $pbytes))
++            || (int)$prec[count($prec) - 1]['seq'] !== (int)$man['seq']
++            || !hash_equals((string)$prec[count($prec) - 1]['record_sha256'], (string)$man['head_sha256'])
++            || !paylist_release_journal_anchor_write($cfg, $prec)) {
++            $out['quarantine_path'] = $quarantine;
++            $out['note'] = 'verifikasi post-swap head/hash/anchor restore gagal — BLOCK, release tetap disabled, karantina+bukti dipreservasi, rekonsiliasi owner wajib (audit90)';
+             $out['authority_decision'] = 'BLOCK_JOURNAL_RESTORE'; return $out;
+         }
+         $st = stat($auditPath);
+@@ -1206,15 +1474,34 @@
+             $out['authority_decision'] = 'BLOCK_CONFIG_CHANGED'; return $out;
+         }
+         $cfg = $cfg2;
+-        [$records, $rerr] = paylist_release_authority_audit_read($cfg);
++        [$records, $rerr] = paylist_release_authority_audit_read($cfg, 'reconcile');
+         if ($rerr !== null) {
+             $out['note'] = $rerr; $out['authority_decision'] = 'BLOCK_JOURNAL'; return $out;
+         }
+-        [$divDec, $divNote] = paylist_release_authority_journal_db_divergence_records($cfg, $records);
++        // Anchor di depan/cabang = tail-loss BLOCK; anchor
++        // hilang/tertinggal hanya dipulihkan di sini (CLI
++        // operator/backup eksplisit) sesudah divergensi
++        // tuntas lulus — bukan diam-diam di jalur release.
++        [$aok, $aerr, $anchor] = paylist_release_journal_anchor_verify(
++            $cfg, $records, true, true);
++        if (!$aok) {
++            $out['note'] = $aerr; $out['authority_decision'] = 'BLOCK_JOURNAL_STALE'; return $out;
++        }
++        [$divDec, $divNote, $divStats] = paylist_release_authority_journal_db_divergence_records($cfg, $records);
++        $out['journal_scan'] = $divStats;
+         if ($divDec !== null) {
+             $out['note'] = $divNote; $out['authority_decision'] = $divDec; return $out;
+         }
+         $tail = $records[count($records) - 1];
++        if ($anchor === null || (int)$anchor['seq'] !== (int)$tail['seq']) {
++            if (!paylist_release_journal_anchor_write($cfg, $records)) {
++                $out['note'] = 'tulis anchor head journal gagal sesudah reconcile — BLOCK (audit90)';
++                $out['authority_decision'] = 'BLOCK_JOURNAL'; return $out;
++            }
++            $out['anchor_refreshed'] = true;
++        }
++        $out['anchor_seq'] = (int)$tail['seq'];
++        $out['anchor_head_sha256'] = (string)$tail['record_sha256'];
+         $out['ok'] = true;
+         $out['seq'] = (int)$tail['seq'];
+         $out['head_sha256'] = (string)$tail['record_sha256'];
+@@ -1266,14 +1553,30 @@
+         return $out;
+     }
+     $trustedUid = $cfg['trusted_owner_uid'] ?? null;
+-    if (!is_int($trustedUid)) { $out['note'] = 'trusted_owner_uid wajib integer — ditolak (audit87)'; return $out; }
++    if (!is_int($trustedUid) || $trustedUid <= 0) { $out['note'] = 'trusted_owner_uid wajib integer >0 non-root — ditolak (audit90)'; return $out; }
+     $trustedGid = $cfg['trusted_group_gid'] ?? null;
+-    if (!is_int($trustedGid) || $trustedGid < 0) { $out['note'] = 'trusted_group_gid wajib integer >=0 — ditolak (audit87)'; return $out; }
++    if (!is_int($trustedGid) || $trustedGid <= 0) { $out['note'] = 'trusted_group_gid wajib integer >0 — ditolak (audit90)'; return $out; }
++    $webIdent = $cfg['web_identity'] ?? null;
++    $allCliUids = [];
++    foreach (($cfg['cli_actor_uids'] ?? []) as $uu) {
++        if (is_array($uu)) $allCliUids = array_merge($allCliUids, $uu);
++    }
++    if (!is_array($webIdent) || !is_int($webIdent['uid'] ?? null)
++        || (int)$webIdent['uid'] <= 0 || !is_int($webIdent['gid'] ?? null)
++        || (int)$webIdent['gid'] <= 0
++        || (int)$webIdent['uid'] === $trustedUid
++        || (int)$webIdent['gid'] === $trustedGid
++        || in_array((int)$webIdent['uid'], $allCliUids, true)
++        || paylist_release_authority_euid() === (int)$webIdent['uid']) {
++        $out['note'] = 'web_identity wajib terpin disjoint operator/backup/trusted/grup authority dan init bukan uid web — ditolak (audit90)';
++        $out['authority_decision'] = 'BLOCK_ACTOR';
++        return $out;
++    }
+     $lockPath = (string)($cfg['lock_path'] ?? '');
+     $auditPath = (string)($cfg['audit_log_path'] ?? '');
+     foreach ([$lockPath, $auditPath] as $pp) {
+-        if (!paylist_release_authority_parent_ok($pp, $trustedUid, $trustedGid)) {
+-            $out['note'] = 'parent lock/journal init tidak aman/luar webroot — ditolak (audit87)';
++        if (!paylist_release_authority_parent_ok($pp, $trustedUid, $trustedGid, true)) {
++            $out['note'] = 'parent lock/journal init wajib strict grup authority tanpa bit other di luar webroot — ditolak (audit90)';
+             return $out;
+         }
+     }
+@@ -1323,6 +1626,15 @@
+     } catch (Throwable $e) { $ok = false; }
+     finally { flock($fh, LOCK_UN); fclose($fh); }
+     if (!$ok) { $out['note'] = 'genesis journal gagal tertulis durabel — ditolak (audit87)'; return $out; }
++    $anchorCfg = ['audit_log_path' => $auditPath,
++        'authority_id' => $authorityId,
++        'journal_identity' => ['genesis_sha256' => $genesis['record_sha256']],
++        'trusted_group_gid' => $trustedGid];
++    if (!paylist_release_journal_anchor_write($anchorCfg, [$genesis])) {
++        $out['note'] = 'anchor head genesis gagal tertulis — init BLOCK, journal genesis dipreservasi untuk rekonsiliasi owner (audit90)';
++        $out['authority_decision'] = 'BLOCK_JOURNAL';
++        return $out;
++    }
+     $js = stat($auditPath); $ls = stat($lockPath);
+     $out['ok'] = true;
+     $out['journal_identity'] = ['device' => (int)$js['dev'], 'inode' => (int)$js['ino'],
+@@ -1337,7 +1649,10 @@
+     [$records, $rerr] = paylist_release_authority_audit_read($cfg);
+     if ($rerr !== null) return ['ok' => false, 'applied' => false, 'note' => $rerr];
+     $tail = $records[count($records) - 1];
++    [$anchor] = paylist_release_journal_anchor_read($cfg);
+     return ['ok' => true, 'applied' => false,
++        'anchor_seq' => $anchor !== null ? (int)$anchor['seq'] : null,
++        'anchor_head_sha256' => $anchor !== null ? (string)$anchor['head_sha256'] : null,
+         'authority_id' => $cfg['authority_id'],
+         'executor_billing' => $cfg['executor_billing'],
+         'journal_identity' => $cfg['journal_identity'],
+@@ -1346,12 +1661,56 @@
+         'note' => 'journal berantai terverifikasi read-only (audit87)'];
+ }
+ 
++// Audit90: gate CLI operator/backup (uid allowlist, bukan
++// uid web) untuk mode baca antrean/identitas journal.
++// [ok, errorNote, decision, cfg|null]
++function paylist_release_authority_cli_operator_ok() {
++    if (php_sapi_name() !== 'cli') {
++        return [false, 'mode CLI operator hanya CLI host eksekutor — web SAPI BLOCK_CLI_ONLY (audit90)', 'BLOCK_CLI_ONLY', null];
++    }
++    [$cfg, $err] = paylist_release_authority_config(['allow_disabled' => true]);
++    if ($cfg === null) return [false, $err, 'BLOCK_DISABLED', null];
++    $uid = paylist_release_authority_euid();
++    if ($uid === (int)($cfg['_web_uid'] ?? -1)) {
++        return [false, 'uid CLI adalah uid web terpin — antrean/identitas journal dari identitas web ditolak (audit90)', 'BLOCK_ACTOR', null];
++    }
++    $union = array_merge(
++        $cfg['cli_actor_uids'][$cfg['actors']['operator']] ?? [],
++        $cfg['cli_actor_uids'][$cfg['actors']['backup']] ?? []);
++    if ($uid <= 0 || !in_array($uid, $union, true)) {
++        return [false, 'uid CLI bukan operator/backup terdaftar — antrean/identitas journal ditolak (audit90)', 'BLOCK_ACTOR', null];
++    }
++    return [true, null, null, $cfg];
++}
++// Audit90: koneksi CLI operator/backup dari config otoritas
++// (RO untuk antrean, writer billing tree untuk release) —
++// CLI tidak membaca db_config primer web, sehingga backup
++// uid berbeda tidak perlu akses kredensial web dan web uid
++// tidak bisa membuka koneksi ini (config tak terbaca web).
++// [mysqli|null, errorNote|null]
++function paylist_release_authority_cli_conn($billing, $kind) {
++    if (php_sapi_name() !== 'cli') {
++        return [null, 'koneksi CLI otoritas hanya CLI host eksekutor — BLOCK_CLI_ONLY (audit90)'];
++    }
++    [$cfg, $err] = paylist_release_authority_config(['allow_disabled' => true]);
++    if ($cfg === null) return [null, $err];
++    if (paylist_release_authority_euid() === (int)($cfg['_web_uid'] ?? -1)) {
++        return [null, 'uid CLI adalah uid web terpin — koneksi otoritas ditolak (audit90)'];
++    }
++    if (!isset($cfg['billings'][$billing])) {
++        return [null, 'billing CLI tidak terdaftar config — BLOCK (audit90)'];
++    }
++    [$conn, $schema, $cerr] = paylist_release_authority_billing_conn($cfg, $billing, $kind);
++    if ($cerr !== null) return [null, $cerr];
++    return [$conn, null];
++}
++
+ // Lock eksklusif timeout fail-closed + instrumentasi wait.
+ function paylist_release_authority_lock(array $cfg) {
+     $path = (string)$cfg['lock_path'];
+-    if (!paylist_release_authority_parent_ok($path, $cfg['trusted_owner_uid'], $cfg['trusted_group_gid'])
++    if (!paylist_release_authority_parent_ok($path, $cfg['trusted_owner_uid'], $cfg['trusted_group_gid'], true)
+         || !paylist_release_authority_file_ok($path, $cfg['trusted_owner_uid'], true, $cfg['trusted_group_gid'], true)) {
+-        return [null, 0, 'lockfile otoritas hilang/ownership/mode/symlink/parent tidak aman — ditolak fail-closed, tidak dibuat ulang (audit87)'];
++        return [null, 0, 'lockfile otoritas hilang/ownership/mode/symlink/parent strict tidak aman — ditolak fail-closed, tidak dibuat ulang (audit90)'];
+     }
+     $fh = @fopen($path, 'cb');
+     if ($fh === false) {
+@@ -1589,69 +1948,324 @@
+     return ['ALLOW_OPERATOR_SINGLE', $record, null, $closeAll];
+ }
+ 
+-// Divergensi journal vs DB: marker origin-pending/closed,
+-// payload handoff, dan tuple DB ber-origin_hash di kedua DB
+-// wajib punya reservasi journal. Journal rollback/hilang
+-// sesudah efek DB = BLOCK, bukan reservasi baru diam-diam.
+-// [decision|null, note] — kegagalan koneksi RO bukan
+-// divergensi journal; label keputusan harus persis sebab.
++// Divergensi journal vs DB (audit90): scan TUNTAS
++// berpaginasi keyset ORDER BY kunci stabil (log id ASC,
++// ops operation_key_hash ASC), halaman terbatas, hitung
++// sebelum/sesudah wajib sama dengan yang discan — scan tak
++// lengkap = BLOCK_UNVERIFIABLE, bukan truncasi diam.
++// Marker yang cocok pola tetapi korup/tak terparse (note
++// origin-pending/handoff-closed rusak, payload handoff
++// JSON rusak/field hilang, ops origin_hash kosong/rusak,
++// dedupe handoff tanpa payload sah) = BLOCK_JOURNAL_
++// DIVERGED, bukan skip. Korespondensi penuh reservasi/
++// tuple: origin billing/log/dedupe/hash hitung ulang,
++// destination/payment/target/amount/provider/paid_at/
++// evidence/aktor tuple DB persis reservasi journal.
++// [decision|null, note, stats]
++function paylist_release_tuple84_canonical_hash(array $t) {
++    $cands = array_values(array_unique(array_map('intval', (array)($t['candidates'] ?? []))));
++    sort($cands);
++    $snap = array_values(array_unique(array_map('intval', (array)($t['ledger_snapshot_ids'] ?? []))));
++    sort($snap);
++    $canon = [
++        'v' => 84,
++        'log_id' => (int)($t['log_id'] ?? 0),
++        'payment_id' => (int)($t['payment_id'] ?? 0),
++        'target' => (string)($t['target'] ?? ''),
++        'amount' => (int)($t['amount'] ?? 0),
++        'actor' => (string)($t['actor'] ?? ''),
++        'provider' => (string)($t['provider'] ?? ''),
++        'evidence_key' => (string)($t['evidence_key'] ?? ''),
++        'evidence_sha256' => hash('sha256', (string)($t['evidence_key'] ?? '')),
++        'paid_at' => trim((string)($t['paid_at'] ?? '')),
++        'paid_at_tz' => 'Asia/Jakarta',
++        'action' => (string)($t['action'] ?? ''),
++        'candidates' => $cands,
++        'ledger_snapshot_ids' => $snap,
++    ];
++    $j = json_encode($canon, JSON_UNESCAPED_SLASHES);
++    return $j === false ? '' : hash('sha256', $j);
++}
+ function paylist_release_authority_journal_db_divergence(array $cfg) {
+     [$records, $err] = paylist_release_authority_audit_read($cfg);
+-    if ($err !== null) return ['BLOCK_JOURNAL', $err];
++    if ($err !== null) return ['BLOCK_JOURNAL', $err, null];
+     return paylist_release_authority_journal_db_divergence_records($cfg, $records);
+ }
+ function paylist_release_authority_journal_db_divergence_records(array $cfg, array $records) {
++    $stats = ['reservations' => 0, 'scanned_log' => 0,
++        'scanned_ops' => 0, 'page_size' => 200];
++    $diverged = function ($msg) use (&$stats) {
++        return ['BLOCK_JOURNAL_DIVERGED', $msg
++            . ' — BLOCK, rekonsiliasi journal+DB owner SLA <=24 jam, nol kredit baru (audit90)', $stats];
++    };
++    // Peta reservasi tervalidasi penuh; reservasi korup/
++    // duplikat tuple berbeda = divergensi journal sendiri.
+     $reserved = [];
+     foreach ($records as $rec) {
+-        if (($rec['kind'] ?? '') === 'origin_reservation') {
+-            $reserved[(string)$rec['origin_hash']] = true;
+-        }
+-    }
++        if (($rec['kind'] ?? '') !== 'origin_reservation') continue;
++        $stats['reservations']++;
++        $h = (string)($rec['origin_hash'] ?? '');
++        $tuple = is_array($rec['tuple'] ?? null)
++            ? paylist_release_tuple_immutable($rec['tuple']) : null;
++        if (preg_match('/^[0-9a-f]{64}$/', $h) !== 1 || $tuple === null
++            || !isset($cfg['billings'][(string)($rec['origin_billing'] ?? '')])
++            || (int)($rec['origin_log_id'] ?? 0) <= 0
++            || (string)($rec['origin_dedupe_key'] ?? '') === ''
++            || paylist_release_origin_hash($rec['origin_billing'],
++                (int)$rec['origin_log_id'], (string)$rec['origin_dedupe_key']) !== $h
++            || (string)($rec['tuple_sha256'] ?? '') !== paylist_release_tuple_immutable_hash($tuple)
++            || !isset($cfg['billings'][$tuple['destination_billing']])
++            || $tuple['destination_payment_id'] <= 0
++            || $tuple['destination_target'] === ''
++            || $tuple['amount'] <= 0
++            || preg_match('/^[0-9a-f]{64}$/', $tuple['evidence_sha256']) !== 1
++            || !in_array($tuple['provider'], ['shopeepay', 'gopay', 'lainnya'], true)
++            || preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $tuple['paid_at']) !== 1) {
++            return $diverged('reservasi journal seq ' . (int)($rec['seq'] ?? -1)
++                . ' korup/tidak persis origin/tuple hitung ulang');
++        }
++        if (isset($reserved[$h])) {
++            return $diverged("reservasi journal duplikat origin_hash=$h");
++        }
++        $rec['_tuple'] = $tuple;
++        $reserved[$h] = $rec;
++    }
++    $actors = [(string)$cfg['actors']['operator'], (string)$cfg['actors']['backup']];
++    $pageSize = 200;
++    $maxScan = 100000;
+     foreach (array_keys($cfg['billings']) as $billing) {
+         [$conn, $schema, $cerr] = paylist_release_authority_billing_conn($cfg, $billing, 'ro');
+-        if ($cerr !== null) return ['BLOCK_PIN_MISMATCH', $cerr];
++        if ($cerr !== null) return ['BLOCK_PIN_MISMATCH', $cerr, $stats];
+         try {
+             $tb = paylist_release_authority_tables($cfg, $billing);
+-            $queries = [
+-                "SELECT apply_note AS marker, payload_json AS payload FROM `$schema`.`{$tb['log']}` "
+-                . "WHERE apply_note LIKE 'audit87 origin-pending:%' "
+-                . "OR apply_note LIKE 'audit87 handoff-closed:%' "
+-                . "OR apply_note LIKE 'audit86 handoff-closed:%' "
+-                . "OR payload_json LIKE '%audit87_handoff%' "
+-                . "OR payload_json LIKE '%audit86_handoff%' LIMIT 500",
+-                "SELECT NULL AS marker, result_json AS payload FROM `$schema`.`{$tb['ops']}` "
+-                . "WHERE result_json LIKE '%\"origin_hash\"%' LIMIT 500",
+-            ];
+-            foreach ($queries as $sql) {
+-                $r = $conn->query($sql);
+-                if (!$r) throw new RuntimeException('scan marker gagal');
+-                while ($row = $r->fetch_assoc()) {
+-                    $hashes = [];
+-                    if (preg_match_all('/origin_hash=([0-9a-f]{64})/', (string)($row['marker'] ?? ''), $m)) {
+-                        $hashes = array_merge($hashes, $m[1]);
+-                    }
+-                    $doc = json_decode((string)($row['payload'] ?? ''), true);
+-                    if (is_array($doc)) {
+-                        foreach (['audit87_handoff', 'audit86_handoff'] as $k) {
+-                            if (!empty($doc[$k]['origin_hash'])) $hashes[] = (string)$doc[$k]['origin_hash'];
++            // --- Scan log marker: keyset id ASC tuntas ---
++            $logWhere = "(apply_note LIKE 'audit87 origin-pending:%'"
++                . " OR apply_note LIKE 'audit87 handoff-closed:%'"
++                . " OR apply_note LIKE 'audit86 handoff-closed:%'"
++                . " OR apply_note LIKE 'audit85 handoff-closed:%'"
++                . " OR payload_json LIKE '%audit87!_handoff%' ESCAPE '!'"
++                . " OR payload_json LIKE '%audit86!_handoff%' ESCAPE '!'"
++                . " OR payload_json LIKE '%audit85!_handoff%' ESCAPE '!'"
++                . " OR dedupe_key LIKE 'audit87-handoff:%'"
++                . " OR dedupe_key LIKE 'audit86-handoff:%')";
++            $countOf = function ($table, $where) use ($conn, $schema) {
++                $r = $conn->query("SELECT COUNT(*) AS n FROM `$schema`.`$table` WHERE $where");
++                if (!$r) throw new RuntimeException('count scan gagal');
++                $row = $r->fetch_assoc();
++                $r->close();
++                return (int)$row['n'];
++            };
++            $expectedLog = $countOf($tb['log'], $logWhere);
++            if ($expectedLog > $maxScan) {
++                $conn->close();
++                return ['BLOCK_UNVERIFIABLE', "scan divergensi journal-DB billing '$billing' marker log $expectedLog melebihi batas tuntas $maxScan — BLOCK fail-closed, arsip/rekonsiliasi owner wajib, bukan truncasi (audit90)", $stats];
++            }
++            $lastId = 0; $scannedLog = 0;
++            while (true) {
++                $st = $conn->prepare(
++                    "SELECT id, dedupe_key, amount, apply_note, payload_json"
++                    . " FROM `$schema`.`{$tb['log']}` WHERE $logWhere AND id > ?"
++                    . " ORDER BY id ASC LIMIT ?");
++                if ($st === false) throw new RuntimeException('prepare scan log gagal');
++                $st->bind_param('ii', $lastId, $pageSize);
++                if (!$st->execute()) { $st->close(); throw new RuntimeException('scan log gagal'); }
++                $res = $st->get_result();
++                $rows = [];
++                while ($res && ($row = $res->fetch_assoc())) $rows[] = $row;
++                $st->close();
++                if (count($rows) === 0) break;
++                foreach ($rows as $row) {
++                    $scannedLog++; $stats['scanned_log']++;
++                    $lastId = (int)$row['id'];
++                    $note = (string)($row['apply_note'] ?? '');
++                    $markers = 0;
++                    // Marker note origin-pending / handoff-closed
++                    if (strpos($note, 'audit87 origin-pending:') === 0) {
++                        $markers++;
++                        if (preg_match('/^audit87 origin-pending: origin_hash=([0-9a-f]{64}) destination=([A-Za-z0-9_-]+) payment=(\d+);/', $note, $m) !== 1) {
++                            $conn->close();
++                            return $diverged("marker origin-pending korup billing '$billing' log " . (int)$row['id']);
++                        }
++                        $resv = $reserved[$m[1]] ?? null;
++                        if ($resv === null) {
++                            $conn->close();
++                            return $diverged("marker DB billing '$billing' log " . (int)$row['id'] . " origin_hash={$m[1]} tanpa reservasi journal (journal rollback/hilang/tail-loss)");
++                        }
++                        $t = $resv['_tuple'];
++                        if ((string)$resv['origin_billing'] !== $billing
++                            || (int)$resv['origin_log_id'] !== (int)$row['id']
++                            || (string)$resv['origin_dedupe_key'] !== (string)$row['dedupe_key']
++                            || $t['destination_billing'] !== $m[2]
++                            || $t['destination_payment_id'] !== (int)$m[3]
++                            || (int)($row['amount'] ?? 0) !== $t['amount']) {
++                            $conn->close();
++                            return $diverged("marker origin-pending billing '$billing' log " . (int)$row['id'] . " origin_hash={$m[1]} tidak berkorespondensi reservasi/tuple journal");
++                        }
++                    } elseif (preg_match('/^audit(87|86|85) handoff-closed:/', $note) === 1) {
++                        $markers++;
++                        if (preg_match('/^audit87 handoff-closed: origin_hash=([0-9a-f]{64}) billing=([A-Za-z0-9_-]+) payment=(\d+) evidence_sha256=([0-9a-f]{64}) aktor=([^;]+);/', $note, $m) !== 1) {
++                            $conn->close();
++                            return $diverged("marker handoff-closed korup/legacy tak terparse billing '$billing' log " . (int)$row['id']);
++                        }
++                        $resv = $reserved[$m[1]] ?? null;
++                        if ($resv === null) {
++                            $conn->close();
++                            return $diverged("marker DB billing '$billing' log " . (int)$row['id'] . " origin_hash={$m[1]} tanpa reservasi journal (journal rollback/hilang/tail-loss)");
++                        }
++                        $t = $resv['_tuple'];
++                        if ((string)$resv['origin_billing'] !== $billing
++                            || (int)$resv['origin_log_id'] !== (int)$row['id']
++                            || (string)$resv['origin_dedupe_key'] !== (string)$row['dedupe_key']
++                            || $t['destination_billing'] !== $m[2]
++                            || $t['destination_payment_id'] !== (int)$m[3]
++                            || $t['evidence_sha256'] !== $m[4]
++                            || !in_array(trim($m[5]), $actors, true)
++                            || (int)($row['amount'] ?? 0) !== $t['amount']) {
++                            $conn->close();
++                            return $diverged("marker handoff-closed billing '$billing' log " . (int)$row['id'] . " origin_hash={$m[1]} tidak berkorespondensi reservasi/tuple journal");
+                         }
+-                        if (!empty($doc['origin_hash'])) $hashes[] = (string)$doc['origin_hash'];
+                     }
+-                    foreach (array_unique($hashes) as $h) {
+-                        if (empty($reserved[$h])) {
++                    // Payload handoff / dedupe handoff
++                    $payloadRaw = (string)($row['payload_json'] ?? '');
++                    $isHandoffDedupe = preg_match('/^audit(87|86)-handoff:([0-9a-f]{64})$/', (string)$row['dedupe_key'], $dm) === 1;
++                    $hasHandoffKey = strpos($payloadRaw, 'audit87_handoff') !== false
++                        || strpos($payloadRaw, 'audit86_handoff') !== false
++                        || strpos($payloadRaw, 'audit85_handoff') !== false;
++                    if ($isHandoffDedupe || $hasHandoffKey
++                        || preg_match('/^audit(87|86)-handoff:/', (string)$row['dedupe_key']) === 1) {
++                        $markers++;
++                        $doc = json_decode($payloadRaw, true);
++                        $link = is_array($doc)
++                            ? ($doc['audit87_handoff'] ?? $doc['audit86_handoff'] ?? $doc['audit85_handoff'] ?? null)
++                            : null;
++                        if (!is_array($link)
++                            || preg_match('/^[0-9a-f]{64}$/', (string)($link['origin_hash'] ?? '')) !== 1
++                            || (string)($link['from_billing'] ?? '') === ''
++                            || (int)($link['hold_log_id'] ?? 0) <= 0
++                            || (string)($link['hold_dedupe_key'] ?? '') === ''
++                            || preg_match('/^[0-9a-f]{64}$/', (string)($link['evidence_sha256'] ?? '')) !== 1
++                            || !$isHandoffDedupe
++                            || $dm[2] !== (string)$link['origin_hash']) {
+                             $conn->close();
+-                            return ['BLOCK_JOURNAL_DIVERGED', "marker DB billing '$billing' origin_hash=$h tanpa reservasi journal (journal rollback/hilang/divergensi) — BLOCK, rekonsiliasi journal+DB owner SLA <=24 jam, nol kredit baru (audit87)"];
++                            return $diverged("payload/dedupe handoff korup billing '$billing' log " . (int)$row['id']);
+                         }
++                        $resv = $reserved[(string)$link['origin_hash']] ?? null;
++                        if ($resv === null) {
++                            $conn->close();
++                            return $diverged("payload handoff billing '$billing' log " . (int)$row['id'] . " origin_hash={$link['origin_hash']} tanpa reservasi journal (journal rollback/hilang/tail-loss)");
++                        }
++                        $t = $resv['_tuple'];
++                        if ((string)$resv['origin_billing'] !== (string)$link['from_billing']
++                            || (int)$resv['origin_log_id'] !== (int)$link['hold_log_id']
++                            || (string)$resv['origin_dedupe_key'] !== (string)$link['hold_dedupe_key']
++                            || $t['destination_billing'] !== $billing
++                            || $t['evidence_sha256'] !== (string)$link['evidence_sha256']
++                            || (int)($row['amount'] ?? 0) !== $t['amount']
++                            || (isset($link['reconciled_by'])
++                                && !in_array(trim((string)$link['reconciled_by']), $actors, true))) {
++                            $conn->close();
++                            return $diverged("payload handoff billing '$billing' log " . (int)$row['id'] . " origin_hash={$link['origin_hash']} tidak berkorespondensi reservasi/tuple journal");
++                        }
++                    }
++                    if ($markers === 0) {
++                        $conn->close();
++                        return $diverged("baris marker billing '$billing' log " . (int)$row['id'] . " cocok scan tetapi tanpa marker terparse (korup)");
+                     }
+                 }
++                if (count($rows) < $pageSize) break;
++            }
++            if ($scannedLog !== $expectedLog
++                || $countOf($tb['log'], $logWhere) !== $expectedLog) {
++                $conn->close();
++                return ['BLOCK_UNVERIFIABLE', "scan divergensi journal-DB billing '$billing' log tidak tuntas (discan $scannedLog dari $expectedLog / berubah saat scan) — BLOCK fail-closed (audit90)", $stats];
++            }
++            // --- Scan ops tuple: keyset operation_key_hash ASC ---
++            $opsWhere = "result_json LIKE '%\"origin!_hash\"%' ESCAPE '!'";
++            $expectedOps = $countOf($tb['ops'], $opsWhere);
++            if ($expectedOps > $maxScan) {
++                $conn->close();
++                return ['BLOCK_UNVERIFIABLE', "scan divergensi journal-DB billing '$billing' ops $expectedOps melebihi batas tuntas $maxScan — BLOCK fail-closed, bukan truncasi (audit90)", $stats];
++            }
++            $lastKey = ''; $scannedOps = 0;
++            while (true) {
++                $st = $conn->prepare(
++                    "SELECT operation_key_hash, account, actor, payment_id,"
++                    . " id_pelanggan, state, result_code, result_json, idtrx, amount"
++                    . " FROM `$schema`.`{$tb['ops']}` WHERE $opsWhere"
++                    . " AND operation_key_hash > ?"
++                    . " ORDER BY operation_key_hash ASC LIMIT ?");
++                if ($st === false) throw new RuntimeException('prepare scan ops gagal');
++                $st->bind_param('si', $lastKey, $pageSize);
++                if (!$st->execute()) { $st->close(); throw new RuntimeException('scan ops gagal'); }
++                $res = $st->get_result();
++                $rows = [];
++                while ($res && ($row = $res->fetch_assoc())) $rows[] = $row;
++                $st->close();
++                if (count($rows) === 0) break;
++                foreach ($rows as $row) {
++                    $scannedOps++; $stats['scanned_ops']++;
++                    $lastKey = (string)$row['operation_key_hash'];
++                    $doc = json_decode((string)($row['result_json'] ?? ''), true);
++                    if (!is_array($doc)
++                        || ($doc['kind'] ?? '') !== 'paylist-release84'
++                        || !is_array($doc['tuple'] ?? null)
++                        || preg_match('/^[0-9a-f]{64}$/', (string)($doc['origin_hash'] ?? '')) !== 1
++                        || preg_match('/^[0-9a-f]{64}$/', (string)($doc['tuple_sha256'] ?? '')) !== 1) {
++                        $conn->close();
++                        return $diverged("tuple ops korup billing '$billing' operation_key_hash=$lastKey (origin_hash kosong/rusak bukan skip)");
++                    }
++                    $resv = $reserved[(string)$doc['origin_hash']] ?? null;
++                    if ($resv === null) {
++                        $conn->close();
++                        return $diverged("tuple ops billing '$billing' origin_hash={$doc['origin_hash']} tanpa reservasi journal (journal rollback/hilang/tail-loss)");
++                    }
++                    $t = $resv['_tuple'];
++                    $dt = $doc['tuple'];
++                    $targetInt = preg_match('/^\d+$/', $t['destination_target'])
++                        && (float)$t['destination_target'] <= 2147483647
++                        ? (int)$t['destination_target'] : 0;
++                    $expKey = hash('sha256', "paylist-release84\0"
++                        . (string)$cfg['billings'][$billing]['account'] . "\0"
++                        . (int)($dt['log_id'] ?? 0));
++                    if ((string)$doc['tuple_sha256'] !== paylist_release_tuple84_canonical_hash($dt)
++                        || $t['destination_billing'] !== $billing
++                        || (int)($dt['payment_id'] ?? 0) !== $t['destination_payment_id']
++                        || (string)($dt['target'] ?? '') !== $t['destination_target']
++                        || (int)($dt['amount'] ?? 0) !== $t['amount']
++                        || (string)($dt['provider'] ?? '') !== $t['provider']
++                        || trim((string)($dt['paid_at'] ?? '')) !== $t['paid_at']
++                        || (string)($dt['evidence_sha256'] ?? '') !== $t['evidence_sha256']
++                        || hash('sha256', (string)($dt['evidence_key'] ?? '')) !== $t['evidence_sha256']
++                        || (string)($dt['actor'] ?? '') === ''
++                        || ((string)($resv['actor'] ?? '') !== ''
++                            && (string)$dt['actor'] !== (string)$resv['actor'])
++                        || !in_array((string)($dt['action'] ?? ''), ['resolve', 'forcematch', 'manual-release', 'containment'], true)
++                        || (int)($dt['log_id'] ?? 0) <= 0
++                        || $lastKey !== $expKey
++                        || (string)$row['account'] !== (string)$cfg['billings'][$billing]['account']
++                        || (string)$row['actor'] !== (string)$dt['actor']
++                        || (int)$row['payment_id'] !== $t['destination_payment_id']
++                        || (int)($row['amount'] ?? 0) !== $t['amount']
++                        || (int)$row['id_pelanggan'] !== $targetInt
++                        || !in_array((string)$row['state'], ['bound', 'settled', 'rejected'], true)) {
++                        $conn->close();
++                        return $diverged("tuple ops billing '$billing' origin_hash={$doc['origin_hash']} tidak berkorespondensi reservasi/tuple journal");
++                    }
++                }
++                if (count($rows) < $pageSize) break;
++            }
++            if ($scannedOps !== $expectedOps
++                || $countOf($tb['ops'], $opsWhere) !== $expectedOps) {
++                $conn->close();
++                return ['BLOCK_UNVERIFIABLE', "scan divergensi journal-DB billing '$billing' ops tidak tuntas (discan $scannedOps dari $expectedOps / berubah saat scan) — BLOCK fail-closed (audit90)", $stats];
+             }
+         } catch (Throwable $e) {
+             try { $conn->close(); } catch (Throwable $i) {}
+-            return ['BLOCK_UNVERIFIABLE', "scan divergensi journal-DB billing '$billing' gagal — BLOCK fail-closed (audit87)"];
++            return ['BLOCK_UNVERIFIABLE', "scan divergensi journal-DB billing '$billing' gagal — BLOCK fail-closed (audit90)", $stats];
+         }
+         $conn->close();
+     }
+-    return [null, null];
++    return [null, null, $stats];
+ }
+ 
+ // Tandai origin pending ingress-visible (CAS snapshot,
+--- a/final/paylist/containment_release.php
++++ b/final/paylist/containment_release.php
+@@ -44,10 +44,11 @@
+     exit;
+ }
+ error_reporting(E_ALL & ~E_DEPRECATED);
+-require_once __DIR__ . '/../db_config.php';
+-$db = $conn ?? ($mysqli ?? null);
+-if (!($db instanceof mysqli)) { fwrite(STDERR, "db_unavailable\n"); exit(2); }
+ require_once __DIR__ . '/containment_b.php';
++// Audit90: billing tree ini untuk koneksi CLI otoritas
++// (RO antrean / writer release), bukan db_config web.
++$treeBilling90 = 'warganet';
++$db = null;
+ 
+ foreach ($argv as $arg) {
+     if (strpos((string)$arg, '--cross-db') === 0
+@@ -58,8 +59,29 @@
+         exit(1);
+     }
+ }
++// Audit90: antrean/identitas journal hanya CLI uid
++// operator/backup terdaftar (bukan uid web walau db_config
++// primer terbaca web untuk notify karantina).
++foreach ($argv as $arg90) {
++    if ($arg90 === '--list' || $arg90 === '--journal-identity') {
++        [$gateOk, $gateNote, $gateDec] = paylist_release_authority_cli_operator_ok();
++        if (!$gateOk) {
++            echo json_encode(['ok' => false, 'applied' => false,
++                'authority_decision' => $gateDec, 'note' => $gateNote],
++                JSON_UNESCAPED_SLASHES) . "\n";
++            exit(1);
++        }
++    }
++}
+ $opts = getopt('', array('list', 'limit:', 'offset:', 'log:', 'payment:', 'actor:', 'evidence:', 'paid-at:', 'target:', 'provider:', 'handoff-hold-dedupe:', 'close-hold', 'destination-billing:', 'origin-billing:', 'init-journal', 'journal-identity', 'journal-backup:', 'journal-restore:', 'journal-reconcile'));
+ if (isset($opts['list'])) {
++    [$db, $connErr90] = paylist_release_authority_cli_conn($treeBilling90, 'ro');
++    if (!($db instanceof mysqli)) {
++        echo json_encode(['ok' => false, 'applied' => false,
++            'authority_decision' => 'BLOCK_DISABLED', 'note' => $connErr90],
++            JSON_UNESCAPED_SLASHES) . "\n";
++        exit(1);
++    }
+     // Audit83 B5: tidak ada antrean terdampar diam-diam —
+     // semua baris belum diterapkan berstatus keputusan tahan
+     // (ambiguous/logged/spent) tampil tertua dulu (SLA 24 jam)
+@@ -82,6 +104,18 @@
+     echo "quarantine_total=$total shown=$n offset=$offset limit=$limit sla_review_max=24h\n";
+     exit(0);
+ }
++$journalMode90 = isset($opts['journal-backup']) || isset($opts['journal-restore'])
++    || isset($opts['journal-reconcile']) || isset($opts['init-journal'])
++    || isset($opts['journal-identity']);
++if (!$journalMode90) {
++    [$db, $connErr90] = paylist_release_authority_cli_conn($treeBilling90, 'writer');
++    if (!($db instanceof mysqli)) {
++        echo json_encode(['ok' => false, 'applied' => false,
++            'authority_decision' => 'BLOCK_DISABLED', 'note' => $connErr90],
++            JSON_UNESCAPED_SLASHES) . "\n";
++        exit(1);
++    }
++}
+ if (isset($opts['journal-backup'])) {
+     $res = paylist_release_authority_journal_backup(
+         (string)($opts['actor'] ?? ''), (string)$opts['journal-backup']);

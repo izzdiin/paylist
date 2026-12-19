@@ -1,0 +1,72 @@
+No syntax errors detected in /tmp/probe-dev2.php
+db=deV2 now=2026-12-12 10:13:59
+== SHOW CREATE pemasukan ==
+{"Table":"pemasukan","Create Table":"CREATE TABLE `pemasukan` (\n  `id_pembayaran` int(11) NOT NULL AUTO_INCREMENT,\n  `idtrx` varchar(255) DEFAULT NULL,\n  `id_pelanggan` int(11) NOT NULL,\n  `nama_pelanggan` varchar(50) NOT NULL,\n  `layanan` varchar(50) NOT NULL,\n  `tagihan` varchar(20) NOT NULL,\n  `tanggal_pembayaran` date NOT NULL,\n  `biaya_instalasi` varchar(25) DEFAULT NULL,\n  `diskon` varchar(25) DEFAULT NULL,\n  `metode` varchar(50) NOT NULL,\n  `user` varchar(50) NOT NULL,\n  PRIMARY KEY (`id_pembayaran`),\n  KEY `id_pelanggan` (`id_pelanggan`),\n  CONSTRAINT `pemasukan_ibfk_1` FOREIGN KEY (`id_pelanggan`) REFERENCES `pelanggan` (`id_pelanggan`)\n) ENGINE=InnoDB AUTO_INCREMENT=1940 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci"}
+== index pemasukan ==
+{"Table":"pemasukan","Non_unique":"0","Key_name":"PRIMARY","Seq_in_index":"1","Column_name":"id_pembayaran","Collation":"A","Cardinality":"357","Sub_part":null,"Packed":null,"Null":"","Index_type":"BTREE","Comment":"","Index_comment":"","Ignored":"NO"}
+{"Table":"pemasukan","Non_unique":"1","Key_name":"id_pelanggan","Seq_in_index":"1","Column_name":"id_pelanggan","Collation":"A","Cardinality":"25","Sub_part":null,"Packed":null,"Null":"","Index_type":"BTREE","Comment":"","Index_comment":"","Ignored":"NO"}
+== index proforma ==
+{"Table":"proforma","Non_unique":"0","Key_name":"PRIMARY","Seq_in_index":"1","Column_name":"id","Collation":"A","Cardinality":"368","Sub_part":null,"Packed":null,"Null":"","Index_type":"BTREE","Comment":"","Index_comment":"","Ignored":"NO"}
+{"Table":"proforma","Non_unique":"1","Key_name":"id_pelanggan","Seq_in_index":"1","Column_name":"id_pelanggan","Collation":"A","Cardinality":"36","Sub_part":null,"Packed":null,"Null":"","Index_type":"BTREE","Comment":"","Index_comment":"","Ignored":"NO"}
+{"Table":"proforma","Non_unique":"1","Key_name":"idx_kode_unik","Seq_in_index":"1","Column_name":"kode_unik","Collation":"A","Cardinality":"92","Sub_part":null,"Packed":null,"Null":"YES","Index_type":"BTREE","Comment":"","Index_comment":"","Ignored":"NO"}
+== index qris_spent_claims ==
+{"Table":"qris_spent_claims","Non_unique":"0","Key_name":"PRIMARY","Seq_in_index":"1","Column_name":"account","Collation":"A","Cardinality":"1","Sub_part":null,"Packed":null,"Null":"","Index_type":"BTREE","Comment":"","Index_comment":"","Ignored":"NO"}
+{"Table":"qris_spent_claims","Non_unique":"0","Key_name":"PRIMARY","Seq_in_index":"2","Column_name":"claim_key","Collation":"A","Cardinality":"54","Sub_part":null,"Packed":null,"Null":"","Index_type":"BTREE","Comment":"","Index_comment":"","Ignored":"NO"}
+{"Table":"qris_spent_claims","Non_unique":"1","Key_name":"idx_spent_amount","Seq_in_index":"1","Column_name":"account","Collation":"A","Cardinality":"1","Sub_part":null,"Packed":null,"Null":"","Index_type":"BTREE","Comment":"","Index_comment":"","Ignored":"NO"}
+{"Table":"qris_spent_claims","Non_unique":"1","Key_name":"idx_spent_amount","Seq_in_index":"2","Column_name":"amount","Collation":"A","Cardinality":"54","Sub_part":null,"Packed":null,"Null":"","Index_type":"BTREE","Comment":"","Index_comment":"","Ignored":"NO"}
+{"Table":"qris_spent_claims","Non_unique":"1","Key_name":"idx_spent_log","Seq_in_index":"1","Column_name":"log_id","Collation":"A","Cardinality":"54","Sub_part":null,"Packed":null,"Null":"","Index_type":"BTREE","Comment":"","Index_comment":"","Ignored":"NO"}
+== kolom pemasukan ==
+{"Field":"id_pembayaran","Type":"int(11)","Null":"NO","Key":"PRI","Default":null,"Extra":"auto_increment"}
+{"Field":"idtrx","Type":"varchar(255)","Null":"YES","Key":"","Default":null,"Extra":""}
+{"Field":"id_pelanggan","Type":"int(11)","Null":"NO","Key":"MUL","Default":null,"Extra":""}
+{"Field":"nama_pelanggan","Type":"varchar(50)","Null":"NO","Key":"","Default":null,"Extra":""}
+{"Field":"layanan","Type":"varchar(50)","Null":"NO","Key":"","Default":null,"Extra":""}
+{"Field":"tagihan","Type":"varchar(20)","Null":"NO","Key":"","Default":null,"Extra":""}
+{"Field":"tanggal_pembayaran","Type":"date","Null":"NO","Key":"","Default":null,"Extra":""}
+{"Field":"biaya_instalasi","Type":"varchar(25)","Null":"YES","Key":"","Default":null,"Extra":""}
+{"Field":"diskon","Type":"varchar(25)","Null":"YES","Key":"","Default":null,"Extra":""}
+{"Field":"metode","Type":"varchar(50)","Null":"NO","Key":"","Default":null,"Extra":""}
+{"Field":"user","Type":"varchar(50)","Null":"NO","Key":"","Default":null,"Extra":""}
+== metode counts ==
+{"metode":"Manual","n":"282","mn":"2025-02-24","mx":"2026-12-01"}
+{"metode":"QRIS","n":"75","mn":"2026-11-05","mx":"2026-12-11"}
+pemasukan total=357
+manual total=282
+manual >7d (tgl < CURDATE-7)=282
+manual dlm jendela=0
+manual tgl NULL/kosong=0
+== manual>7d join/kode ==
+{"k":"kode-ada","n":"3"}
+{"k":"kode-NULL","n":"176"}
+{"k":"tanpa-proforma","n":"103"}
+== manual semua join/kode ==
+{"k":"kode-ada","n":"3"}
+{"k":"kode-NULL","n":"176"}
+{"k":"tanpa-proforma","n":"103"}
+klaim total=54
+== klaim per kind ==
+{"claim_kind":"backfill","n":"54"}
+918logged=3 outbox=0
+== tagihan format manual>7d ==
+{"k":"numerik","n":"282","nol":"0"}
+manual>7d nominal tagihan unik=18
+proforma total=368 kodeNULL=240
+== kolom proforma ringkas ==
+{"COLUMN_NAME":"id","COLUMN_TYPE":"int(11)"}
+{"COLUMN_NAME":"idtrx","COLUMN_TYPE":"varchar(255)"}
+{"COLUMN_NAME":"tripayRef","COLUMN_TYPE":"varchar(255)"}
+{"COLUMN_NAME":"router","COLUMN_TYPE":"varchar(255)"}
+{"COLUMN_NAME":"id_pelanggan","COLUMN_TYPE":"int(11)"}
+{"COLUMN_NAME":"nama_pelanggan","COLUMN_TYPE":"varchar(255)"}
+{"COLUMN_NAME":"layanan","COLUMN_TYPE":"varchar(255)"}
+{"COLUMN_NAME":"tagihan","COLUMN_TYPE":"decimal(10,2)"}
+{"COLUMN_NAME":"tanggal_terbit","COLUMN_TYPE":"date"}
+{"COLUMN_NAME":"biaya_instalasi","COLUMN_TYPE":"decimal(10,2)"}
+{"COLUMN_NAME":"addon","COLUMN_TYPE":"decimal(10,2)"}
+{"COLUMN_NAME":"diskon","COLUMN_TYPE":"decimal(10,2)"}
+{"COLUMN_NAME":"total_tagihan","COLUMN_TYPE":"decimal(10,2)"}
+{"COLUMN_NAME":"pajak","COLUMN_TYPE":"decimal(10,2)"}
+{"COLUMN_NAME":"status","COLUMN_TYPE":"varchar(50)"}
+{"COLUMN_NAME":"tanggal_bayar","COLUMN_TYPE":"date"}
+{"COLUMN_NAME":"kode_unik","COLUMN_TYPE":"smallint(5) unsigned"}
+rc=0

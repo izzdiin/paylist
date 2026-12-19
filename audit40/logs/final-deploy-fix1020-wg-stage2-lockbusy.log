@@ -1,0 +1,5 @@
+=== deploy-fix1020-wg host=laptopgrt2.netter.my.id sub=fix1020 cmd=/usr/local/bin/paylist-staging-deploy.sh --lock /var/lock/paylist-staging-singlewriter.lock --mode deploy --container warganet-staging --backup-dir /usr/local/app/app-warganet-staging/backup-audit40-20261212 --bak-tag audit40-fix1020-stage2 --spec /tmp/a40final-deploy-fix1020-wg/spec-wg.txt --smoke-url http://127.0.0.1:3110/:200 --auth-probe http://127.0.0.1:3110/paylist/notify.php:401 --fence-php /var/www/html/paylist/paylist_fence.php 2026-12-12T10:36:08+00:00 ===
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-BUSY: /var/lock/paylist-staging-singlewriter.lock dipegang penulis lain — ditolak bersih, tidak ada yang ditulis
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+=== deploy-fix1020-wg SELESAI rc=3 2026-12-12T10:36:34+00:00 ===

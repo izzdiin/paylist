@@ -1,0 +1,45 @@
+host=warganet 2026-12-13T19:40:49+07:00
+dev2-egress: check OK prefix kontigu persis (mode=check, rantai: FORWARD DOCKER-USER INPUT)
+EGRESS-VERIFIED 2026-12-13T19:40:51+07:00 rules_sha256=3b6777a5cdae851dc22d9b908fa0caad5f7dbabdbb0722c882bf42437d89578a
+enabled
+enabled
+enabled
+enabled
+active
+active
+active
+active
+active
+NEXT                        LEFT    LAST                        PASSED  UNIT                        ACTIVATES
+Sun 2026-12-13 19:40:55 WIB 4s left Sun 2026-12-13 19:39:55 WIB 55s ago dev2-egress-reconcile.timer dev2-egress-reconcile.service
+
+1 timers listed.
+deV2 status=running paused=false restart=no
+dcb73137104dc3fc801a9de0c72f7b247d18facdcee6fff791f00c53a6dff599  /usr/local/sbin/dev2-egress-firewall.sh
+f3cae0aed1c186e02e526d96afb565e6d70461bb2e6d91c438f51908ab6eba3e  /usr/local/sbin/dev2-egress-verify.sh
+d954075ebffca63b86813bc474ce014fc6fe3011ea38fef4fb021514f33164c4  /usr/local/sbin/dev2-egress-reconcile.sh
+5c09cf9a9d6ab8d51a48eb0a0a9264103ef742506a7803c5809680546abb085f  /usr/local/sbin/dev2-egress-docker-hook.sh
+85b307005dab228788f23def77879dd8f97975087868d08faddc0fb149374938  /usr/local/sbin/dev2-staging-admission.sh
+12d5ea956a484222981a5cd17e1f8d4337553d26eee9bc2115f1c754e8b0ee02  /usr/local/bin/paylist-staging-deploy.sh
+750 root:root /usr/local/sbin/dev2-egress-firewall.sh
+755 root:root /usr/local/bin/paylist-staging-deploy.sh
+600 root:root /var/lib/paylist-staging-deploy/journal-deV2.jsonl
+{"ts": "2026-12-13T12:40:05.885810+00:00", "phase": "DEPLOY_OK"}
+-rw-r--r-- 1 root root 65 Dec 13 19:40 /var/lock/paylist-staging-deploy-intent
+-rw-r--r-- 1 root root  5 Dec 13 19:39 /var/lock/paylist-staging-generation
+-rw-r--r-- 1 root root  0 Dec 13 19:40 /var/lock/paylist-staging-singlewriter.lock
+gen=3719
+FENCE-ABSENT
+fence-rc=0
+fixture-absen
+root4600 302
+deV2 Up 30 minutes
+portainer.1.uxvtwwtnk842j0rv69dc96ml9 Up 42 hours
+deV2-db-iso Up 42 hours
+staging-sink Up 10 hours
+wa-netter Up 42 hours
+v2New Up 42 hours
+shnetNew Up 42 hours
+rt12 Up 42 hours
+iqra Up 42 hours
+ariang Up 42 hours

@@ -1,0 +1,686 @@
+# MANIFEST-freeze audit53 kandidat terpaku 14 Des 2026
+## warganet staging laptopgrt2 manifest awal
+host	laptopgrt2	waktu	2026-12-14T07:31:19+07:00
+container	/warganet-staging	042a49af4abfe4de2b6a2f926d5b52f3ec745881ce1f8bd4c84e555f4198c050	sha256:faae0a736491f9cb33547d9204632f9b67a903966ceaf3bf2743d7d6c4f3fb96	running
+env	PAYLIST_WA_GATEWAY_URL=http://127.0.0.1:18099/send
+extra_hosts	["wa.netter.my.id:127.0.0.1","wawarga.netter.my.id:127.0.0.1"]
+restart	unless-stopped
+c9c8487c397c73a15fdbd584d558c589cf5b51c7f4d5d84e2f3eb9897f6f0339  /usr/local/app/app-warganet-staging/html/paylist/paylist_fence.php
+a4c57efa8d13b07590657565e9e21edbd95ad322893d05ad737cb7fe9f0ffa5d  /usr/local/app/app-warganet-staging/html/paylist/worker_supervisor.php
+28b3b36fc98e75dff252caf3ae4bccc7d1044b5cfb7187537cb8f71b643d17eb  /usr/local/app/app-warganet-staging/html/paylist/effect_outbox.php
+17619aeaac7492950e31699acc80e53dce54e197c99dd3dd8199728f6ab2ecd3  /usr/local/app/app-warganet-staging/html/paylist/effect_worker.php
+08b8ffa93f80528013dc0b4553d82dda0f645501b62b35ea0f83fd4b14ee940e  /usr/local/app/app-warganet-staging/html/paylist/alert_worker.php
+45ea6a2f289522518671903494a2ef7433846bb5d0701d70b549a59eaa1cbbc4  /usr/local/app/app-warganet-staging/html/paylist/paylist_match.php
+286b8d4a65b208850c54088d4e9924da86f2451527cbb8e7705b81d327ab5168  /usr/local/app/app-warganet-staging/html/paylist/paylist_apply.php
+410a4e37193417add95d3799da3c823714b86700a04db20406c500accaa0a6e5  /usr/local/app/app-warganet-staging/html/paylist/notify.php
+875d85fb62d6dfd76ddd43a64e5909388ab838cbfe83f395608f033ba82a9a6a  /usr/local/app/app-warganet-staging/html/paylist/paylist_rematch.php
+bdee908e8ee576f80aaad24573da09306fdafb991c931b1fc956c92999e5634b  /usr/local/app/app-warganet-staging/html/paylist/mikrotik_watchdog.php
+6f4b696ca9e5c2191a5dac4cf456b2b22965d30bed4601b0a04c7f2097e36f49  /usr/local/app/app-warganet-staging/html/paylist/mikrotik_requeue.php
+0a9990b7fd945abde994c84fc37e3f55cfd4e25eec60e67de4a63c73cdac8b52  /usr/local/app/app-warganet-staging/html/finance/manual_in.php
+c7881ba1da5cd9f811b7720b15dd4368f1e5c2ea4bd9f23902800eaf6545f2bc  /usr/local/app/app-warganet-staging/html/finance/history_proforma.php
+4684eca420cb667cd175dadd28c9e9605712438e5da12b03947e52983ddaf885  /usr/local/bin/paylist-run-lib.sh
+84a916fc5f22fa1bae1e44e118730aa55db0b26dfc3ad37e844106afb44354d5  /usr/local/bin/paylist-wg-cron.sh
+6532918561f88e38105d6c284e91734afbfe4712513802d3d73841422c898bdc  /usr/local/bin/paylist-staging-fence.sh
+12d5ea956a484222981a5cd17e1f8d4337553d26eee9bc2115f1c754e8b0ee02  /usr/local/bin/paylist-staging-deploy.sh
+3edfa9b1f4224fe5c468f9c8efbd0bad65b2383b963f6ac90cfdf817899eae5c  /usr/local/bin/paylist-staging-requeue.sh
+mode 755 root:root /usr/local/bin/paylist-run-lib.sh
+mode 644 www-data:www-data /usr/local/app/app-warganet-staging/html/paylist/effect_outbox.php
+ls: cannot access '/var/lock/paylist-staging-fence.host': No such file or directory
+ls: cannot access '/var/lock/paylist-staging-deploy-intent': No such file or directory
+## audit53 OTP warganet
+7fc551d206ed53c525ba349f29d1bd2d9a23e6a44dda8604ba908b6cbce19889  /usr/local/app/app-warganet-staging/html/member/login_otp.php
+6762d3959ea8c8178e36fe296f6fc648fe5fabae5091743c4a7e4b962617597e  /usr/local/app/app-warganet-staging/html/.htaccess
+mode 644 warganet:www-data /usr/local/app/app-warganet-staging/html/member/login_otp.php
+mode 644 warganet:www-data /usr/local/app/app-warganet-staging/html/.htaccess
+htaccess_A5x_baris=0
+otp_col	nomor	varchar(20)
+otp_col	otp_hash	char(64)
+otp_col	status	varchar(16)
+otp_col	created_at	int(11)
+otp_col	expires_at	int(11)
+otp_col	attempts	int(11)
+otp_col	last_sent_at	int(11)
+otp_col	send_window_start	int(11)
+otp_col	send_count	int(11)
+otp_col	generation	bigint(20)
+otp_col	config_epoch	char(64)
+otp_col	reserved_at	int(11)
+otp_col	finalized_at	int(11)
+otp_engine=InnoDB
+rows_member_otp_challenge=0
+rows_otp=4
+## audit53 alert warganet + skema/indeks
+cron_alert_wg: ls: cannot access '/etc/cron.d/wg-staging-alert-worker': No such file or directory
+cron_d: anacron
+cron_d: e2scrub_all
+cron_d: laptopgrt2-backup
+cron_d: laptopgrt2-sync
+cron_d: wg-staging-a34-watchdog
+cron_d: wg-staging-effect-worker
+table	member_otp_challenge	InnoDB
+table	otp	InnoDB
+table	paylist_alert_config	InnoDB
+table	paylist_alert_outbox	InnoDB
+table	paylist_config	InnoDB
+table	paylist_effect_failed_log	InnoDB
+table	paylist_effect_outbox	InnoDB
+table	paylist_effect_worker_heartbeat	InnoDB
+table	paylist_evidence_bindings	InnoDB
+table	paylist_evidence_watch	InnoDB
+table	paylist_legacy_ambiguity	InnoDB
+table	paylist_legacy_deny_meta	InnoDB
+table	paylist_legacy_deny_sync_log	InnoDB
+table	paylist_legacy_deny_total	InnoDB
+table	paylist_legacy_quarantine_claims	InnoDB
+table	paylist_legacy_tombstone_total	InnoDB
+table	paylist_log	InnoDB
+table	paylist_manual_operations	InnoDB
+table	paylist_manual_releases	InnoDB
+table	paylist_mikrotik_provisioning	InnoDB
+table	paylist_mikrotik_requeue_audit	InnoDB
+table	paylist_receipt_claims	InnoDB
+table	paylist_spent_amount_locks	InnoDB
+table	paylist_spent_claims	InnoDB
+table	qris_statis	InnoDB
+col	member_otp_challenge	nomor	varchar(20)	NO	PRI
+col	member_otp_challenge	otp_hash	char(64)	YES	
+col	member_otp_challenge	status	varchar(16)	NO	
+col	member_otp_challenge	created_at	int(11)	NO	
+col	member_otp_challenge	expires_at	int(11)	NO	
+col	member_otp_challenge	attempts	int(11)	NO	
+col	member_otp_challenge	last_sent_at	int(11)	NO	
+col	member_otp_challenge	send_window_start	int(11)	NO	
+col	member_otp_challenge	send_count	int(11)	NO	
+col	member_otp_challenge	generation	bigint(20)	NO	
+col	member_otp_challenge	config_epoch	char(64)	YES	
+col	member_otp_challenge	reserved_at	int(11)	NO	
+col	member_otp_challenge	finalized_at	int(11)	NO	
+idx	member_otp_challenge	PRIMARY	nonunique=0	1	nomor
+col	otp	id	int(11)	NO	PRI
+col	otp	nomor	varchar(20)	NO	
+col	otp	otp	int(4)	NO	
+col	otp	waktu	int(20)	NO	
+idx	otp	PRIMARY	nonunique=0	1	id
+col	paylist_alert_config	id	int(10) unsigned	NO	PRI
+col	paylist_alert_config	wa_number	varchar(32)	NO	
+col	paylist_alert_config	enabled	tinyint(1)	NO	
+col	paylist_alert_config	updated_at	timestamp	NO	
+col	paylist_alert_config	updated_by	varchar(64)	YES	
+idx	paylist_alert_config	PRIMARY	nonunique=0	1	id
+col	paylist_alert_outbox	id	bigint(20) unsigned	NO	PRI
+col	paylist_alert_outbox	log_id	bigint(20) unsigned	NO	UNI
+col	paylist_alert_outbox	wa_number	varchar(32)	NO	
+col	paylist_alert_outbox	message	varchar(1000)	NO	
+col	paylist_alert_outbox	status	enum('pending','sending','sent','failed','cancelled')	NO	
+col	paylist_alert_outbox	attempts	int(11)	NO	
+col	paylist_alert_outbox	last_error	varchar(255)	YES	
+col	paylist_alert_outbox	message_id	varchar(128)	YES	
+col	paylist_alert_outbox	created_at	timestamp	NO	
+col	paylist_alert_outbox	sent_at	timestamp	YES	
+col	paylist_alert_outbox	claimed_at	timestamp	YES	
+col	paylist_alert_outbox	claim_token	varchar(64)	YES	
+idx	paylist_alert_outbox	PRIMARY	nonunique=0	1	id
+idx	paylist_alert_outbox	uq_alert_log	nonunique=0	1	log_id
+col	paylist_config	id	int(11)	NO	PRI
+col	paylist_config	secret_hash	char(64)	NO	
+col	paylist_config	updated_at	timestamp	YES	
+col	paylist_config	updated_by	varchar(64)	YES	
+idx	paylist_config	PRIMARY	nonunique=0	1	id
+col	paylist_effect_failed_log	id	bigint(20) unsigned	NO	PRI
+col	paylist_effect_failed_log	outbox_id	bigint(20) unsigned	NO	UNI
+col	paylist_effect_failed_log	log_id	bigint(20) unsigned	NO	
+col	paylist_effect_failed_log	kind	varchar(32)	NO	
+col	paylist_effect_failed_log	attempts	int(11)	NO	
+col	paylist_effect_failed_log	last_error	varchar(255)	YES	
+col	paylist_effect_failed_log	failed_at	timestamp	NO	MUL
+idx	paylist_effect_failed_log	idx_failed_at	nonunique=1	1	failed_at
+idx	paylist_effect_failed_log	PRIMARY	nonunique=0	1	id
+idx	paylist_effect_failed_log	uq_failed_outbox	nonunique=0	1	outbox_id
+col	paylist_effect_outbox	id	bigint(20) unsigned	NO	PRI
+col	paylist_effect_outbox	log_id	bigint(20) unsigned	NO	
+col	paylist_effect_outbox	source	enum('qris','manual')	NO	MUL
+col	paylist_effect_outbox	kind	enum('mikrotik','wa','email')	NO	
+col	paylist_effect_outbox	payload	longtext	NO	
+col	paylist_effect_outbox	status	enum('pending','sending','sent','failed','cancelled')	NO	MUL
+col	paylist_effect_outbox	attempts	int(11)	NO	
+col	paylist_effect_outbox	next_attempt_at	timestamp	YES	
+col	paylist_effect_outbox	last_error	varchar(255)	YES	
+col	paylist_effect_outbox	message_id	varchar(128)	YES	
+col	paylist_effect_outbox	created_at	timestamp	NO	
+col	paylist_effect_outbox	sent_at	timestamp	YES	
+col	paylist_effect_outbox	claimed_at	timestamp	YES	
+col	paylist_effect_outbox	claim_token	varchar(64)	YES	
+idx	paylist_effect_outbox	idx_effect_due	nonunique=1	1	status
+idx	paylist_effect_outbox	idx_effect_due	nonunique=1	2	next_attempt_at
+idx	paylist_effect_outbox	idx_effect_due	nonunique=1	3	id
+idx	paylist_effect_outbox	PRIMARY	nonunique=0	1	id
+idx	paylist_effect_outbox	uq_effect_source_log_kind	nonunique=0	1	source
+idx	paylist_effect_outbox	uq_effect_source_log_kind	nonunique=0	2	log_id
+idx	paylist_effect_outbox	uq_effect_source_log_kind	nonunique=0	3	kind
+col	paylist_effect_worker_heartbeat	kind	varchar(32)	NO	PRI
+col	paylist_effect_worker_heartbeat	last_flush_at	timestamp	YES	
+col	paylist_effect_worker_heartbeat	last_stats	varchar(255)	YES	
+col	paylist_effect_worker_heartbeat	updated_at	timestamp	NO	
+idx	paylist_effect_worker_heartbeat	PRIMARY	nonunique=0	1	kind
+col	paylist_evidence_bindings	evidence_key	varchar(191)	NO	PRI
+col	paylist_evidence_bindings	log_id	bigint(20)	NO	
+col	paylist_evidence_bindings	target_id	bigint(20)	NO	
+col	paylist_evidence_bindings	action	varchar(16)	NO	
+col	paylist_evidence_bindings	bound_by	varchar(64)	NO	
+col	paylist_evidence_bindings	bound_at	timestamp	NO	
+idx	paylist_evidence_bindings	PRIMARY	nonunique=0	1	evidence_key
+col	paylist_evidence_watch	digits	varchar(32)	NO	PRI
+col	paylist_evidence_watch	account	varchar(64)	NO	PRI
+col	paylist_evidence_watch	provider	varchar(16)	NO	
+col	paylist_evidence_watch	log_id	int(11)	NO	
+col	paylist_evidence_watch	target_id	int(11)	NO	
+col	paylist_evidence_watch	created_at	timestamp	NO	
+idx	paylist_evidence_watch	PRIMARY	nonunique=0	1	digits
+idx	paylist_evidence_watch	PRIMARY	nonunique=0	2	account
+col	paylist_legacy_ambiguity	account	varchar(64)	NO	PRI
+col	paylist_legacy_ambiguity	ledger_key	char(64)	NO	PRI
+col	paylist_legacy_ambiguity	id_pembayaran	int(11)	NO	MUL
+col	paylist_legacy_ambiguity	ledger_idtrx	varchar(255)	YES	
+col	paylist_legacy_ambiguity	id_pelanggan	int(11)	NO	
+col	paylist_legacy_ambiguity	base_amount	bigint(20)	NO	
+col	paylist_legacy_ambiguity	state	enum('quarantined','released')	NO	
+col	paylist_legacy_ambiguity	first_log_id	bigint(20)	YES	
+col	paylist_legacy_ambiguity	evidence_key	varchar(191)	YES	
+col	paylist_legacy_ambiguity	released_log_id	bigint(20)	YES	
+col	paylist_legacy_ambiguity	created_at	timestamp	NO	
+col	paylist_legacy_ambiguity	released_at	timestamp	YES	
+idx	paylist_legacy_ambiguity	idx_amb_ledger	nonunique=1	1	id_pembayaran
+idx	paylist_legacy_ambiguity	idx_amb_pel_base_state	nonunique=1	1	account
+idx	paylist_legacy_ambiguity	idx_amb_pel_base_state	nonunique=1	2	id_pelanggan
+idx	paylist_legacy_ambiguity	idx_amb_pel_base_state	nonunique=1	3	base_amount
+idx	paylist_legacy_ambiguity	idx_amb_pel_base_state	nonunique=1	4	state
+idx	paylist_legacy_ambiguity	PRIMARY	nonunique=0	1	account
+idx	paylist_legacy_ambiguity	PRIMARY	nonunique=0	2	ledger_key
+col	paylist_legacy_deny_meta	id	tinyint(4)	NO	PRI
+col	paylist_legacy_deny_meta	version	int(11)	NO	
+col	paylist_legacy_deny_meta	synced_at	datetime	NO	
+col	paylist_legacy_deny_meta	source	varchar(64)	NO	
+col	paylist_legacy_deny_meta	total_count	int(11)	NO	
+col	paylist_legacy_deny_meta	digest	char(64)	NO	
+col	paylist_legacy_deny_meta	generation	int(11)	NO	
+col	paylist_legacy_deny_meta	source_epoch	bigint(20)	NO	
+col	paylist_legacy_deny_meta	note	varchar(255)	NO	
+idx	paylist_legacy_deny_meta	PRIMARY	nonunique=0	1	id
+col	paylist_legacy_deny_sync_log	id	bigint(20)	NO	PRI
+col	paylist_legacy_deny_sync_log	generation	int(11)	NO	UNI
+col	paylist_legacy_deny_sync_log	source_epoch	bigint(20)	NO	
+col	paylist_legacy_deny_sync_log	version	int(11)	NO	
+col	paylist_legacy_deny_sync_log	digest	char(64)	NO	
+col	paylist_legacy_deny_sync_log	total_count	int(11)	NO	
+col	paylist_legacy_deny_sync_log	synced_at	datetime	NO	
+col	paylist_legacy_deny_sync_log	source	varchar(64)	NO	
+col	paylist_legacy_deny_sync_log	note	varchar(255)	NO	
+col	paylist_legacy_deny_sync_log	created_at	datetime	NO	
+idx	paylist_legacy_deny_sync_log	PRIMARY	nonunique=0	1	id
+idx	paylist_legacy_deny_sync_log	uq_generation	nonunique=0	1	generation
+col	paylist_legacy_deny_total	total	bigint(20)	NO	PRI
+col	paylist_legacy_deny_total	note	varchar(64)	NO	
+col	paylist_legacy_deny_total	created_at	timestamp	NO	
+idx	paylist_legacy_deny_total	PRIMARY	nonunique=0	1	total
+col	paylist_legacy_quarantine_claims	account	varchar(64)	NO	PRI
+col	paylist_legacy_quarantine_claims	log_id	bigint(20)	NO	PRI
+col	paylist_legacy_quarantine_claims	legacy_pemasukan_id	int(11)	NO	PRI
+col	paylist_legacy_quarantine_claims	legacy_idtrx_hash	char(64)	NO	
+col	paylist_legacy_quarantine_claims	id_pelanggan	int(11)	NO	
+col	paylist_legacy_quarantine_claims	base_amount	bigint(20)	NO	
+col	paylist_legacy_quarantine_claims	amount	bigint(20)	NO	
+col	paylist_legacy_quarantine_claims	ambiguity_class	varchar(64)	NO	
+col	paylist_legacy_quarantine_claims	status	enum('quarantined','released')	NO	
+col	paylist_legacy_quarantine_claims	payment_id	int(11)	YES	
+col	paylist_legacy_quarantine_claims	evidence_key_hash	char(64)	YES	
+col	paylist_legacy_quarantine_claims	created_at	timestamp	NO	
+col	paylist_legacy_quarantine_claims	released_at	timestamp	YES	
+idx	paylist_legacy_quarantine_claims	idx_qc_ledger	nonunique=1	1	legacy_pemasukan_id
+idx	paylist_legacy_quarantine_claims	idx_qc_pel_base_status	nonunique=1	1	account
+idx	paylist_legacy_quarantine_claims	idx_qc_pel_base_status	nonunique=1	2	id_pelanggan
+idx	paylist_legacy_quarantine_claims	idx_qc_pel_base_status	nonunique=1	3	base_amount
+idx	paylist_legacy_quarantine_claims	idx_qc_pel_base_status	nonunique=1	4	status
+idx	paylist_legacy_quarantine_claims	PRIMARY	nonunique=0	1	account
+idx	paylist_legacy_quarantine_claims	PRIMARY	nonunique=0	2	log_id
+idx	paylist_legacy_quarantine_claims	PRIMARY	nonunique=0	3	legacy_pemasukan_id
+col	paylist_legacy_tombstone_total	total	bigint(20)	NO	PRI
+col	paylist_legacy_tombstone_total	mod	int(11)	NO	
+col	paylist_legacy_tombstone_total	origin	varchar(64)	NO	
+col	paylist_legacy_tombstone_total	retired_at	datetime	NO	
+col	paylist_legacy_tombstone_total	note	varchar(255)	NO	
+col	paylist_legacy_tombstone_total	created_at	datetime	NO	
+idx	paylist_legacy_tombstone_total	PRIMARY	nonunique=0	1	total
+col	paylist_log	id	bigint(20)	NO	PRI
+col	paylist_log	received_at	timestamp	YES	
+col	paylist_log	device	varchar(64)	YES	
+col	paylist_log	source_pkg	varchar(128)	YES	
+col	paylist_log	amount	bigint(20)	YES	MUL
+col	paylist_log	raw_title	varchar(500)	YES	
+col	paylist_log	raw_text	varchar(500)	YES	
+col	paylist_log	notif_time	varchar(32)	YES	
+col	paylist_log	dedupe_key	varchar(128)	NO	UNI
+col	paylist_log	match_status	enum('logged','matched','ambiguous')	YES	
+col	paylist_log	matched_id_pelanggan	bigint(20)	YES	
+col	paylist_log	matched_id_payment	int(11)	YES	
+col	paylist_log	payload_json	longtext	YES	
+col	paylist_log	applied_at	timestamp	YES	
+col	paylist_log	apply_note	varchar(255)	YES	
+col	paylist_log	spent_of_log_id	bigint(20)	YES	
+col	paylist_log	rematch_count	int(11)	NO	
+col	paylist_log	last_rematch_at	timestamp	YES	
+col	paylist_log	rematched_by	varchar(64)	YES	
+col	paylist_log	receipt_ref	varchar(64)	YES	MUL
+idx	paylist_log	dedupe_key	nonunique=0	1	dedupe_key
+idx	paylist_log	idx_a37_amount_status_applied	nonunique=1	1	amount
+idx	paylist_log	idx_a37_amount_status_applied	nonunique=1	2	match_status
+idx	paylist_log	idx_a37_amount_status_applied	nonunique=1	3	applied_at
+idx	paylist_log	idx_receipt_ref	nonunique=1	1	receipt_ref
+idx	paylist_log	PRIMARY	nonunique=0	1	id
+col	paylist_manual_operations	account	varchar(64)	NO	
+col	paylist_manual_operations	operation_key_hash	char(64)	NO	PRI
+col	paylist_manual_operations	actor	varchar(64)	NO	
+col	paylist_manual_operations	payment_id	int(11)	NO	MUL
+col	paylist_manual_operations	id_pelanggan	int(11)	NO	
+col	paylist_manual_operations	state	enum('bound','settled','rejected')	NO	MUL
+col	paylist_manual_operations	result_code	int(11)	YES	
+col	paylist_manual_operations	result_json	text	YES	
+col	paylist_manual_operations	idtrx	varchar(255)	YES	
+col	paylist_manual_operations	amount	bigint(20)	YES	
+col	paylist_manual_operations	created_at	timestamp	NO	
+col	paylist_manual_operations	updated_at	timestamp	NO	
+idx	paylist_manual_operations	idx_manual_op_payment	nonunique=1	1	payment_id
+idx	paylist_manual_operations	idx_manual_op_state	nonunique=1	1	state
+idx	paylist_manual_operations	PRIMARY	nonunique=0	1	operation_key_hash
+col	paylist_manual_releases	id	bigint(20) unsigned	NO	PRI
+col	paylist_manual_releases	account	varchar(64)	NO	
+col	paylist_manual_releases	log_id	bigint(20)	NO	UNI
+col	paylist_manual_releases	payment_id	int(11)	NO	
+col	paylist_manual_releases	evidence_key	varchar(191)	NO	UNI
+col	paylist_manual_releases	bound_by	varchar(64)	NO	
+col	paylist_manual_releases	provider	varchar(16)	NO	
+col	paylist_manual_releases	amount	bigint(20)	NO	
+col	paylist_manual_releases	action	varchar(24)	NO	
+col	paylist_manual_releases	created_at	timestamp	NO	
+col	paylist_manual_releases	consumed_at	timestamp	YES	
+col	paylist_manual_releases	idtrx	varchar(255)	YES	
+idx	paylist_manual_releases	PRIMARY	nonunique=0	1	id
+idx	paylist_manual_releases	uq_manual_release_evidence	nonunique=0	1	evidence_key
+idx	paylist_manual_releases	uq_manual_release_log	nonunique=0	1	log_id
+col	paylist_mikrotik_provisioning	id	bigint(20) unsigned	NO	PRI
+col	paylist_mikrotik_provisioning	id_pelanggan	int(11)	NO	MUL
+col	paylist_mikrotik_provisioning	log_id	bigint(20) unsigned	NO	MUL
+col	paylist_mikrotik_provisioning	source	enum('qris','manual')	NO	
+col	paylist_mikrotik_provisioning	router	varchar(255)	NO	
+col	paylist_mikrotik_provisioning	username	varchar(255)	NO	
+col	paylist_mikrotik_provisioning	desired_profile	varchar(255)	NO	
+col	paylist_mikrotik_provisioning	generation	int(11)	NO	
+col	paylist_mikrotik_provisioning	status	enum('pending','active','failed','overridden','superseded')	NO	
+col	paylist_mikrotik_provisioning	last_known_profile	varchar(255)	YES	
+col	paylist_mikrotik_provisioning	expected_prior_profile	varchar(255)	YES	
+col	paylist_mikrotik_provisioning	live_profile	varchar(255)	YES	
+col	paylist_mikrotik_provisioning	attempts	int(11)	NO	
+col	paylist_mikrotik_provisioning	last_error	varchar(255)	YES	
+col	paylist_mikrotik_provisioning	operator_note	varchar(255)	YES	
+col	paylist_mikrotik_provisioning	force_next	tinyint(4)	NO	
+col	paylist_mikrotik_provisioning	requeue_count	int(11)	NO	
+col	paylist_mikrotik_provisioning	created_at	timestamp	NO	
+col	paylist_mikrotik_provisioning	updated_at	timestamp	NO	
+col	paylist_mikrotik_provisioning	verified_at	timestamp	YES	
+idx	paylist_mikrotik_provisioning	idx_prov_log	nonunique=1	1	log_id
+idx	paylist_mikrotik_provisioning	idx_prov_pelanggan_status	nonunique=1	1	id_pelanggan
+idx	paylist_mikrotik_provisioning	idx_prov_pelanggan_status	nonunique=1	2	status
+idx	paylist_mikrotik_provisioning	PRIMARY	nonunique=0	1	id
+idx	paylist_mikrotik_provisioning	uq_prov_pelanggan_gen	nonunique=0	1	id_pelanggan
+idx	paylist_mikrotik_provisioning	uq_prov_pelanggan_gen	nonunique=0	2	generation
+col	paylist_mikrotik_requeue_audit	id	bigint(20) unsigned	NO	PRI
+col	paylist_mikrotik_requeue_audit	prov_id	bigint(20) unsigned	NO	MUL
+col	paylist_mikrotik_requeue_audit	actor	varchar(128)	NO	
+col	paylist_mikrotik_requeue_audit	reason	varchar(255)	NO	
+col	paylist_mikrotik_requeue_audit	is_force	tinyint(4)	NO	
+col	paylist_mikrotik_requeue_audit	prev_status	varchar(32)	NO	
+col	paylist_mikrotik_requeue_audit	outbox_reset	int(11)	NO	
+col	paylist_mikrotik_requeue_audit	created_at	timestamp	NO	
+idx	paylist_mikrotik_requeue_audit	idx_requeue_audit_prov	nonunique=1	1	prov_id
+idx	paylist_mikrotik_requeue_audit	PRIMARY	nonunique=0	1	id
+col	paylist_receipt_claims	receipt_ref	varchar(64)	NO	PRI
+col	paylist_receipt_claims	log_id	bigint(20) unsigned	NO	
+col	paylist_receipt_claims	claimed_at	timestamp	NO	
+col	paylist_receipt_claims	account	varchar(64)	NO	
+idx	paylist_receipt_claims	PRIMARY	nonunique=0	1	receipt_ref
+col	paylist_spent_amount_locks	account	varchar(64)	NO	PRI
+col	paylist_spent_amount_locks	amount	bigint(20)	NO	PRI
+col	paylist_spent_amount_locks	created_at	timestamp	NO	
+idx	paylist_spent_amount_locks	PRIMARY	nonunique=0	1	account
+idx	paylist_spent_amount_locks	PRIMARY	nonunique=0	2	amount
+col	paylist_spent_claims	account	varchar(64)	NO	PRI
+col	paylist_spent_claims	amount	bigint(20)	NO	PRI
+col	paylist_spent_claims	identity_key	varchar(191)	NO	PRI
+col	paylist_spent_claims	receipt_ref	varchar(64)	YES	
+col	paylist_spent_claims	fingerprint_hash	char(64)	NO	
+col	paylist_spent_claims	log_id	bigint(20)	NO	MUL
+col	paylist_spent_claims	payment_id	int(11)	YES	
+col	paylist_spent_claims	idtrx	varchar(255)	YES	MUL
+col	paylist_spent_claims	claimed_at	timestamp	NO	
+idx	paylist_spent_claims	idx_spent_claim_idtrx	nonunique=1	1	idtrx
+idx	paylist_spent_claims	idx_spent_claim_log	nonunique=1	1	log_id
+idx	paylist_spent_claims	PRIMARY	nonunique=0	1	account
+idx	paylist_spent_claims	PRIMARY	nonunique=0	2	amount
+idx	paylist_spent_claims	PRIMARY	nonunique=0	3	identity_key
+col	qris_statis	id	int(11)	NO	PRI
+col	qris_statis	nama	varchar(100)	YES	
+col	qris_statis	payload	text	YES	
+idx	qris_statis	PRIMARY	nonunique=0	1	id
+alert_config	id=1	enabled=0
+schema_probe=OK tables=25
+## deV2 stbjkt manifest awal
+host	warganet	waktu	2026-12-14T07:31:24+07:00
+container	/deV2	927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc	sha256:5670c236aa853639ff994fc3ba5a06149f435b2d99d4e8bda62df7a9eab28988	running
+extra_hosts	["bill.netterhome.net:172.20.0.250","web.whatsapp.com:172.20.0.250","wa.netter.my.id:172.20.0.250","api.fonnte.com:172.20.0.250","app.sandbox.midtrans.com:172.20.0.250","app.midtrans.com:172.20.0.250","assets.tripay.co.id:172.20.0.250","wawarga.netter.my.id:172.20.0.250","tripay.co.id:172.20.0.250","api.sandbox.midtrans.com:172.20.0.250","nominatim.openstreetmap.org:172.20.0.250","router.project-osrm.org:172.20.0.250","api.midtrans.com:172.20.0.250","www.google.com:172.20.0.250","smtp.zoho.com:172.20.0.250"]
+restart	no
+c9c8487c397c73a15fdbd584d558c589cf5b51c7f4d5d84e2f3eb9897f6f0339  /usr/local/app/deV2/html/bayarQR/paylist_fence.php
+0f454c9a36027cb2db2a95697a615931063748719fd5a40096235436ddbc08d4  /usr/local/app/deV2/html/bayarQR/run_bounded.php
+c20dcb0108e95f0f5fdef1de0a014621ca28b7ce1ee871870dd6971268d0d79d  /usr/local/app/deV2/html/bayarQR/effect_outbox.php
+82f8fee7c5ed373ee5af47b84b379c9688b814ac30b468b8575effca4e32e519  /usr/local/app/deV2/html/bayarQR/effect_worker.php
+00131207d23997e9b7538f2bde5d8c621e217a5290de91499ed36bed9fbe7881  /usr/local/app/deV2/html/bayarQR/alert_worker.php
+ceedfaf6d8cb306163999a169e3dde3c447189395c63e9b907e350090447c56a  /usr/local/app/deV2/html/bayarQR/qris_match.php
+2786a2a9eb47130a74d5a717fd97e1171d653ad6df1507d89f0270a2fd7ec834  /usr/local/app/deV2/html/bayarQR/qris_apply.php
+6f6fc006320400956258cceb3ad4be3cdf1469dbc64cc62c6edaaa1335b744ce  /usr/local/app/deV2/html/bayarQR/notify.php
+140aca7c279900479cf250b03836788433aac9eebd8a87992182f747748b20c3  /usr/local/app/deV2/html/bayarQR/qris_rematch.php
+91dd3cfc8df1f72421efbb8bc6dab9c9853c20cc83e88d574edba35c0b4aee7a  /usr/local/app/deV2/html/bayarQR/mikrotik_watchdog.php
+7ac2d3b1270085e0216a99f23b18d2393dfa0f13fa677d2ec8ab944a47130e63  /usr/local/app/deV2/html/bayarQR/mikrotik_requeue.php
+93e3966b1de4a5df377ab1463c315f44046d8f59fe5aa248b67116f86af75f2a  /usr/local/app/deV2/html/finance/in.php
+74ac039f02637e0eef4e3e3fcf8272ec089c7e2087a2630cc133f80c785c3f7f  /usr/local/app/deV2/html/functions/kontak.php
+4684eca420cb667cd175dadd28c9e9605712438e5da12b03947e52983ddaf885  /usr/local/bin/paylist-run-lib.sh
+e648d92e7986c3d0e33870522b90fff63a8bc5527072866e6bbf5156b069d9cd  /usr/local/bin/paylist-dev2-cron.sh
+6532918561f88e38105d6c284e91734afbfe4712513802d3d73841422c898bdc  /usr/local/bin/paylist-staging-fence.sh
+12d5ea956a484222981a5cd17e1f8d4337553d26eee9bc2115f1c754e8b0ee02  /usr/local/bin/paylist-staging-deploy.sh
+3edfa9b1f4224fe5c468f9c8efbd0bad65b2383b963f6ac90cfdf817899eae5c  /usr/local/bin/paylist-staging-requeue.sh
+mode 755 root:root /usr/local/bin/paylist-run-lib.sh
+mode 644 www-data:www-data /usr/local/app/deV2/html/bayarQR/effect_outbox.php
+mode 644 root:nogroup /usr/local/app/deV2/html/functions/kontak.php
+mode 644 www-data:www-data /usr/local/app/deV2/html/bayarQR/qris_match.php
+ls: cannot access '/var/lock/paylist-staging-fence.host': No such file or directory
+ls: cannot access '/var/lock/paylist-staging-deploy-intent': No such file or directory
+## audit53 egress deV2 terpasang
+2c8e061c95490a49c1225faa7c6e582640c08f4676c05397bf38b5ce6eb18f76  /usr/local/sbin/dev2-egress-common.sh
+49f7989f27fe18505c13052cc4dab9b7155a3690b9f6c3f14f5a5fd32cd8c332  /usr/local/sbin/dev2-egress-firewall.sh
+9e224d11bcd49e2aa719ef2d01dc9c00546f62e2ff11754b56e2af446af84923  /usr/local/sbin/dev2-egress-verify.sh
+98b1e7909b3aded5af63b5a29ed77c9a17172c8c56956d0769b3997c461d4d66  /usr/local/sbin/dev2-egress-reconcile.sh
+36b0b934a3dd9cf9a203616baf115935e2d9e25acbda130867eeb27b689e9680  /usr/local/sbin/dev2-egress-docker-hook.sh
+562e96d6448928c0a9e55ba7dc394259301d28cc045067aa87f6a805e814ea3d  /usr/local/sbin/dev2-staging-admission.sh
+8ee3947e3b3ddbd22b900f404492b706a9ad965929e1029e0c85abb3259e4488  /etc/systemd/system/dev2-egress-firewall.service
+32a71e40104c7c980820a6dbd86e6048fe0f63c7ed3b70a4588ebf57dbc0f616  /etc/systemd/system/dev2-egress-reconcile.service
+3eff4ded1cc87370ac28640674446510a81f7ca0e53d574a2c26e76408502cc9  /etc/systemd/system/dev2-egress-reconcile.timer
+285ae4226b704cc89b95d442908431abc03697948d8e7a5aa3145d72784f02c3  /etc/systemd/system/dev2-egress-prearm.service
+7bebfcf38c40fe1131b810780e3f8178a96f3b7d1e0feb4925df2a048663953d  /etc/systemd/system/dev2-staging-admission.service
+916a19a0dc1e1b02ac6f71bc2315137ae454ed1a2f6c68bc51dbf19c4b3b2613  /etc/systemd/system/docker.service.d/10-dev2-egress.conf
+76dbba1e1c9c17bf2d7f5064fa050a091a7542dd7a8e34337609006b9f5c85b5  /usr/local/app/deV2/compose.egress.yml
+mode 750 root:root /usr/local/sbin/dev2-egress-common.sh
+mode 750 root:root /usr/local/sbin/dev2-staging-admission.sh
+## audit53 skema/indeks deV2
+cron_d: dev2-a34-watchdog
+cron_d: dev2-effect-worker
+cron_d: disk-guard
+cron_d: e2scrub_all
+cron_d: php
+cron_d: sysstat
+cron_d: wa-jfif-cleanup
+table	otp	InnoDB
+table	paylist_config	InnoDB
+table	paylist_legacy_deny_meta	InnoDB
+table	paylist_legacy_deny_sync_log	InnoDB
+table	paylist_legacy_deny_total	InnoDB
+table	paylist_legacy_tombstone_total	InnoDB
+table	qris_alert_config	InnoDB
+table	qris_alert_outbox	InnoDB
+table	qris_effect_failed_log	InnoDB
+table	qris_effect_outbox	InnoDB
+table	qris_effect_worker_heartbeat	InnoDB
+table	qris_evidence_bindings	InnoDB
+table	qris_evidence_watch	InnoDB
+table	qris_legacy_quarantine_claims	InnoDB
+table	qris_manual_operations	InnoDB
+table	qris_mikrotik_provisioning	InnoDB
+table	qris_notif_log	InnoDB
+table	qris_receipt_claims	InnoDB
+table	qris_spent_claims	InnoDB
+table	qris_statis	InnoDB
+col	otp	id	int(11)	NO	PRI
+col	otp	nomor	varchar(20)	NO	
+col	otp	otp	int(4)	NO	
+col	otp	waktu	int(20)	NO	
+idx	otp	PRIMARY	nonunique=0	1	id
+col	paylist_config	id	int(11)	NO	PRI
+col	paylist_config	secret_hash	char(64)	NO	
+col	paylist_config	updated_at	timestamp	NO	
+col	paylist_config	updated_by	varchar(64)	YES	
+idx	paylist_config	PRIMARY	nonunique=0	1	id
+col	paylist_legacy_deny_meta	id	tinyint(4)	NO	PRI
+col	paylist_legacy_deny_meta	version	int(11)	NO	
+col	paylist_legacy_deny_meta	synced_at	datetime	NO	
+col	paylist_legacy_deny_meta	source	varchar(64)	NO	
+col	paylist_legacy_deny_meta	total_count	int(11)	NO	
+col	paylist_legacy_deny_meta	digest	char(64)	NO	
+col	paylist_legacy_deny_meta	generation	int(11)	NO	
+col	paylist_legacy_deny_meta	source_epoch	bigint(20)	NO	
+col	paylist_legacy_deny_meta	note	varchar(255)	NO	
+idx	paylist_legacy_deny_meta	PRIMARY	nonunique=0	1	id
+col	paylist_legacy_deny_sync_log	id	bigint(20)	NO	PRI
+col	paylist_legacy_deny_sync_log	generation	int(11)	NO	UNI
+col	paylist_legacy_deny_sync_log	source_epoch	bigint(20)	NO	
+col	paylist_legacy_deny_sync_log	version	int(11)	NO	
+col	paylist_legacy_deny_sync_log	digest	char(64)	NO	
+col	paylist_legacy_deny_sync_log	total_count	int(11)	NO	
+col	paylist_legacy_deny_sync_log	synced_at	datetime	NO	
+col	paylist_legacy_deny_sync_log	source	varchar(64)	NO	
+col	paylist_legacy_deny_sync_log	note	varchar(255)	NO	
+col	paylist_legacy_deny_sync_log	created_at	datetime	NO	
+idx	paylist_legacy_deny_sync_log	PRIMARY	nonunique=0	1	id
+idx	paylist_legacy_deny_sync_log	uq_generation	nonunique=0	1	generation
+col	paylist_legacy_deny_total	total	bigint(20)	NO	PRI
+col	paylist_legacy_deny_total	note	varchar(64)	NO	
+col	paylist_legacy_deny_total	created_at	timestamp	NO	
+idx	paylist_legacy_deny_total	PRIMARY	nonunique=0	1	total
+col	paylist_legacy_tombstone_total	total	bigint(20)	NO	PRI
+col	paylist_legacy_tombstone_total	mod	int(11)	NO	
+col	paylist_legacy_tombstone_total	origin	varchar(64)	NO	
+col	paylist_legacy_tombstone_total	retired_at	datetime	NO	
+col	paylist_legacy_tombstone_total	note	varchar(255)	NO	
+col	paylist_legacy_tombstone_total	created_at	datetime	NO	
+idx	paylist_legacy_tombstone_total	PRIMARY	nonunique=0	1	total
+col	qris_alert_config	id	int(10) unsigned	NO	PRI
+col	qris_alert_config	wa_number	varchar(32)	NO	
+col	qris_alert_config	enabled	tinyint(1)	NO	
+col	qris_alert_config	updated_at	timestamp	NO	
+col	qris_alert_config	updated_by	varchar(64)	YES	
+idx	qris_alert_config	PRIMARY	nonunique=0	1	id
+col	qris_alert_outbox	id	bigint(20) unsigned	NO	PRI
+col	qris_alert_outbox	log_id	bigint(20) unsigned	NO	UNI
+col	qris_alert_outbox	wa_number	varchar(32)	NO	
+col	qris_alert_outbox	message	varchar(1000)	NO	
+col	qris_alert_outbox	status	enum('pending','sending','sent','failed','cancelled')	NO	
+col	qris_alert_outbox	claimed_at	timestamp	YES	
+col	qris_alert_outbox	attempts	int(11)	NO	
+col	qris_alert_outbox	last_error	varchar(255)	YES	
+col	qris_alert_outbox	message_id	varchar(128)	YES	
+col	qris_alert_outbox	created_at	timestamp	NO	
+col	qris_alert_outbox	sent_at	timestamp	YES	
+col	qris_alert_outbox	claim_token	varchar(64)	YES	
+idx	qris_alert_outbox	PRIMARY	nonunique=0	1	id
+idx	qris_alert_outbox	uq_alert_log	nonunique=0	1	log_id
+col	qris_effect_failed_log	id	bigint(20) unsigned	NO	PRI
+col	qris_effect_failed_log	outbox_id	bigint(20) unsigned	NO	UNI
+col	qris_effect_failed_log	log_id	bigint(20) unsigned	NO	
+col	qris_effect_failed_log	kind	varchar(32)	NO	
+col	qris_effect_failed_log	attempts	int(11)	NO	
+col	qris_effect_failed_log	last_error	varchar(255)	YES	
+col	qris_effect_failed_log	failed_at	timestamp	NO	MUL
+idx	qris_effect_failed_log	idx_failed_at	nonunique=1	1	failed_at
+idx	qris_effect_failed_log	PRIMARY	nonunique=0	1	id
+idx	qris_effect_failed_log	uq_failed_outbox	nonunique=0	1	outbox_id
+col	qris_effect_outbox	id	bigint(20) unsigned	NO	PRI
+col	qris_effect_outbox	log_id	bigint(20) unsigned	NO	
+col	qris_effect_outbox	source	enum('qris','manual')	NO	MUL
+col	qris_effect_outbox	kind	enum('mikrotik','wa','email')	NO	
+col	qris_effect_outbox	target	varchar(255)	NO	
+col	qris_effect_outbox	payload	longtext	NO	
+col	qris_effect_outbox	status	enum('pending','sending','sent','failed','cancelled')	NO	MUL
+col	qris_effect_outbox	attempts	int(11)	NO	
+col	qris_effect_outbox	next_attempt_at	timestamp	YES	
+col	qris_effect_outbox	last_error	varchar(255)	YES	
+col	qris_effect_outbox	message_id	varchar(128)	YES	
+col	qris_effect_outbox	created_at	timestamp	NO	
+col	qris_effect_outbox	sent_at	timestamp	YES	
+col	qris_effect_outbox	claimed_at	timestamp	YES	
+col	qris_effect_outbox	claim_token	varchar(64)	YES	
+idx	qris_effect_outbox	idx_effect_due	nonunique=1	1	status
+idx	qris_effect_outbox	idx_effect_due	nonunique=1	2	next_attempt_at
+idx	qris_effect_outbox	idx_effect_due	nonunique=1	3	id
+idx	qris_effect_outbox	PRIMARY	nonunique=0	1	id
+idx	qris_effect_outbox	uq_effect_source_log_kind_target	nonunique=0	1	source
+idx	qris_effect_outbox	uq_effect_source_log_kind_target	nonunique=0	2	log_id
+idx	qris_effect_outbox	uq_effect_source_log_kind_target	nonunique=0	3	kind
+idx	qris_effect_outbox	uq_effect_source_log_kind_target	nonunique=0	4	target
+col	qris_effect_worker_heartbeat	kind	varchar(32)	NO	PRI
+col	qris_effect_worker_heartbeat	last_flush_at	timestamp	YES	
+col	qris_effect_worker_heartbeat	last_stats	varchar(255)	YES	
+col	qris_effect_worker_heartbeat	updated_at	timestamp	NO	
+idx	qris_effect_worker_heartbeat	PRIMARY	nonunique=0	1	kind
+col	qris_evidence_bindings	evidence_key	varchar(191)	NO	PRI
+col	qris_evidence_bindings	log_id	bigint(20)	NO	
+col	qris_evidence_bindings	target_id	bigint(20)	NO	
+col	qris_evidence_bindings	action	varchar(16)	NO	
+col	qris_evidence_bindings	bound_by	varchar(64)	NO	
+col	qris_evidence_bindings	bound_at	timestamp	NO	
+idx	qris_evidence_bindings	PRIMARY	nonunique=0	1	evidence_key
+col	qris_evidence_watch	digits	varchar(32)	NO	PRI
+col	qris_evidence_watch	account	varchar(64)	NO	PRI
+col	qris_evidence_watch	provider	varchar(16)	NO	
+col	qris_evidence_watch	log_id	int(11)	NO	
+col	qris_evidence_watch	target_id	int(11)	NO	
+col	qris_evidence_watch	created_at	timestamp	NO	
+idx	qris_evidence_watch	PRIMARY	nonunique=0	1	digits
+idx	qris_evidence_watch	PRIMARY	nonunique=0	2	account
+col	qris_legacy_quarantine_claims	account	varchar(64)	NO	PRI
+col	qris_legacy_quarantine_claims	log_id	int(11)	NO	PRI
+col	qris_legacy_quarantine_claims	legacy_pemasukan_id	int(11)	NO	PRI
+col	qris_legacy_quarantine_claims	legacy_idtrx_hash	char(64)	NO	
+col	qris_legacy_quarantine_claims	id_pelanggan	int(11)	NO	MUL
+col	qris_legacy_quarantine_claims	base_amount	int(11)	NO	
+col	qris_legacy_quarantine_claims	amount	int(11)	NO	
+col	qris_legacy_quarantine_claims	ambiguity_class	varchar(64)	NO	
+col	qris_legacy_quarantine_claims	status	enum('quarantined','released')	NO	
+col	qris_legacy_quarantine_claims	evidence_key_hash	char(64)	YES	
+col	qris_legacy_quarantine_claims	created_at	timestamp	NO	
+col	qris_legacy_quarantine_claims	released_at	timestamp	YES	
+idx	qris_legacy_quarantine_claims	idx_legacy_log	nonunique=1	1	log_id
+idx	qris_legacy_quarantine_claims	idx_legacy_pel_base	nonunique=1	1	id_pelanggan
+idx	qris_legacy_quarantine_claims	idx_legacy_pel_base	nonunique=1	2	base_amount
+idx	qris_legacy_quarantine_claims	PRIMARY	nonunique=0	1	account
+idx	qris_legacy_quarantine_claims	PRIMARY	nonunique=0	2	log_id
+idx	qris_legacy_quarantine_claims	PRIMARY	nonunique=0	3	legacy_pemasukan_id
+col	qris_manual_operations	operation_key_hash	char(64)	NO	PRI
+col	qris_manual_operations	account	varchar(64)	NO	
+col	qris_manual_operations	proforma_id	int(11)	NO	MUL
+col	qris_manual_operations	id_pelanggan	int(11)	NO	MUL
+col	qris_manual_operations	username	varchar(128)	NO	
+col	qris_manual_operations	status	enum('bound','settled','rejected')	NO	
+col	qris_manual_operations	http_code	int(11)	YES	
+col	qris_manual_operations	result_json	text	YES	
+col	qris_manual_operations	idtrx	varchar(255)	YES	
+col	qris_manual_operations	amount_base	int(11)	YES	
+col	qris_manual_operations	created_at	timestamp	NO	
+col	qris_manual_operations	updated_at	timestamp	NO	
+col	qris_manual_operations	settled_at	timestamp	YES	
+idx	qris_manual_operations	idx_manual_op_pel	nonunique=1	1	id_pelanggan
+idx	qris_manual_operations	idx_manual_op_proforma	nonunique=1	1	proforma_id
+idx	qris_manual_operations	PRIMARY	nonunique=0	1	operation_key_hash
+col	qris_mikrotik_provisioning	id	bigint(20) unsigned	NO	PRI
+col	qris_mikrotik_provisioning	id_pelanggan	int(11)	NO	MUL
+col	qris_mikrotik_provisioning	log_id	bigint(20) unsigned	NO	MUL
+col	qris_mikrotik_provisioning	source	enum('qris','manual')	NO	
+col	qris_mikrotik_provisioning	router	varchar(255)	NO	
+col	qris_mikrotik_provisioning	username	varchar(255)	NO	
+col	qris_mikrotik_provisioning	desired_profile	varchar(255)	NO	
+col	qris_mikrotik_provisioning	generation	int(11)	NO	
+col	qris_mikrotik_provisioning	status	enum('pending','active','failed','overridden','superseded')	NO	
+col	qris_mikrotik_provisioning	last_known_profile	varchar(255)	YES	
+col	qris_mikrotik_provisioning	live_profile	varchar(255)	YES	
+col	qris_mikrotik_provisioning	attempts	int(11)	NO	
+col	qris_mikrotik_provisioning	last_error	varchar(255)	YES	
+col	qris_mikrotik_provisioning	operator_note	varchar(255)	YES	
+col	qris_mikrotik_provisioning	force_next	tinyint(4)	NO	
+col	qris_mikrotik_provisioning	requeue_count	int(11)	NO	
+col	qris_mikrotik_provisioning	created_at	timestamp	NO	
+col	qris_mikrotik_provisioning	updated_at	timestamp	NO	
+col	qris_mikrotik_provisioning	verified_at	timestamp	YES	
+idx	qris_mikrotik_provisioning	idx_prov_log	nonunique=1	1	log_id
+idx	qris_mikrotik_provisioning	idx_prov_pelanggan_status	nonunique=1	1	id_pelanggan
+idx	qris_mikrotik_provisioning	idx_prov_pelanggan_status	nonunique=1	2	status
+idx	qris_mikrotik_provisioning	PRIMARY	nonunique=0	1	id
+idx	qris_mikrotik_provisioning	uq_prov_pelanggan_gen	nonunique=0	1	id_pelanggan
+idx	qris_mikrotik_provisioning	uq_prov_pelanggan_gen	nonunique=0	2	generation
+col	qris_notif_log	id	bigint(20) unsigned	NO	PRI
+col	qris_notif_log	received_at	timestamp	NO	MUL
+col	qris_notif_log	device	varchar(64)	NO	MUL
+col	qris_notif_log	source_pkg	varchar(128)	NO	
+col	qris_notif_log	amount	bigint(20) unsigned	YES	MUL
+col	qris_notif_log	raw_title	varchar(500)	NO	
+col	qris_notif_log	raw_text	varchar(500)	NO	
+col	qris_notif_log	notif_time	varchar(32)	NO	
+col	qris_notif_log	dedupe_key	varchar(128)	NO	UNI
+col	qris_notif_log	match_status	enum('logged','matched','ambiguous')	NO	
+col	qris_notif_log	matched_id_pelanggan	int(10) unsigned	YES	
+col	qris_notif_log	matched_id_proforma	int(10) unsigned	YES	
+col	qris_notif_log	applied_at	timestamp	YES	
+col	qris_notif_log	spent_of_log_id	bigint(20) unsigned	YES	
+col	qris_notif_log	apply_note	varchar(255)	YES	
+col	qris_notif_log	payload_json	longtext	YES	
+col	qris_notif_log	rematch_count	int(11)	NO	
+col	qris_notif_log	last_rematch_at	datetime	YES	
+col	qris_notif_log	rematched_by	varchar(64)	YES	
+col	qris_notif_log	receipt_ref	varchar(64)	YES	MUL
+idx	qris_notif_log	idx_amount	nonunique=1	1	amount
+idx	qris_notif_log	idx_device	nonunique=1	1	device
+idx	qris_notif_log	idx_receipt_ref	nonunique=1	1	receipt_ref
+idx	qris_notif_log	idx_received	nonunique=1	1	received_at
+idx	qris_notif_log	PRIMARY	nonunique=0	1	id
+idx	qris_notif_log	uq_dedupe	nonunique=0	1	dedupe_key
+col	qris_receipt_claims	receipt_ref	varchar(64)	NO	PRI
+col	qris_receipt_claims	log_id	bigint(20) unsigned	NO	
+col	qris_receipt_claims	claimed_at	timestamp	NO	
+col	qris_receipt_claims	account	varchar(64)	NO	
+idx	qris_receipt_claims	PRIMARY	nonunique=0	1	receipt_ref
+col	qris_spent_claims	account	varchar(64)	NO	PRI
+col	qris_spent_claims	claim_key	char(64)	NO	PRI
+col	qris_spent_claims	amount	bigint(20) unsigned	NO	
+col	qris_spent_claims	log_id	bigint(20) unsigned	NO	MUL
+col	qris_spent_claims	proforma_id	int(11)	YES	
+col	qris_spent_claims	fingerprint_hash	char(64)	YES	
+col	qris_spent_claims	receipt_ref	varchar(64)	YES	
+col	qris_spent_claims	claim_kind	varchar(32)	NO	
+col	qris_spent_claims	evidence_key_hash	char(64)	YES	
+col	qris_spent_claims	created_at	timestamp	NO	
+idx	qris_spent_claims	idx_spent_amount	nonunique=1	1	account
+idx	qris_spent_claims	idx_spent_amount	nonunique=1	2	amount
+idx	qris_spent_claims	idx_spent_log	nonunique=1	1	log_id
+idx	qris_spent_claims	PRIMARY	nonunique=0	1	account
+idx	qris_spent_claims	PRIMARY	nonunique=0	2	claim_key
+col	qris_statis	id	int(11)	NO	PRI
+col	qris_statis	payload	text	NO	
+col	qris_statis	merchant_name	varchar(255)	YES	
+col	qris_statis	created_at	timestamp	NO	
+idx	qris_statis	PRIMARY	nonunique=0	1	id
+alert_config	absen
+qris_alert_config	id=1	enabled=1
+schema_probe=OK tables=20
+## android D34
+8650c7a80209e1caeb82a5c2693ba5068f4bc193fa12055c1f5143b1f2423b35  app/src/main/java/com/netter/paylist/EvidenceHold.kt
+d7e146512ed3f0c56a2189a615cacd3de69e23b72d2aad3877bc6c25447e1472  app/src/main/java/com/netter/paylist/HistoryActivity.kt
+b70d61e261ae1c9052fb66e3d3a4270441ea4c98adbddf3220ab11be14ba3b12  app/src/main/java/com/netter/paylist/Sender.kt
+66e5c6e642661bc4c83770457f017bccb5313d3a8c37582919fbfd260d147a3b  app/src/main/java/com/netter/paylist/Store.kt
+9ab20401f5bba7964304e5bec01720e3725a063f10509c96be9907249ec58264  app/src/test/java/com/netter/paylist/StoreSenderTest.kt
+apk_sha256 bec746a56fd804f117ed075ce0ec6faf9e35b56cf082dc982abaa9449d3ac91d bytes 2685784 tidak dipasang
+## mapping commit
+source_evidence_base f8773059a88d6241c6b8380a7bbd8aa39446b11c audit52
+evidence_commit audit53 = head publish sesudah bundle ini (dicatat laporan + komentar, bukan di dalam bundle)

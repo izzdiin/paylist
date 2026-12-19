@@ -1,0 +1,122 @@
+=== A44-D21 drive warganet-staging 2026-12-13T11:26:44+07:00 ===
+PASS: fence awal absen host+container
+--- 1 supervisor/worker langsung di container utama ditolak ---
+2026-12-13T04:26:45+00:00 FENCE-REFUSED label=a44stub: supervisor langsung tanpa konteks run host + boundary job container ditolak (termasuk stub) — pakai wrapper host
+PASS: supervisor stub langsung container utama 126 (tanpa job boundary)
+PASS: effect_worker.php langsung 126
+PASS: mikrotik_watchdog.php langsung 126
+PASS: alert_worker.php langsung 126
+PASS: mikrotik_requeue.php langsung 126
+FAIL: fence tetap absen sesudah penolakan langsung
+--- 2 stub normal di job container ---
+FENCE-REFUSED label=a44stub fence host ok — clear-verify operator diperlukan
+FAIL: stub ok job rc0 ack
+FAIL: fence bersih sesudah stub ok
+--- 3 descendant detached sesi-sendiri + leader exit cepat ---
+FENCE-REFUSED label=a44stub fence host ok — clear-verify operator diperlukan
+FAIL: detached setsid rc125 fencing event (bukan quiescence palsu)
+PASS: fence host kotor persisten sesudah detached
+PASS: writer berikutnya ditolak 126 fence kotor
+PASS: marker detached tidak tertulis (descendant terkandung cgroup job)
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=d6c95d8ac57d
+FENCE-CLEARED generation=1856 label=deploy isolasi/restart+rekonsiliasi terverifikasi
+PASS: clear-verify isolasi+rekonsiliasi detached
+PASS: fence bersih sesudah clear detached
+--- 4 leader exit cepat, child hidup ---
+FENCE-ACQUIRED label=a44stub generation=1857 (hash token host)
+2026-12-13T11:26:58+07:00 RUN label=a44stub generation=1857 job=paylist-job-1857-864afc container=warganet-staging start_by=1797136036
+leader-child-spawned marker=/tmp/a44-markers/leader
+2026-12-13T04:26:58+00:00 supervisor label=a44stub leader exit normal tetapi descendant masih hidup — TERM descendant/pgid teramati
+2026-12-13T04:26:58+00:00 supervisor label=a44stub script=a44-stub-leader-child.php leader_pid=7 leader_pgid=7 observed_pids=3 observed_pgids=1 observed_sids=1 deadline_s=20 dur_s=0.171 timed_out=0 child_exit=0 fencing_event=descendant-sesudah-leader-exit generation=1857 verified_quiescence=1
+2026-12-13T04:26:58+00:00 FENCING-EVENT label=a44stub descendant-sesudah-leader-exit terkandung, quiescence terverifikasi, fence container dibersihkan
+FENCING label=a44stub generation=1857 exit abnormal=125 — tanpa ack positif, fence host+container ditinggalkan kotor sampai clear-verify
+PASS: leader-child rc125
+PASS: fence kotor leader-child
+PASS: marker leader-child tidak tertulis
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=721aa5aca42a
+FENCE-CLEARED generation=1857 label=a44stub isolasi/restart+rekonsiliasi terverifikasi
+PASS: clear-verify leader-child
+--- 5 nested process group/session, deadline ---
+FENCE-ACQUIRED label=a44stub generation=1858 (hash token host)
+2026-12-13T11:27:11+07:00 RUN label=a44stub generation=1858 job=paylist-job-1858-92dfb5 container=warganet-staging start_by=1797136050
+nested-spawned marker=/tmp/a44-markers/nested
+2026-12-13T04:27:15+00:00 supervisor label=a44stub deadline 3dtk tercapai — TERM descendant/pgid teramati
+2026-12-13T04:27:15+00:00 supervisor label=a44stub script=a44-stub-nested.php leader_pid=7 leader_pgid=7 observed_pids=4 observed_pgids=2 observed_sids=2 deadline_s=3 dur_s=3.235 timed_out=1 child_exit=? fencing_event=- generation=1858 verified_quiescence=1
+FENCING label=a44stub generation=1858 exit abnormal=124 — tanpa ack positif, fence host+container ditinggalkan kotor sampai clear-verify
+PASS: nested deadline rc124
+PASS: fence kotor nested (tanpa ack)
+PASS: marker nested tidak tertulis
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=0a2c3e60929f
+FENCE-CLEARED generation=1858 label=a44stub isolasi/restart+rekonsiliasi terverifikasi
+PASS: clear-verify nested
+--- 6 jalur stub-only menolak efek nyata ---
+FENCE-ACQUIRED label=a44stub generation=1859 (hash token host)
+2026-12-13T11:27:28+07:00 RUN label=a44stub generation=1859 job=paylist-job-1859-c9716d container=warganet-staging start_by=1797136066
+spawn-effect_worker rc=126 2026-12-13T04:27:28+00:00 FENCE-REFUSED label=effect_worker: containment job container terkelola host tidak terbukti (boundary/token/generasi) atau jalur stub-only — jalankan lewat wrapper cron/requeue host, bukan langsung
+flush-efek ditolak: FENCE-REFUSED label=paylist_effect_flush: efek kedua ditolak di luar job container terkelola host (boundary cgroup + token/generasi fence wajib; jalur stub-only tidak boleh efek nyata)
+flush-alert ditolak: FENCE-REFUSED label=paylist_alert_flush: efek kedua ditolak di luar job container terkelola host (boundary cgroup + token/generasi fence wajib; jalur stub-only tidak boleh efek nyata)
+REAL-EFFECT-DITOLAK-SEMUA
+2026-12-13T04:27:28+00:00 supervisor label=a44stub script=a44-stub-real-effect.php leader_pid=7 leader_pgid=7 observed_pids=4 observed_pgids=1 observed_sids=1 deadline_s=15 dur_s=0.19 timed_out=0 child_exit=0 fencing_event=- generation=1859 verified_quiescence=1
+2026-12-13T04:27:28+00:00 ACK label=a44stub generation=1859 exit=0 verified_quiescence=1 job=paylist-job-1859-c9716d
+FENCE-CLEARED clear-host ack terverifikasi generation=1859
+2026-12-13T11:27:29+07:00 ACK-OK label=a44stub generation=1859 exit=0 fence dibersihkan sesudah ack cocok
+PASS: stub real-effect rc0 (semua percobaan ditolak di dalam)
+PASS: spawn worker + flush efek + flush alert ditolak stub-only
+PASS: fence bersih sesudah stub real-effect (ack stub)
+FENCE-ACQUIRED label=a44stub generation=1860 (hash token host)
+2026-12-13T11:27:31+07:00 RUN label=a44stub generation=1860 job=paylist-job-1860-00aaa6 container=warganet-staging start_by=1797136070
+2026-12-13T04:27:32+00:00 FENCE-REFUSED stub-only: worker nyata effect_worker.php ditolak dalam mode uji — efek nyata hanya lewat wrapper cron/requeue host
+FENCING label=a44stub generation=1860 exit abnormal=126 — tanpa ack positif, fence host+container ditinggalkan kotor sampai clear-verify
+PASS: supervisor stub-only + worker nyata di job ditolak 126
+PASS: fence kotor sesudah penolakan stub-only worker nyata
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=ccb93cd16ab9
+FENCE-CLEARED generation=1860 label=a44stub isolasi/restart+rekonsiliasi terverifikasi
+PASS: clear-verify stub-only worker nyata
+--- 7 supervisor (PID1 job) dibunuh SIGKILL ---
+job_id=f2662d04af46cd6b2cc7eba59b66b1f46eb846cb997d6f10c26b9141ac6986b4
+PASS: job stub terdaftar di fence host
+docker kill job (supervisor PID1 SIGKILL) rc=0
+FENCE-ACQUIRED label=a44stub generation=1861 (hash token host)
+2026-12-13T11:27:35+07:00 RUN label=a44stub generation=1861 job=paylist-job-1861-618957 container=warganet-staging start_by=1797136074
+stub-sleep 20 mulai
+FENCING label=a44stub generation=1861 exit abnormal=137 — tanpa ack positif, fence host+container ditinggalkan kotor sampai clear-verify
+run_stub rc=137
+PASS: supervisor mati rc137 tanpa ack
+PASS: fence kotor persisten supervisor mati
+PASS: marker supervisor-mati tidak tertulis (namespace job hancur)
+PASS: tidak ada job container berjalan supervisor-mati
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=2d94ccc5bbd0
+FENCE-CLEARED generation=1861 label=a44stub isolasi/restart+rekonsiliasi terverifikasi
+PASS: clear-verify supervisor mati
+--- 8 host wrapper mati sebelum ack ---
+host wrapper pgid=785614 SIGKILL
+drive-a44.sh: line 143: 785614 Killed                  setsid bash /tmp/a44-wrapper.sh > /tmp/a44-hostdeath.log 2>&1
+PASS: flock host bebas sesudah wrapper mati
+PASS: fence kotor sesudah host wrapper mati (bukan clear dari ketiadaan)
+FENCE-ACQUIRED label=a44stub generation=1862 (hash token host)
+2026-12-13T11:27:43+07:00 RUN label=a44stub generation=1862 job=paylist-job-1862-4ad030 container=warganet-staging start_by=1797136082
+PASS: stub host-death selesai di job (marker sintetis tertulis)
+FENCE-CLEARED clear-verify mode=ack-recovery scan lengkap, tidak ada writer/survivor
+FENCE-CLEARED ack-recovery generation=1862 label=a44stub job isolasi terverifikasi
+PASS: clear-verify ack-recovery host wrapper mati (tanpa rekonsiliasi)
+PASS: fence bersih sesudah ack-recovery
+--- 9 pemulihan + watchdog nyata ---
+FENCE-ACQUIRED label=a44stub generation=1863 (hash token host)
+2026-12-13T11:27:55+07:00 RUN label=a44stub generation=1863 job=paylist-job-1863-212152 container=warganet-staging start_by=1797136093
+stub-ok boundary=1 stub_only=1
+2026-12-13T04:27:56+00:00 supervisor label=a44stub script=a44-stub-ok.php leader_pid=8 leader_pgid=8 observed_pids=1 observed_pgids=1 observed_sids=1 deadline_s=10 dur_s=0.123 timed_out=0 child_exit=0 fencing_event=- generation=1863 verified_quiescence=1
+2026-12-13T04:27:56+00:00 ACK label=a44stub generation=1863 exit=0 verified_quiescence=1 job=paylist-job-1863-212152
+FENCE-CLEARED clear-host ack terverifikasi generation=1863
+2026-12-13T11:27:57+07:00 ACK-OK label=a44stub generation=1863 exit=0 fence dibersihkan sesudah ack cocok
+PASS: stub ok lagi sesudah semua clear
+FENCE-ACQUIRED label=watchdog generation=1864 (hash token host)
+2026-12-13T11:27:59+07:00 RUN label=watchdog generation=1864 job=paylist-job-1864-8d7f02 container=warganet-staging start_by=1797136097
+2026-12-13T11:27:59+07:00 a34_watchdog {"reaped":0,"reaped_skipped_alive":0,"outbox_cancelled_mikrotik":0,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-13 11:26:25","heartbeat_stale":false,"anomaly":[]}
+2026-12-13T04:27:59+00:00 supervisor label=watchdog script=mikrotik_watchdog.php leader_pid=7 leader_pgid=7 observed_pids=1 observed_pgids=1 observed_sids=1 deadline_s=25 dur_s=0.122 timed_out=0 child_exit=0 fencing_event=- generation=1864 verified_quiescence=1
+2026-12-13T04:27:59+00:00 ACK label=watchdog generation=1864 exit=0 verified_quiescence=1 job=paylist-job-1864-8d7f02
+FENCE-CLEARED clear-host ack terverifikasi generation=1864
+2026-12-13T11:28:01+07:00 ACK-OK label=watchdog generation=1864 exit=0 fence dibersihkan sesudah ack cocok
+PASS: watchdog nyata job ack verified_quiescence=1
+PASS: fence akhir absen
+PASS: tidak ada sisa job container
+HASIL warganet-staging: PASS=40 FAIL=4

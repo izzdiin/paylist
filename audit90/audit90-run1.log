@@ -1,0 +1,38 @@
+AUDIT90-A mulai waktu=2026-12-18T14:12:41+07:00 host=laptopgrt2
+network iso a90a-net 172.25.0.0/16 dibuat (staging-net tidak diubah)
+TLS ca_fp=66:2B:24:4C:65:60:98:96:52:40:46:B1:C9:AA:E9:80:C7:16:25:4B:A6:F0:35:8A:7D:4E:26:EA:61:18:D3:59
+PASS DB iso TLS hidup 172.25.0.90 server_id9001
+PASS skema iso sintetis + user scoped RO/writer REQUIRE SSL + web primer tabel notify saja
+mounts exec=[] db=[{"Type":"bind","Source":"/root/audit90-work/tls","Destination":"/tls","Mode":"ro","RW":false,"Propagation":"rprivate"},{"Type":"volume","Name":"37939a3285bafd3a5643aaeee6a76eb270001706015faf4fc73dccbc099d1ba9","Source":"/var/lib/docker/volumes/37939a3285bafd3a5643aaeee6a76eb270001706015faf4fc73dccbc099d1ba9/_data","Destination":"/var/lib/mysql","Driver":"local","Mode":"","RW":true,"Propagation":""}]
+PASS provisi OS web1002/1006 operator1000 backup1001 grup authority1005 perms strict
+lint PHP tree+harness:
+lint_fail=0
+PASS lint PHP tree audit90+harness
+init-journal operator uid1000 (release_enabled=false): 
+Warning: mysqli::__construct(): (HY000/1045): Access denied for user 'a90_web_v2'@'172.25.0.100' (using password: YES) in /srv/a90/html/db_config.php on line 8
+db iso gagal
+FAIL genesis journal+anchor operator config disabled web_identity terpin
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; d=json.load(sys.stdin); print(d["journal_identity"]["device"], d["journal_identity"]["inode"], d["journal_identity"]["genesis_sha256"], d["lock_identity"]["device"], d["lock_identity"]["inode"])
+                       ~~~~~~~~~^^^^^^^^^^^
+  File "/usr/lib/python3.13/json/__init__.py", line 293, in load
+    return loads(fp.read(),
+        cls=cls, object_hook=object_hook,
+        parse_float=parse_float, parse_int=parse_int,
+        parse_constant=parse_constant, object_pairs_hook=object_pairs_hook, **kw)
+  File "/usr/lib/python3.13/json/__init__.py", line 346, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/usr/lib/python3.13/json/decoder.py", line 345, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/json/decoder.py", line 363, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 2 column 1 (char 1)
+Traceback (most recent call last):
+  File "/root/audit90-work/audit90-gen-config.py", line 56, in <module>
+    "journal_identity": {"device": int(jdev), "inode": int(jino),
+                                   ~~~^^^^^^
+ValueError: invalid literal for int() with base 10: ''
+RUNNER_EXIT=2

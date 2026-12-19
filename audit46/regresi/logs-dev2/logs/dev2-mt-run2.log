@@ -1,0 +1,499 @@
+lock singlewriter+worker+watchdog dipegang; cron dilewati selama uji
+=== setup ===
+setup pelanggan err=
+outbox=0 (harap 0)
+log918/919/920 logged=3 (harap 3)
+HASIL SETUP: 0 PASS, 0 FAIL
+=== t1 ===
+fixture F1: proforma=5745 log=4222 amount=302350 layanan=A34-Profile
+PASS pra: UNPAID + applied_at NULL
+PASS rename tabel berhasil
+rename-kembali err= jendela=2.231 dtk
+apply result={"log_id":4222,"applied":false,"steps":["klaim spent nominal Rp 302350 terklaim untuk log ini","proforma 5745 -> PAID","pemasukan INV-A34MT-1 tercatat Rp 300000.00","pelanggan -> PAID, masa_aktif 0 -> 30, jatuhTempo 2027-01-12","poin +10 (status lama UNPAID)","GAGAL transaksi, rollback: Table 'deV2.qris_effect_outbox' doesn't exist"]}
+PASS apply gagal (applied=false)
+PASS proforma tetap UNPAID
+PASS applied_at tetap NULL
+PASS pemasukan tetap 0
+PASS provisioning 0 (rollback ikut)
+PASS outbox kembali 0
+HASIL T1: 8 PASS, 0 FAIL
+FAKE-DOWN ok
+=== t2-prep ===
+fixture F1: proforma=5746 log=4223 amount=302350 layanan=A34-Profile
+apply={"log_id":4223,"applied":true,"steps":["klaim spent nominal Rp 302350 terklaim untuk log ini","proforma 5746 -> PAID","pemasukan INV-A34MT-1 tercatat Rp 300000.00","pelanggan -> PAID, masa_aktif 0 -> 30, jatuhTempo 2027-01-12","poin +10 (status lama UNPAID)","efek luar diantrikan ke qris_effect_outbox"]}
+PASS apply sukses
+PASS payment PAID sesudah apply
+PASS struk pemasukan 1 sesudah apply (sebelum flush)
+PASS pelanggan PAID masa 30
+PASS outbox mikrotik pending
+PASS outbox wa pending
+PASS outbox email pending
+PASS provisioning 1 pending gen1
+PASS payload mikrotik bawa provisioning_id
+HASIL T2-PREP: 9 PASS, 0 FAIL
+=== flush job kanonis mt=2 wa=2 email=1 ===
+FENCE-ACQUIRED label=effect generation=2648 (hash token host)
+2026-12-13T11:44:20+07:00 RUN label=effect generation=2648 job=paylist-job-2648-664217 container=deV2 start_by=1797137078
+2026-12-13T04:44:22+00:00 effect_flush {"reaped":0,"sent":0,"failed":0,"requeued":3,"skipped":0,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":1,"email":1}} failed_total=0 pending_total=3
+2026-12-13T04:44:22+00:00 supervisor label=effect script=effect_worker.php leader_pid=8 leader_pgid=8 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=45 dur_s=0.51 timed_out=0 child_exit=0 fencing_event=- generation=2648 verified_quiescence=1
+2026-12-13T04:44:22+00:00 ACK label=effect generation=2648 exit=0 verified_quiescence=1 job=paylist-job-2648-664217
+FENCE-CLEARED clear-host ack terverifikasi generation=2648
+2026-12-13T11:44:24+07:00 ACK-OK label=effect generation=2648 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+=== t2-check eyJyZWFwZWQiOjAsInNlbnQiOjAsImZhaWxlZCI6MCwicmVxdWV1ZWQiOjMsInNraXBwZWQiOjAsImNhbmNlbGxlZCI6MCwiZGVhZGxpbmVfaGl0IjowLCJieV9raW5kIjp7Im1pa3JvdGlrIjoxLCJ3YSI6MSwiZW1haWwiOjF9fQo= ===
+flush={"reaped":0,"sent":0,"failed":0,"requeued":3,"skipped":0,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":1,"email":1}}
+PASS MT gagal connect -> pending attempts=1
+backoff1 delta=57 dtk (harap ~60)
+PASS MT backoff pertama ~60 dtk
+PASS WA tetap dicoba walau MT gagal (attempts=1)
+PASS email tetap dicoba walau MT gagal (attempts=1)
+PASS provisioning masih pending (belum failed/active)
+PASS struk tetap 1 + payment tetap PAID sesudah MT gagal
+HASIL T2: 6 PASS, 0 FAIL
+=== t3-prep ===
+HASIL T3-PREP: 0 PASS, 0 FAIL
+=== flush job kanonis mt=2 wa=2 email=1 ===
+FENCE-ACQUIRED label=effect generation=2649 (hash token host)
+2026-12-13T11:44:30+07:00 RUN label=effect generation=2649 job=paylist-job-2649-38d8c1 container=deV2 start_by=1797137086
+2026-12-13T04:44:31+00:00 effect_flush {"reaped":0,"sent":0,"failed":0,"requeued":3,"skipped":0,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":1,"email":1}} failed_total=0 pending_total=3
+2026-12-13T04:44:31+00:00 supervisor label=effect script=effect_worker.php leader_pid=8 leader_pgid=8 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=45 dur_s=0.491 timed_out=0 child_exit=0 fencing_event=- generation=2649 verified_quiescence=1
+2026-12-13T04:44:31+00:00 ACK label=effect generation=2649 exit=0 verified_quiescence=1 job=paylist-job-2649-38d8c1
+FENCE-CLEARED clear-host ack terverifikasi generation=2649
+2026-12-13T11:44:33+07:00 ACK-OK label=effect generation=2649 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+=== t3-check eyJyZWFwZWQiOjAsInNlbnQiOjAsImZhaWxlZCI6MCwicmVxdWV1ZWQiOjMsInNraXBwZWQiOjAsImNhbmNlbGxlZCI6MCwiZGVhZGxpbmVfaGl0IjowLCJieV9raW5kIjp7Im1pa3JvdGlrIjoxLCJ3YSI6MSwiZW1haWwiOjF9fQo= ===
+flush={"reaped":0,"sent":0,"failed":0,"requeued":3,"skipped":0,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":1,"email":1}}
+PASS MT attempts=2
+backoff2 delta=298 dtk (harap ~300)
+PASS MT backoff kedua ~300 dtk
+HASIL T3: 2 PASS, 0 FAIL
+=== t4a-prep ===
+HASIL T4A-PREP: 0 PASS, 0 FAIL
+=== flush job kanonis mt=2 wa=2 email=1 ===
+FENCE-ACQUIRED label=effect generation=2650 (hash token host)
+2026-12-13T11:44:37+07:00 RUN label=effect generation=2650 job=paylist-job-2650-ecd78e container=deV2 start_by=1797137095
+[A31-FAILED-ALERT] outbox_id=2596 log_id=4223 kind=mikrotik attempts=5 last_error=mikrotik connect gagal
+2026-12-13T04:44:39+00:00 effect_flush {"reaped":0,"sent":0,"failed":1,"requeued":0,"skipped":0,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}} failed_total=1 pending_total=2
+2026-12-13T04:44:39+00:00 supervisor label=effect script=effect_worker.php leader_pid=8 leader_pgid=8 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=45 dur_s=0.314 timed_out=0 child_exit=0 fencing_event=- generation=2650 verified_quiescence=1
+2026-12-13T04:44:39+00:00 ACK label=effect generation=2650 exit=0 verified_quiescence=1 job=paylist-job-2650-ecd78e
+FENCE-CLEARED clear-host ack terverifikasi generation=2650
+2026-12-13T11:44:41+07:00 ACK-OK label=effect generation=2650 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+=== t4a-check ===
+flush={"reaped":0,"sent":0,"failed":1,"requeued":0,"skipped":0,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}}
+PASS MT status failed attempts=5
+PASS provisioning FAILED
+PASS failed-log tercatat
+PASS payment tetap PAID
+PASS pelanggan tetap PAID masa 30 (tidak berubah)
+PASS pemasukan tetap 1
+A39-PROV=1095 A39-OID=2596
+HASIL T4A: 6 PASS, 0 FAIL
+=== t4 requeue job kanonis prov=1095 ===
+FENCE-ACQUIRED label=requeue generation=2651 (hash token host)
+2026-12-13T11:44:44+07:00 RUN label=requeue generation=2651 job=paylist-job-2651-34dc71 container=deV2 start_by=1797137102
+[A35-REQUEUE] prov=1095 pelanggan=999999997 status_awal=failed force=tidak actor=cli reason=- outbox_reset=1
+{"ok":true,"prov":1095,"force":false,"actor":"","reason":"","message":"provisioning 1095 kembali pending (requeue ke-1, force=tidak, actor=cli), outbox mikrotik direset: 1"}
+2026-12-13T04:44:45+00:00 supervisor label=requeue script=mikrotik_requeue.php leader_pid=8 leader_pgid=8 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=45 dur_s=0.253 timed_out=0 child_exit=0 fencing_event=- generation=2651 verified_quiescence=1
+2026-12-13T04:44:45+00:00 ACK label=requeue generation=2651 exit=0 verified_quiescence=1 job=paylist-job-2651-34dc71
+FENCE-CLEARED clear-host ack terverifikasi generation=2651
+2026-12-13T11:44:47+07:00 ACK-OK label=requeue generation=2651 exit=0 fence dibersihkan sesudah ack cocok
+requeue job rc=0
+=== t4b 1095 2596 0 ===
+PASS requeue CLI sukses
+PASS provisioning kembali pending requeue=1
+PASS outbox MT kembali pending attempts=0
+PASS payment MASIH PAID sesudah requeue
+HASIL T4: 4 PASS, 0 FAIL
+=== t4clean ===
+PASS P0 kembali UNPAID/0/0
+PASS prov P0 0
+HASIL T4CLEAN: 2 PASS, 0 FAIL
+FAKE-UP
+=== t5-prep ===
+fixture F2: proforma=5747 log=4224 amount=303358 layanan=A34-Profile
+PASS apply F2 sukses
+fixture F3: proforma=5748 log=4225 amount=304366 layanan=A34-Profile
+PASS apply F3 sukses
+PASS prov gen1+gen2 pending
+HASIL T5-PREP: 3 PASS, 0 FAIL
+=== flush job kanonis mt=2 wa=2 email=1 ===
+FENCE-ACQUIRED label=effect generation=2652 (hash token host)
+2026-12-13T11:44:57+07:00 RUN label=effect generation=2652 job=paylist-job-2652-0b2bb2 container=deV2 start_by=1797137112
+[A34-SUPERSEDED] prov=1096 pelanggan=999999997 gen=1 < max=2; tidak diterapkan
+2026-12-13T04:44:58+00:00 effect_flush {"reaped":0,"sent":0,"failed":0,"requeued":3,"skipped":2,"cancelled":1,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":2,"email":1}} failed_total=0 pending_total=5
+2026-12-13T04:44:58+00:00 supervisor label=effect script=effect_worker.php leader_pid=7 leader_pgid=7 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=45 dur_s=0.54 timed_out=0 child_exit=0 fencing_event=- generation=2652 verified_quiescence=1
+2026-12-13T04:44:58+00:00 ACK label=effect generation=2652 exit=0 verified_quiescence=1 job=paylist-job-2652-0b2bb2
+FENCE-CLEARED clear-host ack terverifikasi generation=2652
+2026-12-13T11:45:00+07:00 ACK-OK label=effect generation=2652 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+=== t5-mid eyJyZWFwZWQiOjAsInNlbnQiOjAsImZhaWxlZCI6MCwicmVxdWV1ZWQiOjMsInNraXBwZWQiOjIsImNhbmNlbGxlZCI6MSwiZGVhZGxpbmVfaGl0IjowLCJieV9raW5kIjp7Im1pa3JvdGlrIjoxLCJ3YSI6MiwiZW1haWwiOjF9fQo= ===
+flush1={"reaped":0,"sent":0,"failed":0,"requeued":3,"skipped":2,"cancelled":1,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":2,"email":1}}
+PASS gen1 MT cancelled (superseded)
+PASS gen2 MT ter-skip cap router (pending attempts=0)
+PASS prov gen1 superseded
+PASS belum ada set profil sampai sini (gen1 tanpa set)
+HASIL T5-MID: 4 PASS, 0 FAIL
+=== flush job kanonis mt=2 wa=2 email=1 ===
+FENCE-ACQUIRED label=effect generation=2653 (hash token host)
+2026-12-13T11:45:03+07:00 RUN label=effect generation=2653 job=paylist-job-2653-08ccdc container=deV2 start_by=1797137121
+2026-12-13T04:45:05+00:00 effect_flush {"reaped":0,"sent":1,"failed":0,"requeued":1,"skipped":0,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":0,"email":1}} failed_total=0 pending_total=4
+2026-12-13T04:45:05+00:00 supervisor label=effect script=effect_worker.php leader_pid=7 leader_pgid=7 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=45 dur_s=0.852 timed_out=0 child_exit=0 fencing_event=- generation=2653 verified_quiescence=1
+2026-12-13T04:45:05+00:00 ACK label=effect generation=2653 exit=0 verified_quiescence=1 job=paylist-job-2653-08ccdc
+FENCE-CLEARED clear-host ack terverifikasi generation=2653
+2026-12-13T11:45:07+07:00 ACK-OK label=effect generation=2653 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+=== t5-check eyJyZWFwZWQiOjAsInNlbnQiOjEsImZhaWxlZCI6MCwicmVxdWV1ZWQiOjEsInNraXBwZWQiOjAsImNhbmNlbGxlZCI6MCwiZGVhZGxpbmVfaGl0IjowLCJieV9raW5kIjp7Im1pa3JvdGlrIjoxLCJ3YSI6MCwiZW1haWwiOjF9fQo= ===
+flush2={"reaped":0,"sent":1,"failed":0,"requeued":1,"skipped":0,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":0,"email":1}}
+PASS gen2 MT sent
+PASS prov gen2 active + verified
+PASS profil live fake = A34-Profile
+PASS tepat 1 set profil A34-Profile (hanya gen2)
+HASIL T5: 4 PASS, 0 FAIL
+=== t6a-prep ===
+fixture F4: proforma=5749 log=4226 amount=305374 layanan=A34-Profile2
+PASS apply F4 sukses
+PASS prov gen3 pending + last_known diwariskan
+HASIL T6A-PREP: 2 PASS, 0 FAIL
+=== flush job kanonis mt=2 wa=2 email=1 ===
+FENCE-ACQUIRED label=effect generation=2654 (hash token host)
+2026-12-13T11:45:11+07:00 RUN label=effect generation=2654 job=paylist-job-2654-248c9f container=deV2 start_by=1797137129
+[A34-OVERRIDE] prov=1098 pelanggan=999999997 live="A34-MANUAL" desired="A34-Profile2" baseline="A34-Profile"; tidak ditimpa
+2026-12-13T04:45:12+00:00 effect_flush {"reaped":0,"sent":0,"failed":0,"requeued":2,"skipped":0,"cancelled":1,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":1,"email":1}} failed_total=0 pending_total=6
+2026-12-13T04:45:12+00:00 supervisor label=effect script=effect_worker.php leader_pid=7 leader_pgid=7 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=45 dur_s=0.687 timed_out=0 child_exit=0 fencing_event=- generation=2654 verified_quiescence=1
+2026-12-13T04:45:12+00:00 ACK label=effect generation=2654 exit=0 verified_quiescence=1 job=paylist-job-2654-248c9f
+FENCE-CLEARED clear-host ack terverifikasi generation=2654
+2026-12-13T11:45:14+07:00 ACK-OK label=effect generation=2654 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+=== t6a-check ===
+flush1={"reaped":0,"sent":0,"failed":0,"requeued":2,"skipped":0,"cancelled":1,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":1,"email":1}}
+PASS gen3 MT cancelled (override)
+PASS prov gen3 overridden + catatan operator
+PASS TIDAK ada set profil saat override (tidak ditimpa)
+PASS profil live fake tetap A34-Profile
+A39-PROV=1098 A39-L4=4226
+HASIL T6A: 4 PASS, 0 FAIL
+=== t6 requeue --force job kanonis prov=1098 ===
+FENCE-ACQUIRED label=requeue generation=2655 (hash token host)
+2026-12-13T11:45:20+07:00 RUN label=requeue generation=2655 job=paylist-job-2655-27757f container=deV2 start_by=1797137136
+[A35-REQUEUE] prov=1098 pelanggan=999999997 status_awal=overridden force=ya actor=a34-t6 reason=A34 t6 override diakui operator uji regresi outbox_reset=1
+{"ok":true,"prov":1098,"force":true,"actor":"a34-t6","reason":"A34 t6 override diakui operator uji regresi","message":"provisioning 1098 kembali pending (requeue ke-1, force=ya, actor=a34-t6), outbox mikrotik direset: 1"}
+2026-12-13T04:45:21+00:00 supervisor label=requeue script=mikrotik_requeue.php leader_pid=7 leader_pgid=7 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=45 dur_s=0.259 timed_out=0 child_exit=0 fencing_event=- generation=2655 verified_quiescence=1
+2026-12-13T04:45:21+00:00 ACK label=requeue generation=2655 exit=0 verified_quiescence=1 job=paylist-job-2655-27757f
+FENCE-CLEARED clear-host ack terverifikasi generation=2655
+2026-12-13T11:45:23+07:00 ACK-OK label=requeue generation=2655 exit=0 fence dibersihkan sesudah ack cocok
+requeue job rc=0
+=== t6b-prep 1098 4226 0 ===
+PASS requeue --force sukses
+PASS prov gen3 pending force_next=1
+HASIL T6B-PREP: 2 PASS, 0 FAIL
+=== flush job kanonis mt=2 wa=2 email=1 ===
+FENCE-ACQUIRED label=effect generation=2656 (hash token host)
+2026-12-13T11:45:26+07:00 RUN label=effect generation=2656 job=paylist-job-2656-39b79e container=deV2 start_by=1797137144
+2026-12-13T04:45:27+00:00 effect_flush {"reaped":0,"sent":1,"failed":0,"requeued":0,"skipped":0,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}} failed_total=0 pending_total=6
+2026-12-13T04:45:28+00:00 supervisor label=effect script=effect_worker.php leader_pid=8 leader_pgid=8 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=45 dur_s=1.073 timed_out=0 child_exit=0 fencing_event=- generation=2656 verified_quiescence=1
+2026-12-13T04:45:28+00:00 ACK label=effect generation=2656 exit=0 verified_quiescence=1 job=paylist-job-2656-39b79e
+FENCE-CLEARED clear-host ack terverifikasi generation=2656
+2026-12-13T11:45:34+07:00 ACK-OK label=effect generation=2656 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+=== t6b-check eyJyZWFwZWQiOjAsInNlbnQiOjEsImZhaWxlZCI6MCwicmVxdWV1ZWQiOjAsInNraXBwZWQiOjAsImNhbmNlbGxlZCI6MCwiZGVhZGxpbmVfaGl0IjowLCJieV9raW5kIjp7Im1pa3JvdGlrIjoxLCJ3YSI6MCwiZW1haWwiOjB9fQo= ===
+flush2={"reaped":0,"sent":1,"failed":0,"requeued":0,"skipped":0,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}}
+PASS gen3 MT sent sesudah force
+PASS prov gen3 active live=A34-Profile2
+PASS tepat 1 set A34-Profile2 sesudah force
+HASIL T6: 3 PASS, 0 FAIL
+=== t7 watchdog job kanonis (sehat) ===
+FENCE-ACQUIRED label=watchdog generation=2657 (hash token host)
+2026-12-13T11:45:39+07:00 RUN label=watchdog generation=2657 job=paylist-job-2657-e3d5b2 container=deV2 start_by=1797137155
+2026-12-13T04:45:40+00:00 a34_watchdog {"reaped":0,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-13 04:45:27","heartbeat_stale":false,"anomaly":[]}
+2026-12-13T04:45:40+00:00 supervisor label=watchdog script=mikrotik_watchdog.php leader_pid=8 leader_pgid=8 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=25 dur_s=0.203 timed_out=0 child_exit=0 fencing_event=- generation=2657 verified_quiescence=1
+2026-12-13T04:45:40+00:00 ACK label=watchdog generation=2657 exit=0 verified_quiescence=1 job=paylist-job-2657-e3d5b2
+FENCE-CLEARED clear-host ack terverifikasi generation=2657
+2026-12-13T11:45:44+07:00 ACK-OK label=watchdog generation=2657 exit=0 fence dibersihkan sesudah ack cocok
+watchdog job rc=0
+=== t7check sehat 0 0 ===
+PASS watchdog sehat exit 0
+HASIL T7-sehat: 1 PASS, 0 FAIL
+=== t7basi-prep ===
+HASIL T7BASI-PREP: 0 PASS, 0 FAIL
+=== t7 watchdog job kanonis (basi) ===
+FENCE-ACQUIRED label=watchdog generation=2658 (hash token host)
+2026-12-13T11:45:48+07:00 RUN label=watchdog generation=2658 job=paylist-job-2658-2aa3c0 container=deV2 start_by=1797137166
+[A34-WATCHDOG] worker effect tidak jalan: heartbeat terakhir 2026-12-13 04:35:45
+2026-12-13T04:45:49+00:00 a34_watchdog {"reaped":0,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-13 04:35:45","heartbeat_stale":true,"anomaly":["worker effect tidak jalan: heartbeat terakhir 2026-12-13 04:35:45"]}
+2026-12-13T04:45:49+00:00 supervisor label=watchdog script=mikrotik_watchdog.php leader_pid=8 leader_pgid=8 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=25 dur_s=0.211 timed_out=0 child_exit=2 fencing_event=- generation=2658 verified_quiescence=1
+2026-12-13T04:45:49+00:00 ACK label=watchdog generation=2658 exit=2 verified_quiescence=1 job=paylist-job-2658-2aa3c0
+FENCE-CLEARED clear-host ack terverifikasi generation=2658
+2026-12-13T11:45:51+07:00 ACK-OK label=watchdog generation=2658 exit=2 fence dibersihkan sesudah ack cocok
+watchdog job rc=2
+=== t7check basi 2 1 ===
+PASS watchdog heartbeat basi exit 2
+HASIL T7-basi: 1 PASS, 0 FAIL
+=== flush job kanonis mt=2 wa=2 email=1 ===
+FENCE-ACQUIRED label=effect generation=2659 (hash token host)
+2026-12-13T11:45:54+07:00 RUN label=effect generation=2659 job=paylist-job-2659-cd7fcd container=deV2 start_by=1797137172
+2026-12-13T04:45:55+00:00 effect_flush {"reaped":0,"sent":0,"failed":0,"requeued":0,"skipped":0,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":0,"wa":0,"email":0}} failed_total=0 pending_total=6
+2026-12-13T04:45:55+00:00 supervisor label=effect script=effect_worker.php leader_pid=7 leader_pgid=7 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=45 dur_s=0.217 timed_out=0 child_exit=0 fencing_event=- generation=2659 verified_quiescence=1
+2026-12-13T04:45:55+00:00 ACK label=effect generation=2659 exit=0 verified_quiescence=1 job=paylist-job-2659-cd7fcd
+FENCE-CLEARED clear-host ack terverifikasi generation=2659
+2026-12-13T11:46:01+07:00 ACK-OK label=effect generation=2659 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+=== t7macet-prep ===
+A39-PID=1099
+HASIL T7MACET-PREP: 0 PASS, 0 FAIL
+=== t7 watchdog job kanonis (macet) ===
+FENCE-ACQUIRED label=watchdog generation=2660 (hash token host)
+2026-12-13T11:46:07+07:00 RUN label=watchdog generation=2660 job=paylist-job-2660-8cee6a container=deV2 start_by=1797137183
+[A34-WATCHDOG] pending mikrotik macet: 1 (tertua 2026-12-13 04:26:02)
+2026-12-13T04:46:08+00:00 a34_watchdog {"reaped":0,"stuck_pending_mikrotik":1,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-13 04:45:55","heartbeat_stale":false,"anomaly":["pending mikrotik macet: 1 (tertua 2026-12-13 04:26:02)"]}
+2026-12-13T04:46:08+00:00 supervisor label=watchdog script=mikrotik_watchdog.php leader_pid=7 leader_pgid=7 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=25 dur_s=0.205 timed_out=0 child_exit=2 fencing_event=- generation=2660 verified_quiescence=1
+2026-12-13T04:46:08+00:00 ACK label=watchdog generation=2660 exit=2 verified_quiescence=1 job=paylist-job-2660-8cee6a
+FENCE-CLEARED clear-host ack terverifikasi generation=2660
+2026-12-13T11:46:09+07:00 ACK-OK label=watchdog generation=2660 exit=2 fence dibersihkan sesudah ack cocok
+watchdog job rc=2
+=== t7check macet 2 1 ===
+PASS watchdog pending macet exit 2
+HASIL T7-macet: 1 PASS, 0 FAIL
+=== t7sehat-prep 1099 ===
+HASIL T7SEHAT-PREP: 0 PASS, 0 FAIL
+=== flush job kanonis mt=2 wa=2 email=1 ===
+FENCE-ACQUIRED label=effect generation=2661 (hash token host)
+2026-12-13T11:46:13+07:00 RUN label=effect generation=2661 job=paylist-job-2661-581cb6 container=deV2 start_by=1797137191
+2026-12-13T04:46:14+00:00 effect_flush {"reaped":0,"sent":0,"failed":0,"requeued":3,"skipped":3,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":0,"wa":2,"email":1}} failed_total=0 pending_total=6
+2026-12-13T04:46:14+00:00 supervisor label=effect script=effect_worker.php leader_pid=7 leader_pgid=7 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=45 dur_s=0.52 timed_out=0 child_exit=0 fencing_event=- generation=2661 verified_quiescence=1
+2026-12-13T04:46:14+00:00 ACK label=effect generation=2661 exit=0 verified_quiescence=1 job=paylist-job-2661-581cb6
+FENCE-CLEARED clear-host ack terverifikasi generation=2661
+2026-12-13T11:46:18+07:00 ACK-OK label=effect generation=2661 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+=== t7 watchdog job kanonis (sehat2) ===
+FENCE-ACQUIRED label=watchdog generation=2662 (hash token host)
+2026-12-13T11:46:21+07:00 RUN label=watchdog generation=2662 job=paylist-job-2662-adb5e6 container=deV2 start_by=1797137199
+2026-12-13T04:46:22+00:00 a34_watchdog {"reaped":0,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-13 04:46:14","heartbeat_stale":false,"anomaly":[]}
+2026-12-13T04:46:22+00:00 supervisor label=watchdog script=mikrotik_watchdog.php leader_pid=7 leader_pgid=7 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=25 dur_s=0.212 timed_out=0 child_exit=0 fencing_event=- generation=2662 verified_quiescence=1
+2026-12-13T04:46:22+00:00 ACK label=watchdog generation=2662 exit=0 verified_quiescence=1 job=paylist-job-2662-adb5e6
+FENCE-CLEARED clear-host ack terverifikasi generation=2662
+2026-12-13T11:46:24+07:00 ACK-OK label=watchdog generation=2662 exit=0 fence dibersihkan sesudah ack cocok
+watchdog job rc=0
+=== t7check sehat2 0 0 ===
+PASS watchdog kembali sehat exit 0
+HASIL T7-sehat2: 1 PASS, 0 FAIL
+=== t8-prep ===
+PASS apply B1 sukses
+PASS apply B2 sukses
+PASS apply B3 sukses
+HASIL T8-PREP: 3 PASS, 0 FAIL
+=== flush job kanonis mt=2 wa=2 email=1 ===
+FENCE-ACQUIRED label=effect generation=2663 (hash token host)
+2026-12-13T11:46:28+07:00 RUN label=effect generation=2663 job=paylist-job-2663-dd1b65 container=deV2 start_by=1797137207
+2026-12-13T04:46:30+00:00 effect_flush {"reaped":0,"sent":0,"failed":0,"requeued":5,"skipped":4,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":2,"wa":2,"email":1}} failed_total=0 pending_total=15
+2026-12-13T04:46:30+00:00 supervisor label=effect script=effect_worker.php leader_pid=8 leader_pgid=8 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=45 dur_s=0.585 timed_out=0 child_exit=0 fencing_event=- generation=2663 verified_quiescence=1
+2026-12-13T04:46:30+00:00 ACK label=effect generation=2663 exit=0 verified_quiescence=1 job=paylist-job-2663-dd1b65
+FENCE-CLEARED clear-host ack terverifikasi generation=2663
+2026-12-13T11:46:32+07:00 ACK-OK label=effect generation=2663 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+=== t8-check eyJyZWFwZWQiOjAsInNlbnQiOjAsImZhaWxlZCI6MCwicmVxdWV1ZWQiOjUsInNraXBwZWQiOjQsImNhbmNlbGxlZCI6MCwiZGVhZGxpbmVfaGl0IjowLCJieV9raW5kIjp7Im1pa3JvdGlrIjoyLCJ3YSI6MiwiZW1haWwiOjF9fQo= ===
+flush={"reaped":0,"sent":0,"failed":0,"requeued":5,"skipped":4,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":2,"wa":2,"email":1}}
+MT attempted=2 untouched=1 | WA attempted=2 untouched=1 | email attempted=1 untouched=2
+PASS anggaran MT: tepat 2 dicoba, 1 utuh
+PASS anggaran WA: tepat 2 dicoba, 1 utuh
+PASS anggaran email: tepat 1 dicoba, 2 utuh
+PASS by_kind flush cocok anggaran
+HASIL T8: 4 PASS, 0 FAIL
+=== t9-prep ===
+HASIL T9-PREP: 0 PASS, 0 FAIL
+=== flush job kanonis mt=2 wa=0 email=0 ===
+FENCE-ACQUIRED label=effect generation=2664 (hash token host)
+2026-12-13T11:46:35+07:00 RUN label=effect generation=2664 job=paylist-job-2664-29c614 container=deV2 start_by=1797137214
+2026-12-13T04:46:36+00:00 effect_flush {"reaped":0,"sent":0,"failed":0,"requeued":2,"skipped":4,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":2,"wa":0,"email":0}} failed_total=0 pending_total=17
+2026-12-13T04:46:36+00:00 supervisor label=effect script=effect_worker.php leader_pid=7 leader_pgid=7 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=45 dur_s=0.333 timed_out=0 child_exit=0 fencing_event=- generation=2664 verified_quiescence=1
+2026-12-13T04:46:36+00:00 ACK label=effect generation=2664 exit=0 verified_quiescence=1 job=paylist-job-2664-29c614
+FENCE-CLEARED clear-host ack terverifikasi generation=2664
+2026-12-13T11:46:38+07:00 ACK-OK label=effect generation=2664 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+=== t9-mid eyJyZWFwZWQiOjAsInNlbnQiOjAsImZhaWxlZCI6MCwicmVxdWV1ZWQiOjIsInNraXBwZWQiOjQsImNhbmNlbGxlZCI6MCwiZGVhZGxpbmVfaGl0IjowLCJieV9raW5kIjp7Im1pa3JvdGlrIjoyLCJ3YSI6MCwiZW1haWwiOjB9fQo= ===
+flush1={"reaped":0,"sent":0,"failed":0,"requeued":2,"skipped":4,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":2,"wa":0,"email":0}}
+PASS cap router: putaran 1 tepat 1 dicoba, 1 utuh
+HASIL T9-MID: 1 PASS, 0 FAIL
+=== flush job kanonis mt=2 wa=0 email=0 ===
+FENCE-ACQUIRED label=effect generation=2665 (hash token host)
+2026-12-13T11:46:41+07:00 RUN label=effect generation=2665 job=paylist-job-2665-f4f9c5 container=deV2 start_by=1797137220
+2026-12-13T04:46:42+00:00 effect_flush {"reaped":0,"sent":0,"failed":0,"requeued":1,"skipped":3,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}} failed_total=0 pending_total=17
+2026-12-13T04:46:42+00:00 supervisor label=effect script=effect_worker.php leader_pid=8 leader_pgid=8 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=45 dur_s=0.275 timed_out=0 child_exit=0 fencing_event=- generation=2665 verified_quiescence=1
+2026-12-13T04:46:42+00:00 ACK label=effect generation=2665 exit=0 verified_quiescence=1 job=paylist-job-2665-f4f9c5
+FENCE-CLEARED clear-host ack terverifikasi generation=2665
+2026-12-13T11:46:44+07:00 ACK-OK label=effect generation=2665 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+=== t9-check eyJyZWFwZWQiOjAsInNlbnQiOjAsImZhaWxlZCI6MCwicmVxdWV1ZWQiOjEsInNraXBwZWQiOjMsImNhbmNlbGxlZCI6MCwiZGVhZGxpbmVfaGl0IjowLCJieV9raW5kIjp7Im1pa3JvdGlrIjoxLCJ3YSI6MCwiZW1haWwiOjB9fQo= ===
+flush2={"reaped":0,"sent":0,"failed":0,"requeued":1,"skipped":3,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}}
+FAIL cap router: putaran 2 baris kedua ikut terkirim
+HASIL T9: 0 PASS, 1 FAIL
+=== t10-prep ===
+PASS kunci pelanggan B3 dipegang koneksi lain
+HASIL T10-PREP: 1 PASS, 0 FAIL
+=== flush job kanonis mt=5 wa=0 email=0 ===
+FENCE-ACQUIRED label=effect generation=2666 (hash token host)
+2026-12-13T11:46:49+07:00 RUN label=effect generation=2666 job=paylist-job-2666-5f5ecc container=deV2 start_by=1797137226
+2026-12-13T04:46:50+00:00 effect_flush {"reaped":0,"sent":0,"failed":0,"requeued":0,"skipped":4,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":0,"wa":0,"email":0}} failed_total=0 pending_total=18
+2026-12-13T04:46:50+00:00 supervisor label=effect script=effect_worker.php leader_pid=8 leader_pgid=8 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=45 dur_s=0.239 timed_out=0 child_exit=0 fencing_event=- generation=2666 verified_quiescence=1
+2026-12-13T04:46:50+00:00 ACK label=effect generation=2666 exit=0 verified_quiescence=1 job=paylist-job-2666-5f5ecc
+FENCE-CLEARED clear-host ack terverifikasi generation=2666
+2026-12-13T11:46:54+07:00 ACK-OK label=effect generation=2666 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+=== t10-mid eyJyZWFwZWQiOjAsInNlbnQiOjAsImZhaWxlZCI6MCwicmVxdWV1ZWQiOjAsInNraXBwZWQiOjQsImNhbmNlbGxlZCI6MCwiZGVhZGxpbmVfaGl0IjowLCJieV9raW5kIjp7Im1pa3JvdGlrIjowLCJ3YSI6MCwiZW1haWwiOjB9fQo= ===
+flush-terkunci={"reaped":0,"sent":0,"failed":0,"requeued":0,"skipped":4,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":0,"wa":0,"email":0}}
+PASS baris B3 di-skip (attempts tetap 0, pending)
+PASS stats skipped >= 1
+HASIL T10-MID: 2 PASS, 0 FAIL
+=== flush job kanonis mt=5 wa=0 email=0 ===
+FENCE-ACQUIRED label=effect generation=2667 (hash token host)
+2026-12-13T11:46:58+07:00 RUN label=effect generation=2667 job=paylist-job-2667-700c73 container=deV2 start_by=1797137236
+2026-12-13T04:46:59+00:00 effect_flush {"reaped":0,"sent":0,"failed":0,"requeued":1,"skipped":3,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}} failed_total=0 pending_total=18
+2026-12-13T04:46:59+00:00 supervisor label=effect script=effect_worker.php leader_pid=7 leader_pgid=7 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=45 dur_s=0.291 timed_out=0 child_exit=0 fencing_event=- generation=2667 verified_quiescence=1
+2026-12-13T04:46:59+00:00 ACK label=effect generation=2667 exit=0 verified_quiescence=1 job=paylist-job-2667-700c73
+FENCE-CLEARED clear-host ack terverifikasi generation=2667
+2026-12-13T11:47:00+07:00 ACK-OK label=effect generation=2667 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+T10-STATUS=pending
+=== flush job kanonis mt=5 wa=0 email=0 ===
+FENCE-ACQUIRED label=effect generation=2668 (hash token host)
+2026-12-13T11:47:04+07:00 RUN label=effect generation=2668 job=paylist-job-2668-ae67c5 container=deV2 start_by=1797137242
+2026-12-13T04:47:05+00:00 effect_flush {"reaped":0,"sent":0,"failed":0,"requeued":0,"skipped":3,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":0,"wa":0,"email":0}} failed_total=0 pending_total=18
+2026-12-13T04:47:05+00:00 supervisor label=effect script=effect_worker.php leader_pid=8 leader_pgid=8 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=45 dur_s=0.255 timed_out=0 child_exit=0 fencing_event=- generation=2668 verified_quiescence=1
+2026-12-13T04:47:05+00:00 ACK label=effect generation=2668 exit=0 verified_quiescence=1 job=paylist-job-2668-ae67c5
+FENCE-CLEARED clear-host ack terverifikasi generation=2668
+2026-12-13T11:47:07+07:00 ACK-OK label=effect generation=2668 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+T10-STATUS=pending
+=== flush job kanonis mt=5 wa=0 email=0 ===
+FENCE-ACQUIRED label=effect generation=2669 (hash token host)
+2026-12-13T11:47:11+07:00 RUN label=effect generation=2669 job=paylist-job-2669-843711 container=deV2 start_by=1797137249
+2026-12-13T04:47:12+00:00 effect_flush {"reaped":0,"sent":0,"failed":0,"requeued":0,"skipped":3,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":0,"wa":0,"email":0}} failed_total=0 pending_total=18
+2026-12-13T04:47:12+00:00 supervisor label=effect script=effect_worker.php leader_pid=8 leader_pgid=8 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=45 dur_s=0.223 timed_out=0 child_exit=0 fencing_event=- generation=2669 verified_quiescence=1
+2026-12-13T04:47:12+00:00 ACK label=effect generation=2669 exit=0 verified_quiescence=1 job=paylist-job-2669-843711
+FENCE-CLEARED clear-host ack terverifikasi generation=2669
+2026-12-13T11:47:14+07:00 ACK-OK label=effect generation=2669 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+T10-STATUS=pending
+=== flush job kanonis mt=5 wa=0 email=0 ===
+FENCE-ACQUIRED label=effect generation=2670 (hash token host)
+2026-12-13T11:47:20+07:00 RUN label=effect generation=2670 job=paylist-job-2670-3ea1dc container=deV2 start_by=1797137256
+2026-12-13T04:47:21+00:00 effect_flush {"reaped":0,"sent":0,"failed":0,"requeued":0,"skipped":3,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":0,"wa":0,"email":0}} failed_total=0 pending_total=18
+2026-12-13T04:47:21+00:00 supervisor label=effect script=effect_worker.php leader_pid=7 leader_pgid=7 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=45 dur_s=0.264 timed_out=0 child_exit=0 fencing_event=- generation=2670 verified_quiescence=1
+2026-12-13T04:47:21+00:00 ACK label=effect generation=2670 exit=0 verified_quiescence=1 job=paylist-job-2670-3ea1dc
+FENCE-CLEARED clear-host ack terverifikasi generation=2670
+2026-12-13T11:47:24+07:00 ACK-OK label=effect generation=2670 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+T10-STATUS=pending
+=== flush job kanonis mt=5 wa=0 email=0 ===
+FENCE-ACQUIRED label=effect generation=2671 (hash token host)
+2026-12-13T11:47:28+07:00 RUN label=effect generation=2671 job=paylist-job-2671-6d089c container=deV2 start_by=1797137266
+2026-12-13T04:47:28+00:00 effect_flush {"reaped":0,"sent":0,"failed":0,"requeued":0,"skipped":3,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":0,"wa":0,"email":0}} failed_total=0 pending_total=18
+2026-12-13T04:47:29+00:00 supervisor label=effect script=effect_worker.php leader_pid=8 leader_pgid=8 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=45 dur_s=0.217 timed_out=0 child_exit=0 fencing_event=- generation=2671 verified_quiescence=1
+2026-12-13T04:47:29+00:00 ACK label=effect generation=2671 exit=0 verified_quiescence=1 job=paylist-job-2671-6d089c
+FENCE-CLEARED clear-host ack terverifikasi generation=2671
+2026-12-13T11:47:30+07:00 ACK-OK label=effect generation=2671 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+T10-STATUS=pending
+=== flush job kanonis mt=5 wa=0 email=0 ===
+FENCE-ACQUIRED label=effect generation=2672 (hash token host)
+2026-12-13T11:47:34+07:00 RUN label=effect generation=2672 job=paylist-job-2672-67dd2e container=deV2 start_by=1797137272
+2026-12-13T04:47:35+00:00 effect_flush {"reaped":0,"sent":0,"failed":0,"requeued":2,"skipped":6,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":2,"wa":0,"email":0}} failed_total=0 pending_total=18
+2026-12-13T04:47:35+00:00 supervisor label=effect script=effect_worker.php leader_pid=8 leader_pgid=8 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=45 dur_s=0.339 timed_out=0 child_exit=0 fencing_event=- generation=2672 verified_quiescence=1
+2026-12-13T04:47:35+00:00 ACK label=effect generation=2672 exit=0 verified_quiescence=1 job=paylist-job-2672-67dd2e
+FENCE-CLEARED clear-host ack terverifikasi generation=2672
+2026-12-13T11:47:38+07:00 ACK-OK label=effect generation=2672 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+T10-STATUS=pending
+=== flush job kanonis mt=5 wa=0 email=0 ===
+FENCE-ACQUIRED label=effect generation=2673 (hash token host)
+2026-12-13T11:47:43+07:00 RUN label=effect generation=2673 job=paylist-job-2673-ee9d5c container=deV2 start_by=1797137280
+2026-12-13T04:47:44+00:00 effect_flush {"reaped":0,"sent":0,"failed":0,"requeued":2,"skipped":7,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":2,"wa":0,"email":0}} failed_total=0 pending_total=18
+2026-12-13T04:47:44+00:00 supervisor label=effect script=effect_worker.php leader_pid=7 leader_pgid=7 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=45 dur_s=0.324 timed_out=0 child_exit=0 fencing_event=- generation=2673 verified_quiescence=1
+2026-12-13T04:47:44+00:00 ACK label=effect generation=2673 exit=0 verified_quiescence=1 job=paylist-job-2673-ee9d5c
+FENCE-CLEARED clear-host ack terverifikasi generation=2673
+2026-12-13T11:47:45+07:00 ACK-OK label=effect generation=2673 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+T10-STATUS=pending
+=== flush job kanonis mt=5 wa=0 email=0 ===
+FENCE-ACQUIRED label=effect generation=2674 (hash token host)
+2026-12-13T11:47:51+07:00 RUN label=effect generation=2674 job=paylist-job-2674-b286ad container=deV2 start_by=1797137287
+2026-12-13T04:47:52+00:00 effect_flush {"reaped":0,"sent":0,"failed":0,"requeued":1,"skipped":6,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}} failed_total=0 pending_total=18
+2026-12-13T04:47:52+00:00 supervisor label=effect script=effect_worker.php leader_pid=8 leader_pgid=8 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=45 dur_s=0.285 timed_out=0 child_exit=0 fencing_event=- generation=2674 verified_quiescence=1
+2026-12-13T04:47:52+00:00 ACK label=effect generation=2674 exit=0 verified_quiescence=1 job=paylist-job-2674-b286ad
+FENCE-CLEARED clear-host ack terverifikasi generation=2674
+2026-12-13T11:47:54+07:00 ACK-OK label=effect generation=2674 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+T10-STATUS=pending
+=== flush job kanonis mt=5 wa=0 email=0 ===
+FENCE-ACQUIRED label=effect generation=2675 (hash token host)
+2026-12-13T11:47:58+07:00 RUN label=effect generation=2675 job=paylist-job-2675-6150c6 container=deV2 start_by=1797137296
+2026-12-13T04:47:59+00:00 effect_flush {"reaped":0,"sent":0,"failed":0,"requeued":1,"skipped":6,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}} failed_total=0 pending_total=18
+2026-12-13T04:47:59+00:00 supervisor label=effect script=effect_worker.php leader_pid=8 leader_pgid=8 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=45 dur_s=0.316 timed_out=0 child_exit=0 fencing_event=- generation=2675 verified_quiescence=1
+2026-12-13T04:47:59+00:00 ACK label=effect generation=2675 exit=0 verified_quiescence=1 job=paylist-job-2675-6150c6
+FENCE-CLEARED clear-host ack terverifikasi generation=2675
+2026-12-13T11:48:01+07:00 ACK-OK label=effect generation=2675 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+T10-STATUS=pending
+=== flush job kanonis mt=5 wa=0 email=0 ===
+FENCE-ACQUIRED label=effect generation=2676 (hash token host)
+2026-12-13T11:48:07+07:00 RUN label=effect generation=2676 job=paylist-job-2676-b7e69e container=deV2 start_by=1797137303
+2026-12-13T04:48:08+00:00 effect_flush {"reaped":0,"sent":0,"failed":0,"requeued":0,"skipped":6,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":0,"wa":0,"email":0}} failed_total=0 pending_total=18
+2026-12-13T04:48:08+00:00 supervisor label=effect script=effect_worker.php leader_pid=7 leader_pgid=7 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=45 dur_s=0.233 timed_out=0 child_exit=0 fencing_event=- generation=2676 verified_quiescence=1
+2026-12-13T04:48:08+00:00 ACK label=effect generation=2676 exit=0 verified_quiescence=1 job=paylist-job-2676-b7e69e
+FENCE-CLEARED clear-host ack terverifikasi generation=2676
+2026-12-13T11:48:10+07:00 ACK-OK label=effect generation=2676 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+T10-STATUS=pending
+=== t10-check eyJyZWFwZWQiOjAsInNlbnQiOjAsImZhaWxlZCI6MCwicmVxdWV1ZWQiOjAsInNraXBwZWQiOjYsImNhbmNlbGxlZCI6MCwiZGVhZGxpbmVfaGl0IjowLCJieV9raW5kIjp7Im1pa3JvdGlrIjowLCJ3YSI6MCwiZW1haWwiOjB9fQo= ===
+flush-lepas={"reaped":0,"sent":0,"failed":0,"requeued":0,"skipped":6,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":0,"wa":0,"email":0}}
+FAIL baris B3 terkirim sesudah kunci lepas
+HASIL T10: 0 PASS, 1 FAIL
+=== t11 driver manual (enqueue-only) ===
+proforma manual id=5756
+RESPON in.php: {"success":true,"message":"Pembayaran manual berhasil diproses dan dikonfirmasi! Struk INV-A34MT-MAN tercatat; notifikasi + aktivasi layanan diantrikan (outbox, provisioning pending).","manual_claim":"kode-unik-null","proforma_id":5756,"idtrx":"INV-A34MT-MAN","amount_base":310000,"operation_status":"settled","replay":false}
+PASS respons sukses
+PASS respons menyebut diantrikan (bukan klaim aktif)
+PASS respons TIDAK klaim layanan aktif
+PASS respons TIDAK ada PERHATIAN MikroTik
+PASS proforma manual PAID
+PASS pemasukan INV-A34MT-MAN 1
+PASS outbox manual mikrotik pending
+PASS outbox manual wa pending
+PASS outbox manual email pending
+PASS provisioning manual pending
+PASS payload MT manual bawa provisioning_id
+PASS TIDAK ada baris report baru (WA tidak dikirim langsung)
+PASS TIDAK ada baris email_report baru (email tidak dikirim langsung)
+PASS profil fake TIDAK berubah (MikroTik tidak disentuh in.php)
+HASIL T11-DRIVER: 14 PASS, 0 FAIL
+=== flush job kanonis mt=2 wa=2 email=1 ===
+FENCE-ACQUIRED label=effect generation=2677 (hash token host)
+2026-12-13T11:48:17+07:00 RUN label=effect generation=2677 job=paylist-job-2677-8f3c8e container=deV2 start_by=1797137313
+2026-12-13T04:48:18+00:00 effect_flush {"reaped":0,"sent":0,"failed":0,"requeued":4,"skipped":5,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":2,"email":1}} failed_total=0 pending_total=21
+2026-12-13T04:48:18+00:00 supervisor label=effect script=effect_worker.php leader_pid=7 leader_pgid=7 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=45 dur_s=0.546 timed_out=0 child_exit=0 fencing_event=- generation=2677 verified_quiescence=1
+2026-12-13T04:48:18+00:00 ACK label=effect generation=2677 exit=0 verified_quiescence=1 job=paylist-job-2677-8f3c8e
+FENCE-CLEARED clear-host ack terverifikasi generation=2677
+2026-12-13T11:48:20+07:00 ACK-OK label=effect generation=2677 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+=== t11 flush-check manual ===
+flush={"reaped":0,"sent":0,"failed":0,"requeued":4,"skipped":5,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":2,"email":1}}
+FAIL outbox manual MT sent sesudah flush
+FAIL provisioning manual active
+FAIL profil fake kembali A34-Profile
+HASIL T11-FLUSH: 0 PASS, 3 FAIL
+=== cleanup ===
+PASS outbox 0
+PASS prov 0
+PASS proforma A34MT 0
+PASS log A34MT 0
+PASS pemasukan A34MT 0
+PASS P998 utuh PAID/330/10/2027-11-06
+PASS log918/919/920 tetap logged
+HASIL CLEANUP: 7 PASS, 0 FAIL
+=== STATE AKHIR ===
+P0=null
+P998={"id_pelanggan":"999999998","status_pembayaran":"PAID","masa_aktif":"330","poin":"10","jatuhTempo":"2027-11-06","router":"BANGKA"} (harus PAID/330/10/2027-11-06)
+outbox total=0 prov total=0
+log918/919/920 logged=3
+fake=null
+DRIVE-DEV2: ADA YANG GAGAL (lihat di atas)

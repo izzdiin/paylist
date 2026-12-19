@@ -1,0 +1,170 @@
+AUDIT90-A mulai waktu=2026-12-18T14:22:05+07:00 host=laptopgrt2
+network iso a90a-net 172.25.0.0/16 dibuat (staging-net tidak diubah)
+TLS ca_fp=53:1E:6E:7E:FD:ED:CD:16:6E:B0:29:F4:24:D3:A2:E2:C4:B5:F2:74:E3:5B:3D:C9:AB:CC:1B:7F:DE:C5:40:D4
+PASS DB iso TLS hidup 172.25.0.90 server_id9001
+PASS skema iso sintetis + user scoped RO/writer REQUIRE SSL + web primer tabel notify saja
+mounts exec=[] db=[{"Type":"bind","Source":"/root/audit90-work/tls","Destination":"/tls","Mode":"ro","RW":false,"Propagation":"rprivate"},{"Type":"volume","Name":"14436faf97b3294903486658002af28c7fac20851626c50235e83e5216a6100e","Source":"/var/lib/docker/volumes/14436faf97b3294903486658002af28c7fac20851626c50235e83e5216a6100e/_data","Destination":"/var/lib/mysql","Driver":"local","Mode":"","RW":true,"Propagation":""}]
+PASS provisi OS web1002/1006 operator1000 backup1001 grup authority1005 perms strict
+lint PHP tree+harness:
+lint_fail=0
+PASS lint PHP tree audit90+harness
+init-journal operator uid1000 (release_enabled=false): {"ok":true,"applied":false,"note":"genesis journal terprovisi; owner pin identitas ini ke config sebelum release_enabled=true (audit87)","journal_identity":{"device":106,"inode":10879310,"genesis_sha256":"a1bf558d796c9bef5d871e4b12537989a7f3d885f251c49186ad55f3e111ade7"},"lock_identity":{"device":106,"inode":10879309}}
+PASS genesis journal+anchor operator config disabled web_identity terpin
+stat provisi (mode uid gid path):
+751 1000 1005 /srv/a90
+770 1000 1005 /srv/a90/authority
+640 1000 1005 /srv/a90/paylist-release-authority.json
+660 1000 1005 /srv/a90/authority/release.lock
+660 1000 1005 /srv/a90/authority/cross-audit.jsonl
+660 1000 1005 /srv/a90/authority/cross-audit.jsonl.head-anchor.json
+644 1000 1005 /srv/a90/authority/ca.pem
+640 1000 1006 /srv/a90/html/db_config.php
+PASS web SAPI hidup uid1002 gid1006 NoNewPrivs
+== OS identitas ==
+PASS web uid1002 gid1006 grup hanya 1006 (di luar authority 1005)
+PASS operator uid1000 grup authority 1005
+PASS backup uid1001 grup authority 1005 terpisah operator
+passwd: a90op:x:1000:1005::/home/a90op:/usr/sbin/nologin
+passwd: a90backup:x:1001:1005::/home/a90backup:/usr/sbin/nologin
+passwd: a90web:x:1002:1006::/home/a90web:/usr/sbin/nologin
+PASS web tidak bisa setpriv/run-as operator
+PASS web tidak punya sudo (absen/ditolak)
+PASS tidak ada entri sudoers untuk web
+PASS proses web SAPI aktual uid1002
+web-proc pid=152 gid=1006 groups=NStgid:	152 CapEff=0000000000000000 NoNewPrivs=1
+PASS web proc gid1006 tanpa grup 1005, CapEff nol, NoNewPrivs=1
+stat provisi (mode uid gid path):
+751 1000 1005 /srv/a90
+755 1000 1005 /srv/a90/html
+640 1000 1005 /srv/a90/paylist-release-authority.json
+770 1000 1005 /srv/a90/authority
+660 1000 1005 /srv/a90/authority/cross-audit.jsonl
+660 1000 1005 /srv/a90/authority/release.lock
+660 1000 1005 /srv/a90/authority/cross-audit.jsonl.head-anchor.json
+644 1000 1005 /srv/a90/authority/ca.pem
+640 1000 1006 /srv/a90/html/db_config.php
+644 1000 1005 /srv/a90/html/bayarQR/release_authority.php
+644 1000 1005 /srv/a90/html/bayarQR/containment_release.php
+644 1000 1005 /srv/a90/html/bayarQR/notify.php
+== OS negatif web: path terlindungi ==
+PASS web tidak bisa baca /srv/a90/paylist-release-authority.json
+PASS web php file_get_contents ditolak /srv/a90/paylist-release-authority.json
+PASS web tidak bisa baca /srv/a90/authority/cross-audit.jsonl
+PASS web php file_get_contents ditolak /srv/a90/authority/cross-audit.jsonl
+PASS web tidak bisa baca /srv/a90/authority/release.lock
+PASS web php file_get_contents ditolak /srv/a90/authority/release.lock
+PASS web tidak bisa baca /srv/a90/authority/cross-audit.jsonl.head-anchor.json
+PASS web php file_get_contents ditolak /srv/a90/authority/cross-audit.jsonl.head-anchor.json
+PASS web tidak bisa baca /srv/a90/authority/ca.pem
+PASS web php file_get_contents ditolak /srv/a90/authority/ca.pem
+PASS web tidak bisa list direktori authority
+PASS web tidak bisa buat berkas di authority
+PASS web tidak writable /srv/a90/html/bayarQR/release_authority.php
+PASS web tidak writable /srv/a90/html/paylist/release_authority.php
+PASS web tidak writable /srv/a90/html/bayarQR/containment_release.php
+PASS web tidak writable /srv/a90/html/bayarQR/notify.php
+PASS web tidak writable /srv/a90/html/db_config.php
+PASS web tidak writable /srv/a90/paylist-release-authority.json
+PASS web tidak writable /srv/a90/authority/cross-audit.jsonl
+PASS web tidak bisa buat berkas di webroot tree otoritas
+PASS db_config web tanpa user writer/RO authority
+== Notify karantina web + direct CLI web ditolak ==
+PASS heartbeat terautentikasi web ok logged
+PASS notify payment web dikarantina ambiguous route-hold
+PASS karantina notify durabel di DB nol applied
+PASS duplikat notify idempoten karantina nol kredit kedua
+PASS notify tanpa secret sah 401
+PASS direct CLI release uid web ditolak nol kredit
+PASS direct CLI web ditolak: --list
+PASS direct CLI web ditolak: --journal-identity
+PASS direct CLI web ditolak: --journal-reconcile --actor=Izzudin
+PASS direct CLI web ditolak: --journal-backup=/srv/a90/authority/backups/web.jsonl --actor=Izzudin
+PASS direct CLI web ditolak: --journal-restore=/srv/a90/authority/backups/web.jsonl --actor=Izzudin
+PASS direct CLI web ditolak: --init-journal --actor=Izzudin
+PASS journal tidak bergerak sesudah semua direct CLI web
+FAIL operator CLI --list jalan antrean karantina :: rc=1 {"ok":false,"applied":false,"authority_decision":"BLOCK_DISABLED","note":"ro.ssl_ca billing 'warganet' wajib berkas CA X509 reguler di luar webroot, tidak group/world-writable, owner tepercaya \u2014 release disabled fail-closed (audit87)"}
+FAIL backup CLI --list jalan
+PASS backup tidak bisa baca db_config primer web (CLI otoritas tanpa db_config)
+FAIL operator journal-reconcile awal PASS :: {"ok":false,"applied":false,"note":"ro.ssl_ca billing 'warganet' wajib berkas CA X509 reguler di luar webroot, tidak group\/world-writable, owner tepercaya \u2014 release disabled fail-closed (audit87)","authority_decision":"BLOCK_DISABLED"}
+FAIL backup journal-reconcile PASS :: {"ok":false,"applied":false,"note":"ro.ssl_ca billing 'warganet' wajib berkas CA X509 reguler di luar webroot, tidak group\/world-writable, owner tepercaya \u2014 release disabled fail-closed (audit87)","authority_decision":"BLOCK_DISABLED"}
+PASS koneksi DB primer web (db_config) jalan
+grant web primer: GRANT USAGE ON *.* TO `a90_web_v2`@`172.%` IDENTIFIED BY PASSWORD '<redacted>' | GRANT SELECT ON `a90_v2_iso`.`paylist_config` TO `a90_web_v2`@`172.%` | GRANT SELECT, INSERT, UPDATE ON `a90_v2_iso`.`qris_notif_log` TO `a90_web_v2`@`172.%`
+PASS grant web hanya tabel notify/config, tanpa skema wg/ops/proforma
+PASS web primer ditolak tulis ops tuple
+PASS web primer ditolak baca skema billing lain
+== Journal scan tuntas >500 histori ==
+FAIL seed 520 reservasi journal operator CLI :: rc=2 config: ro.ssl_ca billing 'warganet' wajib berkas CA X509 reguler di luar webroot, tidak group/world-writable, owner tepercaya — release disabled fail-closed (audit87)
+FAIL reconcile PASS scan tuntas >500 log+ops berkorespondensi :: {"ok":false,"applied":false,"note":"ro.ssl_ca billing 'warganet' wajib berkas CA X509 reguler di luar webroot, tidak group\/world-writable, owner tepercaya \u2014 release disabled fail-closed (audit87)","authority_decision":"BLOCK_DISABLED"}
+scan=[]
+FAIL orphan marker log di luar halaman pertama BLOCK diverged :: {"ok":false,"applied":false,"note":"ro.ssl_ca billing 'warganet' wajib berkas CA X509 reguler di luar webroot, tidak group\/world-writable, owner tepercaya \u2014 release disabled fail-closed (audit87)","authority_decision":"BLOCK_DISABLED"}
+FAIL orphan tuple ops di luar halaman pertama BLOCK diverged :: {"ok":false,"applied":false,"note":"ro.ssl_ca billing 'warganet' wajib berkas CA X509 reguler di luar webroot, tidak group\/world-writable, owner tepercaya \u2014 release disabled fail-closed (audit87)","authority_decision":"BLOCK_DISABLED"}
+FAIL reconcile PASS lagi sesudah orphan dibuang fixture :: {"ok":false,"applied":false,"note":"ro.ssl_ca billing 'warganet' wajib berkas CA X509 reguler di luar webroot, tidak group\/world-writable, owner tepercaya \u2014 release disabled fail-closed (audit87)","authority_decision":"BLOCK_DISABLED"}
+== Marker korup + korespondensi ==
+FAIL marker korup BLOCK bukan skip: note origin-pending korup :: {"ok":false,"applied":false,"note":"ro.ssl_ca billing 'warganet' wajib berkas CA X509 reguler di luar webroot, tidak group\/world-writable, owner tepercaya \u2014 release disabled fail-closed (audit87)","authority_decision":"BLOCK_DISABLED"}
+FAIL marker korup BLOCK bukan skip: payload handoff JSON korup :: {"ok":false,"applied":false,"note":"ro.ssl_ca billing 'warganet' wajib berkas CA X509 reguler di luar webroot, tidak group\/world-writable, owner tepercaya \u2014 release disabled fail-closed (audit87)","authority_decision":"BLOCK_DISABLED"}
+FAIL marker korup BLOCK bukan skip: ops result_json korup ber-origin_hash :: {"ok":false,"applied":false,"note":"ro.ssl_ca billing 'warganet' wajib berkas CA X509 reguler di luar webroot, tidak group\/world-writable, owner tepercaya \u2014 release disabled fail-closed (audit87)","authority_decision":"BLOCK_DISABLED"}
+FAIL marker korup BLOCK bukan skip: ops origin_hash kosong :: {"ok":false,"applied":false,"note":"ro.ssl_ca billing 'warganet' wajib berkas CA X509 reguler di luar webroot, tidak group\/world-writable, owner tepercaya \u2014 release disabled fail-closed (audit87)","authority_decision":"BLOCK_DISABLED"}
+FAIL marker korup BLOCK bukan skip: handoff-closed legacy tak terparse :: {"ok":false,"applied":false,"note":"ro.ssl_ca billing 'warganet' wajib berkas CA X509 reguler di luar webroot, tidak group\/world-writable, owner tepercaya \u2014 release disabled fail-closed (audit87)","authority_decision":"BLOCK_DISABLED"}
+FAIL korespondensi marker payment mismatch BLOCK :: {"ok":false,"applied":false,"note":"ro.ssl_ca billing 'warganet' wajib berkas CA X509 reguler di luar webroot, tidak group\/world-writable, owner tepercaya \u2014 release disabled fail-closed (audit87)","authority_decision":"BLOCK_DISABLED"}
+FAIL korespondensi tuple ops amount mismatch BLOCK :: {"ok":false,"applied":false,"note":"ro.ssl_ca billing 'warganet' wajib berkas CA X509 reguler di luar webroot, tidak group\/world-writable, owner tepercaya \u2014 release disabled fail-closed (audit87)","authority_decision":"BLOCK_DISABLED"}
+FAIL korespondensi payload handoff evidence mismatch BLOCK :: {"ok":false,"applied":false,"note":"ro.ssl_ca billing 'warganet' wajib berkas CA X509 reguler di luar webroot, tidak group\/world-writable, owner tepercaya \u2014 release disabled fail-closed (audit87)","authority_decision":"BLOCK_DISABLED"}
+FAIL payload handoff berkorespondensi PASS :: {"ok":false,"applied":false,"note":"ro.ssl_ca billing 'warganet' wajib berkas CA X509 reguler di luar webroot, tidak group\/world-writable, owner tepercaya \u2014 release disabled fail-closed (audit87)","authority_decision":"BLOCK_DISABLED"}
+FAIL handoff-closed berkorespondensi PASS :: {"ok":false,"applied":false,"note":"ro.ssl_ca billing 'warganet' wajib berkas CA X509 reguler di luar webroot, tidak group\/world-writable, owner tepercaya \u2014 release disabled fail-closed (audit87)","authority_decision":"BLOCK_DISABLED"}
+FAIL reconcile PASS sesudah semua fixture korup/mismatch dibersihkan :: {"ok":false,"applied":false,"note":"ro.ssl_ca billing 'warganet' wajib berkas CA X509 reguler di luar webroot, tidak group\/world-writable, owner tepercaya \u2014 release disabled fail-closed (audit87)","authority_decision":"BLOCK_DISABLED"}
+== Config web_identity negatif ==
+PASS config web uid=operator BLOCK
+PASS config web gid=grup authority BLOCK
+PASS config pulih persis digest
+FAIL reconcile PASS sesudah config pulih
+== Backup / tail-loss / restore freshness ==
+FAIL backup journal operator PASS manifest+anchor head persis :: {"ok":false,"applied":false,"note":"ro.ssl_ca billing 'warganet' wajib berkas CA X509 reguler di luar webroot, tidak group\/world-writable, owner tepercaya \u2014 release disabled fail-closed (audit87)","authority_decision":"BLOCK_DISABLED"}
+FAIL backup journal aktor backup Ridwan uid1001 PASS :: {"ok":false,"applied":false,"note":"ro.ssl_ca billing 'warganet' wajib berkas CA X509 reguler di luar webroot, tidak group\/world-writable, owner tepercaya \u2014 release disabled fail-closed (audit87)","authority_decision":"BLOCK_DISABLED"}
+PASS restore saat release_enabled=true BLOCK journal utuh
+FAIL tail reservasi journal-only tertulis anchor maju :: rc=2 config: ro.ssl_ca billing 'warganet' wajib berkas CA X509 reguler di luar webroot, tidak group/world-writable, owner tepercaya — release disabled fail-closed (audit87)
+FAIL backup segar sesudah tail PASS head=anchor :: {"ok":false,"applied":false,"note":"ro.ssl_ca billing 'warganet' wajib berkas CA X509 reguler di luar webroot, tidak group\/world-writable, owner tepercaya \u2014 release disabled fail-closed (audit87)","authority_decision":"BLOCK_DISABLED"}
+FAIL restore backup stale vs journal aktif valid BLOCK_JOURNAL_STALE utuh :: {"ok":false,"applied":false,"note":"ro.ssl_ca billing 'warganet' wajib berkas CA X509 reguler di luar webroot, tidak group\/world-writable, owner tepercaya \u2014 release disabled fail-closed (audit87)","authority_decision":"BLOCK_DISABLED"}
+PASS restore aktor backup ditolak operator-only
+PASS journal aktif dihapus fixture (anchor tetap ada)
+FAIL missing active + backup lama tail-loss BLOCK freshness journal tetap absen :: {"ok":false,"applied":false,"note":"ro.ssl_ca billing 'warganet' wajib berkas CA X509 reguler di luar webroot, tidak group\/world-writable, owner tepercaya \u2014 release disabled fail-closed (audit87)","authority_decision":"BLOCK_DISABLED"}
+
+Warning: copy(/srv/a90/authority/backups/journal-b2.jsonl): Failed to open stream: No such file or directory in /srv/a90/harness/audit90-harness.php on line 548
+
+Warning: copy(/srv/a90/authority/backups/journal-b2.jsonl.manifest.json): Failed to open stream: No such file or directory in /srv/a90/harness/audit90-harness.php on line 548
+
+Warning: file_get_contents(/srv/a90/authority/backups/journal-tamper.jsonl.manifest.json): Failed to open stream: No such file or directory in /srv/a90/harness/audit90-harness.php on line 549
+
+Warning: chown(): No such file or directory in /srv/a90/harness/audit90-harness.php on line 553
+
+Warning: chgrp(): No such file or directory in /srv/a90/harness/audit90-harness.php on line 553
+
+Warning: chmod(): No such file or directory in /srv/a90/harness/audit90-harness.php on line 553
+PASS restore manifest head tamper BLOCK journal tetap absen
+
+Warning: copy(/srv/a90/authority/backups/journal-b2.jsonl): Failed to open stream: No such file or directory in /srv/a90/harness/audit90-harness.php on line 560
+
+Warning: chown(): No such file or directory in /srv/a90/harness/audit90-harness.php on line 560
+
+Warning: chgrp(): No such file or directory in /srv/a90/harness/audit90-harness.php on line 560
+
+Warning: chmod(): No such file or directory in /srv/a90/harness/audit90-harness.php on line 560
+PASS restore manifest symlink BLOCK journal tetap absen
+
+Warning: file_get_contents(/srv/a90/authority/backups/journal-b2.jsonl.manifest.json): Failed to open stream: No such file or directory in /srv/a90/harness/audit90-harness.php on line 567
+FAIL missing active + restore segar persis anchor PASS head/hash terverifikasi :: {"ok":false,"applied":false,"note":"ro.ssl_ca billing 'warganet' wajib berkas CA X509 reguler di luar webroot, tidak group\/world-writable, owner tepercaya \u2014 release disabled fail-closed (audit87)","authority_decision":"BLOCK_DISABLED"}
+FAIL re-pin inode baru + reconcile PASS sesudah restore :: {"ok":false,"applied":false,"note":"journal_identity config wajib device\/inode terpin pra-provisi \u2014 release disabled fail-closed (audit87)","authority_decision":"BLOCK_DISABLED"}
+FAIL backup b3 sebelum uji truncasi PASS
+FAIL journal terpotong prefix anchor di depan BLOCK tail-loss :: {"ok":false,"applied":false,"note":"journal_identity config wajib device\/inode terpin pra-provisi \u2014 release disabled fail-closed (audit87)","authority_decision":"BLOCK_DISABLED"}
+FAIL restore b3 sesudah truncasi PASS karantina prefix dipreservasi :: {"ok":false,"applied":false,"note":"journal_identity config wajib device\/inode terpin pra-provisi \u2014 release disabled fail-closed (audit87)","authority_decision":"BLOCK_DISABLED"}
+FAIL reconcile PASS akhir sesudah restore truncasi :: {"ok":false,"applied":false,"note":"journal_identity config wajib device\/inode terpin pra-provisi \u2014 release disabled fail-closed (audit87)","authority_decision":"BLOCK_DISABLED"}
+FAIL blank genesis init ditolak journal utuh :: rc=0 {"ok":true,"applied":false,"note":"genesis journal terprovisi; owner pin identitas ini ke config sebelum release_enabled=true (audit87)","journal_identity":{"device":106,"inode":10879347,"genesis_sha256":"4e2e19be3f7828c16e7c20cd8222db86a82d297e9b3bd744781cd2b42cc2dc68"},"lock_identity":{"device":106,"inode":10879309}}
+== Invarian akhir ==
+PASS seed 918/919/920 lestari a90_wg_iso.paylist_log
+PASS seed 918/919/920 lestari a90_v2_iso.qris_notif_log
+FAIL journal-identity operator anchor=head :: {"ok":false,"applied":false,"authority_decision":"BLOCK_DISABLED","note":"journal_identity config wajib device/inode terpin pra-provisi \u2014 release disabled fail-closed (audit87)"}
+PASS notify heartbeat akhir web tetap jalan
+AUDIT90-HARNESS PASS=58 FAIL=35
+harness_rc=1 waktu=2026-12-18T14:23:04+07:00
+container iso sisa=0 network iso sisa=0 berkas secret/tls sisa=0 (wajib 0)
+PASS cleanup container+network+secret iso terverifikasi
+AUDIT90-A runner PASS=7 FAIL=0 harness_rc=1 waktu=2026-12-18T14:23:09+07:00
+RUNNER_EXIT=1

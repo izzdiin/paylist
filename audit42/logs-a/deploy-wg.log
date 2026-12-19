@@ -1,0 +1,55 @@
+=== php -l patched (container, sebelum deploy) ===
+No syntax errors detected in /tmp/a42-lint-paylist_match.php
+No syntax errors detected in /tmp/a42-lint-paylist_apply.php
+No syntax errors detected in /tmp/a42-lint-manual_in.php
+No syntax errors detected in /tmp/a42-migrate.php
+=== migrasi audit42a (di bawah lock, sebelum kode) ===
+paylist_legacy_quarantine_claims dibuat engine=InnoDB pk=account,log_id,legacy_pemasukan_id rows=0 cols=account,log_id,legacy_pemasukan_id,legacy_idtrx_hash,id_pelanggan,base_amount,amount,ambiguity_class,status,payment_id,evidence_key_hash,created_at,released_at
+paylist_legacy_ambiguity (lama, tidak disentuh) rows=0 pk=account,ledger_key
+paylist_manual_operations awal rows=0 pk=account,operation_key cols=account,operation_key,actor,payment_id,id_pelanggan,state,result_code,result_json,idtrx,amount,created_at,updated_at
+paylist_manual_operations kolom operation_key_hash ditambah
+paylist_manual_operations backfill hash OK, duplikat hash 0
+paylist_manual_operations PK menjadi operation_key_hash
+paylist_manual_operations kolom operation_key mentah di-drop
+paylist_manual_operations akhir rows=0 engine=InnoDB pk=operation_key_hash cols=account,operation_key_hash,actor,payment_id,id_pelanggan,state,result_code,result_json,idtrx,amount,created_at,updated_at
+MIGRATE-AUDIT42A-WG-OK
+=== migrasi rerun idempotent ===
+paylist_legacy_quarantine_claims sudah ada engine=InnoDB pk=account,log_id,legacy_pemasukan_id rows=0 cols=account,log_id,legacy_pemasukan_id,legacy_idtrx_hash,id_pelanggan,base_amount,amount,ambiguity_class,status,payment_id,evidence_key_hash,created_at,released_at
+paylist_legacy_ambiguity (lama, tidak disentuh) rows=0 pk=account,ledger_key
+paylist_manual_operations awal rows=0 pk=operation_key_hash cols=account,operation_key_hash,actor,payment_id,id_pelanggan,state,result_code,result_json,idtrx,amount,created_at,updated_at
+paylist_manual_operations akhir rows=0 engine=InnoDB pk=operation_key_hash cols=account,operation_key_hash,actor,payment_id,id_pelanggan,state,result_code,result_json,idtrx,amount,created_at,updated_at
+MIGRATE-AUDIT42A-WG-OK
+=== deploy singlewriter ===
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1945675, host laptopgrt2, mode deploy)
+SPEC: 3 berkas (mode deploy)
+[A] paylist/paylist_match.php: sha live cocok basis fc10cb1069ef…
+[A] paylist/paylist_apply.php: sha live cocok basis 6930979be82e…
+[A] finance/manual_in.php: sha live cocok basis 43102f7ee088…
+[B] paylist/paylist_match.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit42a-20261212/paylist_match.php.bak-20261211-audit42a sha cocok live
+  [B2] stage /var/www/html/paylist/.paylist_match.php.a35tmp sha cocok patch 0298e8030a8d… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=0298e8030a8d… 644 www-data:www-data
+[B] paylist/paylist_apply.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit42a-20261212/paylist_apply.php.bak-20261211-audit42a sha cocok live
+  [B2] stage /var/www/html/paylist/.paylist_apply.php.a35tmp sha cocok patch 4e9aeab89fbf… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=4e9aeab89fbf… 644 www-data:www-data
+[B] finance/manual_in.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit42a-20261212/manual_in.php.bak-20261211-audit42a sha cocok live
+  [B2] stage /var/www/html/finance/.manual_in.php.a35tmp sha cocok patch be3d453ef417… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=be3d453ef417… 644 www-data:www-data
+[C] smoke http://127.0.0.1:3110/ -> 200 OK
+[C] auth probe http://127.0.0.1:3110/paylist/notify.php POST {} -> 401 OK
+DEPLOY-OK: 3 berkas diubah, 0 sudah patch (idempotent)
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+singlewriter rc=0
+0298e8030a8d17a050e8f3cf45386b768c49145e34a127b0e203563dcc9dd145  /var/www/html/paylist/paylist_match.php
+4e9aeab89fbfe4df0d792fc29f37b0e6484e004380a63ae4bdce97362f33355d  /var/www/html/paylist/paylist_apply.php
+be3d453ef41735ffb9ee27e893239898d7c009d848ec2ff1d10a6b8ba17aa394  /var/www/html/finance/manual_in.php
+total 184
+-rw-r--r-- 1 root root  21978 Dec 12 18:52 manual_in.php.bak-20261211-audit42a
+-rw-r--r-- 1 root root  26492 Dec 12 18:54 paylist_apply.php.bak-20261211-audit42a
+-rw-r--r-- 1 root root 132380 Dec 12 18:52 paylist_match.php.bak-20261211-audit42a
+deploy_rc=0

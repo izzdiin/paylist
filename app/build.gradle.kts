@@ -30,4 +30,14 @@ android {
     }
 }
 
+dependencies {
+    // Tes unit deterministik (audit 08, MVP-01/MVP-02): JUnit 4 untuk
+    // Store/Sender dengan SharedPreferences palsu. org.json dibutuhkan
+    // karena unit test JVM memakai stub android.jar — tanpa ini,
+    // JSONObject melempar "Stub!". Tanpa Robolectric: Store menerima
+    // SharedPreferences langsung, jadi tidak butuh framework Android.
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
+}
+
 // Tanpa dependensi eksternal: hanya framework Android (org.json + HttpURLConnection bawaan).

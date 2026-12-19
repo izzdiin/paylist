@@ -1,0 +1,40 @@
+
+
+
+
+
+
+
+No syntax errors detected in /tmp/a49-stub.php
+No syntax errors detected in /tmp/a49-dev2-harness.php
+stub probe 200
+PASS setup nominal fixture belum terklaim
+PASS fixture deV2 dibuat
+PASS cust/in.php GET 410
+PASS cust/in.php POST 410 + tanpa pemasukan fixture
+PASS servicechange tanpa sesi redirect login + state utuh
+PASS servicechange terautentikasi: layanan+tagihan tercommit, task Approved, redirect sukses
+PASS servicechange tanpa WA: stub 0 hit + report tidak bertambah
+PASS servicechange tercatat audit_log
+
+Warning: Constant WA_BASE_URL already defined in /var/www/html/wa/wa_config.php on line 4
+PASS OTP gateway 500: gagal http 500, kode tidak di error, stub 1x
+PASS OTP gateway malformed: gagal, kode tidak di error, stub 1x
+PASS OTP gateway sukses stub: terkirim tercatat stub 1x
+debug finance settle http=400 body={"success":false,"message":"Data tidak lengkap: id, proforma_id, dan operation_key wajib."}
+FAIL finance/in settle: 200 + proforma PAID + pemasukan 1
+FAIL finance/in settle: pelanggan PAID masa_aktif +30
+FAIL finance/in settle: efek diantrikan outbox (wa+mikrotik), bukan kirim langsung
+debug finance retry http=400 body={"success":false,"message":"Data tidak lengkap: id, proforma_id, dan operation_key wajib."}
+FAIL finance/in retry operation_key sama: respons sukses replay
+FAIL finance/in retry: tidak digandakan (pemasukan/masa/poin/outbox)
+debug finance op-baru http=400 body={"success":false,"message":"Data tidak lengkap: id, proforma_id, dan operation_key wajib."}
+FAIL finance/in operation_key baru proforma PAID: ditolak 409 + tanpa ganda
+PASS 918/919/920 logged + applied_at NULL 3/3
+PASS cleanup fixture deV2 bersih
+HASIL DEV2: 13 PASS, 6 FAIL
+harness rc=1
+hits=3
+stub sesudah mati: 000
+stub sesudah mati: koneksi ditolak
+

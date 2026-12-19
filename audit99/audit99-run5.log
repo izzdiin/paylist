@@ -1,0 +1,22 @@
+skema staging bytes=79977 waktu=2026-12-19T11:53:32+07:00
+GAGAL DB iso tidak hidup
+2026-12-19  4:54:00 0 [Note] InnoDB: 128 rollback segments are active.
+2026-12-19  4:54:00 0 [Note] InnoDB: Setting file './ibtmp1' size to 12.000MiB. Physically writing the file full; Please wait ...
+2026-12-19  4:54:00 0 [Note] InnoDB: File './ibtmp1' size is now 12.000MiB.
+2026-12-19  4:54:00 0 [Note] InnoDB: log sequence number 46846; transaction id 14
+2026-12-19  4:54:00 0 [Note] Plugin 'FEEDBACK' is disabled.
+2026-12-19  4:54:00 0 [Note] mariadbd: ready for connections.
+Version: '10.11.14-MariaDB-ubu2204'  socket: '/run/mysqld/mysqld.sock'  port: 0  mariadb.org binary distribution
+2026-12-19  4:54:00 3 [Warning] Access denied for user 'root'@'localhost' (using password: YES)
+2026-12-19 04:54:00+00:00 [Note] [Entrypoint]: Temporary server started.
+2026-12-19  4:54:01 6 [Warning] Access denied for user 'root'@'localhost' (using password: YES)
+2026-12-19  4:54:02 7 [Warning] Access denied for user 'root'@'localhost' (using password: YES)
+2026-12-19  4:54:04 8 [Warning] Access denied for user 'root'@'localhost' (using password: YES)
+2026-12-19  4:54:05 9 [Warning] Access denied for user 'root'@'localhost' (using password: YES)
+2026-12-19  4:54:06 10 [Warning] Access denied for user 'root'@'localhost' (using password: YES)
+2026-12-19  4:54:07 11 [Warning] Access denied for user 'root'@'localhost' (using password: YES)
+2026-12-19 04:54:08+00:00 [Note] [Entrypoint]: Securing system users (equivalent to running mysql_secure_installation)
+
+2026-12-19 04:54:08+00:00 [Note] [Entrypoint]: Stopping temporary server
+2026-12-19  4:54:08 0 [Note] mariadbd (initiated by: unknown): Normal shutdown
+2026-12-19  4:54:08 0 [Note] InnoDB: FTS optimize thread exiting.

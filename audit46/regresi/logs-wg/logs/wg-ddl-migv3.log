@@ -1,0 +1,384 @@
+=== A44 migv3 fail-closed 2026-12-13T11:28:01+07:00 ===
+No syntax errors detected in /tmp/a44-migrate-outbox-source-v3.php
+PASS: php -l migrasi bersih
+No syntax errors detected in /tmp/a44-harness-migv3.php
+PASS: php -l harness bersih
+PASS: fake probe server hidup 503
+{"log918_hash":"c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19","log918_logged":3,"spent_nonfixture":[61,"115932722886"],"outbox_rows":0,"fixture_table":0}
+--- 1 happy path tabel uji lama -> akhir, probe tiap titik ---
+setup:old rows=3
+PASS(must): fence maintenance dibuat eksklusif (tidak ada fence pihak lain)
+probe HTTP [pra-lock]: code=503 body={"ok":false,"error":"C2_FENCE","message":"fake probe audit44"}
+PASS(must): probe HTTP pra-lock status 503
+PASS(must): probe HTTP pra-lock marker C2_FENCE di body
+PASS(must): drain+eksklusi: LOCK TABLES WRITE diperoleh
+LOCK TABLES WRITE dipegang sesudah menunggu 0dtk
+PHASE baseline-locked
+PASS(must): engine InnoDB
+INFO-ok: auto_increment tercatat (4)
+PASS(must): kolom wajib id ada
+PASS(must): kolom wajib log_id ada
+PASS(must): kolom wajib kind ada
+PASS(must): kolom wajib payload ada
+PASS(must): kolom wajib status ada
+PASS(must): id bigint unsigned auto_increment
+PASS(must): log_id bigint unsigned NOT NULL
+PASS(must): kind enum persis
+PASS(must): status enum persis
+PASS(must): payload longtext NOT NULL
+PASS(must): PRIMARY KEY persis (id) unik
+PASS(must): unique lama definisi persis (log_id,kind) unik BTREE tanpa prefix
+INFO-tidak: indeks bantu idx_effect_due ada (informasional, bukan gerbang)
+PASS(must): keadaan skema dikenal (S0..S3), bukan malformed
+keadaan awal: S0-lama idx={"PRIMARY":{"non_unique":0,"index_type":"BTREE","cols":["id"],"sub_part":[null]},"uq_effect_log_kind":{"non_unique":0,"index_type":"BTREE","cols":["log_id","kind"],"sub_part":[null,null]}}
+PASS(must): validasi duplikat (source,log_id,kind) bersih
+baseline digest=c1b20b9939e605ddfbd1b8166891d93116b88b1a900a98ec1c692d3a5bdf66ce baris=3 field=id,log_id,source,kind,payload,status,attempts,last_error
+PASS(must): fence masih milik run ini [sebelum add kolom source]
+probe HTTP [sebelum add kolom source]: code=503 body={"ok":false,"error":"C2_FENCE","message":"fake probe audit44"}
+PASS(must): probe HTTP sebelum add kolom source status 503
+PASS(must): probe HTTP sebelum add kolom source marker C2_FENCE di body
+DDL ok (1): add kolom source
+PASS(must): digest antrean utuh [sesudah add kolom source] (semua field incl payload)
+PHASE ddl1-add-source
+PASS(must): kolom source terpasang persis sesudah ADD
+PASS(must): fence masih milik run ini [sebelum add unique baru]
+probe HTTP [sebelum add unique baru]: code=503 body={"ok":false,"error":"C2_FENCE","message":"fake probe audit44"}
+PASS(must): probe HTTP sebelum add unique baru status 503
+PASS(must): probe HTTP sebelum add unique baru marker C2_FENCE di body
+DDL ok (2): add unique baru
+PASS(must): digest antrean utuh [sesudah add unique baru] (semua field incl payload)
+PHASE ddl2-add-unique
+PASS(must): unique pengganti definisi persis sebelum DROP lama
+PASS(must): unique lama definisi persis sebelum DROP
+PASS(must): digest antrean utuh [tepat sebelum DROP unique lama] (semua field incl payload)
+PASS(must): fence masih milik run ini [sebelum drop unique lama]
+probe HTTP [sebelum drop unique lama]: code=503 body={"ok":false,"error":"C2_FENCE","message":"fake probe audit44"}
+PASS(must): probe HTTP sebelum drop unique lama status 503
+PASS(must): probe HTTP sebelum drop unique lama marker C2_FENCE di body
+DDL ok (3): drop unique lama
+PASS(must): digest antrean utuh [sesudah drop unique lama] (semua field incl payload)
+PHASE ddl3-drop-old
+PASS(must): akhir: source enum('qris','manual') NOT NULL default 'qris'
+PASS(must): akhir: unique (source,log_id,kind) definisi persis
+PASS(must): akhir: unique lama absen
+PASS(must): digest antrean utuh [verifikasi akhir] (semua field incl payload)
+PASS(must): fence masih milik run ini [verifikasi akhir]
+probe HTTP [sebelum unlock akhir]: code=503 body={"ok":false,"error":"C2_FENCE","message":"fake probe audit44"}
+PASS(must): probe HTTP sebelum unlock akhir status 503
+PASS(must): probe HTTP sebelum unlock akhir marker C2_FENCE di body
+sesudah idx={"PRIMARY":{"non_unique":0,"index_type":"BTREE","cols":["id"],"sub_part":[null]},"uq_effect_source_log_kind":{"non_unique":0,"index_type":"BTREE","cols":["source","log_id","kind"],"sub_part":[null,null,null]}}
+PASS(must): fence token cocok sebelum dicabut
+PASS(must): fence dicabut sesudah verifikasi penuh
+MIGRATE-OUTBOX-V3-OK table=a44_outbox_mig_test mode=migrate digest=c1b20b9939e605ddfbd1b8166891d93116b88b1a900a98ec1c692d3a5bdf66ce baris=3 ddl=3
+HASIL MIGV3 table=a44_outbox_mig_test mode=migrate: MUST 44 PASS/0 FAIL, INFO 1 ok/1 tidak
+PASS: migrasi rc0
+PASS: marker sukses tercetak
+PASS: fence dicabut sesudah sukses
+PASS: namespace manual hidup, duplikat qris ditolak
+PASS: rerun idempotent ddl=0 rc0
+PASS: verify tabel uji rc0
+--- 2 negatif indeks malformed: abort pra-mutasi, skema utuh ---
+PASS: malformed-new-order abort rc1 pra-mutasi
+PASS: malformed-new-order tanpa marker sukses
+PASS: malformed-new-order skema+data utuh (tidak ada DDL/DROP)
+PASS: malformed-new-order fence bersih sesudah abort pra-mutasi
+FAIL(must): unique baru definisi persis (source,log_id,kind) unik BTREE tanpa prefix
+ABORT: invarian wajib gagal: unique baru definisi persis (source,log_id,kind) unik BTREE tanpa prefix
+PASS: malformed-new-nonunique abort rc1 pra-mutasi
+PASS: malformed-new-nonunique tanpa marker sukses
+PASS: malformed-new-nonunique skema+data utuh (tidak ada DDL/DROP)
+PASS: malformed-new-nonunique fence bersih sesudah abort pra-mutasi
+FAIL(must): unique baru definisi persis (source,log_id,kind) unik BTREE tanpa prefix
+ABORT: invarian wajib gagal: unique baru definisi persis (source,log_id,kind) unik BTREE tanpa prefix
+PASS: malformed-new-cols abort rc1 pra-mutasi
+PASS: malformed-new-cols tanpa marker sukses
+PASS: malformed-new-cols skema+data utuh (tidak ada DDL/DROP)
+PASS: malformed-new-cols fence bersih sesudah abort pra-mutasi
+FAIL(must): unique baru definisi persis (source,log_id,kind) unik BTREE tanpa prefix
+ABORT: invarian wajib gagal: unique baru definisi persis (source,log_id,kind) unik BTREE tanpa prefix
+PASS: malformed-new-prefix abort rc1 pra-mutasi
+PASS: malformed-new-prefix tanpa marker sukses
+PASS: malformed-new-prefix skema+data utuh (tidak ada DDL/DROP)
+PASS: malformed-new-prefix fence bersih sesudah abort pra-mutasi
+FAIL(must): drain+eksklusi: LOCK TABLES WRITE diperoleh
+ABORT: invarian wajib gagal: drain+eksklusi: LOCK TABLES WRITE diperoleh
+PASS: malformed-old abort rc1 pra-mutasi
+PASS: malformed-old tanpa marker sukses
+PASS: malformed-old skema+data utuh (tidak ada DDL/DROP)
+PASS: malformed-old fence bersih sesudah abort pra-mutasi
+FAIL(must): unique lama definisi persis (log_id,kind) unik BTREE tanpa prefix
+ABORT: invarian wajib gagal: unique lama definisi persis (log_id,kind) unik BTREE tanpa prefix
+PASS: malformed-source-enum abort rc1 pra-mutasi
+PASS: malformed-source-enum tanpa marker sukses
+PASS: malformed-source-enum skema+data utuh (tidak ada DDL/DROP)
+PASS: malformed-source-enum fence bersih sesudah abort pra-mutasi
+FAIL(must): source enum('qris','manual') NOT NULL default 'qris' persis
+ABORT: invarian wajib gagal: source enum('qris','manual') NOT NULL default 'qris' persis
+PASS: unknown-unique abort rc1 pra-mutasi
+PASS: unknown-unique tanpa marker sukses
+PASS: unknown-unique skema+data utuh (tidak ada DDL/DROP)
+PASS: unknown-unique fence bersih sesudah abort pra-mutasi
+FAIL(must): tidak ada unique tak dikenal (uq_lain)
+ABORT: invarian wajib gagal: tidak ada unique tak dikenal (uq_lain)
+PASS: dup abort rc1 pra-mutasi
+PASS: dup tanpa marker sukses
+PASS: dup skema+data utuh (tidak ada DDL/DROP)
+PASS: dup fence bersih sesudah abort pra-mutasi
+FAIL(must): keadaan skema dikenal (S0..S3), bukan malformed
+ABORT: invarian wajib gagal: keadaan skema dikenal (S0..S3), bukan malformed
+--- 3 negatif probe HTTP body/kode salah: abort pra-mutasi ---
+PASS: probe wrong-body abort rc1
+PASS: probe wrong-body tanpa marker
+PASS: probe wrong-body skema utuh
+PASS: probe wrong-body fence bersih
+probe HTTP [pra-lock]: code=503 body={"ok":false,"error":"MAINTENANCE"}
+PASS(must): probe HTTP pra-lock status 503
+FAIL(must): probe HTTP pra-lock marker C2_FENCE di body
+PASS: probe wrong-code abort rc1
+PASS: probe wrong-code tanpa marker
+PASS: probe wrong-code skema utuh
+PASS: probe wrong-code fence bersih
+probe HTTP [pra-lock]: code=200 body={"ok":false,"error":"C2_FENCE"}
+FAIL(must): probe HTTP pra-lock status 503
+ABORT: invarian wajib gagal: probe HTTP pra-lock status 503
+--- 4 gagal sesudah tiap DDL: fence kotor persisten + recover ---
+PASS: fail-after-ddl1 rc3 fence kotor
+PASS: fail-after-ddl1 tanpa marker
+PASS: fail-after-ddl1 fence state=dirty persisten
+PASS: fail-after-ddl1 migrate biasa ditolak fence kotor
+PASS: fail-after-ddl1 recover token salah ditolak, fence tetap kotor
+sesudah idx={"PRIMARY":{"non_unique":0,"index_type":"BTREE","cols":["id"],"sub_part":[null]},"uq_effect_source_log_kind":{"non_unique":0,"index_type":"BTREE","cols":["source","log_id","kind"],"sub_part":[null,null,null]}}
+PASS(must): fence token cocok sebelum dicabut
+PASS(must): fence dicabut sesudah verifikasi penuh
+MIGRATE-OUTBOX-V3-OK table=a44_outbox_mig_test mode=recover digest=c1b20b9939e605ddfbd1b8166891d93116b88b1a900a98ec1c692d3a5bdf66ce baris=3 ddl=2
+HASIL MIGV3 table=a44_outbox_mig_test mode=recover: MUST 45 PASS/0 FAIL, INFO 1 ok/1 tidak
+PASS: fail-after-ddl1 recover token benar rc0+marker
+PASS: fail-after-ddl1 fence dicabut sesudah pemulihan terverifikasi
+PASS: fail-after-ddl2 rc3 fence kotor
+PASS: fail-after-ddl2 tanpa marker
+PASS: fail-after-ddl2 fence state=dirty persisten
+PASS: fail-after-ddl2 migrate biasa ditolak fence kotor
+PASS: fail-after-ddl2 recover token salah ditolak, fence tetap kotor
+sesudah idx={"PRIMARY":{"non_unique":0,"index_type":"BTREE","cols":["id"],"sub_part":[null]},"uq_effect_source_log_kind":{"non_unique":0,"index_type":"BTREE","cols":["source","log_id","kind"],"sub_part":[null,null,null]}}
+PASS(must): fence token cocok sebelum dicabut
+PASS(must): fence dicabut sesudah verifikasi penuh
+MIGRATE-OUTBOX-V3-OK table=a44_outbox_mig_test mode=recover digest=c1b20b9939e605ddfbd1b8166891d93116b88b1a900a98ec1c692d3a5bdf66ce baris=3 ddl=1
+HASIL MIGV3 table=a44_outbox_mig_test mode=recover: MUST 42 PASS/0 FAIL, INFO 1 ok/1 tidak
+PASS: fail-after-ddl2 recover token benar rc0+marker
+PASS: fail-after-ddl2 fence dicabut sesudah pemulihan terverifikasi
+PASS: fail-after-ddl3 rc3 fence kotor
+PASS: fail-after-ddl3 tanpa marker
+PASS: fail-after-ddl3 fence state=dirty persisten
+PASS: fail-after-ddl3 migrate biasa ditolak fence kotor
+PASS: fail-after-ddl3 recover token salah ditolak, fence tetap kotor
+sesudah idx={"PRIMARY":{"non_unique":0,"index_type":"BTREE","cols":["id"],"sub_part":[null]},"uq_effect_source_log_kind":{"non_unique":0,"index_type":"BTREE","cols":["source","log_id","kind"],"sub_part":[null,null,null]}}
+PASS(must): fence token cocok sebelum dicabut
+PASS(must): fence dicabut sesudah verifikasi penuh
+MIGRATE-OUTBOX-V3-OK table=a44_outbox_mig_test mode=recover digest=c1b20b9939e605ddfbd1b8166891d93116b88b1a900a98ec1c692d3a5bdf66ce baris=3 ddl=0
+HASIL MIGV3 table=a44_outbox_mig_test mode=recover: MUST 35 PASS/0 FAIL, INFO 1 ok/1 tidak
+PASS: fail-after-ddl3 recover token benar rc0+marker
+PASS: fail-after-ddl3 fence dicabut sesudah pemulihan terverifikasi
+--- 5 mutasi payload saja terdeteksi digest, recover menolak ---
+probe HTTP [pra-lock]: code=503 body={"ok":false,"error":"C2_FENCE","message":"fake probe audit44"}
+PASS(must): probe HTTP pra-lock marker C2_FENCE di body
+probe HTTP [sebelum add kolom source]: code=503 body={"ok":false,"error":"C2_FENCE","message":"fake probe audit44"}
+PASS(must): probe HTTP sebelum add kolom source marker C2_FENCE di body
+probe HTTP [sebelum add unique baru]: code=503 body={"ok":false,"error":"C2_FENCE","message":"fake probe audit44"}
+PASS(must): probe HTTP sebelum add unique baru marker C2_FENCE di body
+INJECT: payload baris pertama dimutasi (tes digest)
+FAIL(must): digest antrean utuh [sesudah add unique baru] (semua field incl payload)
+ABORT: invarian wajib gagal: digest antrean utuh [sesudah add unique baru] (semua field incl payload)
+FENCE-DIRTY token=64c54151dd2a6840ccfe96f7a8f8d6cb step=add-unique baseline_digest=c1b20b9939e605ddfbd1b8166891d93116b88b1a900a98ec1c692d3a5bdf66ce
+HASIL MIGV3 table=a44_outbox_mig_test mode=migrate: MUST 27 PASS/1 FAIL, INFO 1 ok/1 tidak
+PASS: mutasi payload abort rc3
+PASS: mutasi payload tanpa marker
+PASS: mutasi payload fence kotor
+PASS: recover menolak digest != baseline, fence tetap kotor
+payload dipulihkan affected=1
+PASS: recover sesudah payload dipulihkan rc0, fence dicabut
+--- 6 probe berubah salah di tengah migrasi (sesudah DDL1) ---
+PASS(must): fence maintenance dibuat eksklusif (tidak ada fence pihak lain)
+probe HTTP [pra-lock]: code=503 body={"ok":false,"error":"C2_FENCE","message":"fake probe audit44"}
+PASS(must): probe HTTP pra-lock status 503
+PASS(must): probe HTTP pra-lock marker C2_FENCE di body
+PASS(must): drain+eksklusi: LOCK TABLES WRITE diperoleh
+LOCK TABLES WRITE dipegang sesudah menunggu 0dtk
+PHASE baseline-locked pause 4dtk (lock dipegang)
+PASS(must): engine InnoDB
+INFO-ok: auto_increment tercatat (4)
+PASS(must): kolom wajib id ada
+PASS(must): kolom wajib log_id ada
+PASS(must): kolom wajib kind ada
+PASS(must): kolom wajib payload ada
+PASS(must): kolom wajib status ada
+PASS(must): id bigint unsigned auto_increment
+PASS(must): log_id bigint unsigned NOT NULL
+PASS(must): kind enum persis
+PASS(must): status enum persis
+PASS(must): payload longtext NOT NULL
+PASS(must): PRIMARY KEY persis (id) unik
+PASS(must): unique lama definisi persis (log_id,kind) unik BTREE tanpa prefix
+INFO-tidak: indeks bantu idx_effect_due ada (informasional, bukan gerbang)
+PASS(must): keadaan skema dikenal (S0..S3), bukan malformed
+keadaan awal: S0-lama idx={"PRIMARY":{"non_unique":0,"index_type":"BTREE","cols":["id"],"sub_part":[null]},"uq_effect_log_kind":{"non_unique":0,"index_type":"BTREE","cols":["log_id","kind"],"sub_part":[null,null]}}
+PASS(must): validasi duplikat (source,log_id,kind) bersih
+baseline digest=c1b20b9939e605ddfbd1b8166891d93116b88b1a900a98ec1c692d3a5bdf66ce baris=3 field=id,log_id,source,kind,payload,status,attempts,last_error
+PASS(must): fence masih milik run ini [sebelum add kolom source]
+probe HTTP [sebelum add kolom source]: code=503 body={"ok":false,"error":"C2_FENCE","message":"fake probe audit44"}
+PASS(must): probe HTTP sebelum add kolom source status 503
+PASS(must): probe HTTP sebelum add kolom source marker C2_FENCE di body
+DDL ok (1): add kolom source
+PASS(must): digest antrean utuh [sesudah add kolom source] (semua field incl payload)
+PHASE ddl1-add-source pause 4dtk (lock dipegang)
+PASS(must): kolom source terpasang persis sesudah ADD
+PASS(must): fence masih milik run ini [sebelum add unique baru]
+probe HTTP [sebelum add unique baru]: code=503 body={"ok":false,"error":"MAINTENANCE"}
+PASS(must): probe HTTP sebelum add unique baru status 503
+FAIL(must): probe HTTP sebelum add unique baru marker C2_FENCE di body
+ABORT: invarian wajib gagal: probe HTTP sebelum add unique baru marker C2_FENCE di body
+FENCE-DIRTY token=5c1d08f23d92baa763d8c11101842e41 step=add-source baseline_digest=c1b20b9939e605ddfbd1b8166891d93116b88b1a900a98ec1c692d3a5bdf66ce
+pemulihan: --mode=recover --fence-token=5c1d08f23d92baa763d8c11101842e41 (fence TIDAK dicabut sampai pemulihan terverifikasi)
+HASIL MIGV3 table=a44_outbox_mig_test mode=migrate: MUST 26 PASS/1 FAIL, INFO 1 ok/1 tidak
+PASS: probe salah tengah migrasi abort rc3
+PASS: probe tengah tanpa marker
+PASS: probe tengah fence kotor persisten
+PASS: recover sesudah probe pulih rc0
+--- 7 eksklusi writer DB tiap fase lock/DDL ---
+PASS(must): fence maintenance dibuat eksklusif (tidak ada fence pihak lain)
+probe HTTP [pra-lock]: code=503 body={"ok":false,"error":"C2_FENCE","message":"fake probe audit44"}
+PASS(must): probe HTTP pra-lock status 503
+PASS(must): probe HTTP pra-lock marker C2_FENCE di body
+PASS(must): drain+eksklusi: LOCK TABLES WRITE diperoleh
+LOCK TABLES WRITE dipegang sesudah menunggu 0dtk
+PHASE baseline-locked pause 4dtk (lock dipegang)
+PASS(must): engine InnoDB
+INFO-ok: auto_increment tercatat (4)
+PASS(must): kolom wajib id ada
+PASS(must): kolom wajib log_id ada
+PASS(must): kolom wajib kind ada
+PASS(must): kolom wajib payload ada
+PASS(must): kolom wajib status ada
+PASS(must): id bigint unsigned auto_increment
+PASS(must): log_id bigint unsigned NOT NULL
+PASS(must): kind enum persis
+PASS(must): status enum persis
+PASS(must): payload longtext NOT NULL
+PASS(must): PRIMARY KEY persis (id) unik
+PASS(must): unique lama definisi persis (log_id,kind) unik BTREE tanpa prefix
+INFO-tidak: indeks bantu idx_effect_due ada (informasional, bukan gerbang)
+PASS(must): keadaan skema dikenal (S0..S3), bukan malformed
+keadaan awal: S0-lama idx={"PRIMARY":{"non_unique":0,"index_type":"BTREE","cols":["id"],"sub_part":[null]},"uq_effect_log_kind":{"non_unique":0,"index_type":"BTREE","cols":["log_id","kind"],"sub_part":[null,null]}}
+PASS(must): validasi duplikat (source,log_id,kind) bersih
+baseline digest=c1b20b9939e605ddfbd1b8166891d93116b88b1a900a98ec1c692d3a5bdf66ce baris=3 field=id,log_id,source,kind,payload,status,attempts,last_error
+PASS(must): fence masih milik run ini [sebelum add kolom source]
+probe HTTP [sebelum add kolom source]: code=503 body={"ok":false,"error":"C2_FENCE","message":"fake probe audit44"}
+PASS(must): probe HTTP sebelum add kolom source status 503
+PASS(must): probe HTTP sebelum add kolom source marker C2_FENCE di body
+DDL ok (1): add kolom source
+PASS(must): digest antrean utuh [sesudah add kolom source] (semua field incl payload)
+PHASE ddl1-add-source pause 4dtk (lock dipegang)
+PASS(must): kolom source terpasang persis sesudah ADD
+PASS(must): fence masih milik run ini [sebelum add unique baru]
+probe HTTP [sebelum add unique baru]: code=503 body={"ok":false,"error":"C2_FENCE","message":"fake probe audit44"}
+PASS(must): probe HTTP sebelum add unique baru status 503
+PASS(must): probe HTTP sebelum add unique baru marker C2_FENCE di body
+DDL ok (2): add unique baru
+PASS(must): digest antrean utuh [sesudah add unique baru] (semua field incl payload)
+PHASE ddl2-add-unique pause 4dtk (lock dipegang)
+PASS(must): unique pengganti definisi persis sebelum DROP lama
+PASS(must): unique lama definisi persis sebelum DROP
+PASS(must): digest antrean utuh [tepat sebelum DROP unique lama] (semua field incl payload)
+PASS(must): fence masih milik run ini [sebelum drop unique lama]
+probe HTTP [sebelum drop unique lama]: code=503 body={"ok":false,"error":"C2_FENCE","message":"fake probe audit44"}
+PASS(must): probe HTTP sebelum drop unique lama status 503
+PASS(must): probe HTTP sebelum drop unique lama marker C2_FENCE di body
+DDL ok (3): drop unique lama
+PASS(must): digest antrean utuh [sesudah drop unique lama] (semua field incl payload)
+PHASE ddl3-drop-old pause 4dtk (lock dipegang)
+PASS(must): akhir: source enum('qris','manual') NOT NULL default 'qris'
+PASS(must): akhir: unique (source,log_id,kind) definisi persis
+PASS(must): akhir: unique lama absen
+PASS(must): digest antrean utuh [verifikasi akhir] (semua field incl payload)
+PASS(must): fence masih milik run ini [verifikasi akhir]
+probe HTTP [sebelum unlock akhir]: code=503 body={"ok":false,"error":"C2_FENCE","message":"fake probe audit44"}
+PASS(must): probe HTTP sebelum unlock akhir status 503
+PASS(must): probe HTTP sebelum unlock akhir marker C2_FENCE di body
+sesudah idx={"PRIMARY":{"non_unique":0,"index_type":"BTREE","cols":["id"],"sub_part":[null]},"uq_effect_source_log_kind":{"non_unique":0,"index_type":"BTREE","cols":["source","log_id","kind"],"sub_part":[null,null,null]}}
+PASS(must): fence token cocok sebelum dicabut
+PASS(must): fence dicabut sesudah verifikasi penuh
+MIGRATE-OUTBOX-V3-OK table=a44_outbox_mig_test mode=migrate digest=c1b20b9939e605ddfbd1b8166891d93116b88b1a900a98ec1c692d3a5bdf66ce baris=3 ddl=3
+HASIL MIGV3 table=a44_outbox_mig_test mode=migrate: MUST 44 PASS/0 FAIL, INFO 1 ok/1 tidak
+11:28:48 writer insert attempt=1 ok=0 errno=1205
+11:28:49 writer update-payload attempt=2 ok=0 errno=1205
+11:28:50 writer insert attempt=3 ok=0 errno=1205
+11:28:52 writer update-payload attempt=4 ok=0 errno=1205
+11:28:53 writer insert attempt=5 ok=0 errno=1205
+11:28:55 writer update-payload attempt=6 ok=0 errno=1205
+11:28:56 writer insert attempt=7 ok=0 errno=1205
+11:28:57 writer update-payload attempt=8 ok=0 errno=1205
+11:28:59 writer insert attempt=9 ok=0 errno=1205
+WRITER-LOOP attempts=9 ok=0
+PASS: migrasi pause rc0+marker
+PASS: writer insert/update-payload semua terblokir selama lock+DDL (ok=0)
+PASS: kontrol writer lolos sesudah lock dilepas
+--- 8 fence pihak lain + GET_LOCK + drain writer aktif ---
+PASS: fence pihak lain ditolak
+PASS: fence pihak lain utuh tidak ditimpa
+PASS: migrasi kedua ditolak GET_LOCK rc4
+PASS: drain timeout writer aktif abort rc1 pra-mutasi
+PASS: fence bersih sesudah abort drain
+PASS: migrasi konvergen sesudah writer rollback
+--- 9 verify live: fence+probe 503+C2_FENCE+drain+lock, tanpa DDL ---
+PASS: fence job awal absen
+PASS: fence host awal absen
+PASS: C2_FENCE live awal absen
+PASS(must): fence maintenance dibuat eksklusif (tidak ada fence pihak lain)
+probe HTTP [pra-lock]: code=503 body={"ok":false,"error":"C2_FENCE","message":"jalur tulis C2 ditutup sementara (cutover\/rollback)"}
+PASS(must): probe HTTP pra-lock status 503
+PASS(must): probe HTTP pra-lock marker C2_FENCE di body
+PASS(must): drain+eksklusi: LOCK TABLES WRITE diperoleh
+LOCK TABLES WRITE dipegang sesudah menunggu 0dtk
+PHASE baseline-locked
+PASS(must): engine InnoDB
+INFO-ok: auto_increment tercatat (2332)
+PASS(must): kolom wajib id ada
+PASS(must): kolom wajib log_id ada
+PASS(must): kolom wajib kind ada
+PASS(must): kolom wajib payload ada
+PASS(must): kolom wajib status ada
+PASS(must): id bigint unsigned auto_increment
+PASS(must): log_id bigint unsigned NOT NULL
+PASS(must): kind enum persis
+PASS(must): status enum persis
+PASS(must): payload longtext NOT NULL
+PASS(must): source enum('qris','manual') NOT NULL default 'qris' persis
+PASS(must): PRIMARY KEY persis (id) unik
+PASS(must): unique baru definisi persis (source,log_id,kind) unik BTREE tanpa prefix
+INFO-ok: indeks bantu idx_effect_due ada
+PASS(must): keadaan skema dikenal (S0..S3), bukan malformed
+keadaan awal: S3-akhir idx={"idx_effect_due":{"non_unique":1,"index_type":"BTREE","cols":["status","next_attempt_at","id"],"sub_part":[null,null,null]},"PRIMARY":{"non_unique":0,"index_type":"BTREE","cols":["id"],"sub_part":[null]},"uq_effect_source_log_kind":{"non_unique":0,"index_type":"BTREE","cols":["source","log_id","kind"],"sub_part":[null,null,null]}}
+PASS(must): mode verify: skema akhir S3 sudah terpasang
+PASS(must): validasi duplikat (source,log_id,kind) bersih
+baseline digest=f1ecae25fed438f65846e171f8f83be5ff57f9a0830306f6105c854268186195 baris=0 field=id,log_id,source,kind,payload,status,attempts,next_attempt_at,last_error,message_id,created_at,sent_at,claimed_at,claim_token
+PASS(must): akhir: source enum('qris','manual') NOT NULL default 'qris'
+PASS(must): akhir: unique (source,log_id,kind) definisi persis
+PASS(must): akhir: unique lama absen
+PASS(must): digest antrean utuh [verifikasi akhir] (semua field incl payload)
+PASS(must): fence masih milik run ini [verifikasi akhir]
+probe HTTP [sebelum unlock akhir]: code=503 body={"ok":false,"error":"C2_FENCE","message":"jalur tulis C2 ditutup sementara (cutover\/rollback)"}
+PASS(must): probe HTTP sebelum unlock akhir status 503
+PASS(must): probe HTTP sebelum unlock akhir marker C2_FENCE di body
+sesudah idx={"idx_effect_due":{"non_unique":1,"index_type":"BTREE","cols":["status","next_attempt_at","id"],"sub_part":[null,null,null]},"PRIMARY":{"non_unique":0,"index_type":"BTREE","cols":["id"],"sub_part":[null]},"uq_effect_source_log_kind":{"non_unique":0,"index_type":"BTREE","cols":["source","log_id","kind"],"sub_part":[null,null,null]}}
+PASS(must): fence token cocok sebelum dicabut
+PASS(must): fence dicabut sesudah verifikasi penuh
+MIGRATE-OUTBOX-V3-OK table=paylist_effect_outbox mode=verify digest=f1ecae25fed438f65846e171f8f83be5ff57f9a0830306f6105c854268186195 baris=0 ddl=0
+HASIL MIGV3 table=paylist_effect_outbox mode=verify: MUST 30 PASS/0 FAIL, INFO 2 ok/0 tidak
+PASS: verify live rc0 marker ddl=0
+PASS: C2_FENCE live dicabut sesudah verify
+notify GET sesudah verify: 405
+PASS: notify kembali normal 405
+--- 10 cleanup + state akhir ---
+cleanup dropped
+{"log918_hash":"c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19","log918_logged":3,"spent_nonfixture":[61,"115932722886"],"outbox_rows":0,"fixture_table":0}
+PASS: state nonfixture awal==akhir (918/919/920, klaim, outbox, fixture 0)
+HASIL A44-MIGV3: PASS=95 FAIL=0

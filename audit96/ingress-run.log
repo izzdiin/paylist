@@ -1,0 +1,128 @@
+=== RUN 1 2026-12-19T03:54:12+00:00 ===
+PASS  REPRO lama commit->respons hilang: pending attempts=1 efek=1  status=pending attempts=1 effects=['CANARY96-old-drop']
+PASS  REPRO lama pass berikut: acked attempts=2 efek=2 (DUPLIKAT)  status=acked attempts=2 effects=['CANARY96-old-drop', 'CANARY96-old-drop']
+PASS  REPRO lama 200 non-durable 'ok' tetap acked (gap ack)  status=acked durable_effects=['CANARY96-old-drop', 'CANARY96-old-drop']
+PASS  install hold atomik + idempoten  
+PASS  hold terverifikasi 503 host billing-utama.iso  st=503 body=b'{"forwarded":false,"hold":"ingress-hold-v1"}'
+PASS  hold terverifikasi 503 host fallback.iso  st=503 body=b'{"forwarded":false,"hold":"ingress-hold-v1"}'
+PASS  hold terverifikasi 503 host BILLING-UTAMA.ISO  st=503 body=b'{"forwarded":false,"hold":"ingress-hold-v1"}'
+PASS  hold terverifikasi 503 host billing-utama.iso.  st=503 body=b'{"forwarded":false,"hold":"ingress-hold-v1"}'
+PASS  hold terverifikasi 503 path //notify.php  st=503
+PASS  hold terverifikasi 503 path /x/../notify.php  st=503
+PASS  hold terverifikasi 503 path /%6eotify.php  st=503
+PASS  hold terverifikasi 503 path /NOTIFY.PHP  st=503
+PASS  hold terverifikasi 503 path /index.php?route=notify  st=503
+PASS  hold terverifikasi 503 path /callback.php  st=503
+PASS  hold terverifikasi 503 metode PUT  st=503
+PASS  hold terverifikasi 503 metode DELETE  st=503
+PASS  hold terverifikasi 503 metode GET  st=503
+PASS  health GET tetap 200 selama hold  st=200
+PASS  path tak dikenal 404 tidak diteruskan  st=404
+PASS  direct origin tanpa token proxy 403 nol efek  st=403
+PASS  fail-closed origin tanpa authority 403 nol efek  st=403
+PASS  request langsung selama hold: 503 terverifikasi, nol forward/efek  forwarded=0 held=14
+PASS  nol capture/jurnal: state hold hanya config.json, canary absen  files=['config.json'] hits=[]
+PASS  503 terverifikasi: 2 pending retryable, nol efek/forward  rows=[('pending', 1), ('pending', 1)]
+PASS  503 terverifikasi pass kedua: tetap pending attempts=2 nol efek  
+PASS  resume legacy DITOLAK, config utuh, tetap hold terverifikasi  target 'legacy' ditolak: resume hanya fail-closed
+PASS  config tamper legacy: tetap hold terverifikasi, legacy nol efek  
+PASS  config korup: hold terverifikasi fail-closed nol efek  
+PASS  resume fail-closed + authority sah diterima  resumed ke fail-closed
+PASS  resume: 2 acked ack-durable terverifikasi, efek tepat 1x tiap item  effects=['CANARY96-hold-1', 'CANARY96-hold-2']
+PASS  pass sesudah ack no-op: tetap 2 efek, nol replay  effects=['CANARY96-hold-1', 'CANARY96-hold-2']
+PASS  FI commit->respons hilang: manual_review owner/SLA/reason, efek 1x  row=('evt-drop', 'manual_review', 1, 'CANARY96-drop', 'operator-rekonsiliasi-iso', '2026-12-20T03:54:15+00:00', 'http_5xx_non_hold')
+PASS  FI commit->respons hilang: TIDAK blind resend, attempts beku efek 1x  
+PASS  FI OSError sesudah dispatch: manual_review transport_ambiguous efek 1x  row=('evt-oserr', 'manual_review', 1, 'CANARY96-oserr', 'operator-rekonsiliasi-iso', '2026-12-20T03:54:15+00:00', 'transport_ambiguous')
+PASS  FI OSError: tidak dikirim ulang, efek tetap 1x  
+PASS  FI timeout sesudah dispatch: manual_review transport_ambiguous efek 1x  row=('evt-timeout', 'manual_review', 1, 'CANARY96-timeout', 'operator-rekonsiliasi-iso', '2026-12-20T03:54:17+00:00', 'transport_ambiguous')
+PASS  FI timeout: tidak dikirim ulang, efek tetap 1x  
+PASS  FI 200 non-durable ack_plain: manual_review ack_non_durable  row=('evt-ack-plain', 'manual_review', 1, 'CANARY96-evt-ack-plain', 'operator-rekonsiliasi-iso', '2026-12-20T03:54:19+00:00', 'ack_non_durable')
+PASS  FI 200 non-durable ack_not_durable: manual_review ack_non_durable  row=('evt-ack-flag', 'manual_review', 1, 'CANARY96-evt-ack-flag', 'operator-rekonsiliasi-iso', '2026-12-20T03:54:19+00:00', 'ack_non_durable')
+PASS  FI 200 non-durable ack_wrong_id: manual_review ack_non_durable  row=('evt-ack-wrongid', 'manual_review', 1, 'CANARY96-evt-ack-wrongid', 'operator-rekonsiliasi-iso', '2026-12-20T03:54:20+00:00', 'ack_non_durable')
+PASS  FI 200 non-durable: nol resend (attempts=1), efek <=1x, event utuh  
+PASS  ambigu hold_unverified: manual_review hold_unverified, efek 0x, bukan pending  row=('evt-hold-unver', 'manual_review', 1, 'CANARY96-evt-hold-unver', 'operator-rekonsiliasi-iso', '2026-12-20T03:54:20+00:00', 'hold_unverified')
+PASS  ambigu hold_bad_body: manual_review hold_unverified, efek 0x, bukan pending  row=('evt-hold-badbody', 'manual_review', 1, 'CANARY96-evt-hold-badbody', 'operator-rekonsiliasi-iso', '2026-12-20T03:54:20+00:00', 'hold_unverified')
+PASS  ambigu error500: manual_review http_5xx_non_hold, efek 1x, bukan pending  row=('evt-err500', 'manual_review', 1, 'CANARY96-evt-err500', 'operator-rekonsiliasi-iso', '2026-12-20T03:54:21+00:00', 'http_5xx_non_hold')
+PASS  ambigu unknown201: manual_review unknown_response, efek 1x, bukan pending  row=('evt-unknown201', 'manual_review', 1, 'CANARY96-evt-unknown201', 'operator-rekonsiliasi-iso', '2026-12-20T03:54:21+00:00', 'unknown_response')
+PASS  ambigu 503/5xx/unknown: nol blind resend (attempts beku=1)  
+PASS  crash sebelum POST: rc=43 status sending nol efek  rc=43
+PASS  restart: sending->manual_review owner/SLA restart_sending  row=('evt-crash-pre', 'manual_review', 1, 'CANARY96-crash-pre', 'operator-rekonsiliasi-iso', '2026-12-20T03:54:22+00:00', 'restart_sending')
+PASS  crash sesudah ack terverifikasi sebelum catat: rc=42 efek 1x sending  rc=42
+PASS  restart: crash-ack manual_review, TIDAK resend, efek tetap 1x  row=('evt-crash-ack', 'manual_review', 1, 'CANARY96-crash-ack', 'operator-rekonsiliasi-iso', '2026-12-20T03:54:22+00:00', 'restart_sending')
+PASS  hold lagi: item baru pending hold terverifikasi nol efek  
+PASS  restart: pending hold TETAP pending (retryable), manual beku  
+PASS  restart: pending hold retry lagi, tetap pending nol efek  
+PASS  resume sesudah restart: pending hold acked tepat 1x, manual tetap beku  
+PASS  attempt cap: manual_review attempt_cap owner/SLA, tidak dikirim  row=('evt-cap', 'manual_review', 50, 'CANARY96-cap', 'operator-rekonsiliasi-iso', '2026-12-20T03:54:23+00:00', 'attempt_cap')
+PASS  nol duplikat efek: tiap payload efek <=1x di semua origin  fc=['CANARY96-hold-1', 'CANARY96-hold-2', 'CANARY96-drop', 'CANARY96-evt-ack-wrongid', 'CANARY96-evt-err500', 'CANARY96-evt-unknown201', 'CANARY96-crash-ack', 'CANARY96-hold-restart'] fault=['CANARY96-oserr', 'CANARY96-timeout']
+PASS  nol event hilang: semua enqueue tercatat, payload utuh  total=16 acked=3 manual=13
+PASS  semua manual_review punya owner+SLA+reason tercatat  
+PASS  legacy nol efek + nol capture/jurnal akhir  
+
+59/59 PASS, 0 FAIL
+Custody sender nyata: BLOCKED; Topup: UNKNOWN NOT RUN
+exit=0
+=== RUN 2 2026-12-19T03:54:23+00:00 ===
+PASS  REPRO lama commit->respons hilang: pending attempts=1 efek=1  status=pending attempts=1 effects=['CANARY96-old-drop']
+PASS  REPRO lama pass berikut: acked attempts=2 efek=2 (DUPLIKAT)  status=acked attempts=2 effects=['CANARY96-old-drop', 'CANARY96-old-drop']
+PASS  REPRO lama 200 non-durable 'ok' tetap acked (gap ack)  status=acked durable_effects=['CANARY96-old-drop', 'CANARY96-old-drop']
+PASS  install hold atomik + idempoten  
+PASS  hold terverifikasi 503 host billing-utama.iso  st=503 body=b'{"forwarded":false,"hold":"ingress-hold-v1"}'
+PASS  hold terverifikasi 503 host fallback.iso  st=503 body=b'{"forwarded":false,"hold":"ingress-hold-v1"}'
+PASS  hold terverifikasi 503 host BILLING-UTAMA.ISO  st=503 body=b'{"forwarded":false,"hold":"ingress-hold-v1"}'
+PASS  hold terverifikasi 503 host billing-utama.iso.  st=503 body=b'{"forwarded":false,"hold":"ingress-hold-v1"}'
+PASS  hold terverifikasi 503 path //notify.php  st=503
+PASS  hold terverifikasi 503 path /x/../notify.php  st=503
+PASS  hold terverifikasi 503 path /%6eotify.php  st=503
+PASS  hold terverifikasi 503 path /NOTIFY.PHP  st=503
+PASS  hold terverifikasi 503 path /index.php?route=notify  st=503
+PASS  hold terverifikasi 503 path /callback.php  st=503
+PASS  hold terverifikasi 503 metode PUT  st=503
+PASS  hold terverifikasi 503 metode DELETE  st=503
+PASS  hold terverifikasi 503 metode GET  st=503
+PASS  health GET tetap 200 selama hold  st=200
+PASS  path tak dikenal 404 tidak diteruskan  st=404
+PASS  direct origin tanpa token proxy 403 nol efek  st=403
+PASS  fail-closed origin tanpa authority 403 nol efek  st=403
+PASS  request langsung selama hold: 503 terverifikasi, nol forward/efek  forwarded=0 held=14
+PASS  nol capture/jurnal: state hold hanya config.json, canary absen  files=['config.json'] hits=[]
+PASS  503 terverifikasi: 2 pending retryable, nol efek/forward  rows=[('pending', 1), ('pending', 1)]
+PASS  503 terverifikasi pass kedua: tetap pending attempts=2 nol efek  
+PASS  resume legacy DITOLAK, config utuh, tetap hold terverifikasi  target 'legacy' ditolak: resume hanya fail-closed
+PASS  config tamper legacy: tetap hold terverifikasi, legacy nol efek  
+PASS  config korup: hold terverifikasi fail-closed nol efek  
+PASS  resume fail-closed + authority sah diterima  resumed ke fail-closed
+PASS  resume: 2 acked ack-durable terverifikasi, efek tepat 1x tiap item  effects=['CANARY96-hold-1', 'CANARY96-hold-2']
+PASS  pass sesudah ack no-op: tetap 2 efek, nol replay  effects=['CANARY96-hold-1', 'CANARY96-hold-2']
+PASS  FI commit->respons hilang: manual_review owner/SLA/reason, efek 1x  row=('evt-drop', 'manual_review', 1, 'CANARY96-drop', 'operator-rekonsiliasi-iso', '2026-12-20T03:54:25+00:00', 'http_5xx_non_hold')
+PASS  FI commit->respons hilang: TIDAK blind resend, attempts beku efek 1x  
+PASS  FI OSError sesudah dispatch: manual_review transport_ambiguous efek 1x  row=('evt-oserr', 'manual_review', 1, 'CANARY96-oserr', 'operator-rekonsiliasi-iso', '2026-12-20T03:54:26+00:00', 'transport_ambiguous')
+PASS  FI OSError: tidak dikirim ulang, efek tetap 1x  
+PASS  FI timeout sesudah dispatch: manual_review transport_ambiguous efek 1x  row=('evt-timeout', 'manual_review', 1, 'CANARY96-timeout', 'operator-rekonsiliasi-iso', '2026-12-20T03:54:27+00:00', 'transport_ambiguous')
+PASS  FI timeout: tidak dikirim ulang, efek tetap 1x  
+PASS  FI 200 non-durable ack_plain: manual_review ack_non_durable  row=('evt-ack-plain', 'manual_review', 1, 'CANARY96-evt-ack-plain', 'operator-rekonsiliasi-iso', '2026-12-20T03:54:30+00:00', 'ack_non_durable')
+PASS  FI 200 non-durable ack_not_durable: manual_review ack_non_durable  row=('evt-ack-flag', 'manual_review', 1, 'CANARY96-evt-ack-flag', 'operator-rekonsiliasi-iso', '2026-12-20T03:54:30+00:00', 'ack_non_durable')
+PASS  FI 200 non-durable ack_wrong_id: manual_review ack_non_durable  row=('evt-ack-wrongid', 'manual_review', 1, 'CANARY96-evt-ack-wrongid', 'operator-rekonsiliasi-iso', '2026-12-20T03:54:30+00:00', 'ack_non_durable')
+PASS  FI 200 non-durable: nol resend (attempts=1), efek <=1x, event utuh  
+PASS  ambigu hold_unverified: manual_review hold_unverified, efek 0x, bukan pending  row=('evt-hold-unver', 'manual_review', 1, 'CANARY96-evt-hold-unver', 'operator-rekonsiliasi-iso', '2026-12-20T03:54:31+00:00', 'hold_unverified')
+PASS  ambigu hold_bad_body: manual_review hold_unverified, efek 0x, bukan pending  row=('evt-hold-badbody', 'manual_review', 1, 'CANARY96-evt-hold-badbody', 'operator-rekonsiliasi-iso', '2026-12-20T03:54:31+00:00', 'hold_unverified')
+PASS  ambigu error500: manual_review http_5xx_non_hold, efek 1x, bukan pending  row=('evt-err500', 'manual_review', 1, 'CANARY96-evt-err500', 'operator-rekonsiliasi-iso', '2026-12-20T03:54:31+00:00', 'http_5xx_non_hold')
+PASS  ambigu unknown201: manual_review unknown_response, efek 1x, bukan pending  row=('evt-unknown201', 'manual_review', 1, 'CANARY96-evt-unknown201', 'operator-rekonsiliasi-iso', '2026-12-20T03:54:32+00:00', 'unknown_response')
+PASS  ambigu 503/5xx/unknown: nol blind resend (attempts beku=1)  
+PASS  crash sebelum POST: rc=43 status sending nol efek  rc=43
+PASS  restart: sending->manual_review owner/SLA restart_sending  row=('evt-crash-pre', 'manual_review', 1, 'CANARY96-crash-pre', 'operator-rekonsiliasi-iso', '2026-12-20T03:54:32+00:00', 'restart_sending')
+PASS  crash sesudah ack terverifikasi sebelum catat: rc=42 efek 1x sending  rc=42
+PASS  restart: crash-ack manual_review, TIDAK resend, efek tetap 1x  row=('evt-crash-ack', 'manual_review', 1, 'CANARY96-crash-ack', 'operator-rekonsiliasi-iso', '2026-12-20T03:54:33+00:00', 'restart_sending')
+PASS  hold lagi: item baru pending hold terverifikasi nol efek  
+PASS  restart: pending hold TETAP pending (retryable), manual beku  
+PASS  restart: pending hold retry lagi, tetap pending nol efek  
+PASS  resume sesudah restart: pending hold acked tepat 1x, manual tetap beku  
+PASS  attempt cap: manual_review attempt_cap owner/SLA, tidak dikirim  row=('evt-cap', 'manual_review', 50, 'CANARY96-cap', 'operator-rekonsiliasi-iso', '2026-12-20T03:54:34+00:00', 'attempt_cap')
+PASS  nol duplikat efek: tiap payload efek <=1x di semua origin  fc=['CANARY96-hold-1', 'CANARY96-hold-2', 'CANARY96-drop', 'CANARY96-evt-ack-wrongid', 'CANARY96-evt-err500', 'CANARY96-evt-unknown201', 'CANARY96-crash-ack', 'CANARY96-hold-restart'] fault=['CANARY96-oserr', 'CANARY96-timeout']
+PASS  nol event hilang: semua enqueue tercatat, payload utuh  total=16 acked=3 manual=13
+PASS  semua manual_review punya owner+SLA+reason tercatat  
+PASS  legacy nol efek + nol capture/jurnal akhir  
+
+59/59 PASS, 0 FAIL
+Custody sender nyata: BLOCKED; Topup: UNKNOWN NOT RUN
+exit=0

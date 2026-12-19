@@ -1,0 +1,78 @@
+menunggu timer alami berikutnya (maks 90dtk)...
+cek 1 LastTrigger=Sun 2026-12-13 11:21:54 WIB 11:23:38
+cek 2 LastTrigger=Sun 2026-12-13 11:23:43 WIB 11:23:43
+NEXT LEFT LAST                        PASSED   UNIT                        ACTIVATES
+n/a  n/a  Sun 2026-12-13 11:23:43 WIB 40ms ago dev2-egress-reconcile.timer dev2-egress-reconcile.service
+
+1 timers listed.
+Pass --all to see loaded but inactive timers, too.
+-- Journal begins at Sun 2026-12-13 08:55:05 WIB, ends at Sun 2026-12-13 11:23:43 WIB. --
+Dec 13 11:23:43 warganet systemd[1]: Starting Audit46 rekonsiliasi berkala egress deV2 staging...
+== status unit ==
+enabled
+enabled
+active
+active
+active
+Requires=docker.service sysinit.target system.slice
+PartOf=docker.service
+After=systemd-journald.socket sysinit.target system.slice basic.target network-online.target docker.service
+== verify timing ==
+EGRESS-VERIFIED 2026-12-13T11:23:44+07:00 rules_sha256=f3b6ea8163d7b06b3f40d7bbb7146ee02c1a5be7f3b59f4183538a023731e00a
+
+real	0m1.471s
+user	0m0.588s
+sys	0m0.623s
+verified_at=2026-12-13T11:23:44+07:00 rules_sha256=f3b6ea8163d7b06b3f40d7bbb7146ee02c1a5be7f3b59f4183538a023731e00a
+== gerbang di wrapper ==
+46:# Audit46: worker/watchdog/alert tidak diterima sebelum egress
+47-# deV2 terverifikasi saat ini juga (termasuk jendela startup /
+48-# sesudah restart daemon Docker). Gagal -> coba rekonsiliasi
+49-# sekali -> tetap gagal = tick dilewati fail-closed, generasi
+50-# tidak naik, tidak ada job yang jalan.
+51-if ! timeout 30 /usr/local/sbin/dev2-egress-verify.sh >>/var/log/dev2-egress-verify.log 2>&1; then
+52-  echo "$(date -Is) $role: EGRESS-NOT-VERIFIED, rekonsiliasi dicoba"
+53-  timeout 60 /usr/local/sbin/dev2-egress-reconcile.sh >>/var/log/dev2-egress-verify.log 2>&1 || true
+54-  if ! timeout 30 /usr/local/sbin/dev2-egress-verify.sh >>/var/log/dev2-egress-verify.log 2>&1; then
+55-    echo "$(date -Is) $role dilewati: EGRESS-NOT-VERIFIED fail-closed, worker tidak diterima"
+56-    exit 0
+57-  fi
+58-  echo "$(date -Is) $role: egress terverifikasi sesudah rekonsiliasi"
+== log worker ekor (tick berkala sesudah gerbang) ==
+FENCE-CLEARED clear-host ack terverifikasi generation=2593
+2026-12-13T11:20:08+07:00 ACK-OK label=effect generation=2593 exit=0 fence dibersihkan sesudah ack cocok
+2026-12-13T11:21:02+07:00 worker: EGRESS-NOT-VERIFIED, rekonsiliasi dicoba
+2026-12-13T11:21:02+07:00 worker dilewati: EGRESS-NOT-VERIFIED fail-closed, worker tidak diterima
+2026-12-13T11:22:01+07:00 worker dilewati: intent deploy aktif
+2026-12-13T11:23:01+07:00 worker dilewati: intent deploy aktif
+2026-12-13T11:22:32+07:00 watchdog dilewati: EGRESS-NOT-VERIFIED fail-closed, worker tidak diterima
+2026-12-13T11:23:32+07:00 watchdog: EGRESS-NOT-VERIFIED, rekonsiliasi dicoba
+2026-12-13T11:23:32+07:00 watchdog dilewati: EGRESS-NOT-VERIFIED fail-closed, worker tidak diterima
+2026-12-13T11:15:52+07:00 ACK-OK label=alert generation=2584 exit=0 fence dibersihkan sesudah ack cocok
+2026-12-13T11:20:46+07:00 alert: EGRESS-NOT-VERIFIED, rekonsiliasi dicoba
+2026-12-13T11:20:46+07:00 alert dilewati: EGRESS-NOT-VERIFIED fail-closed, worker tidak diterima
+generasi=2595 fence-host=absent intent=absent
+== backup ==
+total 68
+drwx------ 2 root root  4096 Dec 13 11:21 .
+drwx------ 3 root root  4096 Dec 13 11:20 ..
+-rw------- 1 root root   714 Dec 13 11:20 10-dev2-egress.conf.bak
+-rw------- 1 root root  1466 Dec 13 09:50 compose.egress.yml.bak
+-rw------- 1 root root   273 Dec 13 09:50 dev2-egress-firewall.service.bak
+-rwx------ 1 root root  2227 Dec 13 09:52 dev2-egress-firewall.sh.bak
+-rw------- 1 root root   188 Dec 13 11:20 dev2-egress-reconcile.service.bak
+-rwx------ 1 root root  1183 Dec 13 11:20 dev2-egress-reconcile.sh.bak
+-rw------- 1 root root   196 Dec 13 11:20 dev2-egress-reconcile.timer.bak
+-rwx------ 1 root root  3552 Dec 13 11:20 dev2-egress-verify.sh.bak
+-rw------- 1 root root 13160 Dec 13 11:20 deV2-inspect-before.json
+-rw------- 1 root root  4815 Dec 13 11:20 iptables-before.txt
+-rwx------ 1 root root  2597 Dec 12 16:12 paylist-dev2-cron.sh.bak
+== sha berkas terpasang ==
+657c9e213922f09569d8724ef392fb04ae78a7ae208af10fcf2dd1262a512d96  /usr/local/sbin/dev2-egress-firewall.sh
+816d1b3dc04eeb13fc0069092440666cdbc2850eb6ba3058b149800d92a8e943  /usr/local/sbin/dev2-egress-verify.sh
+2748d80d2437e440ac56cef4eda562f224270a8eacb3bb144cf1c403300baa98  /usr/local/sbin/dev2-egress-reconcile.sh
+298be785d1477b83f57dc4ac79fe34199f78c8f6b8ba58ea8898edbb7f2a2f35  /etc/systemd/system/dev2-egress-firewall.service
+eda594230575675987960a8de07d60e80d1fd45747b49836ef35631a19628599  /etc/systemd/system/dev2-egress-reconcile.service
+8412b967d2d1740b86c43e240afa07c23c29d0bef7a9d87f36091c9447361d7a  /etc/systemd/system/dev2-egress-reconcile.timer
+17ad2fb809c5e3fd682e55200e66f935619c7a0193734125f5d2119554939920  /etc/systemd/system/docker.service.d/10-dev2-egress.conf
+e648d92e7986c3d0e33870522b90fff63a8bc5527072866e6bbf5156b069d9cd  /usr/local/bin/paylist-dev2-cron.sh

@@ -1,0 +1,40 @@
+# Audit72 — refresh deny tiap 6 jam (TTL umur sumber 24 jam).
+# BELUM terpasang di produksi/staging bersama; pemasangan = langkah
+# jendela sesudah DDL + bootstrap + reader-gate PASS + review.
+#
+# Penempatan: deny_cli.php + deny_bootstrap.php di /opt/paylist/
+# (DI LUAR webroot, mode 700/600), snapshot di /run/paylist-deny/
+# (mode 700), kunci HMAC + ro-config mode 600 di /opt/paylist/.
+# CLI menolak eksekusi web (guard SAPI 403) walau tersalin.
+#
+# Urutan jendela per billing (wajib berurutan):
+# 1. DDL final 74 trigger + seed terverifikasi.
+# 2. Ekspor resiprokal segar dari billing sumber lewat koneksi
+#    read-only KHUSUS (user SELECT saja, identitas DB terverifikasi):
+#      php /opt/paylist/deny_cli.php export --from=v2new \
+#        --alloc=/var/www/html/bayarQR/qris_match.php \
+#        --ro-config=/opt/paylist/ro-v2new.php \
+#        --expect-db=v2 --expect-user=paylist_deny_ro@% \
+#        --expect-hostname=<hostname DB sumber> \
+#        --out=/run/paylist-deny/snap-v2new.json \
+#        --hmac-key-file=/opt/paylist/deny-hmac.key
+#    Berkas lahir mode 600 (umask 077 + temp/rename atomik).
+# 3. Salin ke host tujuan HANYA via scp SSH terautentikasi dengan
+#    verifikasi host-key ketat (known_hosts terpin, tanpa
+#    StrictHostKeyChecking=no); HMAC diverifikasi saat impor.
+# 4. Bootstrap + merchant ensure + kohort historis (enumerasi ID
+#    terverifikasi owner, --expect-count persis) di host tujuan.
+# 5. reader-gate WAJIB PASS (FRESH dua kali baca) SEBELUM patch
+#    reader TTL diterapkan ke alokator:
+#      php /opt/paylist/deny_cli.php reader-gate --profile=warganet \
+#        --config=/var/www/html/db_config.php \
+#        --alloc=/var/www/html/payment/kode_unik_alloc.php
+#    Gate gagal = jangan pasang reader, jangan alokasi.
+# 6. Terapkan patch-alloc-*.diff, smoke status FRESH, pasang cron.
+#
+# Refresh berkala contoh (menit digeser antar-billing):
+# 7  */6 * * * root /usr/bin/php /opt/paylist/deny_cli.php refresh --profile=warganet --config=/var/www/html/db_config.php --alloc=/var/www/html/payment/kode_unik_alloc.php --snapshot=/run/paylist-deny/snap-v2new.json --hmac-key-file=/opt/paylist/deny-hmac.key >> /var/log/paylist-deny.log 2>&1
+# 37 */6 * * * root /usr/bin/php /opt/paylist/deny_cli.php refresh --profile=v2new --config=/var/www/html/db_config.php --alloc=/var/www/html/bayarQR/qris_match.php --snapshot=/run/paylist-deny/snap-warganet.json --hmac-key-file=/opt/paylist/deny-hmac.key >> /var/log/paylist-deny.log 2>&1
+# Kegagalan (sumber basi/HMAC/CAS) = exit 2 tanpa tulis; set lama
+# menua lalu fail-closed. Dilarang bump synced_at. Status operator
+# tanpa WA (D35 mati): exit 0 FRESH / 1 WARN / 2 STALE|INVALID.

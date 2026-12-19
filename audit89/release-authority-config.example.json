@@ -1,0 +1,98 @@
+{
+  "version": 3,
+  "environment": "staging",
+  "authority_id": "audit89-staging-executor-host-only",
+  "release_enabled": false,
+  "shared_filesystem": true,
+  "allow_fault_injection": false,
+  "trusted_owner_uid": 1000,
+  "trusted_group_gid": 1005,
+  "executor_billing": "warganet",
+  "destination_release_enabled": {
+    "warganet": false,
+    "v2new": false
+  },
+  "lock_path": "/srv/a89/authority/release.lock",
+  "audit_log_path": "/srv/a89/authority/cross-audit.jsonl",
+  "journal_identity": {
+    "device": 0,
+    "inode": 0,
+    "genesis_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "lock_identity": {
+    "device": 0,
+    "inode": 0
+  },
+  "lock_timeout_seconds": 5,
+  "actors": {
+    "operator": "Izzudin",
+    "backup": "Ridwan"
+  },
+  "cli_actor_uids": {
+    "Izzudin": [
+      1000
+    ],
+    "Ridwan": [
+      1001
+    ]
+  },
+  "active_role": "operator",
+  "billings": {
+    "warganet": {
+      "schema": "a89_wg_iso",
+      "server_id": 8901,
+      "hostname": "a89-db-wg",
+      "other": "v2new",
+      "account": "warganet",
+      "dialect": "paylist",
+      "ro": {
+        "host": "172.23.0.98",
+        "port": 3306,
+        "user": "a89_ro_wg",
+        "password": "REPLACE_FROM_SECRET_STORE",
+        "connect_timeout_seconds": 3,
+        "require_tls": true,
+        "ssl_ca": "/srv/a89/authority/ca-wg.pem",
+        "ssl_verify_host": "172.23.0.98"
+      },
+      "writer": {
+        "host": "172.23.0.98",
+        "port": 3306,
+        "user": "a89_writer_wg",
+        "password": "REPLACE_FROM_SECRET_STORE",
+        "connect_timeout_seconds": 3,
+        "require_tls": true,
+        "ssl_ca": "/srv/a89/authority/ca-wg.pem",
+        "ssl_verify_host": "172.23.0.98"
+      }
+    },
+    "v2new": {
+      "schema": "a89_v2_iso",
+      "server_id": 8902,
+      "hostname": "a89-db-v2",
+      "other": "warganet",
+      "account": "netter-shopeepay",
+      "dialect": "qris",
+      "ro": {
+        "host": "172.23.0.99",
+        "port": 3306,
+        "user": "a89_ro_v2",
+        "password": "REPLACE_FROM_SECRET_STORE",
+        "connect_timeout_seconds": 3,
+        "require_tls": true,
+        "ssl_ca": "/srv/a89/authority/ca-v2.pem",
+        "ssl_verify_host": "172.23.0.99"
+      },
+      "writer": {
+        "host": "172.23.0.99",
+        "port": 3306,
+        "user": "a89_writer_v2",
+        "password": "REPLACE_FROM_SECRET_STORE",
+        "connect_timeout_seconds": 3,
+        "require_tls": true,
+        "ssl_ca": "/srv/a89/authority/ca-v2.pem",
+        "ssl_verify_host": "172.23.0.99"
+      }
+    }
+  }
+}

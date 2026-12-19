@@ -1,0 +1,6 @@
+AUDIT88 mulai waktu=2026-12-18T09:09:19+07:00 host=laptopgrt2
+TLS wg ca_fp=54:7E:9E:54:4B:AF:D7:23:09:22:B9:B7:62:0C:F1:28:65:9A:E5:07:DE:10:E1:71:86:A9:2A:80:68:35:BE:E0
+TLS wg server_san=IPAddress:172.21.0.88,DNS:a88-db-wg
+TLS v2 ca_fp=47:D2:64:41:DE:43:A8:35:07:C8:A2:78:C8:F6:AB:3D:9A:E1:A4:73:07:90:59:41:A7:5D:B4:6C:AC:A4:75:15
+TLS v2 server_san=IPAddress:172.21.0.89,DNS:a88-db-v2
+docker: Error response from daemon: Address already in use.

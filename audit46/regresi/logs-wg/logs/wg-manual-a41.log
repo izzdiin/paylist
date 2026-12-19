@@ -1,0 +1,210 @@
+LOCK-OK singlewriter, fence absen, cron dilewati
+No syntax errors detected in /tmp/a41-harness-wg.php
+No syntax errors detected in /tmp/a41-runner-wg.php
+=== harness state ===
+918logged=3 outbox=0 prov=0 claims=61 nonfixture=[61,"115932722886"]
+fixture payment=0 log=0 pemasukan=0 pelanggan=0 ops=0 amb=0
+legacy_nyata_null_tanpajoin=19 legacy_nyata_turunan=0
+rc=0
+=== harness setup ===
+PASS setup 918/919/920 logged 3
+PASS setup tabel audit41 ada
+nonfixture awal [61,"115932722886"]
+HASIL SETUP: 2 PASS, 0 FAIL
+rc=0
+=== harness legacy ===
+log LEG1 id=5305 amount=1923621
+match LEG1 {"status":"logged","candidates":1,"suspected":true,"via":"manual-ledger","manual_idtrx":"A41-LEG1OLD","loser_noted":true}
+PASS legacy NULL: karantina sebelum settlement
+PASS legacy NULL: klaim karantina per-event durable quarantined (audit42)
+PASS legacy NULL: rematch tetap karantina
+release LEG1 {"ok":true,"log_id":5305,"mode":"manual-release","before":"logged","after":"matched","applied":true,"note":"lepas-manual + dilunasi","id_pelanggan":"999999820","payment":3565,"applied_at":"2026-12-13 11:26:12","apply_note":"lepas-manual-a37: bukti bukti a41 88001122334455; provider lainnya; oleh a41-admin \u2014 lunas via Paylist (payment 3565, idtrx A41-LEG1CAND)","rematch_count":1,"last_rematch_at":"2026-12-13 11:26:12","rematched_by":"a41-admin"}
+PASS legacy NULL: lepas berbukti atomik lunas sekali
+PASS legacy NULL: klaim per-event released terikat invoice + release consumed
+log LEG1B id=5306 amount=1923622
+recurring {"status":"logged","candidates":1,"suspected":true,"via":"manual-ledger","manual_idtrx":"A41-LEG1OLD","loser_noted":true}
+PASS legacy: berulang sah tetap karantina per-event, lepas bukti baru lunas
+log LEG2 id=5307 amount=1933691
+PASS legacy tanpa join: karantina per-event
+log LEG3 id=5308 amount=1943763
+kode-berubah {"status":"matched","candidates":1,"id_pelanggan":"999999816","payment":3569,"transitioned":true} {"applied":true,"note":"lunas via Paylist (payment 3569, idtrx A41-LEG3CAND)","attempts":1}
+PASS legacy kode berubah ter-join harapan berbeda: tidak false-hold, lunas, tanpa klaim karantina
+log LEG4 id=5309 amount=1959654
+PASS legacy fee berubah: karantina
+log LEG5A id=5310 amount=1963901
+log LEG5B id=5311 amount=1963902
+conc E1 {"status":"logged","candidates":1,"suspected":true,"via":"manual-ledger","manual_idtrx":"A41-LEG5UNJOINED","loser_noted":true}
+ conc E2 {"status":"logged","candidates":1,"suspected":true,"via":"manual-ledger","manual_idtrx":"A41-LEG5UNJOINED","loser_noted":true}
+
+PASS legacy konkuren dua log: keduanya karantina per-event, nol settlement
+PASS legacy konkuren: lepas satu lunas
+PASS legacy konkuren: kedua tetap karantina per-event, lepas bukti baru lunas
+manual a41-finance pel=999999813 pay=3573 op=a41-mf-0001 => {"success":true,"message":"Pembayaran manual berhasil diproses. Struk A41-MF1 tercatat tanggal 2026-12-13 (Asia\/Jakarta); notifikasi + aktivasi layanan diantrikan (outbox manual, provisioning pending).","manual_claim":"planted","tanggal_pembayaran":"2026-12-13","idtrx":"A41-MF1","payment_id":3573,"operation_key":"a41-mf-0001","scope":"installation-wide-finance"} CODE=200
+PASS manual-first: manual lunas
+log MF id=5312 amount=1973971
+PASS manual-first: event sesudah manual tertahan, invoice berikut utuh
+HASIL LEGACY: 14 PASS, 0 FAIL
+rc=0
+=== harness manual ===
+manual a41-finance pel=999999812 pay=3575 op=a41-man-0001 => {"success":true,"message":"Pembayaran manual berhasil diproses. Struk A41-MAN1 tercatat tanggal 2026-12-13 (Asia\/Jakarta); notifikasi + aktivasi layanan diantrikan (outbox manual, provisioning pending).","manual_claim":"planted","tanggal_pembayaran":"2026-12-13","idtrx":"A41-MAN1","payment_id":3575,"operation_key":"a41-man-0001","scope":"installation-wide-finance"} CODE=200
+PASS manual dua UNPAID: invoice ditunjuk lunas
+manual a41-finance pel=999999812 pay=3575 op=a41-man-0001 => {"success":true,"message":"Pembayaran manual berhasil diproses. Struk A41-MAN1 tercatat tanggal 2026-12-13 (Asia\/Jakarta); notifikasi + aktivasi layanan diantrikan (outbox manual, provisioning pending).","manual_claim":"planted","tanggal_pembayaran":"2026-12-13","idtrx":"A41-MAN1","payment_id":3575,"scope":"installation-wide-finance","replay":true,"operation_key":"a41-man-0001"} CODE=200
+PASS manual replay/response-loss: hasil lama, bukan invoice berikut
+manual a41-finance pel=999999812 pay=3576 op=a41-man-0001 => {"success":false,"message":"operation_key sudah terikat ke akun\/invoice\/aktor\/pelanggan lain \u2014 ditolak, tidak ada retarget."} CODE=409
+PASS manual operation_key invoice lain ditolak 409
+manual a41-finance pel=999999812 pay=- op=a41-man-0002 => {"success":false,"message":"payment_id wajib: tunjuk invoice eksplisit."} CODE=400
+PASS manual tanpa payment_id 400 (tanpa tebakan tertua)
+manual a41-finance pel=999999812 pay=3576 op=- => {"success":false,"message":"operation_key wajib (8-128 karakter A-Za-z0-9._-)."} CODE=400
+PASS manual tanpa operation_key 400
+manual a41-operator pel=999999812 pay=3576 op=a41-man-0003 => {"success":false,"message":"forbidden_finance_role"} CODE=403
+PASS manual operator 403 izin finance
+manual a41-finance pel=999999812 pay=3576 op=a41-man-0004 => {"success":false,"message":"Method not allowed: pembayaran manual hanya via POST."} CODE=405
+PASS manual GET 405
+manual a41-finance pel=999999812 pay=3576 op=a41-man-0005 => {"success":false,"message":"csrf_invalid"} CODE=403
+PASS manual CSRF invalid 403
+dbl1 {"success":true,"message":"Pembayaran manual berhasil diproses. Struk A41-DBL1 tercatat tanggal 2026-12-13 (Asia\/Jakarta); notifikasi + aktivasi layanan diantrikan (outbox manual, provisioning pending).","manual_claim":"planted","tanggal_pembayaran":"2026-12-13","idtrx":"A41-DBL1","payment_id":3577,"scope":"installation-wide-finance","replay":true}
+CODE=200
+ dbl2 {"success":true,"message":"Pembayaran manual berhasil diproses. Struk A41-DBL1 tercatat tanggal 2026-12-13 (Asia\/Jakarta); notifikasi + aktivasi layanan diantrikan (outbox manual, provisioning pending).","manual_claim":"planted","tanggal_pembayaran":"2026-12-13","idtrx":"A41-DBL1","payment_id":3577,"operation_key":"a41-dbl-0001","scope":"installation-wide-finance"}
+CODE=200
+
+PASS manual double submit konkuren: tepat satu ledger, invoice berikut utuh
+log STALE id=5313 amount=2004181
+PASS stale setup: auto melunasi invoice terikat
+manual a41-finance pel=999999810 pay=3579 op=a41-stale-0001 => {"success":false,"message":"Invoice target sudah diproses jalur lain (target basi) \u2014 ditolak, tidak dialihkan ke invoice berikutnya."} CODE=409
+PASS manual retry sesudah commit konkuren: 409 basi tanpa retarget
+manual a41-finance pel=999999810 pay=3579 op=a41-stale-0001 => {"success":false,"message":"Invoice target sudah diproses jalur lain (target basi) \u2014 ditolak, tidak dialihkan ke invoice berikutnya.","replay":true,"operation_key":"a41-stale-0001","payment_id":3579} CODE=409
+PASS manual replay hasil tolak lama
+log AF id=5314 amount=2014251
+PASS auto-first setup lunas
+manual a41-finance pel=999999809 pay=3582 op=a41-af-0001 => {"success":false,"message":"Nominal Rp 2014251 baru saja dilunasi jalur lain (klaim noref, umur 1 dtk) \u2014 diduga pencatatan ganda pembayaran yang sama; tidak ada override. Pembayaran sah kedua dipulihkan lewat rekonsiliasi manual berbukti."} CODE=409
+PASS auto-first manual <600dtk 409 tanpa override
+manual a41-finance pel=999999809 pay=3582 op=a41-af-0001 => {"success":false,"message":"Nominal Rp 2014251 baru saja dilunasi jalur lain (klaim noref, umur 1 dtk) \u2014 diduga pencatatan ganda pembayaran yang sama; tidak ada override. Pembayaran sah kedua dipulihkan lewat rekonsiliasi manual berbukti.","replay":true,"operation_key":"a41-af-0001","payment_id":3582} CODE=409
+PASS auto-first replay operasi tolak tetap 409 walau 601dtk
+manual a41-finance pel=999999809 pay=3582 op=a41-af-0002 => {"success":true,"message":"Pembayaran manual berhasil diproses. Struk A41-AF2 tercatat tanggal 2026-12-13 (Asia\/Jakarta); notifikasi + aktivasi layanan diantrikan (outbox manual, provisioning pending).","manual_claim":"exists-old","tanggal_pembayaran":"2026-12-13","idtrx":"A41-AF2","payment_id":3582,"operation_key":"a41-af-0002","scope":"installation-wide-finance"} CODE=200
+PASS auto-first operasi baru sesudah 601dtk lunas exists-old
+manual a41-finance pel=999999808 pay=3583 op=a41-null-0001 => {"success":true,"message":"Pembayaran manual berhasil diproses. Struk A41-NULL1 tercatat tanggal 2026-12-13 (Asia\/Jakarta); notifikasi + aktivasi layanan diantrikan (outbox manual, provisioning pending).","manual_claim":"kode-unik-null","tanggal_pembayaran":"2026-12-13","idtrx":"A41-NULL1","payment_id":3583,"operation_key":"a41-null-0001","scope":"installation-wide-finance"} CODE=200
+PASS manual kode NULL lunas invoice ditunjuk
+manual a41-finance pel=999999808 pay=3583 op=a41-null-0001 => {"success":true,"message":"Pembayaran manual berhasil diproses. Struk A41-NULL1 tercatat tanggal 2026-12-13 (Asia\/Jakarta); notifikasi + aktivasi layanan diantrikan (outbox manual, provisioning pending).","manual_claim":"kode-unik-null","tanggal_pembayaran":"2026-12-13","idtrx":"A41-NULL1","payment_id":3583,"scope":"installation-wide-finance","replay":true,"operation_key":"a41-null-0001"} CODE=200
+PASS manual kode NULL replay hasil lama (bukan invoice berikut)
+PASS manual tanggal Asia/Jakarta server
+manual a41-finance pel=999999819 pay=3585 op=a41-r2-0001 => {"success":true,"message":"Pembayaran manual berhasil diproses. Struk A41-R2-1 tercatat tanggal 2026-12-13 (Asia\/Jakarta); notifikasi + aktivasi layanan diantrikan (outbox manual, provisioning pending).","manual_claim":"planted","tanggal_pembayaran":"2026-12-13","idtrx":"A41-R2-1","payment_id":3585,"operation_key":"a41-r2-0001","scope":"installation-wide-finance"} CODE=200
+PASS scope finance installation-wide: router kedua valid lunas
+manual a41-finance pel=999999801 pay=3586 op=a41-rx-0001 => {"success":false,"message":"Pelanggan tidak ditemukan"} CODE=404
+PASS scope router di luar registry 404
+HASIL MANUAL: 21 PASS, 0 FAIL
+rc=0
+=== harness lockorder ===
+log LOCK id=5315 amount=2054531
+holder HOLDER-LOCKED
+HOLDER-COMMIT
+ apply {"applied":true,"note":"lunas via Paylist (payment 3587, idtrx A41-LOCK1)","attempts":1} dt=1.7181429862976
+PASS fix1020 kunci nominal lahir bersamaan: apply lunas tanpa 1020 macet
+log MIX id=5316 amount=2064601
+mix match {"status":"matched","candidates":1,"id_pelanggan":"999999806","payment":3588,"transitioned":true} target=3588
+mix manual {"success":false,"message":"Nominal Rp 2064601 baru saja dilunasi jalur lain (klaim noref, umur 0 dtk) \u2014 diduga pencatatan ganda pembayaran yang sama; tidak ada override. Pembayaran sah kedua dipulihkan lewat rekonsiliasi manual berbukti."}
+CODE=409
+ mix auto {"applied":true,"note":"lunas via Paylist (payment 3588, idtrx A41-MIX1)","attempts":1}
+
+PASS contention campuran manual/auto: tepat satu settlement, tanpa retarget/ganda
+PASS contention campuran: kalah tercatat durable (operasi/apply_note)
+HASIL LOCKORDER: 3 PASS, 0 FAIL
+rc=0
+=== harness topup ===
+log TOP1 id=5317 amount=51041
+PASS topup sekuensial 1 lunas
+log TOP2 id=5318 amount=71041
+hist sekuensial [{"saldo_before":"100000.00","saldo_after":"151041.00","transaction_amount":"51041.00"},{"saldo_before":"151041.00","saldo_after":"222082.00","transaction_amount":"71041.00"}]
+PASS topup riwayat sekuensial persis berantai
+log TOP3 id=5319 amount=31041
+log TOP4 id=5320 amount=41041
+top conc1 {"applied":true,"note":"topup via Paylist (payment 3592, idtrx A41-TOP3)","attempts":2}
+ conc2 {"applied":true,"note":"topup via Paylist (payment 3593, idtrx A41-TOP4)","attempts":1}
+
+hist akhir saldo=294164 [{"saldo_before":"100000.00","saldo_after":"151041.00","transaction_amount":"51041.00"},{"saldo_before":"151041.00","saldo_after":"222082.00","transaction_amount":"71041.00"},{"saldo_before":"222082.00","saldo_after":"263123.00","transaction_amount":"41041.00"},{"saldo_before":"263123.00","saldo_after":"294164.00","transaction_amount":"31041.00"}]
+PASS topup konkuren: kedua kredit masuk, saldo + riwayat berantai persis
+HASIL TOPUP: 3 PASS, 0 FAIL
+rc=0
+=== harness source ===
+PASS source ID numerik sama manual vs QRIS hidup berdampingan
+PASS source payload tak cocok ditolak enqueue
+PASS prov qris dibuat
+prov race A PROV-OK qris id=1147 gen=2
+PROV-COMMIT qris
+ prov race B PROV-ERR manual konflik provisioning: generasi bertabrakan, source/log_id pemenang tidak terverifikasi dalam snapshot ini — rollback dan retry transaksi utuh
+
+prov conflict: PROV-ERR manual konflik provisioning: generasi bertabrakan, source/log_id pemenang tidak terverifikasi dalam snapshot ini — rollback dan retry transaksi utuh
+
+PASS prov duplicate fallback source berbeda ditolak
+requeue provisioning 1146 kembali pending (requeue ke-1, force=tidak), outbox mikrotik direset: 1 — dicatat audit oleh a41-harness
+PASS requeue hanya namespace qris direset, manual utuh
+requeue mismatch requeue ditolak: baris outbox 2313 source/log_id tidak cocok dengan provisioning 1149 (qris/777003 vs manual/777002) — periksa manual
+PASS requeue source/log tak cocok ditolak tanpa reset
+HASIL SOURCE: 6 PASS, 0 FAIL
+rc=0
+=== harness wa-prep ===
+wa manual ok=1 mid=a41-stub-29c41e88 err= hits=1
+PASS WA dedupe namespace: manual ID sama tidak tertahan kiriman qris
+PASS WA dedupe manual sendiri menahan kirim ulang
+PASS WA payload source tak cocok ditolak terminal
+wa env hilang err=gateway WA tidak dikonfigurasi eksplisit (PAYLIST_WA_GATEWAY_URL hilang/invalid) — fail-closed stub terisolasi, tidak ada kirim live hits=1
+PASS WA env hilang fail-closed tanpa kirim live
+PASS WA env invalid fail-closed tanpa kirim
+HASIL WA-PREP: 5 PASS, 0 FAIL
+rc=0
+=== flush job kanonis mt=0 wa=2 email=0 ===
+FENCE-ACQUIRED label=effect generation=1854 (hash token host)
+2026-12-13T11:26:25+07:00 RUN label=effect generation=1854 job=paylist-job-1854-3a9318 container=warganet-staging start_by=1797136002
+2026-12-13T11:26:25+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":1,"skipped":0,"cancelled":1,"by_kind":{"mikrotik":0,"wa":1,"email":0}} failed_total=0 pending_total=1
+2026-12-13T04:26:25+00:00 supervisor label=effect script=effect_worker.php leader_pid=7 leader_pgid=7 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=50 dur_s=0.189 timed_out=0 child_exit=0 fencing_event=- generation=1854 verified_quiescence=1
+2026-12-13T04:26:25+00:00 ACK label=effect generation=1854 exit=0 verified_quiescence=1 job=paylist-job-1854-3a9318
+FENCE-CLEARED clear-host ack terverifikasi generation=1854
+2026-12-13T11:26:27+07:00 ACK-OK label=effect generation=1854 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+=== harness wa-check eyJyZWFwZWQiOjAsInJlYXBfc2tpcHBlZF9hbGl2ZSI6MCwic2VudCI6MCwiZmFpbGVkIjowLCJyZXF1ZXVlZCI6MSwic2tpcHBlZCI6MCwiY2FuY2VsbGVkIjoxLCJieV9raW5kIjp7Im1pa3JvdGlrIjowLCJ3YSI6MSwiZW1haWwiOjB9fQo= ===
+flush {"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":1,"skipped":0,"cancelled":1,"by_kind":{"mikrotik":0,"wa":1,"email":0}} hits=1
+FAIL worker source kanonis: mismatch cancelled, benar sent via stub
+HASIL WA: 0 PASS, 1 FAIL
+rc=1
+=== HTTP stub/rute ===
+GET /finance/in.php?id=999999820 => 410 (harap 410) {"success":false,"message":"Jalur pembayaran manual lama dinonaktifkan untuk MVP (Audit39 P0)."}
+GET /cust/in.php?idPelanggan=999999820 => 410 (harap 410) {"success":false,"message":"Jalur pembayaran manual lama dinonaktifkan untuk MVP (Audit39 P0)."}
+GET /finance/manual_in.php => 405 (harap 405) {"success":false,"message":"Method not allowed: pembayaran manual hanya via POST."}
+POST manual tanpa sesi+override => 401 (harap 401) {"success":false,"message":"Unauthorized"}
+=== grep override + gateway live + urutan lock ===
+tidak ada pembacaan override/force klien
+tidak ada URL gateway live fallback di kode
+/var/www/html/finance/manual_in.php:190:        paylist_amount_lock_acquire($db, $lockAmount);
+/var/www/html/finance/manual_in.php:192:        $selOp = $db->prepare('SELECT account, actor, payment_id, id_pelanggan, state, result_code, result_json FROM paylist_manual_operations WHERE operation_key_hash = ? FOR UPDATE');
+/var/www/html/finance/manual_in.php:210:        $selPel = $db->prepare('SELECT id_pelanggan, nama_pelanggan, layanan, no_hp, status_pembayaran, router, masa_aktif, poin FROM pelanggan WHERE id_pelanggan = ? FOR UPDATE');
+/var/www/html/finance/manual_in.php:230:        $selPay = $db->prepare('SELECT id, idtrx, id_pelanggan, nama_pelanggan, layanan, tagihan, kode_unik, nama_mitra, status FROM payment WHERE id = ? FOR UPDATE');
+/var/www/html/finance/manual_in.php:280:        // bersama (FOR UPDATE di atas, urutan sama dengan apply)
+/var/www/html/finance/manual_in.php:365:                $selMitra = $db->prepare('SELECT saldo FROM mitra WHERE nama_mitra = ? FOR UPDATE');
+/var/www/html/paylist/paylist_apply.php:158:        // (baris kunci nominal FOR UPDATE + klaim unik + konsumsi
+/var/www/html/paylist/paylist_apply.php:199:        // dengan kunci baris (FOR UPDATE). Sebelumnya keduanya dibaca
+/var/www/html/paylist/paylist_apply.php:210:        $stmt = $db->prepare("SELECT status_pembayaran, no_hp, router, masa_aktif FROM pelanggan WHERE id_pelanggan = ? FOR UPDATE");
+/var/www/html/paylist/paylist_apply.php:222:        $stmt = $db->prepare("SELECT id, idtrx, id_pelanggan, tagihan, kode_unik, status FROM payment WHERE id = ? FOR UPDATE");
+/var/www/html/paylist/paylist_apply.php:309:                $stmt = $db->prepare("SELECT saldo FROM mitra WHERE nama_mitra = ? FOR UPDATE");
+/var/www/html/paylist/paylist_apply.php:360:            // dihitung di bawah kunci baris pelanggan (FOR UPDATE) yang
+/var/www/html/paylist/paylist_apply.php:363:            // A35-2: status PRA-BAYAR ($pel dibaca FOR UPDATE sebelum
+/var/www/html/paylist/paylist_apply.php:436:        // Urutan lock: nominal -> mitra (saldo FOR UPDATE) -> payment.
+/var/www/html/paylist/paylist_apply.php:445:        // Audit41 P1 riwayat topup: saldo mitra dikunci FOR UPDATE
+/var/www/html/paylist/paylist_apply.php:450:        $stmt = $db->prepare("SELECT id_mitra, nama_mitra, saldo FROM mitra WHERE no_hp = ? FOR UPDATE");
+/var/www/html/paylist/paylist_apply.php:456:        $stmt = $db->prepare("SELECT id, status FROM payment WHERE id = ? FOR UPDATE");
+=== harness cleanup ===
+PASS cleanup fixture payment 0
+PASS cleanup fixture log 0
+PASS cleanup fixture pelanggan 0
+PASS cleanup ops/amb fixture 0
+PASS cleanup outbox fixture 0
+PASS 918/919/920 tetap logged
+nonfixture awal=[61,"115932722886"] akhir=[61,"115932722886"]
+PASS klaim nonfixture tidak berubah (count+crc)
+HASIL CLEANUP: 7 PASS, 0 FAIL
+rc=0
+=== harness state ===
+918logged=3 outbox=0 prov=0 claims=61 nonfixture=[61,"115932722886"]
+fixture payment=0 log=0 pemasukan=0 pelanggan=0 ops=0 amb=0
+legacy_nyata_null_tanpajoin=19 legacy_nyata_turunan=0
+rc=0
+LOCK-LEPAS
+DRIVE-WG-SELESAI fail=1

@@ -1,0 +1,21 @@
+skema staging bytes=79977 waktu=2026-12-19T11:48:54+07:00
+DB iso hidup + skema terimpor waktu=2026-12-19T11:49:57+07:00
+No syntax errors detected in /tmp/audit99-harness.php
+No syntax errors detected in /tmp/a99-html/paylist/paylist_match.php
+No syntax errors detected in /tmp/a99-html/paylist/paylist_apply.php
+No syntax errors detected in /tmp/a99-html/paylist/first_delivery_guard.php
+No syntax errors detected in /tmp/a99-html/payment/kode_unik_alloc.php
+ab236d379f66fd5ca9258543ab1af40fde1ce93f6e2ab425dc7be865a5531915  paylist/paylist_match.php
+fdf90c6a01e27e727c34c3d66a890a3aa33441c923ead30a8e9e87dfa53e98a4  paylist/paylist_apply.php
+bf686ae9f7e848c8960da95fa2bd7fe34d9791b237efc3f46fe5282af62504e1  paylist/notify.php
+93a2b5b1aec6199aef93dc019baf3892c2dd5a3ff7cbe6ec0c0c02663b8e074b  payment/checkout.php
+=== HARNESS AUDIT99 ===
+AUDIT99 src=/tmp/a99-html waktu=2026-12-19T11:50:01+07:00
+
+Fatal error: Uncaught mysqli_sql_exception: Field 'alamat' doesn't have a default value in /tmp/audit99-harness.php:30
+Stack trace:
+#0 /tmp/audit99-harness.php(30): mysqli->query('INSERT INTO mit...')
+#1 {main}
+  thrown in /tmp/audit99-harness.php on line 30
+rc_a99=255 waktu=2026-12-19T11:50:01+07:00
+container iso sisa=0 (wajib 0)

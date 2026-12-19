@@ -1,0 +1,102 @@
+Audit102 runtime manifest lengkap (nonsecret)
+Tanggal 19 Des 2026, iso laptopgrt2, release OFF di luar iso.
+
+== Kandidat terpaku ==
+Basis: kandidat audit101 (head 2e3d30cd1b226cd73b5fe32263a66d79d774f02e,
+manifest audit101 7bbe07e9c140b98166cd4dbec6729e5952e00b91b9cfd0afb81da81b20734791)
+Delta kandidat: integrated.patch 0c9ee515d0ac90ad85ac6bfd091d10d8819fce06d678873097f4956b4b2b9b80
+Hash per berkas kandidat: candidate/hashes-final.txt
+  68f0ea0abe634e469db35475e94d8ad4890c43aadaa5fda86a192d2ebca9df44
+Kunci: paylist_match b98c206404318e456dacfb2e1590a9a02fe35c8df1835f0a216c3fafee1bf546
+       qris_match    52c85b436d6eb33983bfe6f7bb550bbf49a263046349e7dc22f9ef840dbe57ed
+       notify v2     0a680d2a3b6de6136fa3c57a269162c16d8aedc33918ccd77198cb18930c74e9
+       notify WG     bf686ae9f7e848c8960da95fa2bd7fe34d9791b237efc3f46fe5282af62504e1
+       principal-delta b1ec48520d242fa1f43ba2c9655fab092962a3d705ab2ae4a4ed942e93fd7744
+       validated-watch-contract 694328b72c795262350046e2880cf3bbee02957e3b2dac51497a2006d9de4af4
+       revoke-rawkey-v2 136c60bcbdf493f26e968f31e09bcc87b59b28e109eac01b70e87c5c1c0b7cf1
+       release_authority (kedua tree) 959f4705d48e092d52a8a55613b1e0156934076cc7314672e4cda9468b7a66e9
+       checkpoint_sink e27e9963b5636261e29b97527be394b7217f9e13ce937179521ad7b9a3a3f20a
+       marker_guard_trigger 43565a1b7d664bdb28697d60a86b09f838dcf6a988e948c672a44c1dc95f04d8
+       notify_principal d03def7576ff73372174a14a4f3ffc6e9000f1d49ece5af996726d115e8af977
+       topup-ddl 56eb32a6a02d79d6e57c445cbf9f3fda7dc13a64c0ce2b65e33f540b1b7153d9
+       qris-release-ddl e6d37f3f67e4bfdde5186ed06476e13ac19994703e6bbcba030c8a574077a487
+       grant-delta B (usulan lama, bukan bukti final) 885c241644b122d876f719ee62464d1d996e3ac2dca235779e81dcebe73fe265
+Helper eksplisit kandidat: final/paylist/c2_fence.php bfadac31…,
+  disburse_guard.php d57da567…, first_delivery_guard.php 813033a9…;
+  final/bayarQR/first_delivery_guard.php fe7c5fc2…;
+  finaltree-poin 5cb9090b…, finaltree-kontak 0c40a4d2…,
+  support/kode_unik_alloc 298a2a60… (hash penuh di hashes-final.txt).
+
+== Warisan tree runtime (overlay di atas audit89 final) ==
+Runner menyalin tree audit89 final laptopgrt2
+(/root/audit89-work/final/{bayarQR,paylist}, 47 berkas)
+lalu overlay berkas kandidat di atas. Hash warisan
+lengkap: inherited-a89-hashes.txt
+  4e042897611a5613b78a6b07aac8fbf313202ce2e2f46304328fec73956ce5b8
+Termasuk warisan yang TIDAK dioverlay kandidat:
+bayarQR alert_worker/callback_alloc/cb_*/cross_receipt_*/
+effect_*/mikrotik_*/paylist_fence/qris_rematch/
+route_inventory/run_bounded/c2_fence/disburse_guard dan
+cermin paylist alert_*/callback_alloc/cb_*/cross_receipt_*/
+effect_*/mikrotik_*/paylist_fence/paylist_rematch/
+route_inventory/worker_supervisor (hash per berkas di
+inherited-a89-hashes.txt). qris_match/notify warisan
+(333568e6…/f70e7977…) DIGANTI kandidat; paylist_match
+warisan (ab236d37…) diganti kandidat. functions/poin.php
++ kontak.php dari finaltree kandidat; csrf.php stub
+runner; db_config.php dibuat runner per iso (principal
+notify saja, secret acak, dibuang cleanup).
+
+== Skema ==
+WG: dump schema-only staging warganet di host iso saat
+run (mariadb-dump --no-data, DEFINER distrip, berkas
+600 dibuang cleanup; hash tidak dicatat karena dump
+hidup) + candidate/topup-ddl.sql.
+v2: /root/audit88-parity-work/dev2-schema.sql
+  6337f236556cb077ca16cc6623c24fd56982251c6a165630b50ec38dd04be98a
+  collation utf8mb4_uca1400_ai_ci -> utf8mb4_general_ci
+  untuk MariaDB 10.5.28 + candidate/qris-release-ddl.sql.
+Seed harness: users/paylist_config/router/
+pemasukan_hotspot/report/poin_status (v2), poin_status
+(WG). Invarian seed 918/919/920 lestari semua suite.
+
+== Roles/privilege iso ==
+Web SAPI uid1002/gid1006; operator uid1000, backup
+uid1001, grup authority 1005 (executor-host-only,
+CLI-only). DB per billing: admin iso (ALL schema iso),
+ro (SELECT schema, REQUIRE SSL), writer (SELECT/INSERT/
+UPDATE/DELETE schema, REQUIRE SSL; whitelist authority
+DML-scoped), definer terpisah minimal (grant persis di
+principal-delta.sql, REQUIRE SSL, bukan login aplikasi),
+principal notify paylist_notify_wg/qris_notify_v2
+(notify_principal.sql audit94 + delta audit102; tanpa
+SELECT mentah ops/bindings/releases/watch/receipt,
+tanpa INSERT watch langsung, EXECUTE prosedur watch).
+Non-executor: bayarQR saja, tanpa authority/journal/
+tree paylist. Secret acak per run, tidak dicetak,
+cleanup sisa 0.
+
+== Config nonsecret fingerprint ==
+Gen-config: gabungan 9255e23c…, principal 6d6b16ba…,
+v2 5552207b… (hash penuh di audit102-manifest.txt).
+Model: executor-host-only + CLI-only, executor_billing
+=warganet, destination warganet+v2new, release_enabled
+hanya di dalam iso (bootstrap->established, sink CAS
+checkpoint), di luar iso OFF. Authority_id per suite
+audit101-gabungan/principal-staging-executor-host-only,
+audit102-v2-staging-executor-host-only. TLS wajib
+(require_tls, verify server cert+hostname), port 3306,
+connect_timeout 3 dtk. Account evidence: WG warganet,
+v2 netter-shopeepay. Tanpa nilai secret di manifest ini.
+
+== Runtime ==
+Host laptopgrt2 (Debian 13, RAM 2GB), Docker iso unik
+per suite, network 172.32/33/34.0.0/16, TZ Asia/Jakarta.
+Image: mariadb:10.11.14 (WG)
+  digest sha256:dbe56e20372fc6d6b8e0e396866ba89c4c7f128c38c4f59aaa54d957db95790c
+       mariadb:10.5.28 (v2, 10.5.28-MariaDB-ubu2004)
+  digest sha256:c8bb76c7d0fd384a8a9f230c42a879be8e1052783c8007caa1320a630273b425
+       html-v2-php8:latest id faae0a736491 (digest lokal
+  tidak ada), PHP 8.4.28 CLI. Lint PHP tree+harness
+  lint_fail=0 semua suite. Sink checkpoint_sink.py
+  host iso, genesis recovery-disabled sebelum enable iso.

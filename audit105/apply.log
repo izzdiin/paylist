@@ -1,0 +1,48 @@
+apply_start=2026-12-19 22:07:47 WIB
+host=laptopgrt2 bin=/usr/local/bin stage=/var/tmp/sync
+755 root:root 2873 /usr/local/bin/sync-from-laptopgrt.sh
+755 root:root 8512 /usr/local/bin/backup-to-drive.sh
+755 root:root 4096 /var/tmp/sync
+644 root:root 3039038 /var/tmp/sync/warganet.sql
+644 root:root 3038464 /var/tmp/sync/warganet.prev.sql
+644 root:root 11 /var/tmp/sync/last-sync-epoch
+644 root:root 0 /var/tmp/sync/sync.lock
+644 root:root 107137 /var/log/laptopgrt-sync.log
+644 root:root 17218 /var/log/backup-to-drive.log
+sync hash=c000b0a8450615daaf168d9a068578268735f009b39c371530df2524c607db2b
+backup hash=6cbe608038b56601afd03b0c4e1bd57ba3a4e5337c9072a9b3ae2f2f09d85170
+bak: /usr/local/bin/sync-from-laptopgrt.sh.bak-audit100-20261219-220747
+bak: /usr/local/bin/backup-to-drive.sh.bak-audit100-20261219-220747
+== sesudah ==
+755 root:root 3214 /usr/local/bin/sync-from-laptopgrt.sh
+755 root:root 8724 /usr/local/bin/backup-to-drive.sh
+700 root:root 4096 /var/tmp/sync
+600 root:root 3039038 /var/tmp/sync/warganet.sql
+600 root:root 3038464 /var/tmp/sync/warganet.prev.sql
+600 root:root 11 /var/tmp/sync/last-sync-epoch
+600 root:root 0 /var/tmp/sync/sync.lock
+600 root:root 107137 /var/log/laptopgrt-sync.log
+600 root:root 17218 /var/log/backup-to-drive.log
+sync hash=d68a61d8fba07dc0be474cd3eca3afb16ff7260cd27f6d01a2a56de2c20afaff
+backup hash=82707f207767ccf78c4af7d08e2cc517f8b8f1c4c071c96a85f2d6e9480ea0dc
+rollback: cp -p /usr/local/bin/sync-from-laptopgrt.sh.bak-audit100-20261219-220747 /usr/local/bin/sync-from-laptopgrt.sh (dan backup-to-drive.sh), lalu chmod mode lama bila perlu
+verifikasi berikut: tunggu satu run sync terjadwal, cek dump/prev/log tetap 600 dan stage 700
+apply_rc=0
+--verify-independen--
+755 root:root 3214 /usr/local/bin/sync-from-laptopgrt.sh
+755 root:root 8724 /usr/local/bin/backup-to-drive.sh
+700 root:root 4096 /var/tmp/sync
+600 root:root 3039038 /var/tmp/sync/warganet.sql
+600 root:root 3038464 /var/tmp/sync/warganet.prev.sql
+600 root:root 11 /var/tmp/sync/last-sync-epoch
+600 root:root 0 /var/tmp/sync/sync.lock
+600 root:root 107137 /var/log/laptopgrt-sync.log
+600 root:root 17218 /var/log/backup-to-drive.log
+d68a61d8fba07dc0be474cd3eca3afb16ff7260cd27f6d01a2a56de2c20afaff  /usr/local/bin/sync-from-laptopgrt.sh
+82707f207767ccf78c4af7d08e2cc517f8b8f1c4c071c96a85f2d6e9480ea0dc  /usr/local/bin/backup-to-drive.sh
+-rwxr-xr-x 1 root root 8512 Dec 19 08:35 /usr/local/bin/backup-to-drive.sh.bak-audit100-20261219-220747
+-rwxr-xr-x 1 root root 2873 Dec  7 18:53 /usr/local/bin/sync-from-laptopgrt.sh.bak-audit100-20261219-220747
+--uji-negatif-warganet--
+read_dump_rc=1 (harap !=0)
+ls_stage_rc=2 (harap !=0)
+read_log_rc=1 (harap !=0)

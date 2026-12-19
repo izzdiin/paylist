@@ -1,0 +1,45 @@
+{
+  "_comment": "Audit88 contoh config otoritas staging TANPA secret. Pin host/DB/CA/UID/grup diganti nilai terprovisi per host sebelum release diaktifkan; release_enabled tetap false sampai GO owner. Account v2New = netter-shopeepay (qris_evidence_account), bukan warganet.",
+  "version": 3,
+  "executor_billing": "warganet",
+  "operator": "Izzudin",
+  "backup_operator": "Ridwan",
+  "release_enabled": false,
+  "journal_path": "/var/lib/paylist-release/journal.jsonl",
+  "lock_path": "/var/lib/paylist-release/release.lock",
+  "journal_group": "REPLACE_GROUP",
+  "journal_mode": "0660",
+  "operator_uid": 0,
+  "backup_uid": 0,
+  "max_journal_bytes": 1048576,
+  "billings": {
+    "warganet": {
+      "dialect": "paylist",
+      "account": "warganet",
+      "enabled": false,
+      "db_host": "REPLACE_HOST",
+      "db_port": 3306,
+      "db_name": "REPLACE_DB",
+      "db_user": "REPLACE_RO_USER",
+      "db_pass_env": "REPLACE_RO_PASS_ENV",
+      "writer_user": "REPLACE_WRITER_USER",
+      "writer_pass_env": "REPLACE_WRITER_PASS_ENV",
+      "tls_ca": "/path/to/ca.pem",
+      "tls_server_name": "REPLACE_TLS_NAME"
+    },
+    "v2new": {
+      "dialect": "qris",
+      "account": "netter-shopeepay",
+      "enabled": false,
+      "db_host": "REPLACE_HOST",
+      "db_port": 3306,
+      "db_name": "REPLACE_DB",
+      "db_user": "REPLACE_RO_USER",
+      "db_pass_env": "REPLACE_RO_PASS_ENV",
+      "writer_user": "REPLACE_WRITER_USER",
+      "writer_pass_env": "REPLACE_WRITER_PASS_ENV",
+      "tls_ca": "/path/to/ca.pem",
+      "tls_server_name": "REPLACE_TLS_NAME"
+    }
+  }
+}

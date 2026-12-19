@@ -1,0 +1,129 @@
+DB iso+RO SELECT-only dibuat waktu=2026-12-18T05:22:07+07:00
+No syntax errors detected in /tmp/a86-harness/audit86-harness.php
+No syntax errors detected in /tmp/a86-fix-html/paylist/containment_b.php
+No syntax errors detected in /tmp/a86-fix-html/paylist/containment_release.php
+No syntax errors detected in /tmp/a86-fix-html/paylist/cross_receipt_check.php
+No syntax errors detected in /tmp/a86-fix-html/paylist/first_delivery_guard.php
+No syntax errors detected in /tmp/a86-fix-html/paylist/paylist_apply.php
+No syntax errors detected in /tmp/a86-fix-html/paylist/paylist_match.php
+No syntax errors detected in /tmp/a86-fix-html/paylist/release_authority.php
+No syntax errors detected in /tmp/a86-fix-html/paylist/route_inventory.php
+bayar+midtrans.php: OK
+cust/in.php: OK
+finance/history_proforma.php: OK
+finance/in.php: OK
+finance/manual_in.php: OK
+paylist/alert_status.php: OK
+paylist/alert_worker.php: OK
+paylist/c2_fence.php: OK
+paylist/callback_alloc.php: OK
+paylist/cb_release.php: OK
+paylist/cb_retry_worker.php: OK
+paylist/containment_b.php: OK
+paylist/containment_release.php: OK
+paylist/cross_receipt_check.php: OK
+paylist/cross_receipt_guard.php: OK
+paylist/disburse_guard.php: OK
+paylist/effect_outbox.php: OK
+paylist/effect_worker.php: OK
+paylist/first_delivery_guard.php: OK
+paylist/mikrotik_requeue.php: OK
+paylist/mikrotik_watchdog.php: OK
+paylist/notify.php: OK
+paylist/paylist_apply.php: OK
+paylist/paylist_fence.php: OK
+paylist/paylist_match.php: OK
+paylist/paylist_rematch.php: OK
+paylist/release_authority.php: OK
+paylist/route_inventory.php: OK
+paylist/worker_supervisor.php: OK
+payment/checkout.php: OK
+payment/index.php: OK
+payment/kode_unik_alloc.php: OK
+payment/status-handler.php: OK
+=== HARNESS AUDIT86 terarah ===
+AUDIT86 src=/tmp/a86-fix-html audit85=/tmp/a86-audit85-final waktu=2026-12-17T22:22:09+00:00
+tabel skema staging=96
+iso wg db=a86_wg_iso tree=/tmp/a86-iso/wg
+iso v2 db=a86_v2_iso tree=/tmp/a86-iso/v2
+server_id=1 hostname=laptopgrt2
+PASS server SAPI wg hidup sesi terpisah
+PASS server SAPI v2 hidup sesi terpisah
+PASS 0a tree kandidat 33 berkas php [33]
+PASS 0b heartbeat logged
+PASS 0c pencairan nol finansial [{"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":0,"quarantined":true}}]
+PASS 1a tanpa config CLI disabled nol kredit [{"ok":false,"applied":false,"note":"config otoritas release tidak ada di path tetap luar webroot \u2014 release QRIS manual disabled fail-closed (audit86)","authority_decision":"BLOCK_DISABLED","_rc":1}]
+PASS 1b tanpa config web disabled nol kredit [http=200 {"ok":false,"log_id":10037,"mode":"manual-release","before":null,"after":null,"applied":false,"note":"config otoritas release tidak ada di path tetap luar webroot \u2014 release QRIS manual disabled fail-closed (audit86)","authority_decision":"BLOCK_DISABLED"}]
+PASS 2a inventaris read-only: executor wg, digest, rute aktual UNKNOWN, nol tulis/secret
+PASS 2b release billing non-executor ditolak keras nol kredit [{"ok":false,"applied":false,"note":"billing ini bukan eksekutor terpusat (executor_billing=wg) \u2014 jalur release non-executor ditolak keras nol kredit (audit86)","authority_decision":"BLOCK_NON_EXECUTOR","_rc":1}]
+PASS 2b2 web non-executor ditolak keras nol kredit [http=200 {"ok":false,"log_id":10035,"mode":"manual-release","before":null,"after":null,"applied":false,"note":"billing ini bukan eksekutor terpusat (executor_billing=wg) \u2014 jalur release non-executor ditolak keras nol kredit (audit86)","authority_decision":"BLOCK_NON_EXECUTOR"}]
+PASS 2c aktor tak terdaftar ditolak
+PASS 2d uid CLI di luar allowlist ditolak [{"ok":false,"applied":false,"note":"uid CLI aktor tidak di allowlist config \u2014 ditolak nol kredit baru (audit86)","authority_decision":"BLOCK_ACTOR","_rc":1}]
+PASS 2e operator=backup config disabled
+PASS 2f backup placeholder config disabled
+PASS 2g path lock=audit config disabled
+PASS 2h audit symlink config disabled
+PASS 2i audit mode longgar config disabled
+PASS 2j parent audit world-writable config disabled
+PASS 2k config mode longgar disabled
+PASS 2l blok ro billing lain hilang = disabled (no fallback primer) [{"decision":"BLOCK_UNVERIFIABLE","note":"blok ro billing 'v2' wajib (tanpa fallback primer) \u2014 release disabled fail-closed (audit86)","audit_written":false,"_rc":3}]
+PASS 2m require_tls=false host remote = disabled [{"decision":"BLOCK_UNVERIFIABLE","note":"ro billing 'v2' host remote wajib require_tls=true (false hanya localhost) \u2014 release disabled fail-closed (audit86)","audit_written":false,"_rc":3}]
+PASS 2n pin hostname kosong = disabled [{"decision":"BLOCK_UNVERIFIABLE","note":"pin billing 'v2' config wajib schema+server_id+hostname+other \u2014 release disabled fail-closed (audit86)","audit_written":false,"_rc":3}]
+PASS 2o RO user grant ALL ditolak least-privilege [{"decision":"BLOCK_PIN_MISMATCH","audit_written":true,"note":"grant RO billing lain bukan SELECT-only scoped \u2014 BLOCK least-privilege (audit86)","config_digest":"565aef5e745109f56b11eb760f89d8f99b001844105268055a7128837db7d828","executor_billing":"wg","lock_wait_ms":0,"pid":124287,"sapi":"cli","session_sha256":null,"uid":0,"kind":"receipt_check","checked_at":"2026-12-18 05:22:46","actor":"audit86-operator","actor_role":"operator","paid_at":"2026-12-18 04:00:00","amount":136807,"_rc":3}]
+PASS 2p RO password salah BLOCK fail-closed [{"decision":"BLOCK_PIN_MISMATCH","audit_written":true,"note":"koneksi RO billing lain gagal\/timeout \u2014 BLOCK fail-closed (audit86)","config_digest":"56f01e15dd2d87e266feec9b1d23972c6b59bc5b7fb334d652f2277a75d47ae2","executor_billing":"wg","lock_wait_ms":0,"pid":124289,"sapi":"cli","session_sha256":null,"uid":0,"kind":"receipt_check","checked_at":"2026-12-18 05:22:46","actor":"audit86-operator","actor_role":"operator","paid_at":"2026-12-18 04:00:00","amount":136807,"_rc":3}]
+PASS 2q require_tls=false hanya localhost: config lolos, koneksi BLOCK [{"decision":"BLOCK_PIN_MISMATCH","audit_written":true,"note":"koneksi RO billing lain gagal\/timeout \u2014 BLOCK fail-closed (audit86)","config_digest":"735bab99f4e72f7d1c47b050ef3604d141f98ef7c683323e4c04338f58e5888b","executor_billing":"wg","lock_wait_ms":0,"pid":124291,"sapi":"cli","session_sha256":null,"uid":0,"kind":"receipt_check","checked_at":"2026-12-18 05:22:46","actor":"audit86-operator","actor_role":"operator","paid_at":"2026-12-18 04:00:00","amount":136807,"_rc":3}]
+PASS 2r checker RO SELECT-only TLS ALLOW + digest/executor/lock_wait di audit [{"decision":"ALLOW_OPERATOR_SINGLE","audit_written":true,"note":"receipt belum terikat di kedua DB pin config (audit86)","billing":"wg","other_billing":"v2","current_db":"a86_wg_iso","other_db":"a86_v2_iso","current_server_id":1,"other_server_id":1,"provider":"gopay","evidence_sha256":"80979d79bfcc6e27081db23ac7bed53928791bf4f9270ba6a7013a2fb9cbba75","found_current":[],"found_other":[],"config_digest":"7faeec1538aa05a7d7062ec634062ae08f103babf45b8e6e7c6b331c99ceca73","executor_billing":"wg","lock_wait_ms":0,"pid":124293,"sapi":"cli","session_sha256":null,"uid":0,"kind":"receipt_check","checked_at":"2026-12-18 05:22:46","actor":"audit86-operator","actor_role":"operator","paid_at":"2026-12-18 04:00:00","amount":136807,"_rc":0}]
+PASS 2s release eksekutor sah tepat sekali [{"ok":true,"applied":true,"note":"release84 containment: paid_at=2026-12-18 04:00:00; provider=gopay; payment=9605; amount=136807; target=999999862; aktor=audit86-operator; bukti_sha256=80979d79bfcc6e27081db23ac7bed53928791bf4f9270ba6a7013a2fb9cbba75; tuple_sha256=6e054f5a562acf723124129e","authority_decision":"ALLOW_OPERATOR_SINGLE","authority_billing":"wg","origin_hash":"fc6d1a083d565cb857a05bb21cb3252c97900d6e02c36af45267f6ffab631943","authority_lock_wait_ms":0,"authority_outcome_audited":true,"_rc":0}]
+PASS 2t retry tuple identik idempoten nol ganda
+PASS 2u reservasi origin durabel sebelum decision+outcome, tuple immutable tercatat [origin_reservation,release_decision,release_outcome,release_decision,release_outcome]
+PASS 2v audit hash saja tanpa bukti mentah/secret/RO password
+PASS 2w attempt payment tak eligible: reservasi pending, nol kredit [{"ok":false,"applied":false,"note":"payment tujuan tidak eligible (status\/kode) \u2014 ditolak (audit84 C1)","authority_decision":"ALLOW_OPERATOR_SINGLE","authority_billing":"wg","origin_hash":"ed980928ccd3877841ecf5389433a3e5febd3d8e941113bbc61c0f3a9ca53df2","authority_lock_wait_ms":0,"authority_outcome_audited":true,"_rc":1}]
+PASS 2x tuple berbeda atas origin pending BLOCK_ORIGIN_CONFLICT [{"ok":false,"applied":false,"note":"origin hold sudah tereservasi tuple berbeda (evidence\/provider\/paid_at\/amount\/destination immutable) \u2014 BLOCK konflik, nol kredit baru, rekonsiliasi operator SLA <=24 jam (audit86)","authority_decision":"BLOCK_ORIGIN_CONFLICT","origin_hash":"ed980928ccd3877841ecf5389433a3e5febd3d8e941113bbc61c0f3a9ca53df2","authority_lock_wait_ms":0,"_rc":1}]
+PASS 2y retry tuple identik sesudah pending lunas tepat sekali [{"ok":true,"applied":true,"note":"release84 containment: paid_at=2026-12-18 04:00:00; provider=gopay; payment=9606; amount=158963; target=999999864; aktor=audit86-operator; bukti_sha256=85bef550cec95912eb7eff14f02bdaaef9a04bc535203d1de3228560b5e7d7c6; tuple_sha256=c655ff62791c384866c2ad71","authority_decision":"ALLOW_OPERATOR_SINGLE","authority_billing":"wg","origin_hash":"ed980928ccd3877841ecf5389433a3e5febd3d8e941113bbc61c0f3a9ca53df2","authority_lock_wait_ms":0,"authority_outcome_audited":true,"_rc":0}]
+PASS 3a dua proses CLI independen tepat satu kredit [A={"ok":true,"applied":true,"note":"release84 containment: paid_at=2026-12-18 04:00:00; provider=gopay; payment=9607; amount=170041; target=999999865; aktor=audit86-operator; bukti_sha256=e6e837a43420cf669377e348852e4d718b7df7651d50c1a81d0e266cf5718504; tuple_sha256=0626da8f35ecad08aad7ee7f","authority_decision":"ALLOW_OPERATOR_SINGLE","authority_billing":"wg","origin_hash":"7bbb1f02aa125d3022e99fbd3a5eb3b7a9a49bc9e70b1af437493094dbc1a6aa","authority_lock_wait_ms":0,"authority_outcome_audited":true}
+ B={"ok":true,"applied":true,"note":"sudah diterapkan dengan tuple pelepasan yang sama \u2014 idempoten, nol kredit kedua","authority_decision":"ALLOW_OPERATOR_SINGLE","authority_billing":"wg","origin_hash":"7bbb1f02aa125d3022e99fbd3a5eb3b7a9a49bc9e70b1af437493094dbc1a6aa","authority_lock_wait_ms":1463,"authority_outcome_audited":true}
+]
+PASS 3b instrumentasi lock_wait overlap terbukti (penunggu >=500ms) [waitA=0 waitB=1463]
+PASS 3c lock_wait tercatat di audit bersama [0,0,0,1463,1463]
+PASS 3d dua sesi web independen konkuren tepat satu kredit [A={"ok":true,"log_id":10040,"mode":"manual-release","before":"matched","after":"matched","applied":true,"note":"sudah diterapkan dengan tuple pelepasan yang sama \u2014 idempoten, nol kredit kedua","authority_decision":"ALLOW_OPERATOR_SINGLE","authority_billing":"wg","origin_hash":"5233445b5c02c7a97e24eefa70d2e4005a7b8e0bb1583aa221ae1a3f7bf5af42","authority_lock_wait_ms":284,"authority_outcome_audited":true} B={"ok":true,"log_id":10040,"mode":"manual-release","before":"ambiguous","after":"matched","applied":true,"note":"lepas-manual + dilunasi","id_pelanggan":"999999866","payment":9608,"applied_at":"2026-12-18 05:22:51","apply_note":"release84 manual-release: paid_at=2026-12-18 04:00:00; provider=gopay; payment=9608; amount=181119; target=999999866; aktor=audit86-operator; bukti_sha256=0b9be816b5f9770baf8f0cae56f5a421c25174165deb6831bdab3d7205dee282; tuple_sha256=085e61db537f1df4b7f5f","rematch_count":1,"last_rematch_at":"2026-12-18 05:22:51","rematched_by":"audit86-operator","authority_decision":"ALLOW_OPERATOR_SINGLE","authority_billing":"wg","origin_hash":"5233445b5c02c7a97e24eefa70d2e4005a7b8e0bb1583aa221ae1a3f7bf5af42","authority_lock_wait_ms":0,"authority_outcome_audited":true}]
+PASS 3e reentransi tuple berbeda BLOCK, tuple identik jalan, nol kredit unit [{"ok":true,"applied":false,"note":"outer","nested_beda":{"ok":false,"applied":false,"note":"reentransi otoritas hanya tuple identik persis \u2014 panggilan bersarang tuple berbeda ditolak nol kredit baru (audit86)","authority_decision":"BLOCK_REENTRANCY"},"nested_identik":{"ok":true,"applied":false,"note":"nested-identik-jalan"},"authority_decision":"ALLOW_OPERATOR_SINGLE","authority_billing":"wg","origin_hash":"c64924004db6bfd05e533f1a8b343a47df4312fae62b9f7218664173a55194a4","authority_lock_wait_ms":0,"authority_outcome_audited":true}]
+PASS 4a ack commit reservasi hilang: UNKNOWN applied=null eksplisit [{"ok":false,"applied":null,"note":"UNKNOWN commit pelepasan: injeksi ack commit hilang sesudah commit (harness iso) [UNKNOWN commit: applied=null, jangan klaim nol kredit; rekonsiliasi tuple persis + retry tuple identik saja, SLA <=24 jam (audit86)]","commit_status":"UNKNOWN","authority_decision":"UNKNOWN_COMMIT","commit_unknown_injected":true,"authority_billing":"wg","origin_hash":"37007d1be01f1ce5d9e7426dea7c082f13a28cc529751a54e384be58afab8571","authority_lock_wait_ms":0,"authority_outcome_audited":true,"_rc":1}]
+PASS 4b outcome audit UNKNOWN applied=null tercatat
+PASS 4c sesudah UNKNOWN tuple berbeda BLOCK_ORIGIN_CONFLICT [{"ok":false,"applied":false,"note":"origin hold sudah tereservasi tuple berbeda (evidence\/provider\/paid_at\/amount\/destination immutable) \u2014 BLOCK konflik, nol kredit baru, rekonsiliasi operator SLA <=24 jam (audit86)","authority_decision":"BLOCK_ORIGIN_CONFLICT","origin_hash":"37007d1be01f1ce5d9e7426dea7c082f13a28cc529751a54e384be58afab8571","authority_lock_wait_ms":0,"_rc":1}]
+PASS 4d retry tuple identik sesudah UNKNOWN tepat sekali [{"ok":true,"applied":true,"note":"release84 containment: paid_at=2026-12-18 04:00:00; provider=gopay; payment=9610; amount=203275; target=999999868; aktor=audit86-operator; bukti_sha256=c945a646a980b1926a30d3324a345a5314060f56f9913658af3e077aca8a6ada; tuple_sha256=fa7fc29902c87d16df17233f","authority_decision":"ALLOW_OPERATOR_SINGLE","authority_billing":"wg","origin_hash":"37007d1be01f1ce5d9e7426dea7c082f13a28cc529751a54e384be58afab8571","authority_lock_wait_ms":0,"authority_outcome_audited":true,"_rc":0}]
+PASS 4e ack commit apply hilang direkonsiliasi tepat sekali [{"ok":true,"applied":true,"note":"sudah diterapkan dengan tuple pelepasan yang sama \u2014 idempoten, nol kredit kedua","authority_decision":"ALLOW_OPERATOR_SINGLE","commit_unknown_injected":true,"authority_billing":"wg","origin_hash":"4c67207f1b29772c73016eb7f6a8fe352ff64dbdcdab569b4b647b6f4792363c","authority_lock_wait_ms":0,"authority_outcome_audited":true,"_rc":0}]
+PASS 4f retry sesudah unknown apply idempoten nol ganda
+PASS 5a hold origin wg route-hold belum ada baris v2 [{"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":0,"quarantined":true,"route_hold":true}}]
+PASS 5b handoff pending: dedupe lokal audit86-handoff:<origin_hash> stabil [{"ok":false,"applied":false,"note":"payment tujuan tidak eligible (status\/kode) \u2014 ditolak (audit84 C1)","authority_decision":"ALLOW_OPERATOR_SINGLE","authority_billing":"v2","origin_hash":"4bbc0013507073cba7be9eb018adef6c2b8d881ab8a61aa45118739b814db13c","authority_lock_wait_ms":0,"authority_outcome_audited":true,"handoff_local_log_id":10036,"handoff_from_billing":"wg","handoff_hold_log_id":10044,"_rc":1}]
+PASS 5c handoff tuple berbeda atas origin pending BLOCK_ORIGIN_CONFLICT [{"ok":false,"applied":false,"note":"origin hold sudah tereservasi tuple berbeda (evidence\/provider\/paid_at\/amount\/destination immutable) \u2014 BLOCK konflik, nol kredit baru, rekonsiliasi operator SLA <=24 jam (audit86)","authority_decision":"BLOCK_ORIGIN_CONFLICT","origin_hash":"4bbc0013507073cba7be9eb018adef6c2b8d881ab8a61aa45118739b814db13c","authority_lock_wait_ms":0,"handoff_local_log_id":10036,"handoff_from_billing":"wg","handoff_hold_log_id":10044,"_rc":1}]
+PASS 5d release lokal origin tereservasi tuple berbeda BLOCK konflik [{"ok":false,"applied":false,"note":"origin hold sudah tereservasi tuple berbeda (evidence\/provider\/paid_at\/amount\/destination immutable) \u2014 BLOCK konflik, nol kredit baru, rekonsiliasi operator SLA <=24 jam (audit86)","authority_decision":"BLOCK_ORIGIN_CONFLICT","origin_hash":"4bbc0013507073cba7be9eb018adef6c2b8d881ab8a61aa45118739b814db13c","authority_lock_wait_ms":0,"_rc":1}]
+PASS 5e handoff tuple identik lunas tepat sekali tanpa posting event [{"ok":true,"applied":true,"note":"release84 containment: paid_at=2026-12-18 04:00:00; provider=gopay; payment=9605; amount=225431; target=999999870; aktor=audit86-operator; bukti_sha256=d5589413e1b3b8903f21b2dfe5a79e208073add6704e2c7fe0015e4303439cfc; tuple_sha256=72727f568f7699bc9ed91ea3","authority_decision":"ALLOW_OPERATOR_SINGLE","authority_billing":"v2","origin_hash":"4bbc0013507073cba7be9eb018adef6c2b8d881ab8a61aa45118739b814db13c","authority_lock_wait_ms":0,"authority_outcome_audited":true,"handoff_local_log_id":10036,"handoff_from_billing":"wg","handoff_hold_log_id":10044,"_rc":0}]
+PASS 5f closure sesudah outcome hilang direkonsiliasi reservasi+ledger RO [{"ok":true,"applied":false,"note":"hold asal ditutup tanpa replay, nol kredit billing asal (audit86)","origin_hash":"4bbc0013507073cba7be9eb018adef6c2b8d881ab8a61aa45118739b814db13c","authority_outcome_audited":true,"_rc":0}]
+PASS 5g outcome rekonsiliasi crash tercatat durabel
+PASS 5h closure ulang idempoten nol efek kedua [{"ok":true,"applied":false,"note":"hold asal sudah tertutup tuple sama \u2014 closure idempoten nol efek kedua (audit86)","idempotent":true,"origin_hash":"4bbc0013507073cba7be9eb018adef6c2b8d881ab8a61aa45118739b814db13c","authority_outcome_audited":true,"_rc":0}]
+PASS 5i closure crash audit hilang dilengkapi tepat satu, tetap idempoten [{"ok":true,"applied":false,"note":"hold asal sudah tertutup tuple sama \u2014 closure idempoten nol efek kedua (audit86)","idempotent":true,"origin_hash":"4bbc0013507073cba7be9eb018adef6c2b8d881ab8a61aa45118739b814db13c","authority_outcome_audited":true,"_rc":0}]
+PASS 5j web atas hold tertutup 409 nol kredit [http=409 {"ok":false,"error":"handoff_closed","message":"hold asal sudah ditutup handoff tanpa replay \u2014 aksi web ditolak (audit85)"}]
+PASS 5k handoff ulang sesudah closure idempoten tepat sekali [{"ok":true,"applied":true,"note":"sudah diterapkan dengan tuple pelepasan yang sama \u2014 idempoten, nol kredit kedua","authority_decision":"ALLOW_OPERATOR_SINGLE","authority_billing":"v2","origin_hash":"4bbc0013507073cba7be9eb018adef6c2b8d881ab8a61aa45118739b814db13c","authority_lock_wait_ms":0,"authority_outcome_audited":true,"handoff_local_log_id":10036,"handoff_from_billing":"wg","handoff_hold_log_id":10044,"_rc":0}]
+PASS 6a restore dump sintetis ke DB iso terpisah berhasil mekanisme aktual
+PASS 6b restore: log/pemasukan/antrean/918-920 lestari persis [log 13/13 masuk 6/6 antrean 7]
+PASS 6c inventaris rute restore read-only, aktual UNKNOWN jujur
+PASS 7a stub ingress eksternal 503 terpasang
+PASS 7b hold segar saat ingress ditahan: antrean klien nol baris/kredit [http=503]
+PASS 7c server rollback audit85 hidup
+PASS 7d retry hold segar eligible saat rollback+jeda ditahan durabel nol kredit [{"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":0,"quarantined":true,"route_hold":true,"legacy_pause":true}}]
+PASS 7e rollback audit85 config v2 tidak dikenal: release disabled nol kredit [{"ok":false,"applied":false,"note":"config otoritas release tidak valid \u2014 release disabled fail-closed (audit85)","authority_decision":"BLOCK_DISABLED","_rc":1}]
+PASS 7f rollback+jeda web beku 409 nol kredit [http=409 {"ok":false,"error":"legacy_pause","message":"jeda legacy aktif: aksi web dibekukan, gunakan CLI containment lewat otoritas release (audit85)"}]
+PASS 7g kandidat audit86 dipulihkan + server hidup
+PASS 7h antrean hold segar lestari id sama sesudah rollback/pulih
+PASS 7i duplikat sesudah pulih terikat kandidat nol kredit [{"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"ambiguous","rematch":true,"candidates":1,"durable":true,"quarantined":true,"payment":9613}}]
+PASS 7j release hold segar sesudah rollback/pulih tepat sekali [{"ok":true,"applied":true,"note":"release84 containment: paid_at=2026-12-18 04:00:00; provider=gopay; payment=9613; amount=236509; target=999999872; aktor=audit86-operator; bukti_sha256=49ed1da7fc69d423b03485c4d19d3d8fcd770e1a62d4d1e86dbb7a3f81d9478d; tuple_sha256=7c30da291362fc2e6c1dc574","authority_decision":"ALLOW_OPERATOR_SINGLE","authority_billing":"wg","origin_hash":"4563f3715a070d6a606f4c99c54b63154d5913f743a1a08b7982299c12dc37f1","authority_lock_wait_ms":0,"authority_outcome_audited":true,"_rc":0}]
+PASS Z wg 918/919/920 lestari
+PASS Z v2 918/919/920 lestari
+PASS cleanup tabel DB iso a86_wg_iso kosong
+PASS cleanup tabel DB iso a86_v2_iso kosong
+PASS cleanup tabel DB iso a86_restore_iso kosong
+PASS cleanup tree iso terhapus
+TOTAL AUDIT86 PASS=74 FAIL=0
+rc_a86=0 waktu=2026-12-18T05:24:04+07:00
+DB iso sisa=0 user RO sisa=0 berkas container sisa=0 (wajib 0)
+RC_A86=0 waktu=2026-12-18T05:24:05+07:00

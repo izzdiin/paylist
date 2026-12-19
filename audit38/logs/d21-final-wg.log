@@ -1,0 +1,38 @@
+host=laptopgrt2 2026-12-12T14:27:46+07:00
+== /var/log/wg-staging-effect-worker.log
+2026-12-12T07:24:02+00:00 supervisor label=effect script=effect_worker.php leader_pid=6556 leader_pgid=6556 observed_pids=1 observed_pgids=1 observed_sids=1 deadline_s=50 dur_s=0.126 timed_out=0 child_exit=0 fencing_event=- verified_quiescence=1
+2026-12-12T14:25:02+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":0,"skipped":0,"cancelled":0,"by_kind":{"mikrotik":0,"wa":0,"email":0}} failed_total=0 pending_total=0
+2026-12-12T07:25:02+00:00 supervisor label=effect script=effect_worker.php leader_pid=6596 leader_pgid=6596 observed_pids=1 observed_pgids=1 observed_sids=1 deadline_s=50 dur_s=0.124 timed_out=0 child_exit=0 fencing_event=- verified_quiescence=1
+2026-12-12T14:26:02+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":0,"skipped":0,"cancelled":0,"by_kind":{"mikrotik":0,"wa":0,"email":0}} failed_total=0 pending_total=0
+2026-12-12T07:26:02+00:00 supervisor label=effect script=effect_worker.php leader_pid=6758 leader_pgid=6758 observed_pids=1 observed_pgids=1 observed_sids=1 deadline_s=50 dur_s=0.136 timed_out=0 child_exit=0 fencing_event=- verified_quiescence=1
+2026-12-12T14:27:02+07:00 worker dilewati: FENCE-ACTIVE container/tidak terbukti absen — clear-verify operator diperlukan
+== /var/log/wg-staging-a34-watchdog.log
+2026-12-12T07:24:32+00:00 supervisor label=watchdog script=mikrotik_watchdog.php leader_pid=6577 leader_pgid=6577 observed_pids=1 observed_pgids=1 observed_sids=1 deadline_s=25 dur_s=0.227 timed_out=0 child_exit=0 fencing_event=- verified_quiescence=1
+2026-12-12T14:25:32+07:00 a34_watchdog {"reaped":0,"reaped_skipped_alive":0,"outbox_cancelled_mikrotik":0,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-12 14:25:02","heartbeat_stale":false,"anomaly":[]}
+2026-12-12T07:25:32+00:00 supervisor label=watchdog script=mikrotik_watchdog.php leader_pid=6616 leader_pgid=6616 observed_pids=1 observed_pgids=1 observed_sids=1 deadline_s=25 dur_s=0.115 timed_out=0 child_exit=0 fencing_event=- verified_quiescence=1
+2026-12-12T14:26:31+07:00 watchdog dilewati: intent deploy aktif
+2026-12-12T14:27:32+07:00 a34_watchdog {"reaped":0,"reaped_skipped_alive":0,"outbox_cancelled_mikrotik":0,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-12 14:26:02","heartbeat_stale":false,"anomaly":[]}
+2026-12-12T07:27:32+00:00 supervisor label=watchdog script=mikrotik_watchdog.php leader_pid=7359 leader_pgid=7359 observed_pids=1 observed_pgids=1 observed_sids=1 deadline_s=25 dur_s=0.124 timed_out=0 child_exit=0 fencing_event=- verified_quiescence=1
+== /var/log/wg-staging-alert-worker.log
+2026-12-12T14:15:46+07:00 flush {"reaped":0,"sent":0,"failed":0,"requeued":0,"cancelled":0} failed_total=6
+2026-12-12T07:15:46+00:00 supervisor label=alert script=alert_worker.php pid=5217 pgid=5217 timeout_s=50 dur_s=0.102 timed_out=0 term=0 kill=0 child_exit=0 verified_no_survivors=1
+2026-12-12T14:20:47+07:00 flush {"reaped":0,"sent":0,"failed":0,"requeued":0,"cancelled":0} failed_total=6
+2026-12-12T07:20:47+00:00 supervisor label=alert script=alert_worker.php leader_pid=6032 leader_pgid=6032 observed_pids=1 observed_pgids=1 observed_sids=1 deadline_s=50 dur_s=0.114 timed_out=0 child_exit=0 fencing_event=- verified_quiescence=1
+2026-12-12T14:25:47+07:00 flush {"reaped":0,"sent":0,"failed":0,"requeued":0,"cancelled":0} failed_total=6
+2026-12-12T07:25:47+00:00 supervisor label=alert script=alert_worker.php leader_pid=6636 leader_pgid=6636 observed_pids=1 observed_pgids=1 observed_sids=1 deadline_s=50 dur_s=0.112 timed_out=0 child_exit=0 fencing_event=- verified_quiescence=1
+ls: cannot access '/var/lock/paylist-staging-fence.host': No such file or directory
+ls: cannot access '/var/lock/paylist-staging-deploy-intent': No such file or directory
+FENCE-ABSENT
+fence rc=0
+d71cad928921a1e1805d44f5bfca4d9fd6012854254e67cde7bd213d128e3b32  /var/www/html/paylist/paylist_fence.php
+23be3c7e32f93c9847d9001046610e4a4b59d78406b82637630954b09fb70e30  /var/www/html/paylist/worker_supervisor.php
+17619aeaac7492950e31699acc80e53dce54e197c99dd3dd8199728f6ab2ecd3  /var/www/html/paylist/effect_worker.php
+bdee908e8ee576f80aaad24573da09306fdafb991c931b1fc956c92999e5634b  /var/www/html/paylist/mikrotik_watchdog.php
+08b8ffa93f80528013dc0b4553d82dda0f645501b62b35ea0f83fd4b14ee940e  /var/www/html/paylist/alert_worker.php
+6f4b696ca9e5c2191a5dac4cf456b2b22965d30bed4601b0a04c7f2097e36f49  /var/www/html/paylist/mikrotik_requeue.php
+0be730fd1114394b10fc9791d84cafa74d235c39d3988bdefd0f092da6723bf3  /usr/local/bin/paylist-wg-cron.sh
+e1b3de7e7def2572a890c01d3b2166ab653813c0ce03614094d32a528096eaa8  /usr/local/bin/paylist-staging-fence.sh
+5d351b6b9c03d8b2d12d4139de7e2ad28193496baa5277317b8f7edd1f665a2a  /usr/local/bin/paylist-staging-requeue.sh
+2c3bb26d1bfae0fb1df613ab9bccca340618d9840570ec14e808c7fab8366a03  /usr/local/bin/paylist-staging-deploy.sh
+ls: cannot access '/tmp/a38-*': No such file or directory
+notify 401

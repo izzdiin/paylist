@@ -1,0 +1,261 @@
+deV2 id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc started=2026-12-13T12:10:46.684519704Z generasi=3872
+STATE0 billing=deV2 log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+spent_total=73
+effect_outbox=0 effect_status=kosong alert_outbox=42 alert_status=sent=6,failed=12,cancelled=24 alert_pending=0 prov=0 alert_enabled=1
+PASS log 918/919/920 logged 3/3 awal
+== dasar ==
+EGRESS-VERIFIED 2026-12-13T21:39:24+07:00 container_id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc network_id=bc57e8bf14fdbefb4c16e5e1e1bf94d018d0aa18a205fa4ca1d3a9035f12f3e7 rules_sha256=3b6777a5cdae851dc22d9b908fa0caad5f7dbabdbb0722c882bf42437d89578a
+PASS verify dasar identitas terpin
+PASS marker verified terikat ID container
+PASS reconcile dasar
+PASS admisi dasar jalan verifikasi ulang
+probe 1.1.1.1:443 ditolak errno=111
+probe 192.168.11.1:7128 ditolak errno=111
+probe 192.168.11.5:4660 ditolak errno=111
+probe 172.20.0.2:80 ditolak errno=111
+probe 172.20.0.1:3400 ditolak errno=111
+probe ipv6 ditolak errno=99
+probe sink:443 terhubung
+PASS probe negatif+IPv6 semua ditolak dasar
+PASS sink sintetis terhubung dasar
+== deny independen live ==
+deV2 di-pause manual untuk pasang deny
+dev2-egress: deny independen aktif+terbukti untuk 172.20.0.4 (rantai: FORWARD INPUT DOCKER-USER )
+PASS firewall deny .4
+dev2-egress: check-deny OK 172.20.0.4
+PASS check-deny .4 terbukti
+PASS check normal MENOLAK selama deny aktif
+dev2-egress: prefix FORWARD bukan lompatan egress persis (pertama: -A FORWARD -s 172.20.0.4/32 -m comment --comment dev2-egress-a50-deny -j DEV2-EGRESS-DENY)
+PASS deny IP LAN host ditolak firewall
+dev2-egress: IP deny ditolak (bukan docker privat / LAN host): 192.168.11.5
+sink-ditolak errno=111
+PASS sink tertutup selama deny aktif (deV2 jalan)
+EGRESS-FAIL-CLOSED: deV2 id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc di-pause (aturan-menyimpang)
+dev2-egress: deny independen dibersihkan
+dev2-egress: sudah persis, tidak ada perubahan (mode=apply)
+EGRESS-RECONCILE: identitas+aturan+dependensi persis, deV2 id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc di-unpause untuk verifikasi penuh
+EGRESS-VERIFIED 2026-12-13T21:39:49+07:00 container_id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc network_id=bc57e8bf14fdbefb4c16e5e1e1bf94d018d0aa18a205fa4ca1d3a9035f12f3e7 rules_sha256=3b6777a5cdae851dc22d9b908fa0caad5f7dbabdbb0722c882bf42437d89578a
+EGRESS-RECONCILE-OK: identitas terpin + aturan persis + terverifikasi id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc 2026-12-13T21:39:50+07:00
+PASS reconcile pulih dari deny (pause-ours->clear->apply->unpause->verify)
+PASS sink terhubung lagi sesudah reconcile
+PASS StartedAt tidak berubah deny/reconcile (pause/unpause saja)
+== lock timeout live: deny independen ==
+DEV2-EGRESS-TEST-OVERRIDE aktif (hanya uji stub)
+EGRESS-LOCK-TIMEOUT: lifecycle lock sibuk 2dtk (reconcile), containment dibuktikan deny independen
+EGRESS-DENY-INDEPENDEN: lock-timeout-reconcile ips=172.20.0.4
+dev2-egress: deny independen aktif+terbukti untuk 172.20.0.4 (rantai: FORWARD INPUT DOCKER-USER )
+EGRESS-DENY-INDEPENDEN-OK: terbukti check-deny ips=172.20.0.4 (lock-timeout-reconcile)
+PASS reconcile lock timeout exit nonzero
+PASS lock timeout membuktikan containment check-deny
+PASS marker lock-timeout terikat ID
+sink-ditolak errno=111
+PASS sink tertutup sesudah lock timeout deny
+EGRESS-FAIL-CLOSED: deV2 id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc di-pause (aturan-menyimpang)
+dev2-egress: deny independen dibersihkan
+dev2-egress: sudah persis, tidak ada perubahan (mode=apply)
+EGRESS-RECONCILE: identitas+aturan+dependensi persis, deV2 id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc di-unpause untuk verifikasi penuh
+EGRESS-VERIFIED 2026-12-13T21:40:06+07:00 container_id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc network_id=bc57e8bf14fdbefb4c16e5e1e1bf94d018d0aa18a205fa4ca1d3a9035f12f3e7 rules_sha256=3b6777a5cdae851dc22d9b908fa0caad5f7dbabdbb0722c882bf42437d89578a
+EGRESS-RECONCILE-OK: identitas terpin + aturan persis + terverifikasi id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc 2026-12-13T21:40:07+07:00
+PASS reconcile pulih sesudah lock lepas
+== admisi konkuren live ==
+ADMISSION: validasi identitas terkonfigurasi (ID pin, network, IP, IPv6) sebelum admisi
+ADMISSION: identitas persis id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc network_id=bc57e8bf14fdbefb4c16e5e1e1bf94d018d0aa18a205fa4ca1d3a9035f12f3e7 ip_terkonfigurasi=172.20.0.4 status=running paused=false
+ADMISSION: prearm deny persisten FORWARD+INPUT
+dev2-egress: sudah persis, tidak ada perubahan (mode=prearm)
+ADMISSION: apply+check aturan penuh
+dev2-egress: sudah persis, tidak ada perubahan (mode=apply)
+ADMISSION: deV2 sudah jalan id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc, verifikasi ulang
+EGRESS-VERIFIED 2026-12-13T21:40:14+07:00 container_id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc network_id=bc57e8bf14fdbefb4c16e5e1e1bf94d018d0aa18a205fa4ca1d3a9035f12f3e7 rules_sha256=3b6777a5cdae851dc22d9b908fa0caad5f7dbabdbb0722c882bf42437d89578a
+ADMISSION-OK: deV2 id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc diterima sesudah identitas+egress terverifikasi 2026-12-13T21:40:15+07:00
+ADMISSION: validasi identitas terkonfigurasi (ID pin, network, IP, IPv6) sebelum admisi
+ADMISSION: identitas persis id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc network_id=bc57e8bf14fdbefb4c16e5e1e1bf94d018d0aa18a205fa4ca1d3a9035f12f3e7 ip_terkonfigurasi=172.20.0.4 status=running paused=false
+ADMISSION: prearm deny persisten FORWARD+INPUT
+dev2-egress: sudah persis, tidak ada perubahan (mode=prearm)
+ADMISSION: apply+check aturan penuh
+dev2-egress: sudah persis, tidak ada perubahan (mode=apply)
+ADMISSION: deV2 sudah jalan id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc, verifikasi ulang
+EGRESS-VERIFIED 2026-12-13T21:40:22+07:00 container_id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc network_id=bc57e8bf14fdbefb4c16e5e1e1bf94d018d0aa18a205fa4ca1d3a9035f12f3e7 rules_sha256=3b6777a5cdae851dc22d9b908fa0caad5f7dbabdbb0722c882bf42437d89578a
+ADMISSION-OK: deV2 id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc diterima sesudah identitas+egress terverifikasi 2026-12-13T21:40:23+07:00
+ADMISSION: validasi identitas terkonfigurasi (ID pin, network, IP, IPv6) sebelum admisi
+ADMISSION: identitas persis id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc network_id=bc57e8bf14fdbefb4c16e5e1e1bf94d018d0aa18a205fa4ca1d3a9035f12f3e7 ip_terkonfigurasi=172.20.0.4 status=running paused=false
+ADMISSION: prearm deny persisten FORWARD+INPUT
+dev2-egress: sudah persis, tidak ada perubahan (mode=prearm)
+ADMISSION: apply+check aturan penuh
+dev2-egress: sudah persis, tidak ada perubahan (mode=apply)
+ADMISSION: deV2 sudah jalan id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc, verifikasi ulang
+EGRESS-VERIFIED 2026-12-13T21:40:31+07:00 container_id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc network_id=bc57e8bf14fdbefb4c16e5e1e1bf94d018d0aa18a205fa4ca1d3a9035f12f3e7 rules_sha256=3b6777a5cdae851dc22d9b908fa0caad5f7dbabdbb0722c882bf42437d89578a
+ADMISSION-OK: deV2 id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc diterima sesudah identitas+egress terverifikasi 2026-12-13T21:40:31+07:00
+PASS 3 admisi konkuren semua exit0 terserialisasi
+PASS StartedAt tidak berubah admisi konkuren
+== pause manual tidak di-unpause ==
+dev2-egress: deny independen dibersihkan
+dev2-egress: sudah persis, tidak ada perubahan (mode=apply)
+EGRESS-RECONCILE-GAGAL: deV2 id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc paused bukan oleh egress (marker tidak cocok ID), aturan persis tapi TIDAK di-unpause, verifikasi penuh NOT RUN fail-closed
+PASS reconcile menolak unpause pause manual
+PASS deV2 tetap paused sesudah reconcile (paused|true)
+ADMISSION: validasi identitas terkonfigurasi (ID pin, network, IP, IPv6) sebelum admisi
+ADMISSION: identitas persis id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc network_id=bc57e8bf14fdbefb4c16e5e1e1bf94d018d0aa18a205fa4ca1d3a9035f12f3e7 ip_terkonfigurasi=172.20.0.4 status=paused paused=true
+ADMISSION-GAGAL: deV2 id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc paused bukan oleh egress (marker tidak cocok ID), TIDAK di-unpause; operator: unpause manual lalu admisi, atau admisi --resume-manual eksplisit
+PASS admisi menolak unpause pause manual
+PASS deV2 tetap paused sesudah admisi (paused|true)
+ADMISSION: validasi identitas terkonfigurasi (ID pin, network, IP, IPv6) sebelum admisi
+ADMISSION: identitas persis id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc network_id=bc57e8bf14fdbefb4c16e5e1e1bf94d018d0aa18a205fa4ca1d3a9035f12f3e7 ip_terkonfigurasi=172.20.0.4 status=paused paused=true
+ADMISSION: --resume-manual eksplisit operator; pause manual akan di-unpause hanya sesudah validasi+aturan persis
+dev2-egress: deny independen dibersihkan
+ADMISSION: prearm deny persisten FORWARD+INPUT
+dev2-egress: sudah persis, tidak ada perubahan (mode=prearm)
+ADMISSION: apply+check aturan penuh
+dev2-egress: sudah persis, tidak ada perubahan (mode=apply)
+ADMISSION: unpause deV2 id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc (pause egress terikat ID)
+EGRESS-VERIFIED 2026-12-13T21:40:43+07:00 container_id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc network_id=bc57e8bf14fdbefb4c16e5e1e1bf94d018d0aa18a205fa4ca1d3a9035f12f3e7 rules_sha256=3b6777a5cdae851dc22d9b908fa0caad5f7dbabdbb0722c882bf42437d89578a
+ADMISSION-OK: deV2 id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc diterima sesudah identitas+egress terverifikasi 2026-12-13T21:40:43+07:00
+PASS admisi --resume-manual eksplisit memulihkan
+== marker pause ID lain tidak memberi hak unpause ==
+dev2-egress: deny independen dibersihkan
+dev2-egress: sudah persis, tidak ada perubahan (mode=apply)
+EGRESS-RECONCILE-GAGAL: deV2 id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc paused bukan oleh egress (marker tidak cocok ID), aturan persis tapi TIDAK di-unpause, verifikasi penuh NOT RUN fail-closed
+PASS reconcile menolak unpause marker ID lain
+ADMISSION: validasi identitas terkonfigurasi (ID pin, network, IP, IPv6) sebelum admisi
+ADMISSION: identitas persis id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc network_id=bc57e8bf14fdbefb4c16e5e1e1bf94d018d0aa18a205fa4ca1d3a9035f12f3e7 ip_terkonfigurasi=172.20.0.4 status=paused paused=true
+PASS admisi menolak unpause marker ID lain
+ADMISSION-GAGAL: deV2 id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc paused bukan oleh egress (marker tidak cocok ID), TIDAK di-unpause; operator: unpause manual lalu admisi, atau admisi --resume-manual eksplisit
+PASS deV2 tetap paused marker asing (paused|true)
+ADMISSION: validasi identitas terkonfigurasi (ID pin, network, IP, IPv6) sebelum admisi
+ADMISSION: identitas persis id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc network_id=bc57e8bf14fdbefb4c16e5e1e1bf94d018d0aa18a205fa4ca1d3a9035f12f3e7 ip_terkonfigurasi=172.20.0.4 status=paused paused=true
+ADMISSION: --resume-manual eksplisit operator; pause manual akan di-unpause hanya sesudah validasi+aturan persis
+dev2-egress: deny independen dibersihkan
+ADMISSION: prearm deny persisten FORWARD+INPUT
+dev2-egress: sudah persis, tidak ada perubahan (mode=prearm)
+ADMISSION: apply+check aturan penuh
+dev2-egress: sudah persis, tidak ada perubahan (mode=apply)
+ADMISSION: unpause deV2 id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc (pause egress terikat ID)
+EGRESS-VERIFIED 2026-12-13T21:40:55+07:00 container_id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc network_id=bc57e8bf14fdbefb4c16e5e1e1bf94d018d0aa18a205fa4ca1d3a9035f12f3e7 rules_sha256=3b6777a5cdae851dc22d9b908fa0caad5f7dbabdbb0722c882bf42437d89578a
+ADMISSION-OK: deV2 id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc diterima sesudah identitas+egress terverifikasi 2026-12-13T21:40:56+07:00
+PASS pulih --resume-manual sesudah marker asing dibuang operator
+== pin dirusak = penggantian ID ditolak + pause/deny ==
+ADMISSION: validasi identitas terkonfigurasi (ID pin, network, IP, IPv6) sebelum admisi
+EGRESS-IDENTITAS: deV2 ditolak sebelum admisi: container-id-berbeda-dari-pin-penggantian-container (id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc status=running)
+EGRESS-FAIL-CLOSED: deV2 id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc di-pause (identitas-ditolak)
+EGRESS-DENY-INDEPENDEN: identitas-ditolak ips=172.20.0.4
+dev2-egress: deny independen aktif+terbukti untuk 172.20.0.4 (rantai: FORWARD INPUT DOCKER-USER )
+EGRESS-DENY-INDEPENDEN-OK: terbukti check-deny ips=172.20.0.4 (identitas-ditolak)
+ADMISSION-GAGAL: identitas ditolak sebelum admisi (container-id-berbeda-dari-pin-penggantian-container) id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc — tidak di-start/di-unpause
+PASS admisi menolak ID tidak cocok pin
+PASS deV2 ter-pause fail-closed pin salah (paused|true)
+PASS deny independen aktif pin salah
+PASS marker admission-failed ID aktual
+PASS pin dipulihkan persis SHA
+dev2-egress: deny independen dibersihkan
+dev2-egress: sudah persis, tidak ada perubahan (mode=apply)
+EGRESS-RECONCILE: identitas+aturan+dependensi persis, deV2 id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc di-unpause untuk verifikasi penuh
+EGRESS-VERIFIED 2026-12-13T21:41:05+07:00 container_id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc network_id=bc57e8bf14fdbefb4c16e5e1e1bf94d018d0aa18a205fa4ca1d3a9035f12f3e7 rules_sha256=3b6777a5cdae851dc22d9b908fa0caad5f7dbabdbb0722c882bf42437d89578a
+EGRESS-RECONCILE-OK: identitas terpin + aturan persis + terverifikasi id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc 2026-12-13T21:41:06+07:00
+PASS reconcile pulih sesudah pin benar
+== pengganti stopped: IP salah / network tak dikenal / IPv6 ==
+deV2 stopped untuk uji pengganti (tidak pernah men-start pengganti)
+PASS pin-current menolak IP terkonfigurasi salah .9
+ADMISSION-PIN: validasi konfigurasi aktual sebelum pin (tanpa pin lama)
+EGRESS-IDENTITAS: deV2 ditolak sebelum admisi: endpoint-network-id-menyimpang (id=777f462940691f8c947a4f59612de10feda4bcfa1dbd968caccbc180d29f62e0 status=created)
+ADMISSION-PIN-GAGAL: identitas aktual tidak persis, pin tidak ditulis
+FAIL alasan IP terkonfigurasi tercatat
+PASS admisi menolak pengganti IP salah
+ADMISSION: validasi identitas terkonfigurasi (ID pin, network, IP, IPv6) sebelum admisi
+EGRESS-IDENTITAS: deV2 ditolak sebelum admisi: container-id-berbeda-dari-pin-penggantian-container (id=777f462940691f8c947a4f59612de10feda4bcfa1dbd968caccbc180d29f62e0 status=created)
+EGRESS-FAIL-CLOSED: deV2 id=777f462940691f8c947a4f59612de10feda4bcfa1dbd968caccbc180d29f62e0 tidak jalan (created, identitas-ditolak), tidak diterima
+EGRESS-DENY-INDEPENDEN: identitas-ditolak ips=172.20.0.4 172.20.0.9
+dev2-egress: deny independen aktif+terbukti untuk 172.20.0.4 (rantai: FORWARD INPUT DOCKER-USER )
+dev2-egress: deny independen aktif+terbukti untuk 172.20.0.9 (rantai: FORWARD INPUT DOCKER-USER )
+EGRESS-DENY-INDEPENDEN-OK: terbukti check-deny ips=172.20.0.4 172.20.0.9 (identitas-ditolak)
+ADMISSION-GAGAL: identitas ditolak sebelum admisi (container-id-berbeda-dari-pin-penggantian-container) id=777f462940691f8c947a4f59612de10feda4bcfa1dbd968caccbc180d29f62e0 — tidak di-start/di-unpause
+PASS pengganti IP salah tidak pernah di-start (created)
+PASS deny IP aktual pengganti .9 terbukti
+dev2-egress: deny independen dibersihkan
+dev2-egress: sudah persis, tidak ada perubahan (mode=apply)
+EGRESS-RECONCILE-OK: identitas+aturan persis, deV2 id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc belum diterima (exited|false) 2026-12-13T21:41:14+07:00
+PASS reconcile stopped asli pulih sesudah pengganti IP salah dibuang
+PASS pin-current menolak network tak dikenal bridge
+ADMISSION-PIN: validasi konfigurasi aktual sebelum pin (tanpa pin lama)
+EGRESS-IDENTITAS: deV2 ditolak sebelum admisi: network-mode-tak-dikenal:bridge (id=b8f40c16d59253b8a05622192ca3eff9ee01caf9e2d165772bc7f8ce682bbc87 status=created)
+ADMISSION-PIN-GAGAL: identitas aktual tidak persis, pin tidak ditulis
+PASS admisi menolak pengganti network tak dikenal
+ADMISSION: validasi identitas terkonfigurasi (ID pin, network, IP, IPv6) sebelum admisi
+EGRESS-IDENTITAS: deV2 ditolak sebelum admisi: container-id-berbeda-dari-pin-penggantian-container (id=b8f40c16d59253b8a05622192ca3eff9ee01caf9e2d165772bc7f8ce682bbc87 status=created)
+EGRESS-FAIL-CLOSED: deV2 id=b8f40c16d59253b8a05622192ca3eff9ee01caf9e2d165772bc7f8ce682bbc87 tidak jalan (created, identitas-ditolak), tidak diterima
+EGRESS-DENY-INDEPENDEN: identitas-ditolak ips=172.20.0.4
+dev2-egress: deny independen aktif+terbukti untuk 172.20.0.4 (rantai: FORWARD INPUT DOCKER-USER )
+EGRESS-DENY-INDEPENDEN-OK: terbukti check-deny ips=172.20.0.4 (identitas-ditolak)
+ADMISSION-GAGAL: identitas ditolak sebelum admisi (container-id-berbeda-dari-pin-penggantian-container) id=b8f40c16d59253b8a05622192ca3eff9ee01caf9e2d165772bc7f8ce682bbc87 — tidak di-start/di-unpause
+PASS pengganti network tak dikenal tidak pernah di-start (created)
+dev2-egress: deny independen dibersihkan
+dev2-egress: sudah persis, tidak ada perubahan (mode=apply)
+EGRESS-RECONCILE-OK: identitas+aturan persis, deV2 id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc belum diterima (exited|false) 2026-12-13T21:41:22+07:00
+PASS reconcile stopped asli pulih sesudah pengganti network dibuang
+PASS pin-current menolak IPv6 terkonfigurasi
+ADMISSION-PIN: validasi konfigurasi aktual sebelum pin (tanpa pin lama)
+EGRESS-IDENTITAS: deV2 ditolak sebelum admisi: endpoint-network-id-menyimpang (id=e7920d5c281721debaf5e3e38debb32b9350deb5ab8cc9c75233f8a42c5c2870 status=created)
+ADMISSION-PIN-GAGAL: identitas aktual tidak persis, pin tidak ditulis
+FAIL alasan IPv6 tercatat
+PASS admisi menolak pengganti IPv6
+ADMISSION: validasi identitas terkonfigurasi (ID pin, network, IP, IPv6) sebelum admisi
+EGRESS-IDENTITAS: deV2 ditolak sebelum admisi: container-id-berbeda-dari-pin-penggantian-container (id=e7920d5c281721debaf5e3e38debb32b9350deb5ab8cc9c75233f8a42c5c2870 status=created)
+EGRESS-FAIL-CLOSED: deV2 id=e7920d5c281721debaf5e3e38debb32b9350deb5ab8cc9c75233f8a42c5c2870 tidak jalan (created, identitas-ditolak), tidak diterima
+EGRESS-DENY-INDEPENDEN: identitas-ditolak ips=172.20.0.4 172.20.0.9
+dev2-egress: deny independen aktif+terbukti untuk 172.20.0.4 (rantai: FORWARD INPUT DOCKER-USER )
+dev2-egress: deny independen aktif+terbukti untuk 172.20.0.9 (rantai: FORWARD INPUT DOCKER-USER )
+EGRESS-DENY-INDEPENDEN-OK: terbukti check-deny ips=172.20.0.4 172.20.0.9 (identitas-ditolak)
+ADMISSION-GAGAL: identitas ditolak sebelum admisi (container-id-berbeda-dari-pin-penggantian-container) id=e7920d5c281721debaf5e3e38debb32b9350deb5ab8cc9c75233f8a42c5c2870 — tidak di-start/di-unpause
+PASS pengganti IPv6 tidak pernah di-start (created)
+dev2-egress: deny independen dibersihkan
+dev2-egress: sudah persis, tidak ada perubahan (mode=apply)
+EGRESS-RECONCILE-OK: identitas+aturan persis, deV2 id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc belum diterima (exited|false) 2026-12-13T21:41:28+07:00
+PASS reconcile stopped asli pulih sesudah uji IPv6
+PASS ID deV2 asli utuh sesudah uji pengganti
+ADMISSION: validasi identitas terkonfigurasi (ID pin, network, IP, IPv6) sebelum admisi
+ADMISSION: identitas persis id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc network_id=bc57e8bf14fdbefb4c16e5e1e1bf94d018d0aa18a205fa4ca1d3a9035f12f3e7 ip_terkonfigurasi=172.20.0.4 status=exited paused=false
+dev2-egress: deny independen dibersihkan
+ADMISSION: prearm deny persisten FORWARD+INPUT
+dev2-egress: sudah persis, tidak ada perubahan (mode=prearm)
+ADMISSION: apply+check aturan penuh
+dev2-egress: sudah persis, tidak ada perubahan (mode=apply)
+ADMISSION: start deV2 id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc (identitas terkonfigurasi persis, aturan persis)
+EGRESS-VERIFIED 2026-12-13T21:41:37+07:00 container_id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc network_id=bc57e8bf14fdbefb4c16e5e1e1bf94d018d0aa18a205fa4ca1d3a9035f12f3e7 rules_sha256=3b6777a5cdae851dc22d9b908fa0caad5f7dbabdbb0722c882bf42437d89578a
+ADMISSION-OK: deV2 id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc diterima sesudah identitas+egress terverifikasi 2026-12-13T21:41:38+07:00
+PASS admisi men-start deV2 asli sesudah uji pengganti
+NOT RUN live pause-gagal: tidak bisa diinduksi aman di host bersama; unit stub membuktikan pause gagal -> deny independen tanpa apply, deny live terbukti di atas
+== smoke + state akhir ==
+root4600 302
+PASS smoke root 302
+notify-nosecret 401
+PASS smoke notify tanpa secret 401
+probe 1.1.1.1:443 ditolak errno=111
+probe 192.168.11.1:7128 ditolak errno=111
+probe 192.168.11.5:4660 ditolak errno=111
+probe 172.20.0.2:80 ditolak errno=111
+probe 172.20.0.1:3400 ditolak errno=111
+probe ipv6 ditolak errno=99
+probe sink:443 terhubung
+PASS probe negatif+IPv6 ditolak akhir, sink tertutup untuk selain sink
+PASS sink sintetis terhubung akhir
+STATE1 billing=deV2 log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+spent_total=73
+effect_outbox=0 effect_status=kosong alert_outbox=42 alert_status=sent=6,failed=12,cancelled=24 alert_pending=0 prov=0 alert_enabled=1
+PASS state log918/klaim/antrean identik awal-akhir
+PASS generasi fence tidak berubah (3872)
+PASS produksi v2New StartedAt tidak berubah
+active
+active
+active
+active
+active
+deV2 Up 8 seconds
+portainer.1.uxvtwwtnk842j0rv69dc96ml9 Up 44 hours
+deV2-db-iso Up 44 hours
+staging-sink Up 12 hours
+wa-netter Up 44 hours
+v2New Up 44 hours
+shnetNew Up 44 hours
+rt12 Up 44 hours
+iqra Up 44 hours
+ariang Up 44 hours
+SIM-PASS=59 SIM-FAIL=2
+SIM-EXIT=1

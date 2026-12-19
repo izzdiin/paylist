@@ -1,0 +1,25 @@
+PASS index_promonotif.php tanpa fonnte/token=
+PASS index_promonotif.php blok script inline ditemukan (2)
+PASS index_promonotif.php node --check semua blok inline
+PASS index_promonotif.php promo render teks
+PASS index_promonotif.php href promo lokal #
+PASS index_promonotif.php klik promo tidak keluar halaman
+PASS index_promonotif.php tetangga closePromoBanner jalan
+PASS index_promonotif.php tetangga openModal jalan
+PASS index_promonotif.php tetangga closeModal jalan
+PASS index_promonotif.php tetangga FAQ toggle jalan
+PASS index_promonotif.php nol request eksternal
+PASS index_promonotif.php nol pageerror
+PASS index_trafik.php tanpa fonnte/token=
+PASS index_trafik.php blok script inline ditemukan (3)
+PASS index_trafik.php node --check semua blok inline
+PASS index_trafik.php promo render teks
+PASS index_trafik.php href promo lokal #
+PASS index_trafik.php klik promo tidak keluar halaman
+PASS index_trafik.php tetangga closePromoBanner jalan
+PASS index_trafik.php tetangga openModal jalan
+PASS index_trafik.php tetangga closeModal jalan
+PASS index_trafik.php tetangga FAQ toggle jalan
+PASS index_trafik.php nol request eksternal
+PASS index_trafik.php nol pageerror
+UI-SIM-A46K PASS=24 FAIL=0

@@ -1,0 +1,57 @@
+No syntax errors detected in /tmp/a40-harness-dev2.php
+No syntax errors detected in /tmp/a40-runner-dev2.php
+=== state ===
+P998={"status_pembayaran":"PAID","masa_aktif":"330","poin":"10","jatuhTempo":"2027-11-06"}
+918logged=3 outbox=0 prov=0
+fixture proforma=0 pemasukan=0
+rc=0
+=== setup ===
+PASS setup 918/919/920 logged 3
+PASS setup outbox total 0
+HASIL SETUP: 2 PASS, 0 FAIL
+rc=0
+=== tanggal ===
+PASS tanggal 23:59 WIB = 2026-12-12
+PASS tanggal 00:01 WIB = 2026-12-13
+PASS tanggal tetap WIB walau default TZ America/New_York
+PASS tanggal tetap WIB walau default TZ UTC (container)
+manual POST a40d-finance csrf=valid pel=999999820 tz=America/New_York => {"success":true,"message":"Pembayaran manual berhasil diproses dan dikonfirmasi! Struk INV-A40D-T1 tercatat; notifikasi + aktivasi layanan diantrikan (outbox, provisioning pending).","manual_claim":"planted"} CODE=200
+PASS manual sah 200 planted (TZ=America/New_York)
+PASS ledger tanggal WIB (bukan backdate/TZ container)
+PASS ledger nominal dasar server 910000 metode Manual
+sekarang UTC=2026-12-12 10:20:21 WIB=2026-12-12
+HASIL TANGGAL: 7 PASS, 0 FAIL
+rc=0
+=== window ===
+auto hasil={"log_id":3866,"applied":true,"steps":["klaim spent nominal Rp 926702 terklaim untuk log ini","proforma 5267 -> PAID","pemasukan INV-A40D-W2 tercatat Rp 920000.00","pelanggan -> PAID, masa_aktif 0 -> 30, jatuhTempo 2027-01-11","poin +10 (status lama UNPAID)","efek luar diantrikan ke qris_effect_outbox"]}
+PASS window auto-first lunas W2
+manual POST a40d-finance csrf=valid pel=999999819 tz=- => {"success":false,"message":"Nominal Rp 926702 baru saja dilunasi jalur lain (klaim amount, umur 0 dtk) \u2014 diduga pencatatan ganda pembayaran yang sama; periksa ledger\/log sebelum mencatat manual lagi."} CODE=409
+PASS window manual <10 menit sesudah auto 409 walau override dikirim
+manual POST a40d-finance csrf=valid pel=999999819 tz=- => {"success":false,"message":"Nominal Rp 926702 baru saja dilunasi jalur lain (klaim amount, umur 590 dtk) \u2014 diduga pencatatan ganda pembayaran yang sama; periksa ledger\/log sebelum mencatat manual lagi."} CODE=409
+PASS window manual umur klaim 590 dtk 409
+manual POST a40d-finance csrf=valid pel=999999819 tz=- => {"success":true,"message":"Pembayaran manual berhasil diproses dan dikonfirmasi! Struk INV-A40D-W1 tercatat; notifikasi + aktivasi layanan diantrikan (outbox, provisioning pending).","manual_claim":"exists-old"} CODE=200
+PASS window manual umur klaim 601 dtk 200 exists-old
+HASIL WINDOW: 4 PASS, 0 FAIL
+rc=0
+=== HTTP stub lama ===
+GET /cust/in.php => 410 (harap 410) {"success":false,"message":"Jalur pembayaran manual lama dinonaktifkan untuk MVP (Audit39 P0)."}
+GET /finance/status.php => 410 (harap 410) {"success":false,"message":"Jalur pembayaran manual lama dinonaktifkan untuk MVP (Audit39 P0)."}
+GET /finance/in.php => 405 (harap 405) {"success":false,"message":"Method not allowed: pembayaran manual hanya via POST."}
+POST /finance/in.php tanpa sesi+override => 401 (harap 401) {"success":false,"message":"Unauthorized"}
+=== grep override jalur manual ===
+tidak ada pembacaan field override/force dari klien
+=== cleanup ===
+PASS cleanup fixture proforma 0
+PASS cleanup fixture pemasukan 0
+PASS cleanup fixture pelanggan/users 0
+PASS cleanup outbox 0
+PASS cleanup 918/919/920 logged 3
+HASIL CLEANUP: 5 PASS, 0 FAIL
+rc=0
+=== state ===
+P998={"status_pembayaran":"PAID","masa_aktif":"330","poin":"10","jatuhTempo":"2027-11-06"}
+918logged=3 outbox=0 prov=0
+fixture proforma=0 pemasukan=0
+rc=0
+DRIVE-DEV2-SELESAI fail=0
+DRIVE-RC=0

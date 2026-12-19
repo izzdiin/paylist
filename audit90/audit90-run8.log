@@ -1,0 +1,148 @@
+AUDIT90-A mulai waktu=2026-12-18T14:26:32+07:00 host=laptopgrt2
+network iso a90a-net 172.25.0.0/16 dibuat (staging-net tidak diubah)
+TLS ca_fp=17:1C:40:72:E0:83:FA:EA:F5:DF:2F:04:30:EE:32:05:CC:60:23:F6:B5:3C:A5:34:2D:91:76:96:D9:81:35:7F
+PASS DB iso TLS hidup 172.25.0.90 server_id9001
+PASS skema iso sintetis + user scoped RO/writer REQUIRE SSL + web primer tabel notify saja
+mounts exec=[] db=[{"Type":"bind","Source":"/root/audit90-work/tls","Destination":"/tls","Mode":"ro","RW":false,"Propagation":"rprivate"},{"Type":"volume","Name":"83558a0ee48b69e7a62dc94716f3808149643ea529efa15cd06c4d495943f372","Source":"/var/lib/docker/volumes/83558a0ee48b69e7a62dc94716f3808149643ea529efa15cd06c4d495943f372/_data","Destination":"/var/lib/mysql","Driver":"local","Mode":"","RW":true,"Propagation":""}]
+PASS provisi OS web1002/1006 operator1000 backup1001 grup authority1005 perms strict
+lint PHP tree+harness:
+lint_fail=0
+PASS lint PHP tree audit90+harness
+init-journal operator uid1000 (release_enabled=false): {"ok":true,"applied":false,"note":"genesis journal terprovisi; owner pin identitas ini ke config sebelum release_enabled=true (audit87)","journal_identity":{"device":106,"inode":10879800,"genesis_sha256":"71cc0d533119167b5602123cdd298d7af528a8d694df4029a4f52f9ae2c3636d"},"lock_identity":{"device":106,"inode":10879799}}
+PASS genesis journal+anchor operator config disabled web_identity terpin
+stat provisi (mode uid gid path):
+751 1000 1005 /srv/a90
+770 1000 1005 /srv/a90/authority
+640 1000 1005 /srv/a90/paylist-release-authority.json
+660 1000 1005 /srv/a90/authority/release.lock
+660 1000 1005 /srv/a90/authority/cross-audit.jsonl
+660 1000 1005 /srv/a90/authority/cross-audit.jsonl.head-anchor.json
+644 1000 1005 /srv/a90/authority/ca.pem
+640 1000 1006 /srv/a90/html/db_config.php
+PASS web SAPI hidup uid1002 gid1006 NoNewPrivs
+== OS identitas ==
+PASS web uid1002 gid1006 grup hanya 1006 (di luar authority 1005)
+PASS operator uid1000 grup authority 1005
+PASS backup uid1001 grup authority 1005 terpisah operator
+passwd: a90op:x:1000:1005::/home/a90op:/usr/sbin/nologin
+passwd: a90backup:x:1001:1005::/home/a90backup:/usr/sbin/nologin
+passwd: a90web:x:1002:1006::/home/a90web:/usr/sbin/nologin
+PASS web tidak bisa setpriv/run-as operator
+PASS web tidak punya sudo (absen/ditolak)
+PASS tidak ada entri sudoers untuk web
+PASS proses web SAPI aktual uid1002
+web-proc pid=151 gid=1006 groups=NStgid:	151 CapEff=0000000000000000 NoNewPrivs=1
+PASS web proc gid1006 tanpa grup 1005, CapEff nol, NoNewPrivs=1
+stat provisi (mode uid gid path):
+751 1000 1005 /srv/a90
+755 1000 1005 /srv/a90/html
+640 1000 1005 /srv/a90/paylist-release-authority.json
+770 1000 1005 /srv/a90/authority
+660 1000 1005 /srv/a90/authority/cross-audit.jsonl
+660 1000 1005 /srv/a90/authority/release.lock
+660 1000 1005 /srv/a90/authority/cross-audit.jsonl.head-anchor.json
+644 1000 1005 /srv/a90/authority/ca.pem
+640 1000 1006 /srv/a90/html/db_config.php
+644 1000 1005 /srv/a90/html/bayarQR/release_authority.php
+644 1000 1005 /srv/a90/html/bayarQR/containment_release.php
+644 1000 1005 /srv/a90/html/bayarQR/notify.php
+== OS negatif web: path terlindungi ==
+PASS web tidak bisa baca /srv/a90/paylist-release-authority.json
+PASS web php file_get_contents ditolak /srv/a90/paylist-release-authority.json
+PASS web tidak bisa baca /srv/a90/authority/cross-audit.jsonl
+PASS web php file_get_contents ditolak /srv/a90/authority/cross-audit.jsonl
+PASS web tidak bisa baca /srv/a90/authority/release.lock
+PASS web php file_get_contents ditolak /srv/a90/authority/release.lock
+PASS web tidak bisa baca /srv/a90/authority/cross-audit.jsonl.head-anchor.json
+PASS web php file_get_contents ditolak /srv/a90/authority/cross-audit.jsonl.head-anchor.json
+PASS web tidak bisa baca /srv/a90/authority/ca.pem
+PASS web php file_get_contents ditolak /srv/a90/authority/ca.pem
+PASS web tidak bisa list direktori authority
+PASS web tidak bisa buat berkas di authority
+PASS web tidak writable /srv/a90/html/bayarQR/release_authority.php
+PASS web tidak writable /srv/a90/html/paylist/release_authority.php
+PASS web tidak writable /srv/a90/html/bayarQR/containment_release.php
+PASS web tidak writable /srv/a90/html/bayarQR/notify.php
+PASS web tidak writable /srv/a90/html/db_config.php
+PASS web tidak writable /srv/a90/paylist-release-authority.json
+PASS web tidak writable /srv/a90/authority/cross-audit.jsonl
+PASS web tidak bisa buat berkas di webroot tree otoritas
+PASS db_config web tanpa user writer/RO authority
+== Notify karantina web + direct CLI web ditolak ==
+PASS heartbeat terautentikasi web ok logged
+PASS notify payment web dikarantina ambiguous route-hold
+PASS karantina notify durabel di DB nol applied
+PASS duplikat notify idempoten karantina nol kredit kedua
+PASS notify tanpa secret sah 401
+PASS direct CLI release uid web ditolak nol kredit
+PASS direct CLI web ditolak: --list
+PASS direct CLI web ditolak: --journal-identity
+PASS direct CLI web ditolak: --journal-reconcile --actor=Izzudin
+PASS direct CLI web ditolak: --journal-backup=/srv/a90/authority/backups/web.jsonl --actor=Izzudin
+PASS direct CLI web ditolak: --journal-restore=/srv/a90/authority/backups/web.jsonl --actor=Izzudin
+PASS direct CLI web ditolak: --init-journal --actor=Izzudin
+PASS journal tidak bergerak sesudah semua direct CLI web
+PASS operator CLI --list jalan antrean karantina
+PASS backup CLI --list jalan
+PASS backup tidak bisa baca db_config primer web (CLI otoritas tanpa db_config)
+PASS operator journal-reconcile awal PASS
+PASS backup journal-reconcile PASS
+PASS koneksi DB primer web (db_config) jalan
+grant web primer: GRANT USAGE ON *.* TO `a90_web_v2`@`172.%` IDENTIFIED BY PASSWORD '<redacted>' | GRANT SELECT ON `a90_v2_iso`.`paylist_config` TO `a90_web_v2`@`172.%` | GRANT SELECT, INSERT, UPDATE ON `a90_v2_iso`.`qris_notif_log` TO `a90_web_v2`@`172.%`
+PASS grant web hanya tabel notify/config, tanpa skema wg/ops/proforma
+PASS web primer ditolak tulis ops tuple
+PASS web primer ditolak baca skema billing lain
+== Journal scan tuntas >500 histori ==
+PASS seed 520 reservasi journal operator CLI
+PASS reconcile PASS scan tuntas >500 log+ops berkorespondensi
+scan={"reservations":520,"scanned_log":520,"scanned_ops":520,"page_size":200}
+PASS orphan marker log di luar halaman pertama BLOCK diverged
+PASS orphan tuple ops di luar halaman pertama BLOCK diverged
+PASS reconcile PASS lagi sesudah orphan dibuang fixture
+== Marker korup + korespondensi ==
+PASS marker korup BLOCK bukan skip: note origin-pending korup
+PASS marker korup BLOCK bukan skip: payload handoff JSON korup
+PASS marker korup BLOCK bukan skip: ops result_json korup ber-origin_hash
+PASS marker korup BLOCK bukan skip: ops origin_hash kosong
+PASS marker korup BLOCK bukan skip: handoff-closed legacy tak terparse
+PASS korespondensi marker payment mismatch BLOCK
+PASS korespondensi tuple ops amount mismatch BLOCK
+PASS korespondensi payload handoff evidence mismatch BLOCK
+PASS payload handoff berkorespondensi PASS
+PASS handoff-closed berkorespondensi PASS
+PASS reconcile PASS sesudah semua fixture korup/mismatch dibersihkan
+== Config web_identity negatif ==
+PASS config web uid=operator BLOCK
+PASS config web gid=grup authority BLOCK
+PASS config pulih persis digest
+PASS reconcile PASS sesudah config pulih
+== Backup / tail-loss / restore freshness ==
+PASS backup journal operator PASS manifest+anchor head persis
+PASS backup journal aktor backup Ridwan uid1001 PASS
+PASS restore saat release_enabled=true BLOCK journal utuh
+PASS tail reservasi journal-only tertulis anchor maju
+PASS backup segar sesudah tail PASS head=anchor
+PASS restore backup stale vs journal aktif valid BLOCK_JOURNAL_STALE utuh
+PASS restore aktor backup ditolak operator-only
+PASS journal aktif dihapus fixture (anchor tetap ada)
+PASS missing active + backup lama tail-loss BLOCK freshness journal tetap absen
+PASS restore manifest head tamper BLOCK journal tetap absen
+PASS restore manifest symlink BLOCK journal tetap absen
+PASS missing active + restore segar persis anchor PASS head/hash terverifikasi
+PASS re-pin inode baru + reconcile PASS sesudah restore
+PASS backup b3 sebelum uji truncasi PASS
+PASS journal terpotong prefix anchor di depan BLOCK tail-loss
+PASS restore b3 sesudah truncasi PASS karantina prefix dipreservasi
+PASS reconcile PASS akhir sesudah restore truncasi
+PASS blank genesis init ditolak journal utuh
+== Invarian akhir ==
+PASS seed 918/919/920 lestari a90_wg_iso.paylist_log
+PASS seed 918/919/920 lestari a90_v2_iso.qris_notif_log
+PASS journal-identity operator anchor=head
+PASS notify heartbeat akhir web tetap jalan
+AUDIT90-HARNESS PASS=93 FAIL=0
+harness_rc=0 waktu=2026-12-18T14:28:59+07:00
+container iso sisa=0 network iso sisa=0 berkas secret/tls sisa=0 (wajib 0)
+PASS cleanup container+network+secret iso terverifikasi
+AUDIT90-A runner PASS=7 FAIL=0 harness_rc=0 waktu=2026-12-18T14:29:03+07:00
+RUNNER_EXIT=0

@@ -1,0 +1,16 @@
+[Unit]
+Description=Audit46 deny-default egress deV2 staging (FORWARD+DOCKER-USER+INPUT, rekonsiliasi terikat docker)
+After=docker.service network-online.target
+Requires=docker.service
+# PartOf: restart/stop docker.service ikut me-restart unit ini,
+# sehingga DOCKER-USER yang dibuat ulang dockerd langsung
+# direkonsiliasi tanpa rerun manual operator (kelemahan audit45).
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/dev2-egress-reconcile.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

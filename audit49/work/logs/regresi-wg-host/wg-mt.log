@@ -1,0 +1,397 @@
+lock bersama dipegang inode=3; cron dilewati selama uji
+=== setup ===
+setup pelanggan err=
+outbox=0 (harap 0)
+log918/919/920 logged=3 (harap 3)
+HASIL SETUP: 0 PASS, 0 FAIL
+=== t1 ===
+fixture F1: pay=3661 kode=251 total=815921 log=5355 layanan=A34-Profile
+PASS pra: UNPAID + applied_at NULL
+PASS rename tabel berhasil
+rename-kembali err= jendela=0.155 dtk
+apply result={"applied":false,"note":"gagal: Table 'warganet_staging.paylist_effect_outbox' doesn't exist","attempts":1}
+PASS apply gagal (applied=false)
+PASS payment tetap UNPAID
+PASS applied_at tetap NULL
+PASS pemasukan tetap 0
+PASS provisioning 0 (rollback ikut)
+PASS outbox kembali 0
+HASIL T1: 8 PASS, 0 FAIL
+FAKE-DOWN ok
+=== t2-prep ===
+fixture F1: pay=3662 kode=251 total=815921 log=5356 layanan=A34-Profile
+apply={"applied":true,"note":"lunas via Paylist (payment 3662, idtrx A34MT-1)","attempts":1}
+PASS apply sukses
+PASS payment PAID sesudah apply
+PASS struk pemasukan 1 sesudah apply (sebelum flush)
+PASS pelanggan PAID masa 30
+PASS outbox mikrotik pending
+PASS outbox wa pending
+PASS TIDAK ada baris email (wg: struk email belum diaktifkan)
+PASS provisioning 1 pending gen1
+PASS payload mikrotik bawa provisioning_id
+HASIL T2-PREP: 9 PASS, 0 FAIL
+=== flush job kanonis mt=2 wa=2 email=1 ===
+STUB-IDENTITAS-GAGAL label=effect listener http://127.0.0.1:18099/identity di container warganet-staging tidak membuktikan penanda stub (listener salah/hilang) — env WA tidak diteruskan ke job, WA fail-closed requeue, tanpa kirim ke listener tak terbukti
+FENCE-ACQUIRED label=effect generation=2873 (hash token host)
+2026-12-13T19:02:00+07:00 RUN label=effect generation=2873 job=paylist-job-2873-c9c1c8 container=warganet-staging start_by=1797163338
+2026-12-13T19:02:01+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":2,"skipped":0,"cancelled":0,"by_kind":{"mikrotik":1,"wa":1,"email":0}} failed_total=0 pending_total=2
+2026-12-13T12:02:01+00:00 supervisor label=effect script=effect_worker.php leader_pid=7 leader_pgid=7 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=50 dur_s=0.223 timed_out=0 child_exit=0 fencing_event=- generation=2873 verified_quiescence=1
+2026-12-13T12:02:01+00:00 ACK label=effect generation=2873 exit=0 verified_quiescence=1 job=paylist-job-2873-c9c1c8
+FENCE-CLEARED clear-host ack terverifikasi generation=2873
+2026-12-13T19:02:02+07:00 ACK-OK label=effect generation=2873 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+=== t2-check eyJyZWFwZWQiOjAsInJlYXBfc2tpcHBlZF9hbGl2ZSI6MCwic2VudCI6MCwiZmFpbGVkIjowLCJyZXF1ZXVlZCI6Miwic2tpcHBlZCI6MCwiY2FuY2VsbGVkIjowLCJieV9raW5kIjp7Im1pa3JvdGlrIjoxLCJ3YSI6MSwiZW1haWwiOjB9fQo= ===
+flush={"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":2,"skipped":0,"cancelled":0,"by_kind":{"mikrotik":1,"wa":1,"email":0}}
+PASS MT gagal connect -> pending attempts=1
+backoff1 delta=58 dtk (harap ~60)
+PASS MT backoff pertama ~60 dtk
+PASS WA tetap dicoba walau MT gagal (attempts=1)
+PASS provisioning masih pending (belum failed/active)
+PASS struk tetap 1 + payment tetap PAID sesudah MT gagal
+HASIL T2: 5 PASS, 0 FAIL
+=== t3-prep ===
+HASIL T3-PREP: 0 PASS, 0 FAIL
+=== flush job kanonis mt=2 wa=2 email=1 ===
+STUB-IDENTITAS-GAGAL label=effect listener http://127.0.0.1:18099/identity di container warganet-staging tidak membuktikan penanda stub (listener salah/hilang) — env WA tidak diteruskan ke job, WA fail-closed requeue, tanpa kirim ke listener tak terbukti
+FENCE-ACQUIRED label=effect generation=2874 (hash token host)
+2026-12-13T19:02:05+07:00 RUN label=effect generation=2874 job=paylist-job-2874-634ff9 container=warganet-staging start_by=1797163343
+2026-12-13T19:02:06+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":2,"skipped":0,"cancelled":0,"by_kind":{"mikrotik":1,"wa":1,"email":0}} failed_total=0 pending_total=2
+2026-12-13T12:02:06+00:00 supervisor label=effect script=effect_worker.php leader_pid=7 leader_pgid=7 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=50 dur_s=0.37 timed_out=0 child_exit=0 fencing_event=- generation=2874 verified_quiescence=1
+2026-12-13T12:02:06+00:00 ACK label=effect generation=2874 exit=0 verified_quiescence=1 job=paylist-job-2874-634ff9
+FENCE-CLEARED clear-host ack terverifikasi generation=2874
+2026-12-13T19:02:08+07:00 ACK-OK label=effect generation=2874 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+=== t3-check eyJyZWFwZWQiOjAsInJlYXBfc2tpcHBlZF9hbGl2ZSI6MCwic2VudCI6MCwiZmFpbGVkIjowLCJyZXF1ZXVlZCI6Miwic2tpcHBlZCI6MCwiY2FuY2VsbGVkIjowLCJieV9raW5kIjp7Im1pa3JvdGlrIjoxLCJ3YSI6MSwiZW1haWwiOjB9fQo= ===
+flush={"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":2,"skipped":0,"cancelled":0,"by_kind":{"mikrotik":1,"wa":1,"email":0}}
+PASS MT attempts=2
+backoff2 delta=297 dtk (harap ~300)
+PASS MT backoff kedua ~300 dtk
+HASIL T3: 2 PASS, 0 FAIL
+=== t4a-prep ===
+HASIL T4A-PREP: 0 PASS, 0 FAIL
+=== flush job kanonis mt=2 wa=2 email=1 ===
+STUB-IDENTITAS-GAGAL label=effect listener http://127.0.0.1:18099/identity di container warganet-staging tidak membuktikan penanda stub (listener salah/hilang) — env WA tidak diteruskan ke job, WA fail-closed requeue, tanpa kirim ke listener tak terbukti
+FENCE-ACQUIRED label=effect generation=2875 (hash token host)
+2026-12-13T19:02:11+07:00 RUN label=effect generation=2875 job=paylist-job-2875-1dddbb container=warganet-staging start_by=1797163348
+[A31-FAILED-ALERT] outbox_id=2357 log_id=5356 kind=mikrotik attempts=5 last_error=mikrotik connect gagal
+2026-12-13T19:02:11+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":1,"requeued":0,"skipped":0,"cancelled":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}} failed_total=1 pending_total=1
+2026-12-13T12:02:11+00:00 supervisor label=effect script=effect_worker.php leader_pid=7 leader_pgid=7 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=50 dur_s=0.268 timed_out=0 child_exit=0 fencing_event=- generation=2875 verified_quiescence=1
+2026-12-13T12:02:11+00:00 ACK label=effect generation=2875 exit=0 verified_quiescence=1 job=paylist-job-2875-1dddbb
+FENCE-CLEARED clear-host ack terverifikasi generation=2875
+2026-12-13T19:02:13+07:00 ACK-OK label=effect generation=2875 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+=== t4a-check ===
+flush={"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":1,"requeued":0,"skipped":0,"cancelled":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}}
+PASS MT status failed attempts=5
+PASS provisioning FAILED
+PASS failed-log tercatat
+PASS payment tetap PAID
+PASS pelanggan tetap PAID masa 30 (tidak berubah)
+PASS pemasukan tetap 1
+A39-PROV=1183 A39-OID=2357
+HASIL T4A: 6 PASS, 0 FAIL
+=== t4 requeue job kanonis prov=1183 ===
+STUB-IDENTITAS-GAGAL label=requeue listener http://127.0.0.1:18099/identity di container warganet-staging tidak membuktikan penanda stub (listener salah/hilang) — env WA tidak diteruskan ke job, WA fail-closed requeue, tanpa kirim ke listener tak terbukti
+FENCE-ACQUIRED label=requeue generation=2876 (hash token host)
+2026-12-13T19:02:15+07:00 RUN label=requeue generation=2876 job=paylist-job-2876-b10497 container=warganet-staging start_by=1797163353
+{"ok":true,"prov":1183,"force":false,"actor":"a34-harness","message":"provisioning 1183 kembali pending (requeue ke-1, force=tidak), outbox mikrotik direset: 1 — dicatat audit oleh a34-harness"}
+2026-12-13T12:02:16+00:00 supervisor label=requeue script=mikrotik_requeue.php leader_pid=7 leader_pgid=7 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=50 dur_s=0.146 timed_out=0 child_exit=0 fencing_event=- generation=2876 verified_quiescence=1
+2026-12-13T12:02:16+00:00 ACK label=requeue generation=2876 exit=0 verified_quiescence=1 job=paylist-job-2876-b10497
+FENCE-CLEARED clear-host ack terverifikasi generation=2876
+2026-12-13T19:02:17+07:00 ACK-OK label=requeue generation=2876 exit=0 fence dibersihkan sesudah ack cocok
+requeue job rc=0
+=== t4b 1183 2357 0 ===
+PASS requeue CLI sukses
+PASS provisioning kembali pending requeue=1
+PASS outbox MT kembali pending attempts=0
+PASS payment MASIH PAID sesudah requeue
+HASIL T4: 4 PASS, 0 FAIL
+=== t4clean ===
+PASS P0 kembali UNPAID/0/0
+PASS prov P0 0
+HASIL T4CLEAN: 2 PASS, 0 FAIL
+FAKE-UP
+=== t5-prep ===
+fixture F2: pay=3664 kode=251 total=816928 log=5357 layanan=A34-Profile
+PASS apply F2 sukses
+fixture F3: pay=3665 kode=251 total=817935 log=5358 layanan=A34-Profile
+PASS apply F3 sukses
+PASS prov gen1+gen2 pending
+HASIL T5-PREP: 3 PASS, 0 FAIL
+=== flush job kanonis mt=2 wa=2 email=1 ===
+STUB-IDENTITAS-GAGAL label=effect listener http://127.0.0.1:18099/identity di container warganet-staging tidak membuktikan penanda stub (listener salah/hilang) — env WA tidak diteruskan ke job, WA fail-closed requeue, tanpa kirim ke listener tak terbukti
+FENCE-ACQUIRED label=effect generation=2877 (hash token host)
+2026-12-13T19:02:23+07:00 RUN label=effect generation=2877 job=paylist-job-2877-22a0dc container=warganet-staging start_by=1797163361
+[A34-SUPERSEDED] prov=1184 pelanggan=999999996 gen=1 < max=2; tidak diterapkan
+2026-12-13T19:02:24+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":2,"skipped":1,"cancelled":1,"by_kind":{"mikrotik":1,"wa":2,"email":0}} failed_total=0 pending_total=3
+2026-12-13T12:02:24+00:00 supervisor label=effect script=effect_worker.php leader_pid=7 leader_pgid=7 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=50 dur_s=0.304 timed_out=0 child_exit=0 fencing_event=- generation=2877 verified_quiescence=1
+2026-12-13T12:02:24+00:00 ACK label=effect generation=2877 exit=0 verified_quiescence=1 job=paylist-job-2877-22a0dc
+FENCE-CLEARED clear-host ack terverifikasi generation=2877
+2026-12-13T19:02:25+07:00 ACK-OK label=effect generation=2877 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+=== t5-mid eyJyZWFwZWQiOjAsInJlYXBfc2tpcHBlZF9hbGl2ZSI6MCwic2VudCI6MCwiZmFpbGVkIjowLCJyZXF1ZXVlZCI6Miwic2tpcHBlZCI6MSwiY2FuY2VsbGVkIjoxLCJieV9raW5kIjp7Im1pa3JvdGlrIjoxLCJ3YSI6MiwiZW1haWwiOjB9fQo= ===
+flush1={"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":2,"skipped":1,"cancelled":1,"by_kind":{"mikrotik":1,"wa":2,"email":0}}
+PASS gen1 MT cancelled (superseded)
+PASS gen2 MT ter-skip cap router (pending attempts=0)
+PASS prov gen1 superseded
+PASS belum ada set profil sampai sini (gen1 tanpa set)
+HASIL T5-MID: 4 PASS, 0 FAIL
+=== flush job kanonis mt=2 wa=2 email=1 ===
+STUB-IDENTITAS-GAGAL label=effect listener http://127.0.0.1:18099/identity di container warganet-staging tidak membuktikan penanda stub (listener salah/hilang) — env WA tidak diteruskan ke job, WA fail-closed requeue, tanpa kirim ke listener tak terbukti
+FENCE-ACQUIRED label=effect generation=2878 (hash token host)
+2026-12-13T19:02:28+07:00 RUN label=effect generation=2878 job=paylist-job-2878-3be343 container=warganet-staging start_by=1797163366
+2026-12-13T19:02:29+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":1,"failed":0,"requeued":0,"skipped":0,"cancelled":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}} failed_total=0 pending_total=2
+2026-12-13T12:02:29+00:00 supervisor label=effect script=effect_worker.php leader_pid=7 leader_pgid=7 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=50 dur_s=0.626 timed_out=0 child_exit=0 fencing_event=- generation=2878 verified_quiescence=1
+2026-12-13T12:02:29+00:00 ACK label=effect generation=2878 exit=0 verified_quiescence=1 job=paylist-job-2878-3be343
+FENCE-CLEARED clear-host ack terverifikasi generation=2878
+2026-12-13T19:02:30+07:00 ACK-OK label=effect generation=2878 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+=== t5-check eyJyZWFwZWQiOjAsInJlYXBfc2tpcHBlZF9hbGl2ZSI6MCwic2VudCI6MSwiZmFpbGVkIjowLCJyZXF1ZXVlZCI6MCwic2tpcHBlZCI6MCwiY2FuY2VsbGVkIjowLCJieV9raW5kIjp7Im1pa3JvdGlrIjoxLCJ3YSI6MCwiZW1haWwiOjB9fQo= ===
+flush2={"reaped":0,"reap_skipped_alive":0,"sent":1,"failed":0,"requeued":0,"skipped":0,"cancelled":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}}
+PASS gen2 MT sent
+PASS prov gen2 active + verified
+PASS profil live fake = A34-Profile
+PASS tepat 1 set profil A34-Profile (hanya gen2)
+HASIL T5: 4 PASS, 0 FAIL
+=== t6a-prep ===
+fixture F4: pay=3666 kode=251 total=818942 log=5359 layanan=A34-Profile2
+PASS apply F4 sukses
+PASS prov gen3 pending + last_known diwariskan
+HASIL T6A-PREP: 2 PASS, 0 FAIL
+=== flush job kanonis mt=2 wa=2 email=1 ===
+STUB-IDENTITAS-GAGAL label=effect listener http://127.0.0.1:18099/identity di container warganet-staging tidak membuktikan penanda stub (listener salah/hilang) — env WA tidak diteruskan ke job, WA fail-closed requeue, tanpa kirim ke listener tak terbukti
+FENCE-ACQUIRED label=effect generation=2879 (hash token host)
+2026-12-13T19:02:33+07:00 RUN label=effect generation=2879 job=paylist-job-2879-18c0ff container=warganet-staging start_by=1797163371
+[A34-OVERRIDE] prov=1186 pelanggan=999999996 live="A34-MANUAL" desired="A34-Profile2" prior="A34-Profile"; tidak ditimpa
+2026-12-13T19:02:34+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":1,"skipped":0,"cancelled":1,"by_kind":{"mikrotik":1,"wa":1,"email":0}} failed_total=0 pending_total=3
+2026-12-13T12:02:34+00:00 supervisor label=effect script=effect_worker.php leader_pid=7 leader_pgid=7 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=50 dur_s=0.436 timed_out=0 child_exit=0 fencing_event=- generation=2879 verified_quiescence=1
+2026-12-13T12:02:34+00:00 ACK label=effect generation=2879 exit=0 verified_quiescence=1 job=paylist-job-2879-18c0ff
+FENCE-CLEARED clear-host ack terverifikasi generation=2879
+2026-12-13T19:02:35+07:00 ACK-OK label=effect generation=2879 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+=== t6a-check ===
+flush1={"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":1,"skipped":0,"cancelled":1,"by_kind":{"mikrotik":1,"wa":1,"email":0}}
+PASS gen3 MT cancelled (override)
+PASS prov gen3 overridden + catatan operator
+PASS TIDAK ada set profil saat override (tidak ditimpa)
+PASS profil live fake tetap A34-Profile
+A39-PROV=1186 A39-L4=5359
+HASIL T6A: 4 PASS, 0 FAIL
+=== t6 requeue --force job kanonis prov=1186 ===
+STUB-IDENTITAS-GAGAL label=requeue listener http://127.0.0.1:18099/identity di container warganet-staging tidak membuktikan penanda stub (listener salah/hilang) — env WA tidak diteruskan ke job, WA fail-closed requeue, tanpa kirim ke listener tak terbukti
+FENCE-ACQUIRED label=requeue generation=2880 (hash token host)
+2026-12-13T19:02:38+07:00 RUN label=requeue generation=2880 job=paylist-job-2880-f478d4 container=warganet-staging start_by=1797163376
+{"ok":true,"prov":1186,"force":true,"actor":"a34-harness","message":"provisioning 1186 kembali pending (requeue ke-1, force=ya), outbox mikrotik direset: 1 — dicatat audit oleh a34-harness"}
+2026-12-13T12:02:39+00:00 supervisor label=requeue script=mikrotik_requeue.php leader_pid=7 leader_pgid=7 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=50 dur_s=0.146 timed_out=0 child_exit=0 fencing_event=- generation=2880 verified_quiescence=1
+2026-12-13T12:02:39+00:00 ACK label=requeue generation=2880 exit=0 verified_quiescence=1 job=paylist-job-2880-f478d4
+FENCE-CLEARED clear-host ack terverifikasi generation=2880
+2026-12-13T19:02:40+07:00 ACK-OK label=requeue generation=2880 exit=0 fence dibersihkan sesudah ack cocok
+requeue job rc=0
+=== t6b-prep 1186 5359 0 ===
+PASS requeue --force sukses
+PASS prov gen3 pending force_next=1
+HASIL T6B-PREP: 2 PASS, 0 FAIL
+=== flush job kanonis mt=2 wa=2 email=1 ===
+STUB-IDENTITAS-GAGAL label=effect listener http://127.0.0.1:18099/identity di container warganet-staging tidak membuktikan penanda stub (listener salah/hilang) — env WA tidak diteruskan ke job, WA fail-closed requeue, tanpa kirim ke listener tak terbukti
+FENCE-ACQUIRED label=effect generation=2881 (hash token host)
+2026-12-13T19:02:42+07:00 RUN label=effect generation=2881 job=paylist-job-2881-4b594d container=warganet-staging start_by=1797163381
+2026-12-13T19:02:43+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":1,"failed":0,"requeued":0,"skipped":0,"cancelled":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}} failed_total=0 pending_total=3
+2026-12-13T12:02:44+00:00 supervisor label=effect script=effect_worker.php leader_pid=7 leader_pgid=7 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=50 dur_s=0.658 timed_out=0 child_exit=0 fencing_event=- generation=2881 verified_quiescence=1
+2026-12-13T12:02:44+00:00 ACK label=effect generation=2881 exit=0 verified_quiescence=1 job=paylist-job-2881-4b594d
+FENCE-CLEARED clear-host ack terverifikasi generation=2881
+2026-12-13T19:02:45+07:00 ACK-OK label=effect generation=2881 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+=== t6b-check eyJyZWFwZWQiOjAsInJlYXBfc2tpcHBlZF9hbGl2ZSI6MCwic2VudCI6MSwiZmFpbGVkIjowLCJyZXF1ZXVlZCI6MCwic2tpcHBlZCI6MCwiY2FuY2VsbGVkIjowLCJieV9raW5kIjp7Im1pa3JvdGlrIjoxLCJ3YSI6MCwiZW1haWwiOjB9fQo= ===
+flush2={"reaped":0,"reap_skipped_alive":0,"sent":1,"failed":0,"requeued":0,"skipped":0,"cancelled":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}}
+PASS gen3 MT sent sesudah force
+PASS prov gen3 active live=A34-Profile2
+PASS tepat 1 set A34-Profile2 sesudah force
+HASIL T6: 3 PASS, 0 FAIL
+=== t7 watchdog job kanonis (sehat) ===
+STUB-IDENTITAS-GAGAL label=watchdog listener http://127.0.0.1:18099/identity di container warganet-staging tidak membuktikan penanda stub (listener salah/hilang) — env WA tidak diteruskan ke job, WA fail-closed requeue, tanpa kirim ke listener tak terbukti
+FENCE-ACQUIRED label=watchdog generation=2882 (hash token host)
+2026-12-13T19:02:48+07:00 RUN label=watchdog generation=2882 job=paylist-job-2882-e3a92d container=warganet-staging start_by=1797163386
+[A35-WATCHDOG] outbox mikrotik cancelled (perlu tinjau operator): 1
+2026-12-13T19:02:49+07:00 a34_watchdog {"reaped":0,"reaped_skipped_alive":0,"outbox_cancelled_mikrotik":1,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-13 19:02:43","heartbeat_stale":false,"anomaly":[]}
+2026-12-13T12:02:49+00:00 supervisor label=watchdog script=mikrotik_watchdog.php leader_pid=7 leader_pgid=7 observed_pids=1 observed_pgids=1 observed_sids=1 deadline_s=25 dur_s=0.131 timed_out=0 child_exit=0 fencing_event=- generation=2882 verified_quiescence=1
+2026-12-13T12:02:49+00:00 ACK label=watchdog generation=2882 exit=0 verified_quiescence=1 job=paylist-job-2882-e3a92d
+FENCE-CLEARED clear-host ack terverifikasi generation=2882
+2026-12-13T19:02:50+07:00 ACK-OK label=watchdog generation=2882 exit=0 fence dibersihkan sesudah ack cocok
+watchdog job rc=0
+=== t7check sehat 0 0 ===
+PASS watchdog sehat exit 0
+HASIL T7-sehat: 1 PASS, 0 FAIL
+=== t7basi-prep ===
+HASIL T7BASI-PREP: 0 PASS, 0 FAIL
+=== t7 watchdog job kanonis (basi) ===
+STUB-IDENTITAS-GAGAL label=watchdog listener http://127.0.0.1:18099/identity di container warganet-staging tidak membuktikan penanda stub (listener salah/hilang) — env WA tidak diteruskan ke job, WA fail-closed requeue, tanpa kirim ke listener tak terbukti
+FENCE-ACQUIRED label=watchdog generation=2883 (hash token host)
+2026-12-13T19:02:53+07:00 RUN label=watchdog generation=2883 job=paylist-job-2883-9c6ea9 container=warganet-staging start_by=1797163391
+[A35-WATCHDOG] outbox mikrotik cancelled (perlu tinjau operator): 1
+[A34-WATCHDOG] worker effect tidak jalan: heartbeat terakhir 2026-12-13 18:52:51
+2026-12-13T19:02:54+07:00 a34_watchdog {"reaped":0,"reaped_skipped_alive":0,"outbox_cancelled_mikrotik":1,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-13 18:52:51","heartbeat_stale":true,"anomaly":["worker effect tidak jalan: heartbeat terakhir 2026-12-13 18:52:51"]}
+2026-12-13T12:02:54+00:00 supervisor label=watchdog script=mikrotik_watchdog.php leader_pid=8 leader_pgid=8 observed_pids=1 observed_pgids=1 observed_sids=1 deadline_s=25 dur_s=0.124 timed_out=0 child_exit=2 fencing_event=- generation=2883 verified_quiescence=1
+2026-12-13T12:02:54+00:00 ACK label=watchdog generation=2883 exit=2 verified_quiescence=1 job=paylist-job-2883-9c6ea9
+FENCE-CLEARED clear-host ack terverifikasi generation=2883
+2026-12-13T19:02:55+07:00 ACK-OK label=watchdog generation=2883 exit=2 fence dibersihkan sesudah ack cocok
+watchdog job rc=2
+=== t7check basi 2 1 ===
+PASS watchdog heartbeat basi exit 2
+HASIL T7-basi: 1 PASS, 0 FAIL
+=== flush job kanonis mt=2 wa=2 email=1 ===
+STUB-IDENTITAS-GAGAL label=effect listener http://127.0.0.1:18099/identity di container warganet-staging tidak membuktikan penanda stub (listener salah/hilang) — env WA tidak diteruskan ke job, WA fail-closed requeue, tanpa kirim ke listener tak terbukti
+FENCE-ACQUIRED label=effect generation=2884 (hash token host)
+2026-12-13T19:02:58+07:00 RUN label=effect generation=2884 job=paylist-job-2884-f3f4a8 container=warganet-staging start_by=1797163396
+2026-12-13T19:02:58+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":0,"skipped":0,"cancelled":0,"by_kind":{"mikrotik":0,"wa":0,"email":0}} failed_total=0 pending_total=3
+2026-12-13T12:02:58+00:00 supervisor label=effect script=effect_worker.php leader_pid=7 leader_pgid=7 observed_pids=1 observed_pgids=1 observed_sids=1 deadline_s=50 dur_s=0.179 timed_out=0 child_exit=0 fencing_event=- generation=2884 verified_quiescence=1
+2026-12-13T12:02:58+00:00 ACK label=effect generation=2884 exit=0 verified_quiescence=1 job=paylist-job-2884-f3f4a8
+FENCE-CLEARED clear-host ack terverifikasi generation=2884
+2026-12-13T19:03:00+07:00 ACK-OK label=effect generation=2884 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+=== t7macet-prep ===
+A39-PID=1187
+HASIL T7MACET-PREP: 0 PASS, 0 FAIL
+=== t7 watchdog job kanonis (macet) ===
+STUB-IDENTITAS-GAGAL label=watchdog listener http://127.0.0.1:18099/identity di container warganet-staging tidak membuktikan penanda stub (listener salah/hilang) — env WA tidak diteruskan ke job, WA fail-closed requeue, tanpa kirim ke listener tak terbukti
+FENCE-ACQUIRED label=watchdog generation=2885 (hash token host)
+2026-12-13T19:03:02+07:00 RUN label=watchdog generation=2885 job=paylist-job-2885-b65734 container=warganet-staging start_by=1797163400
+[A34-WATCHDOG] pending mikrotik macet: 1 (tertua 2026-12-13 18:43:00)
+[A35-WATCHDOG] outbox mikrotik cancelled (perlu tinjau operator): 1
+2026-12-13T19:03:03+07:00 a34_watchdog {"reaped":0,"reaped_skipped_alive":0,"outbox_cancelled_mikrotik":1,"stuck_pending_mikrotik":1,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-13 19:02:58","heartbeat_stale":false,"anomaly":["pending mikrotik macet: 1 (tertua 2026-12-13 18:43:00)"]}
+2026-12-13T12:03:03+00:00 supervisor label=watchdog script=mikrotik_watchdog.php leader_pid=6 leader_pgid=6 observed_pids=1 observed_pgids=1 observed_sids=1 deadline_s=25 dur_s=0.146 timed_out=0 child_exit=2 fencing_event=- generation=2885 verified_quiescence=1
+2026-12-13T12:03:03+00:00 ACK label=watchdog generation=2885 exit=2 verified_quiescence=1 job=paylist-job-2885-b65734
+FENCE-CLEARED clear-host ack terverifikasi generation=2885
+2026-12-13T19:03:05+07:00 ACK-OK label=watchdog generation=2885 exit=2 fence dibersihkan sesudah ack cocok
+watchdog job rc=2
+=== t7check macet 2 1 ===
+PASS watchdog pending macet exit 2
+HASIL T7-macet: 1 PASS, 0 FAIL
+=== t7sehat-prep 1187 ===
+HASIL T7SEHAT-PREP: 0 PASS, 0 FAIL
+=== flush job kanonis mt=2 wa=2 email=1 ===
+STUB-IDENTITAS-GAGAL label=effect listener http://127.0.0.1:18099/identity di container warganet-staging tidak membuktikan penanda stub (listener salah/hilang) — env WA tidak diteruskan ke job, WA fail-closed requeue, tanpa kirim ke listener tak terbukti
+FENCE-ACQUIRED label=effect generation=2886 (hash token host)
+2026-12-13T19:03:07+07:00 RUN label=effect generation=2886 job=paylist-job-2886-64dd2b container=warganet-staging start_by=1797163405
+2026-12-13T19:03:08+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":0,"skipped":0,"cancelled":0,"by_kind":{"mikrotik":0,"wa":0,"email":0}} failed_total=0 pending_total=3
+2026-12-13T12:03:08+00:00 supervisor label=effect script=effect_worker.php leader_pid=7 leader_pgid=7 observed_pids=1 observed_pgids=1 observed_sids=1 deadline_s=50 dur_s=0.231 timed_out=0 child_exit=0 fencing_event=- generation=2886 verified_quiescence=1
+2026-12-13T12:03:08+00:00 ACK label=effect generation=2886 exit=0 verified_quiescence=1 job=paylist-job-2886-64dd2b
+FENCE-CLEARED clear-host ack terverifikasi generation=2886
+2026-12-13T19:03:10+07:00 ACK-OK label=effect generation=2886 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+=== t7 watchdog job kanonis (sehat2) ===
+STUB-IDENTITAS-GAGAL label=watchdog listener http://127.0.0.1:18099/identity di container warganet-staging tidak membuktikan penanda stub (listener salah/hilang) — env WA tidak diteruskan ke job, WA fail-closed requeue, tanpa kirim ke listener tak terbukti
+FENCE-ACQUIRED label=watchdog generation=2887 (hash token host)
+2026-12-13T19:03:12+07:00 RUN label=watchdog generation=2887 job=paylist-job-2887-85275c container=warganet-staging start_by=1797163410
+[A35-WATCHDOG] outbox mikrotik cancelled (perlu tinjau operator): 1
+2026-12-13T19:03:13+07:00 a34_watchdog {"reaped":0,"reaped_skipped_alive":0,"outbox_cancelled_mikrotik":1,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-13 19:03:08","heartbeat_stale":false,"anomaly":[]}
+2026-12-13T12:03:13+00:00 supervisor label=watchdog script=mikrotik_watchdog.php leader_pid=7 leader_pgid=7 observed_pids=1 observed_pgids=1 observed_sids=1 deadline_s=25 dur_s=0.125 timed_out=0 child_exit=0 fencing_event=- generation=2887 verified_quiescence=1
+2026-12-13T12:03:13+00:00 ACK label=watchdog generation=2887 exit=0 verified_quiescence=1 job=paylist-job-2887-85275c
+FENCE-CLEARED clear-host ack terverifikasi generation=2887
+2026-12-13T19:03:14+07:00 ACK-OK label=watchdog generation=2887 exit=0 fence dibersihkan sesudah ack cocok
+watchdog job rc=0
+=== t7check sehat2 0 0 ===
+PASS watchdog kembali sehat exit 0
+HASIL T7-sehat2: 1 PASS, 0 FAIL
+=== t8-prep ===
+PASS apply B1 sukses
+PASS apply B2 sukses
+PASS apply B3 sukses
+HASIL T8-PREP: 3 PASS, 0 FAIL
+=== flush job kanonis mt=2 wa=2 email=1 ===
+STUB-IDENTITAS-GAGAL label=effect listener http://127.0.0.1:18099/identity di container warganet-staging tidak membuktikan penanda stub (listener salah/hilang) — env WA tidak diteruskan ke job, WA fail-closed requeue, tanpa kirim ke listener tak terbukti
+FENCE-ACQUIRED label=effect generation=2888 (hash token host)
+2026-12-13T19:03:18+07:00 RUN label=effect generation=2888 job=paylist-job-2888-8c47e7 container=warganet-staging start_by=1797163416
+2026-12-13T19:03:19+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":2,"failed":0,"requeued":3,"skipped":3,"cancelled":0,"by_kind":{"mikrotik":2,"wa":2,"email":1}} failed_total=0 pending_total=9
+2026-12-13T12:03:19+00:00 supervisor label=effect script=effect_worker.php leader_pid=9 leader_pgid=9 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=50 dur_s=1.235 timed_out=0 child_exit=0 fencing_event=- generation=2888 verified_quiescence=1
+2026-12-13T12:03:19+00:00 ACK label=effect generation=2888 exit=0 verified_quiescence=1 job=paylist-job-2888-8c47e7
+FENCE-CLEARED clear-host ack terverifikasi generation=2888
+2026-12-13T19:03:21+07:00 ACK-OK label=effect generation=2888 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+=== t8-check eyJyZWFwZWQiOjAsInJlYXBfc2tpcHBlZF9hbGl2ZSI6MCwic2VudCI6MiwiZmFpbGVkIjowLCJyZXF1ZXVlZCI6Mywic2tpcHBlZCI6MywiY2FuY2VsbGVkIjowLCJieV9raW5kIjp7Im1pa3JvdGlrIjoyLCJ3YSI6MiwiZW1haWwiOjF9fQo= ===
+flush={"reaped":0,"reap_skipped_alive":0,"sent":2,"failed":0,"requeued":3,"skipped":3,"cancelled":0,"by_kind":{"mikrotik":2,"wa":2,"email":1}}
+MT attempted=2 untouched=1 | WA attempted=2 untouched=1 | email attempted=1 untouched=1
+PASS anggaran MT: tepat 2 dicoba, 1 utuh
+PASS anggaran WA: tepat 2 dicoba, 1 utuh
+PASS anggaran email: tepat 1 dicoba, 1 utuh
+PASS by_kind flush cocok anggaran
+HASIL T8: 4 PASS, 0 FAIL
+=== t9-prep ===
+HASIL T9-PREP: 0 PASS, 0 FAIL
+=== flush job kanonis mt=2 wa=0 email=0 ===
+STUB-IDENTITAS-GAGAL label=effect listener http://127.0.0.1:18099/identity di container warganet-staging tidak membuktikan penanda stub (listener salah/hilang) — env WA tidak diteruskan ke job, WA fail-closed requeue, tanpa kirim ke listener tak terbukti
+FENCE-ACQUIRED label=effect generation=2889 (hash token host)
+2026-12-13T19:03:24+07:00 RUN label=effect generation=2889 job=paylist-job-2889-2bee5d container=warganet-staging start_by=1797163422
+2026-12-13T19:03:25+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":2,"failed":0,"requeued":0,"skipped":3,"cancelled":0,"by_kind":{"mikrotik":2,"wa":0,"email":0}} failed_total=0 pending_total=9
+2026-12-13T12:03:25+00:00 supervisor label=effect script=effect_worker.php leader_pid=7 leader_pgid=7 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=50 dur_s=1.034 timed_out=0 child_exit=0 fencing_event=- generation=2889 verified_quiescence=1
+2026-12-13T12:03:25+00:00 ACK label=effect generation=2889 exit=0 verified_quiescence=1 job=paylist-job-2889-2bee5d
+FENCE-CLEARED clear-host ack terverifikasi generation=2889
+2026-12-13T19:03:27+07:00 ACK-OK label=effect generation=2889 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+=== t9-mid eyJyZWFwZWQiOjAsInJlYXBfc2tpcHBlZF9hbGl2ZSI6MCwic2VudCI6MiwiZmFpbGVkIjowLCJyZXF1ZXVlZCI6MCwic2tpcHBlZCI6MywiY2FuY2VsbGVkIjowLCJieV9raW5kIjp7Im1pa3JvdGlrIjoyLCJ3YSI6MCwiZW1haWwiOjB9fQo= ===
+flush1={"reaped":0,"reap_skipped_alive":0,"sent":2,"failed":0,"requeued":0,"skipped":3,"cancelled":0,"by_kind":{"mikrotik":2,"wa":0,"email":0}}
+PASS cap router: putaran 1 tepat 1 dicoba, 1 utuh
+HASIL T9-MID: 1 PASS, 0 FAIL
+=== flush job kanonis mt=2 wa=0 email=0 ===
+STUB-IDENTITAS-GAGAL label=effect listener http://127.0.0.1:18099/identity di container warganet-staging tidak membuktikan penanda stub (listener salah/hilang) — env WA tidak diteruskan ke job, WA fail-closed requeue, tanpa kirim ke listener tak terbukti
+FENCE-ACQUIRED label=effect generation=2890 (hash token host)
+2026-12-13T19:03:29+07:00 RUN label=effect generation=2890 job=paylist-job-2890-13f2e6 container=warganet-staging start_by=1797163427
+2026-12-13T19:03:30+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":1,"failed":0,"requeued":0,"skipped":2,"cancelled":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}} failed_total=0 pending_total=8
+2026-12-13T12:03:30+00:00 supervisor label=effect script=effect_worker.php leader_pid=7 leader_pgid=7 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=50 dur_s=0.68 timed_out=0 child_exit=0 fencing_event=- generation=2890 verified_quiescence=1
+2026-12-13T12:03:30+00:00 ACK label=effect generation=2890 exit=0 verified_quiescence=1 job=paylist-job-2890-13f2e6
+FENCE-CLEARED clear-host ack terverifikasi generation=2890
+2026-12-13T19:03:32+07:00 ACK-OK label=effect generation=2890 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+=== t9-check eyJyZWFwZWQiOjAsInJlYXBfc2tpcHBlZF9hbGl2ZSI6MCwic2VudCI6MSwiZmFpbGVkIjowLCJyZXF1ZXVlZCI6MCwic2tpcHBlZCI6MiwiY2FuY2VsbGVkIjowLCJieV9raW5kIjp7Im1pa3JvdGlrIjoxLCJ3YSI6MCwiZW1haWwiOjB9fQo= ===
+flush2={"reaped":0,"reap_skipped_alive":0,"sent":1,"failed":0,"requeued":0,"skipped":2,"cancelled":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}}
+PASS cap router: putaran 2 baris kedua ikut terkirim
+HASIL T9: 1 PASS, 0 FAIL
+=== t10-prep ===
+PASS kunci pelanggan B3 dipegang koneksi lain
+HASIL T10-PREP: 1 PASS, 0 FAIL
+=== flush job kanonis mt=5 wa=0 email=0 ===
+STUB-IDENTITAS-GAGAL label=effect listener http://127.0.0.1:18099/identity di container warganet-staging tidak membuktikan penanda stub (listener salah/hilang) — env WA tidak diteruskan ke job, WA fail-closed requeue, tanpa kirim ke listener tak terbukti
+FENCE-ACQUIRED label=effect generation=2891 (hash token host)
+2026-12-13T19:03:34+07:00 RUN label=effect generation=2891 job=paylist-job-2891-9dcf2f container=warganet-staging start_by=1797163433
+2026-12-13T19:03:35+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":0,"skipped":3,"cancelled":0,"by_kind":{"mikrotik":0,"wa":0,"email":0}} failed_total=0 pending_total=9
+2026-12-13T12:03:35+00:00 supervisor label=effect script=effect_worker.php leader_pid=8 leader_pgid=8 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=50 dur_s=0.168 timed_out=0 child_exit=0 fencing_event=- generation=2891 verified_quiescence=1
+2026-12-13T12:03:35+00:00 ACK label=effect generation=2891 exit=0 verified_quiescence=1 job=paylist-job-2891-9dcf2f
+FENCE-CLEARED clear-host ack terverifikasi generation=2891
+2026-12-13T19:03:36+07:00 ACK-OK label=effect generation=2891 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+=== t10-mid eyJyZWFwZWQiOjAsInJlYXBfc2tpcHBlZF9hbGl2ZSI6MCwic2VudCI6MCwiZmFpbGVkIjowLCJyZXF1ZXVlZCI6MCwic2tpcHBlZCI6MywiY2FuY2VsbGVkIjowLCJieV9raW5kIjp7Im1pa3JvdGlrIjowLCJ3YSI6MCwiZW1haWwiOjB9fQo= ===
+flush-terkunci={"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":0,"skipped":3,"cancelled":0,"by_kind":{"mikrotik":0,"wa":0,"email":0}}
+PASS baris B3 di-skip (attempts tetap 0, pending)
+PASS stats skipped >= 1
+HASIL T10-MID: 2 PASS, 0 FAIL
+=== flush job kanonis mt=5 wa=0 email=0 ===
+STUB-IDENTITAS-GAGAL label=effect listener http://127.0.0.1:18099/identity di container warganet-staging tidak membuktikan penanda stub (listener salah/hilang) — env WA tidak diteruskan ke job, WA fail-closed requeue, tanpa kirim ke listener tak terbukti
+FENCE-ACQUIRED label=effect generation=2892 (hash token host)
+2026-12-13T19:03:39+07:00 RUN label=effect generation=2892 job=paylist-job-2892-d6b070 container=warganet-staging start_by=1797163438
+2026-12-13T19:03:40+07:00 effect_flush {"reaped":0,"reap_skipped_alive":0,"sent":1,"failed":0,"requeued":0,"skipped":2,"cancelled":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}} failed_total=0 pending_total=8
+2026-12-13T12:03:40+00:00 supervisor label=effect script=effect_worker.php leader_pid=7 leader_pgid=7 observed_pids=2 observed_pgids=1 observed_sids=1 deadline_s=50 dur_s=0.392 timed_out=0 child_exit=0 fencing_event=- generation=2892 verified_quiescence=1
+2026-12-13T12:03:40+00:00 ACK label=effect generation=2892 exit=0 verified_quiescence=1 job=paylist-job-2892-d6b070
+FENCE-CLEARED clear-host ack terverifikasi generation=2892
+2026-12-13T19:03:42+07:00 ACK-OK label=effect generation=2892 exit=0 fence dibersihkan sesudah ack cocok
+flush job rc=0
+T10-STATUS=sent
+=== t10-check eyJyZWFwZWQiOjAsInJlYXBfc2tpcHBlZF9hbGl2ZSI6MCwic2VudCI6MSwiZmFpbGVkIjowLCJyZXF1ZXVlZCI6MCwic2tpcHBlZCI6MiwiY2FuY2VsbGVkIjowLCJieV9raW5kIjp7Im1pa3JvdGlrIjoxLCJ3YSI6MCwiZW1haWwiOjB9fQo= ===
+flush-lepas={"reaped":0,"reap_skipped_alive":0,"sent":1,"failed":0,"requeued":0,"skipped":2,"cancelled":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}}
+PASS baris B3 terkirim sesudah kunci lepas
+HASIL T10: 1 PASS, 0 FAIL
+=== cleanup ===
+PASS outbox 0
+PASS prov 0
+PASS payment A34MT 0
+PASS log A34MT 0
+PASS pemasukan A34MT 0
+PASS P997 utuh ISOLIR/0/0
+PASS log918/919/920 tetap logged
+HASIL CLEANUP: 7 PASS, 0 FAIL
+=== STATE AKHIR ===
+P0=null
+P997={"id_pelanggan":"999999997","status_pembayaran":"ISOLIR","masa_aktif":"0","poin":"0","router":"WARGANET"} (harus ISOLIR/0/0)
+outbox total=0 prov total=0
+log918/919/920 logged=3
+fake=null
+DRIVE-WG: SEMUA LULUS

@@ -1,0 +1,47 @@
+-- mounts deV2
+/usr/local/app/deV2/.env -> /var/www/.env
+/usr/local/app/deV2/html -> /var/www/html
+
+-- extra_hosts deV2
+[bill.netterhome.net:172.20.0.250 web.whatsapp.com:172.20.0.250 wa.netter.my.id:172.20.0.250 api.fonnte.com:172.20.0.250 app.sandbox.midtrans.com:172.20.0.250 app.midtrans.com:172.20.0.250 assets.tripay.co.id:172.20.0.250 wawarga.netter.my.id:172.20.0.250 tripay.co.id:172.20.0.250 api.sandbox.midtrans.com:172.20.0.250 nominatim.openstreetmap.org:172.20.0.250 router.project-osrm.org:172.20.0.250 api.midtrans.com:172.20.0.250 www.google.com:172.20.0.250 smtp.zoho.com:172.20.0.250]
+== deV2 cust/in.php
+-rw-r--r-- 1 www-data www-data 657 Dec 12 08:58 /var/www/html/cust/in.php
+3908c265ae71fad24ce81f8a55657fbe425a9cb625f72d7315f1de07e9011373  /var/www/html/cust/in.php
+0
+== deV2 task/servicechange.php
+-rw-r--r-- 1 www-data www-data 4432 Dec 13 02:50 /var/www/html/task/servicechange.php
+aa37c2dafc064dfc1d118384eeffbf91d60042458326212032d02342cb4b769b  /var/www/html/task/servicechange.php
+0
+== deV2 finance/in.php
+-rw-r--r-- 1 www-data www-data 28176 Dec 12 14:12 /var/www/html/finance/in.php
+93e3966b1de4a5df377ab1463c315f44046d8f59fe5aa248b67116f86af75f2a  /var/www/html/finance/in.php
+0
+461:    foreach (kontak_daftar_email($dataPelanggan) as $penerimaEmail) {
+472:    if (!empty(kontak_daftar_wa($dataPelanggan))) {
+481:        foreach (kontak_daftar_wa($dataPelanggan) as $penerimaWa) {
+== deV2 member/otp_auth.php
+-rw-r--r-- 1 www-data www-data 4578 Dec 13 01:56 /var/www/html/member/otp_auth.php
+78430e1d8827f2588e51b4ef50fcd9694a0cf2e202db523c387f7d898f0184e5  /var/www/html/member/otp_auth.php
+0
+84:    $curl = curl_init(WA_BASE_URL . '/send/message');
+85:    curl_setopt_array($curl, [
+89:        CURLOPT_HTTPHEADER     => array_merge(getWaHeaders(), ['Content-Type: application/json']),
+92:    $response = curl_exec($curl);
+94:        $err = curl_error($curl);
+95:        curl_close($curl);
+98:    $httpCode = (int)curl_getinfo($curl, CURLINFO_HTTP_CODE);
+99:    curl_close($curl);
+== deV2 member/login.php
+-rw-r--r-- 1 www-data www-data 23546 Dec 13 02:50 /var/www/html/member/login.php
+9c56c07995d02d18cf4285244b2d053f5bbadf9730f768508152cb7d1fc154f9  /var/www/html/member/login.php
+0
+-- grep fonnte deV2 count files
+total=0
+-- prod v2New hashes only
+bf92674e9435545caff7b9d0c3596547d444a73b8e5bfea12e6d4d10fc2e9b14  /var/www/html/cust/in.php
+72:    foreach (kontak_daftar_wa($rowPelanggan) as $penerimaWa) {
+73:        $curl = curl_init(WA_BASE_URL . '/send/message');
+78:            CURLOPT_HTTPHEADER     => array_merge(getWaHeaders(), ['Content-Type: application/json']),
+a651573ea207a642894ab1c860f8fe4e9e4b36f561ca8ae3c5fd57053ab89823  /var/www/html/task/servicechange.php
+74:            $curl = curl_init(WA_BASE_URL . '/send/message');
+79:                CURLOPT_HTTPHEADER     => array_merge(getWaHeaders(), ['Content-Type: application/json']),
