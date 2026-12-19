@@ -1,0 +1,39 @@
+skema staging bytes=79977 waktu=2026-12-19T11:56:05+07:00
+DB iso hidup + skema terimpor waktu=2026-12-19T11:57:09+07:00
+No syntax errors detected in /tmp/audit99-harness.php
+No syntax errors detected in /tmp/a99-html/paylist/paylist_match.php
+No syntax errors detected in /tmp/a99-html/paylist/paylist_apply.php
+No syntax errors detected in /tmp/a99-html/paylist/first_delivery_guard.php
+No syntax errors detected in /tmp/a99-html/payment/kode_unik_alloc.php
+ab236d379f66fd5ca9258543ab1af40fde1ce93f6e2ab425dc7be865a5531915  paylist/paylist_match.php
+fdf90c6a01e27e727c34c3d66a890a3aa33441c923ead30a8e9e87dfa53e98a4  paylist/paylist_apply.php
+bf686ae9f7e848c8960da95fa2bd7fe34d9791b237efc3f46fe5282af62504e1  paylist/notify.php
+93a2b5b1aec6199aef93dc019baf3892c2dd5a3ff7cbe6ec0c0c02663b8e074b  payment/checkout.php
+=== HARNESS AUDIT99 ===
+AUDIT99 src=/tmp/a99-html waktu=2026-12-19T11:57:13+07:00
+seed t1=9616 amtT1=50451 t2=9617 amtT2=75627 c2=9619 c1=9620 amtC1=100803 paid12=20200,21208,22216,23224,24232,25240,26248,27256,28264,29272,30280,31288
+PASS A1 kandidat nominal T1 tepat 1 = topup UNPAID berkode (eksklusi TIDAK ada) [hits=1]
+PASS A2 query kandidat tidak memilih kolom layanan (matcher buta layanan)
+PASS A3 nominal sama topup vs pelanggan = 2 kandidat bersaing [9617,9619]
+PASS A4 12 topup PAID berkode = 0 kandidat (tidak kredit ulang) [hits=0]
+PASS A5 topup UNPAID tanpa kode bukan kandidat (nominal T1 tetap 1 hit)
+FAIL B1 event topup tunggal: ambiguous candidates=1 durable karantina [{"status":"ambiguous","candidates":1,"quarantined":true,"durable":false,"id_pelanggan":"089900000001","payment":9616,"note":"audit82 karantina first-delivery: klasifikasi notifikasi QRIS tidak terverifikasi provider \u2014 1 kandidat eligible, klaim tereservasi payment 9616; nol auto-apply; lepas manual bukti provider independen saja; SLA review <=24 jam"}]
+FAIL B2 karantina terikat payment topup T1 + target mitra, applied_at NULL [{"match_status":"ambiguous","matched_id_payment":"9616","matched_id_pelanggan":"89900000001","applied_at":null}]
+PASS B2b diagnosis: matched_id_pelanggan bigint menyimpan 89900000001 (nol depan no_hp hilang) [{"match_status":"ambiguous","matched_id_payment":"9616","matched_id_pelanggan":"89900000001","applied_at":null}]
+PASS B3 nol kredit: saldo tetap 7000, T1 UNPAID, efek 0/0/0/0 [saldo=7000 efek=0/0/0/0]
+FAIL B4 duplikat persis: ambiguous durable, ikatan T1 lestari, nol kredit [{"status":"ambiguous","quarantined":true,"durable":false,"candidates":0}]
+PASS B5 duplikat payload beda: durable=false (park rute sama), nol kredit [{"status":"ambiguous","quarantined":true,"durable":false,"candidates":0}]
+PASS C1 tabrakan nominal topup/pelanggan: ambiguous candidates=2 tak terikat durable [{"status":"ambiguous","candidates":2,"quarantined":true,"durable":true}]
+PASS C2 keduanya tetap UNPAID, saldo tetap, efek nol
+PASS D1 nominal 12-PAID lama: route-hold ambiguous candidates=0 durable, nol kredit ulang [{"status":"ambiguous","candidates":0,"quarantined":true,"route_hold":true,"durable":true,"loser_noted":false,"suspected":false}]
+PASS D2 hold sebelum kandidat lahir: route-hold candidates=0 [{"status":"ambiguous","candidates":0,"quarantined":true,"route_hold":true,"durable":true,"loser_noted":false,"suspected":false}]
+FAIL D3 drain duplikat sesudah topup lahir: karantina terikat T3, tetap nol kredit [{"status":"ambiguous","quarantined":true,"durable":false,"candidates":0} row={"match_status":"ambiguous","matched_id_payment":"9621","applied_at":null}]
+PASS E1 direct apply tanpa operatorOverride ditolak karantina, nol kredit [{"applied":false,"note":"audit82 karantina first-delivery: klasifikasi notifikasi QRIS tidak terverifikasi provider \u2014 1 kandidat eligible, klaim tereservasi payment 9616; nol auto-apply; lepas manual bukti provider independen saja; SLA review <=24 jam \u2014 direct apply ditolak (audit82)","quarantined":true,"durable":true,"attempts":1}]
+PASS E2 apply override tanpa tuple: ditolak fail-closed, T1 UNPAID, nol kredit/ledger [{"applied":false,"note":"klaim spent: pasangan ikatan log tidak persis target payment \u2014 pelunasan ditahan fail-closed (audit84 C1)","attempts":1}]
+PASS F1 manual release tanpa otoritas terprovisi: ok=false applied=false, hold lestari nol kredit [{"ok":false,"log_id":10035,"mode":"manual-release","before":null,"after":null,"applied":false,"note":"config otoritas release tidak ada di path tetap luar webroot \u2014 release QRIS manual disabled fail-closed (audit86)","authority_decision":"BLOCK_DISABLED"} row={"match_status":"ambiguous","matched_id_payment":"9616","applied_at":null}]
+PASS G1 pkg asing nominal pelanggan: karantina terikat candidates=1 nol kredit (tanpa filter merchant) [{"status":"ambiguous","candidates":1,"quarantined":true,"durable":true,"id_pelanggan":"999900001","payment":9620,"note":"audit82 karantina first-delivery: klasifikasi notifikasi QRIS tidak terverifikasi provider \u2014 1 kandidat eligible, klaim tereservasi payment 9620; nol auto-apply; lepas manual bukti provider independen saja; SLA review <=24 jam"}]
+PASS H1 invarian akhir: applied=0, saldo=7000, efek 0/0/0/0, 2 UNPAID kandidat awal tetap UNPAID
+antrean_operator=5 log_total=5
+TOTAL AUDIT99 PASS=17 FAIL=4
+rc_a99=1 waktu=2026-12-19T11:57:14+07:00
+container iso sisa=0 (wajib 0)
