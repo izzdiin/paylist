@@ -1,0 +1,98 @@
+885c241644b122d876f719ee62464d1d996e3ac2dca235779e81dcebe73fe265  grant-delta.sql
+15fb945174306081ecffb6e118cb2022ffcc5e334621a63390a1b1cf0c6b93b1  grant-iso.sh
+PASS S1 semua GRANT delta = SELECT
+PASS S2 SELECT tabel utuh hanya view status
+PASS S3 jumlah GRANT delta=13
+AUDIT101-B grant iso mulai 2026-12-19T13:35:31+07:00 host=laptopgrt2
+== MariaDB mariadb:10.11.14 ==
+M1011 version=10.11.14-MariaDB-ubu2204
+PASS M1011 setup sintetik
+PASS M1011 B1 pra-delta tombstone WG ditolak
+PASS M1011 B2 pra-delta ops WG ditolak
+PASS M1011 delta terpasang iso
+PASS M1011 P1 tombstone total WG
+PASS M1011 P2 code tombstone WG
+PASS M1011 P3 generasi WG
+PASS M1011 P4 tuple view WG settled+hash
+PASS M1011 P5 binding view WG via hash
+PASS M1011 P6 release view WG
+PASS M1011 P7 watch view WG via hash
+PASS M1011 P8 receipt claim view WG via hash
+PASS M1011 P9 code tombstone v2
+PASS M1011 P10 generasi v2
+PASS M1011 P11 tuple view v2 settled+hash
+PASS M1011 P12 binding+release view v2
+PASS M1011 N1 note tombstone WG ditolak
+PASS M1011 N2 reason/idtrx code tombstone WG ditolak
+PASS M1011 N3 INSERT generasi WG ditolak
+PASS M1011 N4 result_json ops WG ditolak
+PASS M1011 N5 evidence_key bindings WG ditolak
+PASS M1011 N6 evidence_key releases WG ditolak
+PASS M1011 N7 digits watch mentah WG ditolak
+PASS M1011 N8 receipt_ref mentah WG ditolak
+PASS M1011 N9 UPDATE ops WG ditolak
+PASS M1011 N10 INSERT bindings WG ditolak
+PASS M1011 N11 DELETE releases WG ditolak
+PASS M1011 N12 UPDATE consumed releases WG ditolak
+PASS M1011 N13 retention tanpa grant WG ditolak
+PASS M1011 N14 skema lain WG ditolak
+PASS M1011 N15 DDL WG ditolak
+PASS M1011 N16 GRANT WG ditolak
+PASS M1011 N17 lintas billing WG->v2 view ditolak
+PASS M1011 N18 result_json ops v2 ditolak
+PASS M1011 N19 evidence_key bindings v2 ditolak
+PASS M1011 N20 UPDATE consumed releases v2 ditolak
+PASS M1011 N21 INSERT generasi v2 ditolak
+PASS M1011 N22 lintas billing v2->WG view ditolak
+M1011 grants notify_wg=8 notify_v2=5
+PASS M1011 SHOW GRANTS WG=8
+PASS M1011 SHOW GRANTS v2=5
+PASS M1011 bukti mentah absen di view WG
+PASS M1011 cleanup container sisa 0
+== MariaDB mariadb:10.5.28 ==
+M105 version=10.5.28-MariaDB-ubu2004
+PASS M105 setup sintetik
+PASS M105 B1 pra-delta tombstone WG ditolak
+PASS M105 B2 pra-delta ops WG ditolak
+PASS M105 delta terpasang iso
+PASS M105 P1 tombstone total WG
+PASS M105 P2 code tombstone WG
+PASS M105 P3 generasi WG
+PASS M105 P4 tuple view WG settled+hash
+PASS M105 P5 binding view WG via hash
+PASS M105 P6 release view WG
+PASS M105 P7 watch view WG via hash
+PASS M105 P8 receipt claim view WG via hash
+PASS M105 P9 code tombstone v2
+PASS M105 P10 generasi v2
+PASS M105 P11 tuple view v2 settled+hash
+PASS M105 P12 binding+release view v2
+PASS M105 N1 note tombstone WG ditolak
+PASS M105 N2 reason/idtrx code tombstone WG ditolak
+PASS M105 N3 INSERT generasi WG ditolak
+PASS M105 N4 result_json ops WG ditolak
+PASS M105 N5 evidence_key bindings WG ditolak
+PASS M105 N6 evidence_key releases WG ditolak
+PASS M105 N7 digits watch mentah WG ditolak
+PASS M105 N8 receipt_ref mentah WG ditolak
+PASS M105 N9 UPDATE ops WG ditolak
+PASS M105 N10 INSERT bindings WG ditolak
+PASS M105 N11 DELETE releases WG ditolak
+PASS M105 N12 UPDATE consumed releases WG ditolak
+PASS M105 N13 retention tanpa grant WG ditolak
+PASS M105 N14 skema lain WG ditolak
+PASS M105 N15 DDL WG ditolak
+PASS M105 N16 GRANT WG ditolak
+PASS M105 N17 lintas billing WG->v2 view ditolak
+PASS M105 N18 result_json ops v2 ditolak
+PASS M105 N19 evidence_key bindings v2 ditolak
+PASS M105 N20 UPDATE consumed releases v2 ditolak
+PASS M105 N21 INSERT generasi v2 ditolak
+PASS M105 N22 lintas billing v2->WG view ditolak
+M105 grants notify_wg=8 notify_v2=5
+PASS M105 SHOW GRANTS WG=8
+PASS M105 SHOW GRANTS v2=5
+PASS M105 bukti mentah absen di view WG
+PASS M105 cleanup container sisa 0
+TOTAL PASS=87 FAIL=0
+RC=0

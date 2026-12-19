@@ -1,0 +1,132 @@
+MODE=gabungan
+dev2-schema sha256=6337f236556cb077ca16cc6623c24fd56982251c6a165630b50ec38dd04be98a
+candidate/final/bayarQR/release_authority.php sha256=959f4705d48e092d52a8a55613b1e0156934076cc7314672e4cda9468b7a66e9
+candidate/final/paylist/release_authority.php sha256=959f4705d48e092d52a8a55613b1e0156934076cc7314672e4cda9468b7a66e9
+candidate/final/bayarQR/qris_apply.php sha256=2ba49937a2d340f878fec9347378eea3035553f08a82d2a22a423e6115a3b8e7
+finaltree-poin.php sha256=
+sha256sum: /root/audit101c-gabungan-work/finaltree-poin.php: No such file or directory
+sha256sum: /root/audit101c-gabungan-work/finaltree-kontak.php: No such file or directory
+finaltree-kontak.php sha256=
+checkpoint_sink.py: OK
+final/bayarQR/containment_b.php: OK
+final/bayarQR/containment_release.php: OK
+final/bayarQR/qris_apply.php: OK
+final/bayarQR/release_authority.php: OK
+final/paylist/containment_b.php: OK
+final/paylist/containment_release.php: OK
+final/paylist/first_delivery_guard.php: OK
+final/paylist/notify.php: OK
+final/paylist/paylist_apply.php: OK
+final/paylist/paylist_match.php: OK
+final/paylist/release_authority.php: OK
+finaltree-kontak.php: OK
+finaltree-poin.php: OK
+marker_guard_trigger.sql: OK
+notify_principal.sql: OK
+qris-release-ddl.sql: OK
+support/kode_unik_alloc.php: OK
+topup-ddl.sql: OK
+network iso a101c-net 172.32.0.0/16 dibuat (staging-net tidak diubah)
+AUDIT101-C gabungan mulai waktu=2026-12-19T13:35:41+07:00 host=laptopgrt2
+PASS DB wg iso TLS hidup 172.32.0.98
+PASS DB v2 iso TLS hidup 172.32.0.99
+DDL topup audit100 terpasang wg iso saja (kandidat terpaku)
+skema wg staging + v2 deV2 + DDL tuple terimpor waktu=2026-12-19T13:38:43+07:00
+PASS principal notify wg audit94 literal (tanpa ops/DELETE/DDL)
+PASS principal notify v2 audit94 literal (konsumsi release dicabut)
+PASS trigger marker kandidat A100 wg terpasang
+PASS trigger marker kandidat A100 v2 terpasang
+mounts exec=[] nonexec=[]
+PASS setup executor web1002 db_config principal notify wg saja
+PASS setup non-executor web1002 db_config principal notify v2 saja tanpa provisi
+sha256 overlay gabungan:
+959f4705d48e092d52a8a55613b1e0156934076cc7314672e4cda9468b7a66e9  /root/audit101c-gabungan-work/candidate/final/paylist/release_authority.php
+959f4705d48e092d52a8a55613b1e0156934076cc7314672e4cda9468b7a66e9  /root/audit101c-gabungan-work/candidate/final/bayarQR/release_authority.php
+d05805441801b0a8dc23551d6dd8a07e1bb6d7645a3e78831977a00f9260cc69  /root/audit101c-gabungan-work/candidate/final/paylist/paylist_apply.php
+a6ff4ed8b33f1c44cea62a3d45062babc4bf4ec6dd38bf916add2434e06d1d87  /root/audit101c-gabungan-work/gabungan-harness.php
+lint PHP tree gabungan+harness:
+lint_fail=0
+PASS lint PHP tree audit101-gabungan+harness
+PASS non-executor tanpa config/journal/lock/CA/tree paylist
+PASS web SAPI executor hidup uid1002 gid1006
+PASS web SAPI non-executor hidup uid1002 gid1006
+init-journal operator uid1000 (release_enabled=false): {"ok":true,"applied":false,"note":"genesis journal+anchor terprovisi; owner pin journal_identity+lock_identity+journal_anchor_provisioned=true ke config + reconcile read-only lulus sebelum keputusan enable terpisah (audit91)","journal_identity":{"device":100,"inode":12585188,"genesis_sha256":"dea555d1703e835dee83659e4b8b5503aa91ba17712f0a00ad3a5579f946c45f"},"lock_identity":{"device":100,"inode":12585187}}
+PASS genesis journal+anchor operator config disabled
+PASS sink checkpoint CAS hidup host iso 172.32.0.1:18995
+PASS sink writer kedua store sama BLOCK flock
+checkpoint-recover genesis disabled: {"ok":true,"applied":false,"note":"suffix checkpoint tertunda pulih berurutan CAS 1 record, anchor+latest sink persis tail journal; reconcile read-only lulus + keputusan enable owner terpisah wajib, release tetap disabled (audit93)","read_only":false,"anchor_status_before":"exact","seq":0,"head_sha256":"dea555d1703e835dee83659e4b8b5503aa91ba17712f0a00ad3a5579f946c45f","release_enabled":false,"journal_scan":{"reservations":0,"scanned_log":0,"scanned_ops":0,"page_size":200},"checkpoint_seq_before":-1,"checkpoint_pushed":1,"checkpoint_seq":0,"checkpoint_head_sha256":"dea555d1703e835dee83659e4b8b5503aa91ba17712f0a00ad3a5579f946c45f","checkpoint_sha256":"b6985772a95cbc4ca7be52b6ba7290b5ddfb7b9a247d9832291ef6c1b91eca5b","anchor_status":"exact"}
+PASS genesis tercheckpoint via recovery disabled pushed1
+PASS marker established sink audit94 persisten 0600 sesudah ack genesis
+stat provisi executor (mode uid gid path):
+751 1000 1005 /srv/a101c
+770 1000 1005 /srv/a101c/authority
+640 1000 1005 /srv/a101c/paylist-release-authority.json
+660 1000 1005 /srv/a101c/authority/release.lock
+660 1000 1005 /srv/a101c/authority/cross-audit.jsonl
+640 1000 1005 /srv/a101c/authority/checkpoint.key
+640 1000 1006 /srv/a101c/html/db_config.php
+AUDIT95 gabungan mulai waktu=2026-12-19T13:39:10+07:00
+PASS 0 setup seed 918/919/920 + poin_status kedua DB iso
+FAIL W0 ingress tanpa secret 401 nol baris nol kredit [http=0 null]
+FAIL W1 ingress wg valid: 200 ambiguous durabel nol kredit [http=0 resp=null]
+FAIL W2 duplikat ingress wg tepat 1 baris, ekonomi tak berubah [null]
+
+Warning: Trying to access array offset on null in /srv/a101c/harness/harness.php on line 291
+
+Warning: Trying to access array offset on null in /srv/a101c/harness/harness.php on line 294
+FAIL W3 ack hilang sesudah commit EKONOMI wg + baca rekonsiliasi gagal: applied=null UNKNOWN [{"ok":false,"applied":false,"note":"log\/payment\/target wajib lengkap \u2014 pelepasan ditolak","_rc":1,"_raw":"{\"ok\":false,\"applied\":false,\"note\":\"log\/payment\/target wajib lengkap \\u2014 pelepasan ditolak\"}"}]
+FAIL W4 ekonomi commit tepat sekali: PAID ledger1x170rb poin7->17 masa5->35 outbox pending attempts0 [fin={"status":"UNPAID","pemasukan":0,"ledger_sum":0,"poin":7,"masa":5} outbox=[]]
+
+Warning: Trying to access array offset on null in /srv/a101c/harness/harness.php on line 308
+FAIL W5 backup Ridwan uid operator BLOCK_ACTOR nol efek [{"ok":false,"applied":false,"note":"log\/payment\/target wajib lengkap \u2014 pelepasan ditolak","_rc":1,"_raw":"{\"ok\":false,\"applied\":false,\"note\":\"log\/payment\/target wajib lengkap \\u2014 pelepasan ditolak\"}"}]
+
+Warning: Trying to access array offset on null in /srv/a101c/harness/harness.php on line 314
+FAIL W6 takeover backup tuple identik: aktor asli Izzudin acting Ridwan nol kredit kedua [{"ok":false,"applied":false,"note":"log\/payment\/target wajib lengkap \u2014 pelepasan ditolak","_rc":1,"_raw":"{\"ok\":false,\"applied\":false,\"note\":\"log\/payment\/target wajib lengkap \\u2014 pelepasan ditolak\"}"} op=null]
+
+Warning: Trying to access array offset on null in /srv/a101c/harness/harness.php on line 324
+PASS W7 evidence berbeda sesudah UNKNOWN/takeover ditolak nol kredit kedua [{"ok":false,"applied":false,"note":"log\/payment\/target wajib lengkap \u2014 pelepasan ditolak","_rc":1,"_raw":"{\"ok\":false,\"applied\":false,\"note\":\"log\/payment\/target wajib lengkap \\u2014 pelepasan ditolak\"}"}]
+
+Warning: Trying to access array offset on null in /srv/a101c/harness/harness.php on line 334
+FAIL A0 origin wg route-hold nominal v2 durabel nol kredit [null row=null]
+FAIL A1 crash SIGKILL Izzudin sesudah reservasi sebelum handoff: reservasi1 log tujuan0 nol kredit [rc=1 {"ok":false,"applied":false,"note":"hold origin tidak terbukti \u2014 handoff ditolak tanpa replay (audit87)","authority_decision":"BLOCK_UNVERIFIABLE","handoff_local_log_id":0,"handoff_from_billing":null,"handoff_hold_log_id":0,"origin_hash":null}]
+FAIL A2 switch Ridwan retry tuple identik: applied tepat sekali PAID ledger1x150rb poin7->12 masa5->35 [{"ok":false,"applied":false,"note":"hold origin tidak terbukti \u2014 handoff ditolak tanpa replay (audit87)","authority_decision":"BLOCK_UNVERIFIABLE","handoff_local_log_id":0,"handoff_from_billing":null,"handoff_hold_log_id":0,"origin_hash":null,"_rc":1,"_raw":"{\"ok\":false,\"applied\":false,\"note\":\"hold origin tidak terbukti \\u2014 handoff ditolak tanpa replay (audit87)\",\"authority_decision\":\"BLOCK_UNVERIFIABLE\",\"handoff_local_log_id\":0,\"handoff_from_billing\":null,\"handoff_hold_log_id\":0,\"origin_hash\":null}"} fin={"status":"UNPAID","pemasukan":0,"ledger_sum":0,"poin":7,"masa":5,"pel_status":"ISOLIR"}]
+FAIL A3 tuple DB aktor asli Izzudin settled (bukan acting Ridwan) + outbox4 pending nol dispatch [op=null outbox=0]
+FAIL A4 retry Ridwan handoff sudah terbuat sesudah commit ekonomi: idempoten nol kredit kedua [{"ok":false,"applied":false,"note":"hold origin tidak terbukti \u2014 handoff ditolak tanpa replay (audit87)","authority_decision":"BLOCK_UNVERIFIABLE","handoff_local_log_id":0,"handoff_from_billing":null,"handoff_hold_log_id":0,"origin_hash":null,"_rc":1,"_raw":"{\"ok\":false,\"applied\":false,\"note\":\"hold origin tidak terbukti \\u2014 handoff ditolak tanpa replay (audit87)\",\"authority_decision\":\"BLOCK_UNVERIFIABLE\",\"handoff_local_log_id\":0,\"handoff_from_billing\":null,\"handoff_hold_log_id\":0,\"origin_hash\":null}"}]
+FAIL A5 retry arah sebaliknya Izzudin tuple identik: idempoten nol kredit kedua [{"ok":false,"applied":false,"note":"hold origin tidak terbukti \u2014 handoff ditolak tanpa replay (audit87)","authority_decision":"BLOCK_UNVERIFIABLE","handoff_local_log_id":0,"handoff_from_billing":null,"handoff_hold_log_id":0,"origin_hash":null,"_rc":1,"_raw":"{\"ok\":false,\"applied\":false,\"note\":\"hold origin tidak terbukti \\u2014 handoff ditolak tanpa replay (audit87)\",\"authority_decision\":\"BLOCK_UNVERIFIABLE\",\"handoff_local_log_id\":0,\"handoff_from_billing\":null,\"handoff_hold_log_id\":0,\"origin_hash\":null}"}]
+PASS A6 evidence berbeda Ridwan ditolak nol kredit kedua [{"ok":false,"applied":false,"note":"hold origin tidak terbukti \u2014 handoff ditolak tanpa replay (audit87)","authority_decision":"BLOCK_UNVERIFIABLE","handoff_local_log_id":0,"handoff_from_billing":null,"handoff_hold_log_id":0,"origin_hash":null,"_rc":1,"_raw":"{\"ok\":false,\"applied\":false,\"note\":\"hold origin tidak terbukti \\u2014 handoff ditolak tanpa replay (audit87)\",\"authority_decision\":\"BLOCK_UNVERIFIABLE\",\"handoff_local_log_id\":0,\"handoff_from_billing\":null,\"handoff_hold_log_id\":0,\"origin_hash\":null}"}]
+
+Warning: Trying to access array offset on null in /srv/a101c/harness/harness.php on line 384
+FAIL A7 closure origin oleh backup Ridwan tanpa replay, applied_at origin null [{"ok":false,"applied":false,"note":"hold origin tidak ditemukan \u2014 closure ditolak (audit87)","_rc":1,"_raw":"{\"ok\":false,\"applied\":false,\"note\":\"hold origin tidak ditemukan \\u2014 closure ditolak (audit87)\"}"}]
+
+Warning: Trying to access array offset on null in /srv/a101c/harness/harness.php on line 393
+FAIL A8 closure retry Izzudin idempoten nol efek kedua [{"ok":false,"applied":false,"note":"hold origin tidak ditemukan \u2014 closure ditolak (audit87)","_rc":1,"_raw":"{\"ok\":false,\"applied\":false,\"note\":\"hold origin tidak ditemukan \\u2014 closure ditolak (audit87)\"}"}]
+
+Warning: Trying to access array offset on null in /srv/a101c/harness/harness.php on line 401
+FAIL B0 origin v2 route-hold nominal wg durabel nol kredit [null row=null]
+FAIL B1 crash SIGKILL Izzudin sesudah reservasi sebelum handoff: reservasi1 log tujuan0 nol kredit [rc=1 {"ok":false,"applied":false,"note":"hold origin tidak terbukti \u2014 handoff ditolak tanpa replay (audit87)","authority_decision":"BLOCK_UNVERIFIABLE","handoff_local_log_id":0,"handoff_from_billing":null,"handoff_hold_log_id":0,"origin_hash":null}]
+FAIL B2 switch Ridwan retry tuple identik: applied tepat sekali PAID ledger1x160rb poin7->17 masa5->35 [{"ok":false,"applied":false,"note":"hold origin tidak terbukti \u2014 handoff ditolak tanpa replay (audit87)","authority_decision":"BLOCK_UNVERIFIABLE","handoff_local_log_id":0,"handoff_from_billing":null,"handoff_hold_log_id":0,"origin_hash":null,"_rc":1,"_raw":"{\"ok\":false,\"applied\":false,\"note\":\"hold origin tidak terbukti \\u2014 handoff ditolak tanpa replay (audit87)\",\"authority_decision\":\"BLOCK_UNVERIFIABLE\",\"handoff_local_log_id\":0,\"handoff_from_billing\":null,\"handoff_hold_log_id\":0,\"origin_hash\":null}"} fin={"status":"UNPAID","pemasukan":0,"ledger_sum":0,"poin":7,"masa":5}]
+FAIL B3 tuple DB aktor asli Izzudin settled (bukan acting Ridwan) [op=null]
+FAIL B4 retry Ridwan handoff sudah terbuat sesudah commit: idempoten nol kredit kedua [{"ok":false,"applied":false,"note":"hold origin tidak terbukti \u2014 handoff ditolak tanpa replay (audit87)","authority_decision":"BLOCK_UNVERIFIABLE","handoff_local_log_id":0,"handoff_from_billing":null,"handoff_hold_log_id":0,"origin_hash":null,"_rc":1,"_raw":"{\"ok\":false,\"applied\":false,\"note\":\"hold origin tidak terbukti \\u2014 handoff ditolak tanpa replay (audit87)\",\"authority_decision\":\"BLOCK_UNVERIFIABLE\",\"handoff_local_log_id\":0,\"handoff_from_billing\":null,\"handoff_hold_log_id\":0,\"origin_hash\":null}"}]
+FAIL B5 retry arah sebaliknya Izzudin tuple identik: idempoten nol kredit kedua [{"ok":false,"applied":false,"note":"hold origin tidak terbukti \u2014 handoff ditolak tanpa replay (audit87)","authority_decision":"BLOCK_UNVERIFIABLE","handoff_local_log_id":0,"handoff_from_billing":null,"handoff_hold_log_id":0,"origin_hash":null,"_rc":1,"_raw":"{\"ok\":false,\"applied\":false,\"note\":\"hold origin tidak terbukti \\u2014 handoff ditolak tanpa replay (audit87)\",\"authority_decision\":\"BLOCK_UNVERIFIABLE\",\"handoff_local_log_id\":0,\"handoff_from_billing\":null,\"handoff_hold_log_id\":0,\"origin_hash\":null}"}]
+
+Warning: Trying to access array offset on null in /srv/a101c/harness/harness.php on line 443
+FAIL B6 closure origin v2 oleh backup Ridwan tanpa replay [{"ok":false,"applied":false,"note":"hold origin tidak ditemukan \u2014 closure ditolak (audit87)","_rc":1,"_raw":"{\"ok\":false,\"applied\":false,\"note\":\"hold origin tidak ditemukan \\u2014 closure ditolak (audit87)\"}"}]
+
+Warning: Trying to access array offset on null in /srv/a101c/harness/harness.php on line 449
+FAIL B7 closure retry Izzudin idempoten nol efek kedua [{"ok":false,"applied":false,"note":"hold origin tidak ditemukan \u2014 closure ditolak (audit87)","_rc":1,"_raw":"{\"ok\":false,\"applied\":false,\"note\":\"hold origin tidak ditemukan \\u2014 closure ditolak (audit87)\"}"}]
+PASS C1 journal-reconcile scan record asli kedua billing PASS (tuple aktor=reservasi) [{"ok":true,"applied":false,"note":"journal rantai+identitas terpin+anchor exact+divergensi DB lulus reconcile read-only; enable hanya keputusan owner terpisah (audit91)","read_only":true,"anchor_status":"exact","anchor_seq":0,"anchor_head_sha256":"dea555d1703e835dee83659e4b8b5503aa91ba17712f0a00ad3a5579f946c45f","seq":0,"head_sha256":"dea555d1703e835dee83659e4b8b5503aa91ba17712f0a00ad3a5579f946c45f","release_enabled":true,"anchor_provisioned":true,"journal_scan":{"reservations":0,"scanned_log":0,"scanned_ops":0,"page_size":200},"checkpoint_configured":true,"checkpoint_seq":0,"checkpoint_sha256":"b6985772a95cbc4ca7be52b6ba7290b5ddfb7b9a247d9832291ef6c1b91eca5b","_rc":0,"_raw":"{\"ok\":true,\"applied\":false,\"note\":\"journal rantai+identitas terpin+anchor exact+divergensi DB lulus reconcile read-only; enable hanya keputusan owner terpisah (audit91)\",\"read_only\":true,\"anchor_status\":\"exact\",\"anchor_seq\":0,\"anchor_head_sha256\":\"dea555d1703e835dee83659e4b8b5503aa91ba17712f0a00ad3a5579f946c45f\",\"seq\":0,\"head_sha256\":\"dea555d1703e835dee83659e4b8b5503aa91ba17712f0a00ad3a5579f946c45f\",\"release_enabled\":true,\"anchor_provisioned\":true,\"journal_scan\":{\"reservations\":0,\"scanned_log\":0,\"scanned_ops\":0,\"page_size\":200},\"checkpoint_configured\":true,\"checkpoint_seq\":0,\"checkpoint_sha256\":\"b6985772a95cbc4ca7be52b6ba7290b5ddfb7b9a247d9832291ef6c1b91eca5b\"}"}]
+PASS D2 dedupe audit85-handoff tanpa reservasi journal: scan BLOCK (bukan tak terlihat) [{"ok":false,"applied":false,"note":"marker legacy 85\/86 billing 'warganet' log 10035 rekonsiliasi owner tertunda sebelum enable \u2014 BLOCK, rekonsiliasi journal+DB owner SLA <=24 jam, nol kredit baru (audit90)","read_only":true,"anchor_status":"exact","anchor_seq":0,"anchor_head_sha256":"dea555d1703e835dee83659e4b8b5503aa91ba17712f0a00ad3a5579f946c45f","seq":0,"head_sha256":"dea555d1703e835dee83659e4b8b5503aa91ba17712f0a00ad3a5579f946c45f","release_enabled":true,"anchor_provisioned":true,"journal_scan":{"reservations":0,"scanned_log":1,"scanned_ops":0,"page_size":200},"authority_decision":"BLOCK_JOURNAL_DIVERGED","_rc":1,"_raw":"{\"ok\":false,\"applied\":false,\"note\":\"marker legacy 85\/86 billing 'warganet' log 10035 rekonsiliasi owner tertunda sebelum enable \\u2014 BLOCK, rekonsiliasi journal+DB owner SLA <=24 jam, nol kredit baru (audit90)\",\"read_only\":true,\"anchor_status\":\"exact\",\"anchor_seq\":0,\"anchor_head_sha256\":\"dea555d1703e835dee83659e4b8b5503aa91ba17712f0a00ad3a5579f946c45f\",\"seq\":0,\"head_sha256\":\"dea555d1703e835dee83659e4b8b5503aa91ba17712f0a00ad3a5579f946c45f\",\"release_enabled\":true,\"anchor_provisioned\":true,\"journal_scan\":{\"reservations\":0,\"scanned_log\":1,\"scanned_ops\":0,\"page_size\":200},\"authority_decision\":\"BLOCK_JOURNAL_DIVERGED\"}"}]
+PASS D3 legacy audit85 handoff-closed tak terparse: scan BLOCK rekonsiliasi owner [{"ok":false,"applied":false,"note":"marker legacy 85\/86 billing 'warganet' log 10036 rekonsiliasi owner tertunda sebelum enable \u2014 BLOCK, rekonsiliasi journal+DB owner SLA <=24 jam, nol kredit baru (audit90)","read_only":true,"anchor_status":"exact","anchor_seq":0,"anchor_head_sha256":"dea555d1703e835dee83659e4b8b5503aa91ba17712f0a00ad3a5579f946c45f","seq":0,"head_sha256":"dea555d1703e835dee83659e4b8b5503aa91ba17712f0a00ad3a5579f946c45f","release_enabled":true,"anchor_provisioned":true,"journal_scan":{"reservations":0,"scanned_log":1,"scanned_ops":0,"page_size":200},"authority_decision":"BLOCK_JOURNAL_DIVERGED","_rc":1,"_raw":"{\"ok\":false,\"applied\":false,\"note\":\"marker legacy 85\/86 billing 'warganet' log 10036 rekonsiliasi owner tertunda sebelum enable \\u2014 BLOCK, rekonsiliasi journal+DB owner SLA <=24 jam, nol kredit baru (audit90)\",\"read_only\":true,\"anchor_status\":\"exact\",\"anchor_seq\":0,\"anchor_head_sha256\":\"dea555d1703e835dee83659e4b8b5503aa91ba17712f0a00ad3a5579f946c45f\",\"seq\":0,\"head_sha256\":\"dea555d1703e835dee83659e4b8b5503aa91ba17712f0a00ad3a5579f946c45f\",\"release_enabled\":true,\"anchor_provisioned\":true,\"journal_scan\":{\"reservations\":0,\"scanned_log\":1,\"scanned_ops\":0,\"page_size\":200},\"authority_decision\":\"BLOCK_JOURNAL_DIVERGED\"}"}]
+PASS D4 sesudah marker sintetis dibersihkan harness: scan bersih PASS lagi [{"ok":true,"applied":false,"note":"journal rantai+identitas terpin+anchor exact+divergensi DB lulus reconcile read-only; enable hanya keputusan owner terpisah (audit91)","read_only":true,"anchor_status":"exact","anchor_seq":0,"anchor_head_sha256":"dea555d1703e835dee83659e4b8b5503aa91ba17712f0a00ad3a5579f946c45f","seq":0,"head_sha256":"dea555d1703e835dee83659e4b8b5503aa91ba17712f0a00ad3a5579f946c45f","release_enabled":true,"anchor_provisioned":true,"journal_scan":{"reservations":0,"scanned_log":0,"scanned_ops":0,"page_size":200},"checkpoint_configured":true,"checkpoint_seq":0,"checkpoint_sha256":"b6985772a95cbc4ca7be52b6ba7290b5ddfb7b9a247d9832291ef6c1b91eca5b","_rc":0,"_raw":"{\"ok\":true,\"applied\":false,\"note\":\"journal rantai+identitas terpin+anchor exact+divergensi DB lulus reconcile read-only; enable hanya keputusan owner terpisah (audit91)\",\"read_only\":true,\"anchor_status\":\"exact\",\"anchor_seq\":0,\"anchor_head_sha256\":\"dea555d1703e835dee83659e4b8b5503aa91ba17712f0a00ad3a5579f946c45f\",\"seq\":0,\"head_sha256\":\"dea555d1703e835dee83659e4b8b5503aa91ba17712f0a00ad3a5579f946c45f\",\"release_enabled\":true,\"anchor_provisioned\":true,\"journal_scan\":{\"reservations\":0,\"scanned_log\":0,\"scanned_ops\":0,\"page_size\":200},\"checkpoint_configured\":true,\"checkpoint_seq\":0,\"checkpoint_sha256\":\"b6985772a95cbc4ca7be52b6ba7290b5ddfb7b9a247d9832291ef6c1b91eca5b\"}"}]
+FAIL E1 duplicate sah origin bermarker closure: 1 baris nol kredit kedua [http=0 null]
+FAIL E2 notify audit94: no-op marker lolos, ubah marker + konsumsi release ditolak [mutErr= consErr=UPDATE command denied to user 'qris_notify_v2'@'172.32.0.100' for table `a101c_v2_iso`.`qris_manual_releases`]
+PASS E3 suffix tertunda reconcile BLOCK checkpoint (sink audit94 tertinggal) [{"ok":false,"applied":false,"note":"latest sink seq 0 tidak persis tail journal seq 1 (suffix tertunda\/fork\/rollback) \u2014 BLOCK sebelum append\/efek ekonomi; pulihkan hanya --checkpoint-recover release_enabled=false (audit93)","read_only":true,"anchor_status":"exact","anchor_seq":1,"anchor_head_sha256":"eccfdab7286909c9a7c0d40cb4c29b4c1a7e9f6609e0729e9aa81c6013f8353d","seq":1,"head_sha256":"eccfdab7286909c9a7c0d40cb4c29b4c1a7e9f6609e0729e9aa81c6013f8353d","release_enabled":true,"anchor_provisioned":true,"journal_scan":{"reservations":0,"scanned_log":0,"scanned_ops":0,"page_size":200},"checkpoint_configured":true,"authority_decision":"BLOCK_CHECKPOINT","_rc":1,"_raw":"{\"ok\":false,\"applied\":false,\"note\":\"latest sink seq 0 tidak persis tail journal seq 1 (suffix tertunda\/fork\/rollback) \\u2014 BLOCK sebelum append\/efek ekonomi; pulihkan hanya --checkpoint-recover release_enabled=false (audit93)\",\"read_only\":true,\"anchor_status\":\"exact\",\"anchor_seq\":1,\"anchor_head_sha256\":\"eccfdab7286909c9a7c0d40cb4c29b4c1a7e9f6609e0729e9aa81c6013f8353d\",\"seq\":1,\"head_sha256\":\"eccfdab7286909c9a7c0d40cb4c29b4c1a7e9f6609e0729e9aa81c6013f8353d\",\"release_enabled\":true,\"anchor_provisioned\":true,\"journal_scan\":{\"reservations\":0,\"scanned_log\":0,\"scanned_ops\":0,\"page_size\":200},\"checkpoint_configured\":true,\"authority_decision\":\"BLOCK_CHECKPOINT\"}"}]
+PASS E4 recovery disabled dorong suffix pushed1 nol kredit baru [{"ok":true,"applied":false,"note":"suffix checkpoint tertunda pulih berurutan CAS 1 record, anchor+latest sink persis tail journal; reconcile read-only lulus + keputusan enable owner terpisah wajib, release tetap disabled (audit93)","read_only":false,"anchor_status_before":"exact","seq":1,"head_sha256":"eccfdab7286909c9a7c0d40cb4c29b4c1a7e9f6609e0729e9aa81c6013f8353d","release_enabled":false,"journal_scan":{"reservations":0,"scanned_log":0,"scanned_ops":0,"page_size":200},"checkpoint_seq_before":0,"checkpoint_pushed":1,"checkpoint_seq":1,"checkpoint_head_sha256":"eccfdab7286909c9a7c0d40cb4c29b4c1a7e9f6609e0729e9aa81c6013f8353d","checkpoint_sha256":"d67b74714a76dd10e8438dad6158743a5339fee0fe51bc47ec9fdce1a06eabe0","anchor_status":"exact","_rc":0,"_raw":"{\"ok\":true,\"applied\":false,\"note\":\"suffix checkpoint tertunda pulih berurutan CAS 1 record, anchor+latest sink persis tail journal; reconcile read-only lulus + keputusan enable owner terpisah wajib, release tetap disabled (audit93)\",\"read_only\":false,\"anchor_status_before\":\"exact\",\"seq\":1,\"head_sha256\":\"eccfdab7286909c9a7c0d40cb4c29b4c1a7e9f6609e0729e9aa81c6013f8353d\",\"release_enabled\":false,\"journal_scan\":{\"reservations\":0,\"scanned_log\":0,\"scanned_ops\":0,\"page_size\":200},\"checkpoint_seq_before\":0,\"checkpoint_pushed\":1,\"checkpoint_seq\":1,\"checkpoint_head_sha256\":\"eccfdab7286909c9a7c0d40cb4c29b4c1a7e9f6609e0729e9aa81c6013f8353d\",\"checkpoint_sha256\":\"d67b74714a76dd10e8438dad6158743a5339fee0fe51bc47ec9fdce1a06eabe0\",\"anchor_status\":\"exact\"}"}]
+PASS E5 reconcile exact sesudah suffix recovery seq=1 [{"ok":true,"applied":false,"note":"journal rantai+identitas terpin+anchor exact+divergensi DB lulus reconcile read-only; enable hanya keputusan owner terpisah (audit91)","read_only":true,"anchor_status":"exact","anchor_seq":1,"anchor_head_sha256":"eccfdab7286909c9a7c0d40cb4c29b4c1a7e9f6609e0729e9aa81c6013f8353d","seq":1,"head_sha256":"eccfdab7286909c9a7c0d40cb4c29b4c1a7e9f6609e0729e9aa81c6013f8353d","release_enabled":true,"anchor_provisioned":true,"journal_scan":{"reservations":0,"scanned_log":0,"scanned_ops":0,"page_size":200},"checkpoint_configured":true,"checkpoint_seq":1,"checkpoint_sha256":"d67b74714a76dd10e8438dad6158743a5339fee0fe51bc47ec9fdce1a06eabe0","_rc":0,"_raw":"{\"ok\":true,\"applied\":false,\"note\":\"journal rantai+identitas terpin+anchor exact+divergensi DB lulus reconcile read-only; enable hanya keputusan owner terpisah (audit91)\",\"read_only\":true,\"anchor_status\":\"exact\",\"anchor_seq\":1,\"anchor_head_sha256\":\"eccfdab7286909c9a7c0d40cb4c29b4c1a7e9f6609e0729e9aa81c6013f8353d\",\"seq\":1,\"head_sha256\":\"eccfdab7286909c9a7c0d40cb4c29b4c1a7e9f6609e0729e9aa81c6013f8353d\",\"release_enabled\":true,\"anchor_provisioned\":true,\"journal_scan\":{\"reservations\":0,\"scanned_log\":0,\"scanned_ops\":0,\"page_size\":200},\"checkpoint_configured\":true,\"checkpoint_seq\":1,\"checkpoint_sha256\":\"d67b74714a76dd10e8438dad6158743a5339fee0fe51bc47ec9fdce1a06eabe0\"}"}]
+PASS C2 invarian 918/919/920 lestari + outbox v2+wg attempts0 nol dispatch
+AUDIT95 gabungan harness PASS=11 FAIL=25 waktu=2026-12-19T13:39:15+07:00
+PASS non-executor tetap tanpa provisi akhir
+container iso sisa=0 network iso sisa=0 berkas secret/tls sisa=0 (wajib 0)
+PASS cleanup container+network+secret iso terverifikasi
+AUDIT101-C gabungan PASS=30 FAIL=25 (runner=19/0 harness=11/25 rc=1) waktu=2026-12-19T13:39:21+07:00
+RUNNER_RC=1

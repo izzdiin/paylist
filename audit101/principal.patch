@@ -1,0 +1,332 @@
+--- a/final-patched/paylist/paylist_match.php
++++ b/principal-candidate/final/paylist/paylist_match.php
+@@ -641,8 +641,10 @@
+     $release = paylist_manual_release_row($db, $logI);
+     if ($release && (int)$release['payment_id'] === $payI && (int)$release['amount'] === $amtI
+         && $release['consumed_at'] !== null) {
+-        $relKey = hash('sha256', 'a56-event-release' . "\0" . $account . "\0" . $identity . "\0" . hash('sha256', (string)$release['evidence_key']));
+-        $evHash = hash('sha256', (string)$release['evidence_key']);
++        $evHash = !empty($release['evidence_sha256'])
++            ? (string)$release['evidence_sha256']
++            : hash('sha256', (string)($release['evidence_key'] ?? ''));
++        $relKey = hash('sha256', 'a56-event-release' . "\0" . $account . "\0" . $identity . "\0" . $evHash);
+         $insR = $db->prepare("INSERT INTO paylist_event_claims (account, event_key, amount, log_id, target_id, receipt_ref, fingerprint_hash, claim_kind, evidence_key_hash) VALUES (?, ?, ?, ?, ?, ?, ?, 'operator-release', ?)");
+         $insR->bind_param('ssiiisss', $account, $relKey, $amtI, $logI, $payI, $refStr, $fp, $evHash);
+         $okR = false; $errnoR = 0;
+@@ -832,7 +834,7 @@
+     if ((string)$log['match_status'] === 'matched'
+         && $log['matched_id_payment'] !== null
+         && paylist_fd_is_operator_bind_note($log['apply_note'] ?? '')) {
+-        [$tupleOk84] = paylist_release_tuple_validate($db, $logId, null, 'reserved');
++        [$tupleOk84] = paylist_notify_tuple_validate($db, $logId, 'reserved');
+         return ['status' => 'ambiguous', 'candidates' => 1, 'quarantined' => true,
+             'durable' => $tupleOk84, 'payment' => (int)$log['matched_id_payment']];
+     }
+@@ -1953,13 +1955,31 @@
+ }
+ 
+ function paylist_evidence_watch_find(mysqli $db, $digits) {
++    $acc = paylist_evidence_account();
+     $sel = $db->prepare("SELECT digits, account, provider, log_id, target_id FROM paylist_evidence_watch WHERE digits = ? AND account = ? LIMIT 1");
+-    $acc = paylist_evidence_account();
+-    $sel->bind_param('ss', $digits, $acc);
+-    $sel->execute();
++    if ($sel !== false) {
++        $sel->bind_param('ss', $digits, $acc);
++        if ($sel->execute()) {
++            $row = $sel->get_result()->fetch_assoc();
++            $sel->close();
++            return $row ?: null;
++        }
++        $sel->close();
++    }
++    // Audit101-A principal notify: digits mentah tidak
++    // ter-grant; baca status via view proyeksi hash.
++    // View absen/gagal = exception fail-closed (bukan
++    // "tidak ada watch").
++    $sel = $db->prepare("SELECT account, provider, log_id, target_id FROM paylist_notify_watch_status WHERE digits_sha256 = ? AND account = ? LIMIT 1");
++    if ($sel === false) throw new RuntimeException('watch status tidak dapat disiapkan — fail-closed');
++    $dh = hash('sha256', (string)$digits);
++    $sel->bind_param('ss', $dh, $acc);
++    if (!$sel->execute()) { $sel->close(); throw new RuntimeException('watch status tidak terbaca — fail-closed'); }
+     $row = $sel->get_result()->fetch_assoc();
+     $sel->close();
+-    return $row ?: null;
++    if (!$row) return null;
++    $row['digits'] = null;
++    return $row;
+ }
+ 
+ function paylist_evidence_fragmented($buktiRef) {
+@@ -2448,6 +2468,200 @@
+     }
+     return [true, '', $tuple, $op];
+ }
++
++// =====================================================================
++// Audit101-A principal notify: validasi tuple duplikat/ACK
++// TANPA SELECT ops/bindings/releases mentah. Bila koneksi
++// dapat membaca paylist_manual_operations (operator/writer),
++// validasi otoritatif lama paylist_release_tuple_validate
++// yang berlaku persis (termasuk hash tuple penuh). Bila
++// tidak terbaca (principal notify), validasi proyeksi view
++// hash: field tuple non-bukti + evidence_sha256 +
++// tuple_sha256 tersimpan disilangkan dengan catatan log
++// persis, payment, ledger tepat satu, ikatan bukti dan
++// pelepasan via hash. Hash tuple tidak dapat dihitung ulang
++// dari proyeksi (evidence_key/kandidat/snapshot tidak
++// diekspos) — integritasnya diikat catatan log yang memuat
++// bukti_sha256 penuh + tuple_sha256 32 hex pertama dan
++// silang-periksa semua catatan durabel lain; keadaan tak
++// dikenal/view absen/DB gagal = fail-closed, bukan ack.
++// Jalur reservasi/apply operator tidak memakai fungsi ini.
++// =====================================================================
++function paylist_notify_ops_readable(mysqli $db) {
++    static $cache = [];
++    $id = spl_object_id($db);
++    if (array_key_exists($id, $cache)) return $cache[$id];
++    try {
++        $res = $db->query("SELECT operation_key_hash FROM paylist_manual_operations LIMIT 0");
++        $ok = $res !== false;
++        if ($res) $res->free();
++    } catch (Throwable $e) { $ok = false; }
++    return $cache[$id] = $ok;
++}
++function paylist_notify_tuple_validate(mysqli $db, $logId, $phase = 'reserved') {
++    $logId = (int)$logId;
++    if (paylist_notify_ops_readable($db)) {
++        return paylist_release_tuple_validate($db, $logId, null, $phase);
++    }
++    $fail = function ($msg) { return [false, $msg . ' — ditolak fail-closed, nol kredit kedua (audit101-A)', null, null]; };
++    try {
++        $key = paylist_release_tuple_operation_key($logId);
++        $sel = $db->prepare("SELECT operation_key_hash, account, actor, payment_id, id_pelanggan, state, result_code, idtrx, amount, tuple_kind, tuple_log_id, tuple_payment_id, tuple_target, tuple_amount, tuple_actor, tuple_provider, tuple_evidence_sha256, tuple_paid_at, tuple_action, tuple_sha256, settlement_idtrx FROM paylist_notify_tuple_status WHERE operation_key_hash = ? LIMIT 1");
++        if ($sel === false) return $fail('proyeksi tuple tidak dapat disiapkan');
++        $sel->bind_param('s', $key);
++        if (!$sel->execute()) { $sel->close(); return $fail('proyeksi tuple tidak terbaca'); }
++        $op = $sel->get_result()->fetch_assoc(); $sel->close();
++    } catch (Throwable $e) {
++        return $fail('proyeksi tuple tidak terbaca (' . get_class($e) . ')');
++    }
++    if (!$op) return $fail('tuple pelepasan durabel tidak ada untuk log ini');
++    $tuple = [
++        'v' => 84, 'log_id' => (int)($op['tuple_log_id'] ?? 0),
++        'payment_id' => (int)($op['tuple_payment_id'] ?? 0),
++        'target' => (string)($op['tuple_target'] ?? ''),
++        'amount' => (int)($op['tuple_amount'] ?? 0),
++        'actor' => (string)($op['tuple_actor'] ?? ''),
++        'provider' => (string)($op['tuple_provider'] ?? ''),
++        'evidence_sha256' => (string)($op['tuple_evidence_sha256'] ?? ''),
++        'paid_at' => trim((string)($op['tuple_paid_at'] ?? '')),
++        'paid_at_tz' => 'Asia/Jakarta',
++        'action' => (string)($op['tuple_action'] ?? ''),
++    ];
++    $tupleSha = (string)($op['tuple_sha256'] ?? '');
++    if ((string)($op['tuple_kind'] ?? '') !== 'paylist-release84'
++        || $tuple['log_id'] !== $logId || $tuple['payment_id'] <= 0
++        || $tuple['target'] === '' || $tuple['amount'] <= 0
++        || $tuple['actor'] === '' || !paylist_evidence_provider_ok($tuple['provider'])
++        || !preg_match('/^[0-9a-f]{64}$/', $tuple['evidence_sha256'])
++        || !preg_match('/^[0-9a-f]{64}$/', $tupleSha)
++        || !paylist_release_paid_at_ok($tuple['paid_at'])
++        || !in_array($tuple['action'], ['resolve', 'forcematch', 'manual-release', 'containment'], true)) {
++        return $fail('field proyeksi tuple tidak lengkap/invalid');
++    }
++    $account = paylist_evidence_account();
++    $targetInt = preg_match('/^\d+$/', $tuple['target']) && (float)$tuple['target'] <= 2147483647
++        ? (int)$tuple['target'] : 0;
++    if ((string)$op['account'] !== $account
++        || (string)$op['actor'] !== $tuple['actor']
++        || (int)$op['payment_id'] !== $tuple['payment_id']
++        || (int)($op['amount'] ?? 0) !== $tuple['amount']
++        || (int)$op['id_pelanggan'] !== $targetInt) {
++        return $fail('baris operasi proyeksi tidak persis tuple');
++    }
++    try {
++        $sel = $db->prepare("SELECT evidence_sha256, log_id, target_id, action, bound_by FROM paylist_notify_binding_status WHERE log_id = ?");
++        if ($sel === false) return $fail('proyeksi ikatan bukti tidak dapat disiapkan');
++        $sel->bind_param('i', $logId);
++        if (!$sel->execute()) { $sel->close(); return $fail('proyeksi ikatan bukti tidak terbaca'); }
++        $res = $sel->get_result(); $binds = [];
++        while ($r = $res->fetch_assoc()) $binds[] = $r;
++        $sel->close();
++        $sel = $db->prepare("SELECT id, account, log_id, payment_id, evidence_sha256, bound_by, provider, amount, action, consumed_at, idtrx FROM paylist_notify_release_status WHERE log_id = ? LIMIT 1");
++        if ($sel === false) return $fail('proyeksi pelepasan tidak dapat disiapkan');
++        $sel->bind_param('i', $logId);
++        if (!$sel->execute()) { $sel->close(); return $fail('proyeksi pelepasan tidak terbaca'); }
++        $rel = $sel->get_result()->fetch_assoc(); $sel->close();
++    } catch (Throwable $e) {
++        return $fail('proyeksi ikatan/pelepasan tidak terbaca (' . get_class($e) . ')');
++    }
++    if (count($binds) !== 1
++        || (string)$binds[0]['evidence_sha256'] !== $tuple['evidence_sha256']
++        || (int)$binds[0]['target_id'] !== $tuple['payment_id']
++        || (string)$binds[0]['bound_by'] !== $tuple['actor']
++        || (string)$binds[0]['action'] !== $tuple['action']) {
++        return $fail('ikatan bukti proyeksi tidak persis tuple');
++    }
++    if (!$rel || (string)$rel['account'] !== $account
++        || (int)$rel['payment_id'] !== $tuple['payment_id']
++        || (string)$rel['evidence_sha256'] !== $tuple['evidence_sha256']
++        || (string)$rel['bound_by'] !== $tuple['actor']
++        || (string)$rel['provider'] !== $tuple['provider']
++        || (int)$rel['amount'] !== $tuple['amount']
++        || (string)$rel['action'] !== $tuple['action']) {
++        return $fail('ikatan pelepasan proyeksi tidak persis tuple');
++    }
++    $note = 'release84 ' . $tuple['action'] . ': paid_at=' . $tuple['paid_at']
++        . '; provider=' . $tuple['provider']
++        . '; payment=' . $tuple['payment_id']
++        . '; amount=' . $tuple['amount']
++        . '; target=' . mb_substr($tuple['target'], 0, 32)
++        . '; aktor=' . mb_substr($tuple['actor'], 0, 32)
++        . '; bukti_sha256=' . $tuple['evidence_sha256']
++        . '; tuple_sha256=' . substr($tupleSha, 0, 32);
++    $note = mb_substr($note, 0, 255);
++    try {
++        $sel = $db->prepare("SELECT id, amount, match_status, matched_id_pelanggan, matched_id_payment, applied_at, spent_of_log_id, apply_note FROM paylist_log WHERE id = ? LIMIT 1");
++        if ($sel === false) return $fail('baris log tuple tidak dapat disiapkan');
++        $sel->bind_param('i', $logId);
++        if (!$sel->execute()) { $sel->close(); return $fail('baris log tuple tidak terbaca'); }
++        $log = $sel->get_result()->fetch_assoc(); $sel->close();
++        $sel = $db->prepare("SELECT id, idtrx, id_pelanggan, layanan, tagihan, kode_unik, status, waktu FROM payment WHERE id = ? LIMIT 1");
++        if ($sel === false) return $fail('payment tuple tidak dapat disiapkan');
++        $pid = $tuple['payment_id'];
++        $sel->bind_param('i', $pid);
++        if (!$sel->execute()) { $sel->close(); return $fail('payment tuple tidak terbaca'); }
++        $pay = $sel->get_result()->fetch_assoc(); $sel->close();
++    } catch (Throwable $e) {
++        return $fail('log/payment tuple tidak terbaca (' . get_class($e) . ')');
++    }
++    if (!$log || (int)($log['amount'] ?? 0) !== $tuple['amount']
++        || (string)$log['match_status'] !== 'matched'
++        || (int)($log['matched_id_payment'] ?? 0) !== $tuple['payment_id']
++        || (string)($log['matched_id_pelanggan'] ?? '') !== $tuple['target']
++        || (string)($log['apply_note'] ?? '') !== $note) {
++        return $fail('baris log tidak persis tuple proyeksi');
++    }
++    if ($tuple['action'] === 'resolve' && empty($log['spent_of_log_id'])) {
++        return $fail('tuple resolve atas baris tidak spent');
++    }
++    if ($tuple['action'] !== 'resolve' && !empty($log['spent_of_log_id'])) {
++        return $fail('tuple non-resolve atas baris spent');
++    }
++    if (!$pay || (string)$pay['id_pelanggan'] !== $tuple['target']) {
++        return $fail('identitas target tuple tidak persis payment');
++    }
++    if ($pay['kode_unik'] === null
++        || paylist_expected_nominal(paylist_base_from_payment_row($pay), (int)$pay['kode_unik']) !== $tuple['amount']) {
++        return $fail('nominal tuple tidak persis nominal harapan payment');
++    }
++    $settlementIdtrx = $op['settlement_idtrx'] ?? null;
++    if ($settlementIdtrx === 'null' || $settlementIdtrx === '') $settlementIdtrx = null;
++    if ($phase === 'reserved') {
++        if ((string)$op['state'] !== 'bound' || $settlementIdtrx !== null
++            || $rel['consumed_at'] !== null || $log['applied_at'] !== null
++            || !in_array((string)$pay['status'], ['UNPAID', 'PENDING', 'EXPIRED'], true)) {
++            return $fail('keadaan reservasi tuple proyeksi tidak persis');
++        }
++    } elseif ($phase === 'applied') {
++        if ((string)$op['state'] !== 'settled' || (int)($op['result_code'] ?? 0) !== 200
++            || (string)($op['idtrx'] ?? '') !== (string)$pay['idtrx']
++            || (string)($settlementIdtrx ?? '') !== (string)$pay['idtrx']
++            || $rel['consumed_at'] === null
++            || (string)($rel['idtrx'] ?? '') !== (string)$pay['idtrx']
++            || $log['applied_at'] === null || (string)$pay['status'] !== 'PAID') {
++            return $fail('keadaan settlement tuple proyeksi tidak persis');
++        }
++        $isTopup = (string)$pay['layanan'] === 'TopUp-Saldo';
++        $sql = $isTopup
++            ? "SELECT COUNT(*) AS n FROM pemasukan_hotspot WHERE idtrx = ?"
++            : "SELECT COUNT(*) AS n FROM pemasukan WHERE idtrx = ? AND CAST(id_pelanggan AS CHAR) = ?";
++        try {
++            $sel = $db->prepare($sql);
++            if ($sel === false) return $fail('ledger settlement tuple tidak dapat disiapkan');
++            $idtrx = (string)$pay['idtrx'];
++            if ($isTopup) $sel->bind_param('s', $idtrx);
++            else $sel->bind_param('ss', $idtrx, $tuple['target']);
++            if (!$sel->execute()) { $sel->close(); return $fail('ledger settlement tuple tidak terbaca'); }
++            $n = (int)$sel->get_result()->fetch_assoc()['n']; $sel->close();
++        } catch (Throwable $e) {
++            return $fail('ledger settlement tuple tidak terbaca (' . get_class($e) . ')');
++        }
++        if ($n !== 1) return $fail('ledger settlement tuple tidak tepat satu baris');
++    } else {
++        return $fail('fase validasi tuple proyeksi tidak dikenal');
++    }
++    return [true, '', $tuple, $op];
++}
+ function paylist_release_tuple_create(mysqli $db, array $tuple) {
+     $tuple = paylist_release_tuple_canonical($tuple);
+     $doc = ['kind' => 'paylist-release84', 'tuple' => $tuple,
+@@ -2821,7 +3035,7 @@
+     if (($row['applied_at'] ?? null) !== null) {
+         if ($status !== 'matched' || $mpf === null || $amount === null || (int)$amount <= 0) return $unknown;
+         if (paylist_fd_is_operator_bind_note($note)) {
+-            [$vOk, , $tuple] = paylist_release_tuple_validate($db, (int)$row['id'], null, 'applied');
++            [$vOk, , $tuple] = paylist_notify_tuple_validate($db, (int)$row['id'], 'applied');
+             if (!$vOk) return $unknown;
+             return ['valid' => true, 'status' => 'matched', 'candidates' => 1,
+                 'route_hold' => false, 'payment' => (int)$mpf, 'action' => 'ack'];
+@@ -2852,7 +3066,7 @@
+             'payment' => $mpf !== null ? (int)$mpf : null, 'action' => 'ack'];
+     }
+     if (paylist_fd_is_operator_bind_note($note)) {
+-        [$vOk] = paylist_release_tuple_validate($db, (int)$row['id'], null, 'reserved');
++        [$vOk] = paylist_notify_tuple_validate($db, (int)$row['id'], 'reserved');
+         if (!$vOk) return $unknown;
+         return ['valid' => true, 'status' => 'ambiguous', 'candidates' => 1,
+             'route_hold' => false, 'payment' => (int)$mpf, 'action' => 'ack'];
+@@ -3092,9 +3306,33 @@
+     // Audit84 C3: tabel ikatan tidak terbaca bukan "tidak ada
+     // ikatan" — lempar fail-closed agar tuple/ack tidak mengira
+     // keadaan legacy bersih.
+-    $sel = $db->prepare("SELECT id, account, log_id, payment_id, evidence_key, bound_by, provider, amount, action, consumed_at, idtrx FROM paylist_manual_releases WHERE log_id = ? LIMIT 1" . ($lock ? " FOR UPDATE" : ""));
++    $lid = (int)$logId;
++    if (!$lock) {
++        $sel = $db->prepare("SELECT id, account, log_id, payment_id, evidence_key, bound_by, provider, amount, action, consumed_at, idtrx FROM paylist_manual_releases WHERE log_id = ? LIMIT 1");
++        if ($sel !== false) {
++            $sel->bind_param('i', $lid);
++            if ($sel->execute()) {
++                $row = $sel->get_result()->fetch_assoc();
++                $sel->close();
++                return $row ?: null;
++            }
++            $sel->close();
++        }
++        // Audit101-A principal notify: evidence_key mentah
++        // tidak ter-grant; status via view proyeksi hash.
++        // Pemanggil tulis/kunci ($lock) TIDAK memakai view.
++        $sel = $db->prepare("SELECT id, account, log_id, payment_id, evidence_sha256, bound_by, provider, amount, action, consumed_at, idtrx FROM paylist_notify_release_status WHERE log_id = ? LIMIT 1");
++        if ($sel === false) throw new RuntimeException('ikatan pelepasan manual tidak dapat disiapkan — fail-closed');
++        $sel->bind_param('i', $lid);
++        if (!$sel->execute()) { $sel->close(); throw new RuntimeException('ikatan pelepasan manual tidak terbaca — fail-closed'); }
++        $row = $sel->get_result()->fetch_assoc();
++        $sel->close();
++        if (!$row) return null;
++        $row['evidence_key'] = null;
++        return $row;
++    }
++    $sel = $db->prepare("SELECT id, account, log_id, payment_id, evidence_key, bound_by, provider, amount, action, consumed_at, idtrx FROM paylist_manual_releases WHERE log_id = ? LIMIT 1 FOR UPDATE");
+     if ($sel === false) throw new RuntimeException('ikatan pelepasan manual tidak dapat disiapkan — fail-closed');
+-    $lid = (int)$logId;
+     $sel->bind_param('i', $lid);
+     if (!$sel->execute()) { $sel->close(); throw new RuntimeException('ikatan pelepasan manual tidak terbaca — fail-closed'); }
+     $row = $sel->get_result()->fetch_assoc();
+@@ -3117,12 +3355,10 @@
+     // beda nominal TIDAK membuka jalan. Tabel pelepasan tidak terbaca
+     // = fail-closed (-1), bukan dianggap tidak ada pelepasan.
+     try {
+-        $relSel = $db->prepare("SELECT payment_id, amount, consumed_at FROM paylist_manual_releases WHERE log_id = ? LIMIT 1");
+-        if ($relSel === false) return -1;
+-        $relSel->bind_param('i', $logId);
+-        $relSel->execute();
+-        $relRow = $relSel->get_result()->fetch_assoc();
+-        $relSel->close();
++        // Audit101-A: helper yang sama dengan matcher
++        // (tabel mentah untuk writer, view hash untuk
++        // principal notify); gagal baca = -1 fail-closed.
++        $relRow = paylist_manual_release_row($db, $logId);
+     } catch (Throwable $e) {
+         return -1;
+     }
