@@ -1,0 +1,171 @@
+iso_root=/tmp/a96b-backup.xcJSNK
+=== R: reproduksi FI pada kode lama audit95 ===
+publish-lock acquired pid=19018
+mock lsf gagal (injeksi): backend error
+PUBLISH-FAIL rclone lsf rc=3 (listing gagal, abort; bukan folder kosong)
+R1 old-code rc=1 local_complete=1 remote_complete=0
+PASS R1 REPRO gap lama: lsf gagal rc!=0 tapi 1 .complete lokal, 0 remote
+publish-lock acquired pid=19053
+PUBLISH-FAIL isi marker remote beda dari lokal
+R2 old-code rc=1 local_complete=1 remote_complete=1
+PASS R2 REPRO gap lama: marker korup rc!=0 tapi 1 .complete lokal + 1 remote
+=== T: publisher terkoreksi + validator ===
+publish-lock acquired pid=19114
+snapshot run=9c6a8465a5bda8605dee3f3fb55bced8 sha256=fab8b9936387ada3282456c983702e0340265d76207dda70d34f167e03d2a269 baseline_sha256=ed650fa63bb31a237c786d1af0efdce7e3d4ebbaf5c4f235be26dd50aac91f53
+prepared mariadb-warganet-20261219-105457-dab1efd62c2598522fc219a4f3029208.sql.gz.prepared (belum complete)
+PUBLISHED mariadb-warganet-20261219-105457-dab1efd62c2598522fc219a4f3029208.sql.gz sha256=fab8b9936387ada3282456c983702e0340265d76207dda70d34f167e03d2a269
+T1 name=mariadb-warganet-20261219-105457-dab1efd62c2598522fc219a4f3029208.sql.gz
+VALID mariadb-warganet-20261219-105457-dab1efd62c2598522fc219a4f3029208.sql.gz sha256=fab8b9936387ada3282456c983702e0340265d76207dda70d34f167e03d2a269 baseline_sha256=ed650fa63bb31a237c786d1af0efdce7e3d4ebbaf5c4f235be26dd50aac91f53
+VALID mariadb-warganet-20261219-105457-dab1efd62c2598522fc219a4f3029208.sql.gz sha256=fab8b9936387ada3282456c983702e0340265d76207dda70d34f167e03d2a269 baseline_sha256=ed650fa63bb31a237c786d1af0efdce7e3d4ebbaf5c4f235be26dd50aac91f53
+PASS T1 positif publish+validate PASS, .complete lokal+remote, .prepared hilang
+T1 upload-order: mariadb-warganet-20261219-105457-dab1efd62c2598522fc219a4f3029208.baseline.txt mariadb-warganet-20261219-105457-dab1efd62c2598522fc219a4f3029208.sql.gz.sha256 mariadb-warganet-20261219-105457-dab1efd62c2598522fc219a4f3029208.sql.gz mariadb-warganet-20261219-105457-dab1efd62c2598522fc219a4f3029208.sql.gz.complete 
+PASS T1b urutan sidecar -> arsip -> marker terakhir
+publish-lock acquired pid=19250
+snapshot run=c78004639e9e5279116a75340b3ca57b sha256=e2b7c38bf0134e95d0539c22b907c4748b9b39cb6a48a546f384bcc2b120a027 baseline_sha256=dd9f9139994ce2abd6c550b5232e888c03e48ce54899776253218b2cb335986a
+prepared mariadb-warganet-20261219-050000-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.sql.gz.prepared (belum complete)
+mock lsf gagal (injeksi): backend error
+PUBLISH-FAIL rclone lsf rc=3 (listing gagal, abort; bukan folder kosong, nol upload, nol .complete lokal+remote)
+PUBLISH-STATE prepared=/tmp/a96b-backup.xcJSNK/t2/stage/mariadb-warganet-20261219-050000-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.sql.gz.prepared complete_local=ABSENT
+PUBLISH-STATE snapshot=/tmp/a96b-backup.xcJSNK/t2/stage/.run-c78004639e9e5279116a75340b3ca57b (dipertahankan untuk forensik)
+T2 rc=1 local_complete=0 remote_complete_exists=0
+INVALID mariadb-warganet-20261219-050000-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.sql.gz: marker hilang: mariadb-warganet-20261219-050000-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.sql.gz.complete (.prepared tidak diterima)
+PASS T2 lsf gagal: nol .complete lokal+remote, nol upload, validator tolak
+publish-lock acquired pid=19309
+snapshot run=e90f69bf07ef7cd69f51ad88074c1bec sha256=b61630ee58abaae30519defc52ba929d41d20bdb927b1ad9cbc666b24f6dc40b baseline_sha256=6a3a07f12cf7cf1d5fbaab25e1236952d6413050853b01f3190eb7bce0c0b11f
+prepared mariadb-warganet-20261219-060000-cccccccccccccccccccccccccccccccc.sql.gz.prepared (belum complete)
+PUBLISH-FAIL MARKER-CORRUPT isi marker remote beda dari manifest lokal remote=mockremote:2026-12-19/mariadb-warganet-20261219-060000-cccccccccccccccccccccccccccccccc.sql.gz.complete (fail closed, orphan marker korup dibiarkan tanpa hapus/retry otomatis, konsumen wajib menolak)
+PUBLISH-STATE prepared=/tmp/a96b-backup.xcJSNK/t3/stage/mariadb-warganet-20261219-060000-cccccccccccccccccccccccccccccccc.sql.gz.prepared complete_local=ABSENT
+PUBLISH-STATE snapshot=/tmp/a96b-backup.xcJSNK/t3/stage/.run-e90f69bf07ef7cd69f51ad88074c1bec (dipertahankan untuk forensik)
+T3 rc=1 local_complete=0 remote_marker_uploads=1
+INVALID mariadb-warganet-20261219-060000-cccccccccccccccccccccccccccccccc.sql.gz: marker korup: kunci tak dikenal: $'\231ormat'
+PASS T3 marker korup remote: fail closed, orphan utuh tanpa hapus/retry, validator tolak
+publish-lock acquired pid=19401
+snapshot run=35ab9b4753a4879ecd5b284e18441d8a sha256=32d66f54911203a2a4d7c64ba8f99480e6d1248c3190b9b13f5de11dd3ec4dac baseline_sha256=2b4bd9d9bcfa3a4579d4f4b9d1eeb1bd6e15bfbf18df1fa8b4fda80b7a275e7a
+prepared mariadb-warganet-20261219-070000-dddddddddddddddddddddddddddddddd.sql.gz.prepared (belum complete)
+mock readback gagal (injeksi)
+PUBLISH-FAIL MARKER-UNKNOWN readback marker rc=4 remote=mockremote:2026-12-19/mariadb-warganet-20261219-070000-dddddddddddddddddddddddddddddddd.sql.gz.complete (marker mungkin terupload tapi tidak terkonfirmasi, backup TIDAK dinyatakan selesai, orphan dilaporkan tanpa hapus/retry otomatis)
+PUBLISH-STATE prepared=/tmp/a96b-backup.xcJSNK/t4/stage/mariadb-warganet-20261219-070000-dddddddddddddddddddddddddddddddd.sql.gz.prepared complete_local=ABSENT
+PUBLISH-STATE snapshot=/tmp/a96b-backup.xcJSNK/t4/stage/.run-35ab9b4753a4879ecd5b284e18441d8a (dipertahankan untuk forensik)
+T4 rc=1 local_complete=0 remote_marker_uploads=1
+PASS T4 readback marker gagal: fail closed MARKER-UNKNOWN, nol .complete lokal
+publish-lock acquired pid=19499
+snapshot run=4dce7760766bfaf9ad91f3b4306278cc sha256=5e883773d6a4f24f667a48bf7d39b3d335abd40e9336f68463009af06237e351 baseline_sha256=91cdc99a69d4d60e1eac09febd67b200a3736a23ab45727a739825105591b592
+prepared mariadb-warganet-20261219-080000-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.sql.gz.prepared (belum complete)
+PUBLISH-FAIL MARKER-CORRUPT isi marker remote beda dari manifest lokal remote=mockremote:2026-12-19/mariadb-warganet-20261219-080000-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.sql.gz.complete (fail closed, orphan marker korup dibiarkan tanpa hapus/retry otomatis, konsumen wajib menolak)
+PUBLISH-STATE prepared=/tmp/a96b-backup.xcJSNK/t5/stage/mariadb-warganet-20261219-080000-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.sql.gz.prepared complete_local=ABSENT
+PUBLISH-STATE snapshot=/tmp/a96b-backup.xcJSNK/t5/stage/.run-4dce7760766bfaf9ad91f3b4306278cc (dipertahankan untuk forensik)
+VALID mariadb-warganet-20261219-080000-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.sql.gz sha256=5e883773d6a4f24f667a48bf7d39b3d335abd40e9336f68463009af06237e351 baseline_sha256=91cdc99a69d4d60e1eac09febd67b200a3736a23ab45727a739825105591b592
+T5 rc=1 local_complete=0 validator_remote_rc=0
+PASS T5 readback marker mismatch: publisher fail closed walau remote utuh
+publish-lock acquired pid=19602
+snapshot run=dce8eac673827f0b10302c37ab74e432 sha256=6f7f6ff64d298d6ce7c516723ff4345f7fdb3334638e7815f03397e099239cc8 baseline_sha256=4901e50f71f423e415d66dea58b61d6b7f49b7224c8cd05dd26d7af9746b58c2
+prepared mariadb-warganet-20261219-090000-ffffffffffffffffffffffffffffffff.sql.gz.prepared (belum complete)
+mock copyto gagal (injeksi match=)
+PUBLISH-FAIL MARKER-UNKNOWN copyto marker rc=4 remote=mockremote:2026-12-19/mariadb-warganet-20261219-090000-ffffffffffffffffffffffffffffffff.sql.gz.complete (keadaan marker remote tidak diketahui, backup TIDAK dinyatakan selesai, tanpa hapus/retry otomatis)
+PUBLISH-STATE prepared=/tmp/a96b-backup.xcJSNK/t6/stage/mariadb-warganet-20261219-090000-ffffffffffffffffffffffffffffffff.sql.gz.prepared complete_local=ABSENT
+PUBLISH-STATE snapshot=/tmp/a96b-backup.xcJSNK/t6/stage/.run-dce8eac673827f0b10302c37ab74e432 (dipertahankan untuk forensik)
+T6 rc=1 local_complete=0
+PASS T6 upload marker gagal: fail closed, nol .complete lokal+remote
+publish-lock acquired pid=19696
+snapshot run=ae1ebc40ec3b1d13eef02b0d52f822bc sha256=ed88610703a01f5392bdf6aa417ddb6c4aedf3b6de389f0e5404b26fd8df4b4a baseline_sha256=5ebd265d00a3e818c4e4c59e8e02c882fef1b2e329b157e3ee54911b9cba5fdf
+prepared mariadb-warganet-20261219-100000-11111111111111111111111111111111.sql.gz.prepared (belum complete)
+PUBLISH-FAIL collision remote: mariadb-warganet-20261219-100000-11111111111111111111111111111111.sql.gz sudah ada, tidak ditimpa, nol upload
+PUBLISH-STATE prepared=/tmp/a96b-backup.xcJSNK/t7/stage/mariadb-warganet-20261219-100000-11111111111111111111111111111111.sql.gz.prepared complete_local=ABSENT
+PUBLISH-STATE snapshot=/tmp/a96b-backup.xcJSNK/t7/stage/.run-ae1ebc40ec3b1d13eef02b0d52f822bc (dipertahankan untuk forensik)
+PASS T7 collision ditolak sebelum upload, nol .complete lokal
+publish-lock acquired pid=19759
+snapshot run=68e0f9c09103fe45e02c4aad6372a2d9 sha256=00ab02cf89d164dadac0e8150ce69e276d825df0bb6f0c3517d1e9f1058f6d8c baseline_sha256=2db22fefb238596d3b197f2be601023a7f45e09b73bfcf8a426def4cc52805ef
+prepared mariadb-warganet-20261219-110000-22222222222222222222222222222222.sql.gz.prepared (belum complete)
+PUBLISH-FAIL checksum mismatch remote=95f4818e10e4d9df8e30de1b910d9df542bcba3308b11d22751b3c0fc949a820 lokal=00ab02cf89d164dadac0e8150ce69e276d825df0bb6f0c3517d1e9f1058f6d8c (tanpa marker, arsip remote TIDAK sah, orphan dibiarkan)
+PUBLISH-STATE prepared=/tmp/a96b-backup.xcJSNK/t8/stage/mariadb-warganet-20261219-110000-22222222222222222222222222222222.sql.gz.prepared complete_local=ABSENT
+PUBLISH-STATE snapshot=/tmp/a96b-backup.xcJSNK/t8/stage/.run-68e0f9c09103fe45e02c4aad6372a2d9 (dipertahankan untuk forensik)
+INVALID mariadb-warganet-20261219-110000-22222222222222222222222222222222.sql.gz: marker hilang: mariadb-warganet-20261219-110000-22222222222222222222222222222222.sql.gz.complete (.prepared tidak diterima)
+PASS T8 checksum mismatch: fail closed, nol .complete, validator tolak
+publish-lock acquired pid=19835
+snapshot run=2d2151a3a1f1186ca5e64028e47fb093 sha256=df1ea523770b2312f75ba3dcb765582dfa7fd8c8ddf9efaab610375b672634d9 baseline_sha256=e748358b1abff04bf9526ffd2e56218ca21ae90bd13dd71a03ca004cd77cd517
+prepared mariadb-warganet-20261219-120000-33333333333333333333333333333333.sql.gz.prepared (belum complete)
+mock copyto gagal (injeksi match=.baseline.txt)
+PUBLISH-FAIL copyto baseline rc=4 (arsip TIDAK diupload, tanpa marker)
+PUBLISH-STATE prepared=/tmp/a96b-backup.xcJSNK/t9/stage/mariadb-warganet-20261219-120000-33333333333333333333333333333333.sql.gz.prepared complete_local=ABSENT
+PUBLISH-STATE snapshot=/tmp/a96b-backup.xcJSNK/t9/stage/.run-2d2151a3a1f1186ca5e64028e47fb093 (dipertahankan untuk forensik)
+PASS T9 sidecar gagal: arsip tidak terupload, nol .complete
+=== V: validator negatif atas salinan set valid T1 ===
+INVALID mariadb-warganet-20261219-105457-dab1efd62c2598522fc219a4f3029208.sql.gz: marker hilang: mariadb-warganet-20261219-105457-dab1efd62c2598522fc219a4f3029208.sql.gz.complete (.prepared tidak diterima)
+PASS V1 validator tolak marker hilang
+INVALID mariadb-warganet-20261219-105457-dab1efd62c2598522fc219a4f3029208.sql.gz: marker korup: kunci tak dikenal: extra
+PASS V2 validator tolak marker korup
+INVALID mariadb-warganet-20261219-105457-99999999999999999999999999999999.sql.gz: basename mismatch: marker archive=mariadb-warganet-20261219-105457-dab1efd62c2598522fc219a4f3029208.sql.gz != mariadb-warganet-20261219-105457-99999999999999999999999999999999.sql.gz
+PASS V3 validator tolak basename mismatch
+INVALID mariadb-warganet-20261219-105457-dab1efd62c2598522fc219a4f3029208.sql.gz: hash mismatch arsip: aktual=dc12360aee72cd1e569023e5321aea04751368a87cd6b7eca1a22fec87d83d98 marker=fab8b9936387ada3282456c983702e0340265d76207dda70d34f167e03d2a269
+PASS V4 validator tolak hash arsip mismatch
+INVALID mariadb-warganet-20261219-105457-dab1efd62c2598522fc219a4f3029208.sql.gz: hash mismatch baseline: aktual=eb9356b4125324380da35418d702b0dfcbcf416de2dc3d32cfb1d8c04637413e marker=ed650fa63bb31a237c786d1af0efdce7e3d4ebbaf5c4f235be26dd50aac91f53
+PASS V5 validator tolak hash baseline mismatch
+INVALID mariadb-warganet-20261219-105457-dab1efd62c2598522fc219a4f3029208.sql.gz: sidecar sha256 mismatch: isi=0000000000000000000000000000000000000000000000000000000000000000\ \ mariadb-warganet-20261219-105457-dab1efd62c2598522fc219a4f3029208.sql.gz
+PASS V6 validator tolak sidecar mismatch
+INVALID mariadb-warganet-20261219-105457-dab1efd62c2598522fc219a4f3029208.sql.gz: gzip -t gagal: arsip rusak
+PASS V7 validator tolak gzip rusak walau hash cocok
+INVALID mariadb-warganet-20261219-105457-dab1efd62c2598522fc219a4f3029208.sql.gz: marker hilang: mariadb-warganet-20261219-105457-dab1efd62c2598522fc219a4f3029208.sql.gz.complete (.prepared tidak diterima)
+PASS V8 validator tolak .prepared sebagai pengganti .complete
+=== P: permission, snapshot immutable, flock, restore ===
+P1 perms stage=700 archive=600 marker=600 baseline=600 sha=600 lock=600
+PASS P1 permission privat staging 700/600
+publish-lock acquired pid=20027
+snapshot run=0db3c7243edae9067ad7b71ed2f795b0 sha256=e32dca90fa0c9f7b7a0d9c36db4743e0b638f91dabcadcf042509d763f1b66a2 baseline_sha256=ee449ea98f6e42a7198f236ae1c64f6f58ded025351f70f0d6bb1fa08fa6b3e8
+prepared mariadb-warganet-20261219-105503-095490033f70654538ff41a5de288a67.sql.gz.prepared (belum complete)
+PUBLISHED mariadb-warganet-20261219-105503-095490033f70654538ff41a5de288a67.sql.gz sha256=e32dca90fa0c9f7b7a0d9c36db4743e0b638f91dabcadcf042509d763f1b66a2
+P2 rc=0 name=mariadb-warganet-20261219-105503-095490033f70654538ff41a5de288a67.sql.gz
+PASS P2 snapshot per-run immutable: mutasi .part di tengah publish tidak masuk arsip
+publish-lock acquired pid=20161
+snapshot run=895397f22dc33ff91f8d69c6e8ee9e29 sha256=58783859736038c2df6eb6daeb4dfabee89b7b80f2e713ded82066c0f27e91cc baseline_sha256=fc6d47f12dcd948c9eeb685cf37ce649f4f590745c14c3e2c5baebb2ccda9003
+prepared mariadb-warganet-20261219-105506-2907128398bee66a83795b32a74a9b83.sql.gz.prepared (belum complete)
+PUBLISHED mariadb-warganet-20261219-105506-2907128398bee66a83795b32a74a9b83.sql.gz sha256=58783859736038c2df6eb6daeb4dfabee89b7b80f2e713ded82066c0f27e91cc
+publish-lock acquired pid=20211
+snapshot run=d591d882c72f88143b8788523b4cb9cb sha256=a52b556bfa32a6c6abd7b67eecf0864d3664d0e176fca483d8f179cfef87c548 baseline_sha256=44712983bbb4398cd7674a4ddd755fcdec977b901dad5b1a87afd6767ca52b6e
+prepared mariadb-warganet-20261219-105508-7a02b98d0a0c1d8721e7856be477b1ef.sql.gz.prepared (belum complete)
+PUBLISHED mariadb-warganet-20261219-105508-7a02b98d0a0c1d8721e7856be477b1ef.sql.gz sha256=a52b556bfa32a6c6abd7b67eecf0864d3664d0e176fca483d8f179cfef87c548
+P3 names: mariadb-warganet-20261219-105506-2907128398bee66a83795b32a74a9b83.sql.gz / mariadb-warganet-20261219-105508-7a02b98d0a0c1d8721e7856be477b1ef.sql.gz serialized=yes
+PASS P3 dua publisher paralel terserialisasi flock eksklusif, nama unik
+VALID mariadb-warganet-20261219-105457-dab1efd62c2598522fc219a4f3029208.sql.gz sha256=fab8b9936387ada3282456c983702e0340265d76207dda70d34f167e03d2a269 baseline_sha256=ed650fa63bb31a237c786d1af0efdce7e3d4ebbaf5c4f235be26dd50aac91f53
+PASS P4 restore iso arsip tervalidasi: validate+gzip+isi 39 tabel utuh
+PASS P5 arsip lama lestari sesudah semua uji
+remote listing akhir:
+mariadb-warganet-20261218-043000-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.baseline.txt
+mariadb-warganet-20261218-043000-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.sql.gz
+mariadb-warganet-20261218-043000-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.sql.gz.complete
+mariadb-warganet-20261218-043000-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.sql.gz.sha256
+mariadb-warganet-20261219-060000-cccccccccccccccccccccccccccccccc.baseline.txt
+mariadb-warganet-20261219-060000-cccccccccccccccccccccccccccccccc.sql.gz
+mariadb-warganet-20261219-060000-cccccccccccccccccccccccccccccccc.sql.gz.complete
+mariadb-warganet-20261219-060000-cccccccccccccccccccccccccccccccc.sql.gz.sha256
+mariadb-warganet-20261219-070000-dddddddddddddddddddddddddddddddd.baseline.txt
+mariadb-warganet-20261219-070000-dddddddddddddddddddddddddddddddd.sql.gz
+mariadb-warganet-20261219-070000-dddddddddddddddddddddddddddddddd.sql.gz.complete
+mariadb-warganet-20261219-070000-dddddddddddddddddddddddddddddddd.sql.gz.sha256
+mariadb-warganet-20261219-080000-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.baseline.txt
+mariadb-warganet-20261219-080000-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.sql.gz
+mariadb-warganet-20261219-080000-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.sql.gz.complete
+mariadb-warganet-20261219-080000-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.sql.gz.sha256
+mariadb-warganet-20261219-090000-ffffffffffffffffffffffffffffffff.baseline.txt
+mariadb-warganet-20261219-090000-ffffffffffffffffffffffffffffffff.sql.gz
+mariadb-warganet-20261219-090000-ffffffffffffffffffffffffffffffff.sql.gz.sha256
+mariadb-warganet-20261219-100000-11111111111111111111111111111111.sql.gz
+mariadb-warganet-20261219-105457-dab1efd62c2598522fc219a4f3029208.baseline.txt
+mariadb-warganet-20261219-105457-dab1efd62c2598522fc219a4f3029208.sql.gz
+mariadb-warganet-20261219-105457-dab1efd62c2598522fc219a4f3029208.sql.gz.complete
+mariadb-warganet-20261219-105457-dab1efd62c2598522fc219a4f3029208.sql.gz.sha256
+mariadb-warganet-20261219-105503-095490033f70654538ff41a5de288a67.baseline.txt
+mariadb-warganet-20261219-105503-095490033f70654538ff41a5de288a67.sql.gz
+mariadb-warganet-20261219-105503-095490033f70654538ff41a5de288a67.sql.gz.complete
+mariadb-warganet-20261219-105503-095490033f70654538ff41a5de288a67.sql.gz.sha256
+mariadb-warganet-20261219-105506-2907128398bee66a83795b32a74a9b83.baseline.txt
+mariadb-warganet-20261219-105506-2907128398bee66a83795b32a74a9b83.sql.gz
+mariadb-warganet-20261219-105506-2907128398bee66a83795b32a74a9b83.sql.gz.complete
+mariadb-warganet-20261219-105506-2907128398bee66a83795b32a74a9b83.sql.gz.sha256
+mariadb-warganet-20261219-105508-7a02b98d0a0c1d8721e7856be477b1ef.baseline.txt
+mariadb-warganet-20261219-105508-7a02b98d0a0c1d8721e7856be477b1ef.sql.gz
+mariadb-warganet-20261219-105508-7a02b98d0a0c1d8721e7856be477b1ef.sql.gz.complete
+mariadb-warganet-20261219-105508-7a02b98d0a0c1d8721e7856be477b1ef.sql.gz.sha256
+mariadb-warganet-20261219-110000-22222222222222222222222222222222.baseline.txt
+mariadb-warganet-20261219-110000-22222222222222222222222222222222.sql.gz
+mariadb-warganet-20261219-110000-22222222222222222222222222222222.sql.gz.sha256
+TOTAL PASS=25 FAIL=0
