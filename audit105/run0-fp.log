@@ -1,0 +1,100 @@
+MODE=audit105-composed
+dev2-schema sha256=6337f236556cb077ca16cc6623c24fd56982251c6a165630b50ec38dd04be98a
+candidate/final/bayarQR/release_authority.php sha256=959f4705d48e092d52a8a55613b1e0156934076cc7314672e4cda9468b7a66e9
+candidate/final/paylist/release_authority.php sha256=959f4705d48e092d52a8a55613b1e0156934076cc7314672e4cda9468b7a66e9
+candidate/final/bayarQR/qris_apply.php sha256=2ba49937a2d340f878fec9347378eea3035553f08a82d2a22a423e6115a3b8e7
+candidate/finaltree-poin.php sha256=5cb9090b0d51e37055246e9d1ce4aa2064933bd292a75a8172f48bd6877d73a2
+candidate/finaltree-kontak.php sha256=0c40a4d256db3ca7d88bf9e1baf5150424229927f89b54487d130a440dc3dbc8
+./checkpoint_sink.py: OK
+./final/bayarQR/containment_b.php: OK
+./final/bayarQR/containment_release.php: OK
+./final/bayarQR/first_delivery_guard.php: OK
+./final/bayarQR/notify.php: OK
+./final/bayarQR/qris_apply.php: OK
+./final/bayarQR/qris_match.php: OK
+./final/bayarQR/release_authority.php: OK
+./final/paylist/c2_fence.php: OK
+./final/paylist/containment_b.php: OK
+./final/paylist/containment_release.php: OK
+./final/paylist/disburse_guard.php: OK
+./final/paylist/first_delivery_guard.php: OK
+./final/paylist/notify.php: OK
+./final/paylist/paylist_apply.php: OK
+./final/paylist/paylist_match.php: OK
+./final/paylist/release_authority.php: OK
+./finaltree-kontak.php: OK
+./finaltree-poin.php: OK
+./grant-delta.sql: OK
+./marker_guard_trigger.sql: OK
+./notify_principal.sql: OK
+./principal-delta.sql: OK
+./qris-release-ddl.sql: OK
+./revoke-rawkey-v2.sql: OK
+./support/kode_unik_alloc.php: OK
+./topup-ddl.sql: OK
+./validated-watch-contract.sql: OK
+network iso a105-net 172.38.0.0/16 dibuat (staging-net tidak diubah)
+AUDIT105-A composed mulai waktu=2026-12-19T22:11:16+07:00 host=laptopgrt2
+image v2: sha256:3fbc716e438d510bfb08969ad1f2dcbfd9512d0b1e4f50de1159350a482bbecb ["mariadb@sha256:c8bb76c7d0fd384a8a9f230c42a879be8e1052783c8007caa1320a630273b425"]
+binary wg host: mariadbd  Ver 11.8.9-MariaDB-0+deb13u1 from Debian for debian-linux-gnu on x86_64 (-- Please help get to 10k stars at https://github.com/MariaDB/Server)
+mariadbd: Can't create file '/root/audit105-work/gen/wg-error.log' (errno: 13 "Permission denied")
+2026-12-19 22:11:59 0 [Note] Starting MariaDB 11.8.9-MariaDB-0+deb13u1 from Debian source revision bf9193a939f515e95dd8def1a5468088c91cede6 server_uid 4X0RpnxXfw7XbqC9rkkfvoBCnYQ= as process 3973977
+2026-12-19 22:11:59 0 [Note] InnoDB: Compressed tables use zlib 1.3.1
+2026-12-19 22:11:59 0 [Note] InnoDB: Number of transaction pools: 1
+2026-12-19 22:11:59 0 [Note] InnoDB: Using crc32 + pclmulqdq instructions
+2026-12-19 22:11:59 0 [Note] InnoDB: Using io_uring
+2026-12-19 22:11:59 0 [Note] InnoDB: innodb_buffer_pool_size_max=8388608m, innodb_buffer_pool_size=64m
+2026-12-19 22:11:59 0 [Note] InnoDB: Completed initialization of buffer pool
+2026-12-19 22:11:59 0 [Note] InnoDB: File system buffers for log disabled (block size=4096 bytes)
+2026-12-19 22:11:59 0 [Note] InnoDB: End of log at LSN=45434
+2026-12-19 22:11:59 0 [Note] InnoDB: Opened 3 undo tablespaces
+2026-12-19 22:11:59 0 [Note] InnoDB: 128 rollback segments in 3 undo tablespaces are active.
+2026-12-19 22:11:59 0 [Note] InnoDB: Setting file './ibtmp1' size to 12.000MiB. Physically writing the file full; Please wait ...
+2026-12-19 22:11:59 0 [Note] InnoDB: File './ibtmp1' size is now 12.000MiB.
+2026-12-19 22:11:59 0 [Note] InnoDB: log sequence number 45434; transaction id 14
+2026-12-19 22:11:59 0 [Note] Plugin 'FEEDBACK' is disabled.
+2026-12-19 22:11:59 0 [Note] Plugin 'wsrep-provider' is disabled.
+2026-12-19 22:11:59 0 [Note] InnoDB: Loading buffer pool(s) from /var/tmp/audit105-wgdata/ib_buffer_pool
+2026-12-19 22:11:59 0 [Note] InnoDB: Buffer pool(s) load completed at 261219 22:11:59
+2026-12-19 22:11:59 0 [Note] Server socket created on IP: '172.38.0.1', port: '13306'.
+2026-12-19 22:11:59 0 [Warning] 'user' entry 'root@laptopgrt2' ignored in --skip-name-resolve mode.
+2026-12-19 22:11:59 0 [Warning] 'proxies_priv' entry '@% root@laptopgrt2' ignored in --skip-name-resolve mode.
+2026-12-19 22:11:59 0 [Note] mariadbd: Event Scheduler: Loaded 0 events
+2026-12-19 22:11:59 0 [Note] mariadbd: ready for connections.
+Version: '11.8.9-MariaDB-0+deb13u1 from Debian'  socket: '/var/tmp/audit105-wgtmp/wg.sock'  port: 13306  -- Please help get to 10k stars at https://github.com/MariaDB/Server
+2026-12-19 22:12:00 4 [Warning] 'user' entry 'root@laptopgrt2' ignored in --skip-name-resolve mode.
+2026-12-19 22:12:00 4 [Warning] 'proxies_priv' entry '@% root@laptopgrt2' ignored in --skip-name-resolve mode.
+PASS DB wg iso TLS hidup binary host 11.8.9 172.38.0.1:13306
+VERSION()	@@server_id	@@hostname	@@collation_server
+11.8.9-MariaDB-0+deb13u1 from Debian	10501	laptopgrt2	utf8mb4_uca1400_ai_ci
+PASS DB v2 iso TLS hidup 172.38.0.99
+VERSION()	@@server_id	@@hostname	@@collation_server
+10.5.28-MariaDB-ubu2004	10502	a105-db-v2	utf8mb4_general_ci
+2026-12-19 22:12:00 7 [Warning] 'user' entry 'root@laptopgrt2' ignored in --skip-name-resolve mode.
+2026-12-19 22:12:00 7 [Warning] 'proxies_priv' entry '@% root@laptopgrt2' ignored in --skip-name-resolve mode.
+principal kandidat wg TIDAK dibuat runner: fresh provisioning provision-a105
+wg-schema.sql (dump skema saja --no-data) sha256=06afd2984e31f9ea6dae2f6b2d451c9186b4f834eccca11119dae6c096e46ad5 baris=2044
+varchar(20)	utf8mb4_general_ci
+utf8mb3_general_ci	2
+utf8mb4_general_ci	49
+utf8mb4_uca1400_ai_ci	45
+DDL topup audit101-principal terpasang wg iso saja
+skema wg staging + v2 deV2 + DDL tuple terimpor waktu=2026-12-19T22:12:44+07:00
+PASS trigger marker audit101-principal-C wg terpasang
+PASS trigger marker audit101-principal-C v2 terpasang
+PASS fresh: nol principal kandidat pra-ada kedua billing
+ preflight wg versi=11.8.9-MariaDB-0+deb13u1 from Debian server_id=10501 host=laptopgrt2 skema=a105_wg_iso charset/collation=utf8mb4/utf8mb4_uca1400_ai_ci tls=TLS_AES_256_GCM_SHA384 fingerprint=45f2ec4b2a0a3d2c7a608882b059d7db085bf6d0e31de5becad440a60f5e0cf1 counts={'tables': 96, 'columns': 797, 'indexes': 200, 'constraints': 125, 'keycolusage': 147, 'triggers': 2, 'routines': 0, 'views': 0}
+ preflight wg akun kandidat ada={'notify': False, 'writer': False, 'ro': False, 'worker': False, 'web': False, 'definer': False} (fresh=True)
+ preflight v2 versi=10.5.28-MariaDB-ubu2004 server_id=10502 host=a105-db-v2 skema=a105_v2_iso charset/collation=utf8mb4/utf8mb4_general_ci tls=TLS_AES_256_GCM_SHA384 fingerprint=7317aa0798788eb2922488426413e5e2ded199945d4d55b14d121ed31e0296f7 counts={'tables': 43, 'columns': 388, 'indexes': 121, 'constraints': 59, 'keycolusage': 75, 'triggers': 2, 'routines': 0, 'views': 0}
+ preflight v2 akun kandidat ada={'notify': False, 'writer': False, 'ro': False, 'worker': False, 'web': False, 'definer': False} (fresh=True)
+FINGERPRINT wg 45f2ec4b2a0a3d2c7a608882b059d7db085bf6d0e31de5becad440a60f5e0cf1
+FINGERPRINT v2 7317aa0798788eb2922488426413e5e2ded199945d4d55b14d121ed31e0296f7
+PRINT_FP selesai (eksplorasi ukur fingerprint, nol provisi)
+2026-12-19 22:12:51 0 [Note] mariadbd (initiated by: unknown): Normal shutdown
+2026-12-19 22:12:51 0 [Note] InnoDB: FTS optimize thread exiting.
+2026-12-19 22:12:51 0 [Note] InnoDB: Starting shutdown...
+2026-12-19 22:12:51 0 [Note] InnoDB: Dumping buffer pool(s) to /var/tmp/audit105-wgdata/ib_buffer_pool
+2026-12-19 22:12:51 0 [Note] InnoDB: Buffer pool(s) dump completed at 261219 22:12:51
+2026-12-19 22:12:52 0 [Note] InnoDB: Removed temporary tablespace data file: "./ibtmp1"
+2026-12-19 22:12:52 0 [Note] Shutdown completed; log sequence number 442498; transaction id 411
+2026-12-19 22:12:52 0 [Note] mariadbd: Shutdown complete
