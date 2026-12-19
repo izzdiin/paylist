@@ -1,0 +1,676 @@
+--- a/candidate/final/paylist/paylist_match.php
++++ b/candidate/final/paylist/paylist_match.php
+@@ -1954,17 +1954,51 @@
+     return [false, null];
+ }
+ 
++// Audit102-R1: fallback view hash HANYA bila tabel mentah
++// ditolak izin (principal notify). Kegagalan DB lain
++// (tabel/view absen, koneksi putus, skema drift) bukan
++// "tidak terbaca karena izin" dan tidak boleh ditutupi
++// fallback yang kebetulan berhasil lewat DEFINER --
++// lempar fail-closed dengan errno agar park 500 bisa
++// dibedakan dari keadaan terverifikasi/absen.
++function paylist_db_permission_denied_errno($errno) {
++    return in_array((int)$errno, [1044, 1142, 1143, 1227, 1370], true);
++}
++function paylist_db_error_errno(mysqli $db, $stmt = null, $e = null) {
++    if ($e instanceof Throwable && (int)$e->getCode() !== 0) {
++        return (int)$e->getCode();
++    }
++    try {
++        if ($stmt instanceof mysqli_stmt && (int)$stmt->errno !== 0) {
++            return (int)$stmt->errno;
++        }
++        return (int)$db->errno;
++    } catch (Throwable $ignored) {
++        return 0;
++    }
++}
+ function paylist_evidence_watch_find(mysqli $db, $digits) {
+     $acc = paylist_evidence_account();
+-    $sel = $db->prepare("SELECT digits, account, provider, log_id, target_id FROM paylist_evidence_watch WHERE digits = ? AND account = ? LIMIT 1");
+-    if ($sel !== false) {
+-        $sel->bind_param('ss', $digits, $acc);
+-        if ($sel->execute()) {
+-            $row = $sel->get_result()->fetch_assoc();
++    $rawErrno = 0;
++    try {
++        $sel = $db->prepare("SELECT digits, account, provider, log_id, target_id FROM paylist_evidence_watch WHERE digits = ? AND account = ? LIMIT 1");
++        if ($sel !== false) {
++            $sel->bind_param('ss', $digits, $acc);
++            if ($sel->execute()) {
++                $row = $sel->get_result()->fetch_assoc();
++                $sel->close();
++                return $row ?: null;
++            }
++            $rawErrno = paylist_db_error_errno($db, $sel);
+             $sel->close();
+-            return $row ?: null;
++        } else {
++            $rawErrno = paylist_db_error_errno($db);
+         }
+-        $sel->close();
++    } catch (Throwable $e) {
++        $rawErrno = paylist_db_error_errno($db, null, $e);
++    }
++    if (!paylist_db_permission_denied_errno($rawErrno)) {
++        throw new RuntimeException('watch mentah tidak terbaca bukan penolakan izin (errno ' . $rawErrno . ') -- fail-closed, tanpa fallback view (audit102-R1)');
+     }
+     // Audit101-A principal notify: digits mentah tidak
+     // ter-grant; baca status via view proyeksi hash.
+@@ -2470,49 +2504,74 @@
+ }
+ 
+ // =====================================================================
+-// Audit101-A principal notify: validasi tuple duplikat/ACK
+-// TANPA SELECT ops/bindings/releases mentah. Bila koneksi
+-// dapat membaca paylist_manual_operations (operator/writer),
+-// validasi otoritatif lama paylist_release_tuple_validate
+-// yang berlaku persis (termasuk hash tuple penuh). Bila
+-// tidak terbaca (principal notify), validasi proyeksi view
+-// hash: field tuple non-bukti + evidence_sha256 +
+-// tuple_sha256 tersimpan disilangkan dengan catatan log
+-// persis, payment, ledger tepat satu, ikatan bukti dan
+-// pelepasan via hash. Hash tuple tidak dapat dihitung ulang
+-// dari proyeksi (evidence_key/kandidat/snapshot tidak
+-// diekspos) — integritasnya diikat catatan log yang memuat
+-// bukti_sha256 penuh + tuple_sha256 32 hex pertama dan
+-// silang-periksa semua catatan durabel lain; keadaan tak
+-// dikenal/view absen/DB gagal = fail-closed, bukan ack.
+-// Jalur reservasi/apply operator tidak memakai fungsi ini.
++// Audit101-A principal notify + Audit102-R1 hash integrity:
++// validasi tuple duplikat/ACK TANPA SELECT
++// ops/bindings/releases mentah. Bila koneksi dapat membaca
++// paylist_manual_operations (operator/writer), validasi
++// otoritatif lama paylist_release_tuple_validate yang
++// berlaku persis (termasuk hash tuple penuh). Bila ditolak
++// izin (principal notify), validasi proyeksi view hash +
++// tuple_recomputed_sha256: hash kanonis PENUH dihitung
++// ulang di dalam boundary DEFINER SQL (result_json mentah
++// tidak pernah keluar ke web; candidates/
++// ledger_snapshot_ids/evidence_key ikut ter-hash) dan
++// wajib sama persis 64 hex dengan tuple_sha256 tersimpan
++// -- mutasi candidates/snapshot saja dengan hash tersimpan
++// utuh kini ditolak sama seperti validator lama. Bentuk
++// dokumen/tuple/settlement invalid/hilang dihitung NULL
++// oleh fungsi DEFINER dan ditolak; settlement juga
++// diperiksa bentuknya (null persis saat reservasi, objek
++// {idtrx:string} tunggal saat settled). Catatan log tetap
++// disilangkan persis, tetapi TIDAK dijadikan bukti hash:
++// catatan terpotong 255 char sehingga prefix tuple_sha256
++// bisa hilang pada aktor/target panjang. Kegagalan DB
++// bukan-penolakan-izin (tabel/view absen, koneksi putus)
++// tidak fallback dan tidak dianggap absen terverifikasi:
++// fail-closed 500 park. Jalur reservasi/apply operator
++// tidak memakai fungsi ini.
+ // =====================================================================
+-function paylist_notify_ops_readable(mysqli $db) {
+-    static $cache = [];
+-    $id = spl_object_id($db);
+-    if (array_key_exists($id, $cache)) return $cache[$id];
++function paylist_notify_ops_state(mysqli $db) {
++    // Tanpa cache: keadaan grant/DB bisa berubah antar
++    // request dan cache per-objek bisa basi (id objek
++    // dipakai ulang). Probe LIMIT 0 murah di jalur duplikat.
+     try {
+         $res = $db->query("SELECT operation_key_hash FROM paylist_manual_operations LIMIT 0");
+-        $ok = $res !== false;
+-        if ($res) $res->free();
+-    } catch (Throwable $e) { $ok = false; }
+-    return $cache[$id] = $ok;
++        if ($res !== false) {
++            $res->free();
++            return ['readable', 0];
++        }
++        $errno = paylist_db_error_errno($db);
++    } catch (Throwable $e) {
++        $errno = paylist_db_error_errno($db, null, $e);
++    }
++    if (paylist_db_permission_denied_errno($errno)) {
++        return ['denied', $errno];
++    }
++    return ['error', $errno];
++}
++function paylist_notify_ops_readable(mysqli $db) {
++    [$state] = paylist_notify_ops_state($db);
++    return $state === 'readable';
+ }
+ function paylist_notify_tuple_validate(mysqli $db, $logId, $phase = 'reserved') {
+     $logId = (int)$logId;
+-    if (paylist_notify_ops_readable($db)) {
++    [$opsState, $opsErrno] = paylist_notify_ops_state($db);
++    if ($opsState === 'readable') {
+         return paylist_release_tuple_validate($db, $logId, null, $phase);
+     }
+-    $fail = function ($msg) { return [false, $msg . ' — ditolak fail-closed, nol kredit kedua (audit101-A)', null, null]; };
++    $fail = function ($msg) { return [false, $msg . ' — ditolak fail-closed, nol kredit kedua (audit102-R1)', null, null]; };
++    if ($opsState !== 'denied') {
++        return $fail('ops mentah tidak terbaca bukan penolakan izin (errno ' . $opsErrno . ') — tanpa fallback view');
++    }
+     try {
+         $key = paylist_release_tuple_operation_key($logId);
+-        $sel = $db->prepare("SELECT operation_key_hash, account, actor, payment_id, id_pelanggan, state, result_code, idtrx, amount, tuple_kind, tuple_log_id, tuple_payment_id, tuple_target, tuple_amount, tuple_actor, tuple_provider, tuple_evidence_sha256, tuple_paid_at, tuple_action, tuple_sha256, settlement_idtrx FROM paylist_notify_tuple_status WHERE operation_key_hash = ? LIMIT 1");
+-        if ($sel === false) return $fail('proyeksi tuple tidak dapat disiapkan');
++        $sel = $db->prepare("SELECT operation_key_hash, account, actor, payment_id, id_pelanggan, state, result_code, idtrx, amount, tuple_kind, tuple_log_id, tuple_payment_id, tuple_target, tuple_amount, tuple_actor, tuple_provider, tuple_evidence_sha256, tuple_paid_at, tuple_action, tuple_sha256, settlement_idtrx, tuple_recomputed_sha256, settlement_type, settlement_idtrx_type, settlement_key_count FROM paylist_notify_tuple_status WHERE operation_key_hash = ? LIMIT 1");
++        if ($sel === false) return $fail('proyeksi tuple tidak dapat disiapkan (errno ' . paylist_db_error_errno($db) . ')');
+         $sel->bind_param('s', $key);
+-        if (!$sel->execute()) { $sel->close(); return $fail('proyeksi tuple tidak terbaca'); }
++        if (!$sel->execute()) { $errno = paylist_db_error_errno($db, $sel); $sel->close(); return $fail('proyeksi tuple tidak terbaca (errno ' . $errno . ')'); }
+         $op = $sel->get_result()->fetch_assoc(); $sel->close();
+     } catch (Throwable $e) {
+-        return $fail('proyeksi tuple tidak terbaca (' . get_class($e) . ')');
++        return $fail('proyeksi tuple tidak terbaca (errno ' . paylist_db_error_errno($db, null, $e) . ')');
+     }
+     if (!$op) return $fail('tuple pelepasan durabel tidak ada untuk log ini');
+     $tuple = [
+@@ -2528,15 +2587,23 @@
+         'action' => (string)($op['tuple_action'] ?? ''),
+     ];
+     $tupleSha = (string)($op['tuple_sha256'] ?? '');
+-    if ((string)($op['tuple_kind'] ?? '') !== 'paylist-release84'
++    $tupleRecomputed = (string)($op['tuple_recomputed_sha256'] ?? '');
++    $tuple['tuple_sha256'] = $tupleSha;
++    $tuple['tuple_recomputed_sha256'] = $tupleRecomputed;
++    if ((string)($op['operation_key_hash'] ?? '') !== $key
++        || (string)($op['tuple_kind'] ?? '') !== 'paylist-release84'
+         || $tuple['log_id'] !== $logId || $tuple['payment_id'] <= 0
+-        || $tuple['target'] === '' || $tuple['amount'] <= 0
+-        || $tuple['actor'] === '' || !paylist_evidence_provider_ok($tuple['provider'])
++        || $tuple['target'] === '' || mb_strlen($tuple['target']) > 191
++        || $tuple['amount'] <= 0
++        || $tuple['actor'] === '' || mb_strlen($tuple['actor']) > 64
++        || !paylist_evidence_provider_ok($tuple['provider'])
+         || !preg_match('/^[0-9a-f]{64}$/', $tuple['evidence_sha256'])
+         || !preg_match('/^[0-9a-f]{64}$/', $tupleSha)
++        || !preg_match('/^[0-9a-f]{64}$/', $tupleRecomputed)
++        || !hash_equals($tupleSha, $tupleRecomputed)
+         || !paylist_release_paid_at_ok($tuple['paid_at'])
+         || !in_array($tuple['action'], ['resolve', 'forcematch', 'manual-release', 'containment'], true)) {
+-        return $fail('field proyeksi tuple tidak lengkap/invalid');
++        return $fail('field/hash kanonis penuh proyeksi tuple tidak lengkap/invalid/tidak cocok');
+     }
+     $account = paylist_evidence_account();
+     $targetInt = preg_match('/^\d+$/', $tuple['target']) && (float)$tuple['target'] <= 2147483647
+@@ -2562,9 +2629,10 @@
+         if (!$sel->execute()) { $sel->close(); return $fail('proyeksi pelepasan tidak terbaca'); }
+         $rel = $sel->get_result()->fetch_assoc(); $sel->close();
+     } catch (Throwable $e) {
+-        return $fail('proyeksi ikatan/pelepasan tidak terbaca (' . get_class($e) . ')');
++        return $fail('proyeksi ikatan/pelepasan tidak terbaca (errno ' . paylist_db_error_errno($db, null, $e) . ')');
+     }
+     if (count($binds) !== 1
++        || (int)$binds[0]['log_id'] !== $logId
+         || (string)$binds[0]['evidence_sha256'] !== $tuple['evidence_sha256']
+         || (int)$binds[0]['target_id'] !== $tuple['payment_id']
+         || (string)$binds[0]['bound_by'] !== $tuple['actor']
+@@ -2572,6 +2640,7 @@
+         return $fail('ikatan bukti proyeksi tidak persis tuple');
+     }
+     if (!$rel || (string)$rel['account'] !== $account
++        || (int)$rel['log_id'] !== $logId
+         || (int)$rel['payment_id'] !== $tuple['payment_id']
+         || (string)$rel['evidence_sha256'] !== $tuple['evidence_sha256']
+         || (string)$rel['bound_by'] !== $tuple['actor']
+@@ -2625,9 +2694,15 @@
+         return $fail('nominal tuple tidak persis nominal harapan payment');
+     }
+     $settlementIdtrx = $op['settlement_idtrx'] ?? null;
+-    if ($settlementIdtrx === 'null' || $settlementIdtrx === '') $settlementIdtrx = null;
++    $settlementType = (string)($op['settlement_type'] ?? '');
++    $settlementIdtrxType = (string)($op['settlement_idtrx_type'] ?? '');
++    $settlementKeyCount = isset($op['settlement_key_count'])
++        ? (int)$op['settlement_key_count'] : -1;
+     if ($phase === 'reserved') {
+-        if ((string)$op['state'] !== 'bound' || $settlementIdtrx !== null
++        if ((string)$op['state'] !== 'bound'
++            || ($op['result_code'] ?? null) !== null
++            || ($op['idtrx'] ?? null) !== null
++            || $settlementType !== 'NULL' || $settlementIdtrx !== null
+             || $rel['consumed_at'] !== null || $log['applied_at'] !== null
+             || !in_array((string)$pay['status'], ['UNPAID', 'PENDING', 'EXPIRED'], true)) {
+             return $fail('keadaan reservasi tuple proyeksi tidak persis');
+@@ -2635,6 +2710,9 @@
+     } elseif ($phase === 'applied') {
+         if ((string)$op['state'] !== 'settled' || (int)($op['result_code'] ?? 0) !== 200
+             || (string)($op['idtrx'] ?? '') !== (string)$pay['idtrx']
++            || $settlementType !== 'OBJECT'
++            || $settlementIdtrxType !== 'STRING'
++            || $settlementKeyCount !== 1
+             || (string)($settlementIdtrx ?? '') !== (string)$pay['idtrx']
+             || $rel['consumed_at'] === null
+             || (string)($rel['idtrx'] ?? '') !== (string)$pay['idtrx']
+@@ -3308,15 +3386,26 @@
+     // keadaan legacy bersih.
+     $lid = (int)$logId;
+     if (!$lock) {
+-        $sel = $db->prepare("SELECT id, account, log_id, payment_id, evidence_key, bound_by, provider, amount, action, consumed_at, idtrx FROM paylist_manual_releases WHERE log_id = ? LIMIT 1");
+-        if ($sel !== false) {
+-            $sel->bind_param('i', $lid);
+-            if ($sel->execute()) {
+-                $row = $sel->get_result()->fetch_assoc();
++        $rawErrno = 0;
++        try {
++            $sel = $db->prepare("SELECT id, account, log_id, payment_id, evidence_key, bound_by, provider, amount, action, consumed_at, idtrx FROM paylist_manual_releases WHERE log_id = ? LIMIT 1");
++            if ($sel !== false) {
++                $sel->bind_param('i', $lid);
++                if ($sel->execute()) {
++                    $row = $sel->get_result()->fetch_assoc();
++                    $sel->close();
++                    return $row ?: null;
++                }
++                $rawErrno = paylist_db_error_errno($db, $sel);
+                 $sel->close();
+-                return $row ?: null;
++            } else {
++                $rawErrno = paylist_db_error_errno($db);
+             }
+-            $sel->close();
++        } catch (Throwable $e) {
++            $rawErrno = paylist_db_error_errno($db, null, $e);
++        }
++        if (!paylist_db_permission_denied_errno($rawErrno)) {
++            throw new RuntimeException('ikatan pelepasan mentah tidak terbaca bukan penolakan izin (errno ' . $rawErrno . ') — fail-closed, tanpa fallback view (audit102-R1)');
+         }
+         // Audit101-A principal notify: evidence_key mentah
+         // tidak ter-grant; status via view proyeksi hash.
+--- a/principal-delta.sql
++++ b/principal-delta.sql
+@@ -1,3 +1,9 @@
++-- Audit102-R1: delta audit101-A + verifikasi hash tuple
++-- kanonis penuh WG (fungsi DEFINER + kolom view baru di
++-- bawah); bagian v2 TIDAK berubah (paritas v2 pekerjaan
++-- terpisah). Kode paylist_match.php audit102-R1 wajib
++-- terkopling: kode baru tanpa delta ini = 500 park
++-- fail-closed; delta tanpa kode baru = celah R1 lama tetap.
+ -- Audit101-A principal: delta grant sempit + view proyeksi
+ -- hash (turunan usulan audit101-B grant-delta.sql, dikoreksi
+ -- terhadap query aktual kedua tree). USULAN iso/staging saja;
+@@ -31,6 +37,370 @@
+               allocated_at)
+   ON `<schema_wg>`.paylist_allocation_generations
+   TO 'paylist_notify_wg'@'<host>';
++-- Audit102-R1 (re-audit audit101 7865145219): hash tuple
++-- kanonis penuh dihitung ulang DI DALAM boundary DEFINER,
++-- hanya hash yang keluar ke principal notify. View lama
++-- hanya meneruskan tuple_sha256 tersimpan dan tidak membawa
++-- candidates/ledger_snapshot_ids, sehingga mutasi kedua
++-- field itu (hash tersimpan utuh) tidak terlihat validator
++-- notify (false ACK), sedangkan validator lama operator
++-- menolak. Fungsi di bawah membaca result_json mentah
++-- sebagai writer otoritas (DEFINER), memvalidasi bentuk
++-- dokumen/tuple/settlement secara ketat (tipe JSON persis,
++-- kunci persis tanpa duplikat/ekstra, tanpa lone surrogate),
++-- membangun ulang JSON kanonis yang byte-identik dengan
++-- paylist_release_tuple_canonical()+json_encode(...,
++-- JSON_UNESCAPED_SLASHES) di PHP (termasuk escape \uXXXX
++-- non-ASCII + pasangan surrogate, candidates/snapshot
++-- bentuk kanonis terurut unik wajib), dan mengembalikan
++-- SHA-256-nya saja.
++-- Bentuk invalid/hilang = NULL (fail-closed di PHP).
++-- TANPA grant EXECUTE ke principal notify (EXECUTE hanya
++-- writer DEFINER di bawah) dan TANPA SELECT
++-- result_json/evidence_key/candidates mentah ke web;
++-- principal hanya SELECT view seperti audit101. Definer
++-- fungsi+view = writer otoritas yang sama, wajib punya
++-- SELECT paylist_manual_operations. Provisi fungsi oleh
++-- admin: bila binlog aktif, pembuatan fungsi
++-- NOT DETERMINISTIC READS SQL DATA butuh privilege sesuai
++-- kebijakan server (SUPER/log_bin_trust_function_creators)
++-- -- periksa preflight, jangan longgarkan global demi ini.
++-- result_json diasumsikan teks JSON utf8mb4 (penulis tuple
++-- json_encode PHP); verifikasi charset kolom saat provisi.
++-- Rollback view ke definisi audit101 membuka kembali R1;
++-- rollback aman = kode baru tetap (kolom hilang -> 500
++-- park) atau cabut SELECT view, bukan view lama + kode lama.
++DELIMITER $$
++CREATE OR REPLACE
++  DEFINER='<writer_wg>'@'<writer_host>'
++  FUNCTION `<schema_wg>`.paylist_php_json_string(p_s LONGTEXT)
++  RETURNS LONGTEXT CHARSET utf8mb4
++  DETERMINISTIC NO SQL SQL SECURITY DEFINER
++BEGIN
++  DECLARE v_out LONGTEXT DEFAULT '"';
++  DECLARE v_i INT DEFAULT 1;
++  DECLARE v_n INT;
++  DECLARE v_ch LONGTEXT;
++  DECLARE v_hex VARCHAR(8);
++  DECLARE v_cp BIGINT;
++  DECLARE v_bs CHAR(1) DEFAULT CHAR(92);
++  IF p_s IS NULL THEN RETURN NULL; END IF;
++  SET v_n = CHAR_LENGTH(p_s);
++  WHILE v_i <= v_n DO
++    SET v_ch = SUBSTRING(p_s, v_i, 1);
++    SET v_hex = HEX(CONVERT(v_ch USING utf8mb4));
++    IF LENGTH(v_hex) = 2 THEN
++      SET v_cp = CONV(v_hex, 16, 10);
++    ELSEIF LENGTH(v_hex) = 4 THEN
++      SET v_cp = ((CONV(SUBSTRING(v_hex, 1, 2), 16, 10) & 31) << 6)
++               | (CONV(SUBSTRING(v_hex, 3, 2), 16, 10) & 63);
++    ELSEIF LENGTH(v_hex) = 6 THEN
++      SET v_cp = ((CONV(SUBSTRING(v_hex, 1, 2), 16, 10) & 15) << 12)
++               | ((CONV(SUBSTRING(v_hex, 3, 2), 16, 10) & 63) << 6)
++               | (CONV(SUBSTRING(v_hex, 5, 2), 16, 10) & 63);
++    ELSEIF LENGTH(v_hex) = 8 THEN
++      SET v_cp = ((CONV(SUBSTRING(v_hex, 1, 2), 16, 10) & 7) << 18)
++               | ((CONV(SUBSTRING(v_hex, 3, 2), 16, 10) & 63) << 12)
++               | ((CONV(SUBSTRING(v_hex, 5, 2), 16, 10) & 63) << 6)
++               | (CONV(SUBSTRING(v_hex, 7, 2), 16, 10) & 63);
++    ELSE
++      RETURN NULL;
++    END IF;
++    IF v_ch = '"' THEN
++      SET v_out = CONCAT(v_out, v_bs, '"');
++    ELSEIF v_ch = v_bs THEN
++      SET v_out = CONCAT(v_out, v_bs, v_bs);
++    ELSEIF v_cp = 8 THEN
++      SET v_out = CONCAT(v_out, v_bs, 'b');
++    ELSEIF v_cp = 9 THEN
++      SET v_out = CONCAT(v_out, v_bs, 't');
++    ELSEIF v_cp = 10 THEN
++      SET v_out = CONCAT(v_out, v_bs, 'n');
++    ELSEIF v_cp = 12 THEN
++      SET v_out = CONCAT(v_out, v_bs, 'f');
++    ELSEIF v_cp = 13 THEN
++      SET v_out = CONCAT(v_out, v_bs, 'r');
++    ELSEIF v_cp < 32 THEN
++      SET v_out = CONCAT(v_out, v_bs, 'u',
++                         LPAD(LOWER(HEX(v_cp)), 4, '0'));
++    ELSEIF v_cp < 128 THEN
++      -- ASCII tercetak + DEL 0x7f + '/' mentah: persis
++      -- json_encode PHP JSON_UNESCAPED_SLASHES.
++      SET v_out = CONCAT(v_out, v_ch);
++    ELSEIF v_cp <= 65535 THEN
++      SET v_out = CONCAT(v_out, v_bs, 'u',
++                         LPAD(LOWER(HEX(v_cp)), 4, '0'));
++    ELSE
++      SET v_out = CONCAT(v_out, v_bs, 'u',
++        LPAD(LOWER(HEX(55296 + ((v_cp - 65536) >> 10))), 4, '0'),
++        v_bs, 'u',
++        LPAD(LOWER(HEX(56320 + ((v_cp - 65536) & 1023))), 4, '0'));
++    END IF;
++    SET v_i = v_i + 1;
++  END WHILE;
++  RETURN CONCAT(v_out, '"');
++END$$
++CREATE OR REPLACE
++  DEFINER='<writer_wg>'@'<writer_host>'
++  FUNCTION `<schema_wg>`.paylist_tuple_id_array_canonical(p_arr LONGTEXT)
++  RETURNS LONGTEXT CHARSET ascii
++  DETERMINISTIC NO SQL SQL SECURITY DEFINER
++BEGIN
++  DECLARE v_n INT;
++  DECLARE v_i INT DEFAULT 0;
++  DECLARE v_type VARCHAR(32);
++  DECLARE v_val DECIMAL(20, 0);
++  DECLARE v_last BIGINT DEFAULT 0;
++  DECLARE v_out LONGTEXT DEFAULT '[';
++  IF p_arr IS NULL OR JSON_VALID(p_arr) = 0
++     OR JSON_TYPE(p_arr) <> 'ARRAY' THEN
++    RETURN NULL;
++  END IF;
++  SET v_n = JSON_LENGTH(p_arr);
++  -- Batas fail-closed: tuple sah candidates/snapshot jauh
++  -- di bawah ini; di atasnya ACK notify park 500, validator
++  -- operator tidak terpengaruh.
++  IF v_n > 512 THEN RETURN NULL; END IF;
++  -- Penulis tuple selalu menyimpan bentuk kanonis terurut
++  -- naik unik (paylist_release_tuple_canonical sebelum
++  -- json_encode). Bentuk tersimpan tak terurut/duplikat
++  -- ditolak fail-closed (validator lama menerimanya
++  -- sesudah kanonisasi; notify lebih ketat, tidak pernah
++  -- lebih longgar) -- satu lintasan, tanpa sort SQL mahal.
++  WHILE v_i < v_n DO
++    SET v_type = JSON_TYPE(JSON_EXTRACT(p_arr, CONCAT('$[', v_i, ']')));
++    IF v_type NOT IN ('INTEGER', 'UNSIGNED INTEGER') THEN
++      RETURN NULL;
++    END IF;
++    SET v_val = CAST(JSON_EXTRACT(p_arr, CONCAT('$[', v_i, ']'))
++                     AS DECIMAL(20, 0));
++    IF v_val <= v_last OR v_val > 9223372036854775807 THEN
++      RETURN NULL;
++    END IF;
++    SET v_out = CONCAT(v_out, IF(v_i = 0, '', ','),
++                       CAST(v_val AS CHAR));
++    SET v_last = v_val;
++    SET v_i = v_i + 1;
++  END WHILE;
++  RETURN CONCAT(v_out, ']');
++END$$
++CREATE OR REPLACE
++  DEFINER='<writer_wg>'@'<writer_host>'
++  FUNCTION `<schema_wg>`.paylist_notify_tuple_recomputed_sha256(
++    p_key CHAR(64))
++  RETURNS CHAR(64) CHARSET ascii
++  NOT DETERMINISTIC READS SQL DATA SQL SECURITY DEFINER
++BEGIN
++  DECLARE v_json LONGTEXT;
++  DECLARE v_stripped LONGTEXT;
++  DECLARE v_keys VARCHAR(512);
++  DECLARE v_key VARCHAR(64);
++  DECLARE v_count INT;
++  DECLARE v_origin INT DEFAULT 0;
++  DECLARE v_settle_type VARCHAR(32);
++  DECLARE v_log_id DECIMAL(20, 0);
++  DECLARE v_payment_id DECIMAL(20, 0);
++  DECLARE v_amount DECIMAL(20, 0);
++  DECLARE v_target LONGTEXT;
++  DECLARE v_actor LONGTEXT;
++  DECLARE v_provider LONGTEXT;
++  DECLARE v_evidence_key LONGTEXT;
++  DECLARE v_evidence_sha256 LONGTEXT;
++  DECLARE v_paid_at LONGTEXT;
++  DECLARE v_action LONGTEXT;
++  DECLARE v_cands LONGTEXT;
++  DECLARE v_snap LONGTEXT;
++  DECLARE v_canon LONGTEXT;
++  DECLARE EXIT HANDLER FOR SQLEXCEPTION BEGIN RETURN NULL; END;
++  IF p_key IS NULL
++     OR BINARY p_key NOT REGEXP '^[0-9a-f]{64}$' THEN
++    RETURN NULL;
++  END IF;
++  SELECT result_json INTO v_json
++    FROM `<schema_wg>`.paylist_manual_operations
++   WHERE operation_key_hash = p_key LIMIT 1;
++  IF v_json IS NULL OR JSON_VALID(v_json) = 0
++     OR JSON_TYPE(v_json) <> 'OBJECT' THEN
++    RETURN NULL;
++  END IF;
++  -- Lone surrogate: json_decode PHP menolak dokumennya,
++  -- parser MariaDB bisa menggantinya; tolak eksplisit.
++  -- Pasangan surrogate sah (emoji penulis PHP) diloloskan.
++  SET v_stripped = REGEXP_REPLACE(v_json,
++    '\\\\u[dD][89aAbB][0-9a-fA-F]{2}\\\\u[dD][c-fC-F][0-9a-fA-F]{2}',
++    '');
++  IF v_stripped REGEXP '\\\\u[dD][89a-fA-F][0-9a-fA-F]{2}' THEN
++    RETURN NULL;
++  END IF;
++  -- Kunci duplikat/ekstra/ter-escape: parser PHP (kunci
++  -- terakhir menang) vs MariaDB bisa berbeda; tiap kunci
++  -- wajib muncul tepat sekali sebagai teks mentah. Nilai
++  -- string yang memuat teks kunci berkuot ikut tertolak
++  -- (fail-closed; aktor/bukti sah tidak berbentuk itu).
++  SET v_keys = CONCAT(
++    'kind,tuple,tuple_sha256,settlement,origin_hash,',
++    'v,log_id,payment_id,target,amount,actor,provider,',
++    'evidence_key,evidence_sha256,paid_at,paid_at_tz,',
++    'action,candidates,ledger_snapshot_ids,idtrx');
++  WHILE v_keys <> '' DO
++    SET v_key = SUBSTRING_INDEX(v_keys, ',', 1);
++    SET v_keys = IF(LOCATE(',', v_keys) = 0, '',
++                    SUBSTRING(v_keys, LOCATE(',', v_keys) + 1));
++    SET v_count = (LENGTH(BINARY v_json)
++      - LENGTH(REPLACE(BINARY v_json,
++                       BINARY CONCAT('"', v_key, '"'), '')))
++      DIV (LENGTH(v_key) + 2);
++    IF v_key IN ('origin_hash', 'idtrx') THEN
++      IF v_count > 1 THEN RETURN NULL; END IF;
++    ELSEIF v_count <> 1 THEN
++      RETURN NULL;
++    END IF;
++    IF v_key = 'origin_hash' THEN SET v_origin = v_count; END IF;
++  END WHILE;
++  IF JSON_LENGTH(v_json) <> 4 + v_origin
++     OR JSON_CONTAINS_PATH(v_json, 'all', '$.kind', '$.tuple',
++          '$.tuple_sha256', '$.settlement') = 0
++     OR JSON_TYPE(JSON_EXTRACT(v_json, '$.kind')) <> 'STRING'
++     OR BINARY JSON_UNQUOTE(JSON_EXTRACT(v_json, '$.kind'))
++        <> BINARY 'paylist-release84'
++     OR JSON_TYPE(JSON_EXTRACT(v_json, '$.tuple')) <> 'OBJECT'
++     OR JSON_LENGTH(JSON_EXTRACT(v_json, '$.tuple')) <> 14
++     OR JSON_CONTAINS_PATH(v_json, 'all', '$.tuple.v',
++          '$.tuple.log_id', '$.tuple.payment_id', '$.tuple.target',
++          '$.tuple.amount', '$.tuple.actor', '$.tuple.provider',
++          '$.tuple.evidence_key', '$.tuple.evidence_sha256',
++          '$.tuple.paid_at', '$.tuple.paid_at_tz', '$.tuple.action',
++          '$.tuple.candidates', '$.tuple.ledger_snapshot_ids') = 0
++     OR JSON_TYPE(JSON_EXTRACT(v_json, '$.tuple_sha256')) <> 'STRING'
++     OR BINARY JSON_UNQUOTE(JSON_EXTRACT(v_json, '$.tuple_sha256'))
++        NOT REGEXP '^[0-9a-f]{64}$' THEN
++    RETURN NULL;
++  END IF;
++  IF v_origin = 1 AND (
++       JSON_TYPE(JSON_EXTRACT(v_json, '$.origin_hash')) <> 'STRING'
++       OR (BINARY JSON_UNQUOTE(JSON_EXTRACT(v_json, '$.origin_hash'))
++             <> BINARY ''
++           AND BINARY JSON_UNQUOTE(
++                 JSON_EXTRACT(v_json, '$.origin_hash'))
++               NOT REGEXP '^[0-9a-f]{64}$')) THEN
++    RETURN NULL;
++  END IF;
++  -- Settlement: null persis (reservasi) atau objek tunggal
++  -- {idtrx:string} (settled); bentuk lain invalid.
++  SET v_settle_type = JSON_TYPE(JSON_EXTRACT(v_json, '$.settlement'));
++  IF v_settle_type = 'NULL' THEN
++    SET v_count = (LENGTH(BINARY v_json)
++      - LENGTH(REPLACE(BINARY v_json, BINARY '"idtrx"', ''))) DIV 7;
++    IF v_count <> 0 THEN RETURN NULL; END IF;
++  ELSEIF v_settle_type = 'OBJECT' THEN
++    IF JSON_LENGTH(JSON_EXTRACT(v_json, '$.settlement')) <> 1
++       OR JSON_TYPE(JSON_EXTRACT(v_json, '$.settlement.idtrx'))
++          <> 'STRING'
++       OR CHAR_LENGTH(JSON_UNQUOTE(
++            JSON_EXTRACT(v_json, '$.settlement.idtrx')))
++          NOT BETWEEN 1 AND 191 THEN
++      RETURN NULL;
++    END IF;
++  ELSE
++    RETURN NULL;
++  END IF;
++  IF JSON_TYPE(JSON_EXTRACT(v_json, '$.tuple.v'))
++       NOT IN ('INTEGER', 'UNSIGNED INTEGER')
++     OR CAST(JSON_EXTRACT(v_json, '$.tuple.v') AS DECIMAL(20, 0)) <> 84
++     OR JSON_TYPE(JSON_EXTRACT(v_json, '$.tuple.log_id'))
++       NOT IN ('INTEGER', 'UNSIGNED INTEGER')
++     OR JSON_TYPE(JSON_EXTRACT(v_json, '$.tuple.payment_id'))
++       NOT IN ('INTEGER', 'UNSIGNED INTEGER')
++     OR JSON_TYPE(JSON_EXTRACT(v_json, '$.tuple.amount'))
++       NOT IN ('INTEGER', 'UNSIGNED INTEGER') THEN
++    RETURN NULL;
++  END IF;
++  SET v_log_id = CAST(JSON_EXTRACT(v_json, '$.tuple.log_id')
++                      AS DECIMAL(20, 0));
++  SET v_payment_id = CAST(JSON_EXTRACT(v_json, '$.tuple.payment_id')
++                          AS DECIMAL(20, 0));
++  SET v_amount = CAST(JSON_EXTRACT(v_json, '$.tuple.amount')
++                      AS DECIMAL(20, 0));
++  IF v_log_id NOT BETWEEN 1 AND 9223372036854775807
++     OR v_payment_id NOT BETWEEN 1 AND 9223372036854775807
++     OR v_amount NOT BETWEEN 1 AND 9223372036854775807 THEN
++    RETURN NULL;
++  END IF;
++  IF JSON_TYPE(JSON_EXTRACT(v_json, '$.tuple.target')) <> 'STRING'
++     OR JSON_TYPE(JSON_EXTRACT(v_json, '$.tuple.actor')) <> 'STRING'
++     OR JSON_TYPE(JSON_EXTRACT(v_json, '$.tuple.provider')) <> 'STRING'
++     OR JSON_TYPE(JSON_EXTRACT(v_json, '$.tuple.evidence_key'))
++        <> 'STRING'
++     OR JSON_TYPE(JSON_EXTRACT(v_json, '$.tuple.evidence_sha256'))
++        <> 'STRING'
++     OR JSON_TYPE(JSON_EXTRACT(v_json, '$.tuple.paid_at')) <> 'STRING'
++     OR JSON_TYPE(JSON_EXTRACT(v_json, '$.tuple.paid_at_tz'))
++        <> 'STRING'
++     OR JSON_TYPE(JSON_EXTRACT(v_json, '$.tuple.action')) <> 'STRING'
++     OR BINARY JSON_UNQUOTE(JSON_EXTRACT(v_json, '$.tuple.paid_at_tz'))
++        <> BINARY 'Asia/Jakarta' THEN
++    RETURN NULL;
++  END IF;
++  SET v_target = JSON_UNQUOTE(JSON_EXTRACT(v_json, '$.tuple.target'));
++  SET v_actor = JSON_UNQUOTE(JSON_EXTRACT(v_json, '$.tuple.actor'));
++  SET v_provider = JSON_UNQUOTE(JSON_EXTRACT(v_json, '$.tuple.provider'));
++  SET v_evidence_key = JSON_UNQUOTE(
++    JSON_EXTRACT(v_json, '$.tuple.evidence_key'));
++  SET v_evidence_sha256 = JSON_UNQUOTE(
++    JSON_EXTRACT(v_json, '$.tuple.evidence_sha256'));
++  SET v_paid_at = JSON_UNQUOTE(JSON_EXTRACT(v_json, '$.tuple.paid_at'));
++  SET v_action = JSON_UNQUOTE(JSON_EXTRACT(v_json, '$.tuple.action'));
++  IF CHAR_LENGTH(v_target) NOT BETWEEN 1 AND 191
++     OR CHAR_LENGTH(v_actor) NOT BETWEEN 1 AND 64
++     OR CHAR_LENGTH(v_evidence_key) NOT BETWEEN 6 AND 191
++     OR BINARY v_evidence_sha256
++        <> BINARY SHA2(v_evidence_key, 256)
++     OR BINARY v_paid_at NOT REGEXP
++        '^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}$'
++     OR NOT (BINARY v_provider = BINARY 'shopeepay'
++             OR BINARY v_provider = BINARY 'gopay'
++             OR BINARY v_provider = BINARY 'lainnya')
++     OR NOT (BINARY v_action = BINARY 'resolve'
++             OR BINARY v_action = BINARY 'forcematch'
++             OR BINARY v_action = BINARY 'manual-release'
++             OR BINARY v_action = BINARY 'containment') THEN
++    RETURN NULL;
++  END IF;
++  SET v_cands = `<schema_wg>`.paylist_tuple_id_array_canonical(
++    JSON_EXTRACT(v_json, '$.tuple.candidates'));
++  SET v_snap = `<schema_wg>`.paylist_tuple_id_array_canonical(
++    JSON_EXTRACT(v_json, '$.tuple.ledger_snapshot_ids'));
++  IF v_cands IS NULL OR v_snap IS NULL THEN RETURN NULL; END IF;
++  SET v_canon = CONCAT(
++    '{"v":84,"log_id":', CAST(v_log_id AS CHAR),
++    ',"payment_id":', CAST(v_payment_id AS CHAR),
++    ',"target":', `<schema_wg>`.paylist_php_json_string(v_target),
++    ',"amount":', CAST(v_amount AS CHAR),
++    ',"actor":', `<schema_wg>`.paylist_php_json_string(v_actor),
++    ',"provider":', `<schema_wg>`.paylist_php_json_string(v_provider),
++    ',"evidence_key":',
++      `<schema_wg>`.paylist_php_json_string(v_evidence_key),
++    ',"evidence_sha256":',
++      `<schema_wg>`.paylist_php_json_string(v_evidence_sha256),
++    ',"paid_at":', `<schema_wg>`.paylist_php_json_string(v_paid_at),
++    ',"paid_at_tz":"Asia/Jakarta","action":',
++      `<schema_wg>`.paylist_php_json_string(v_action),
++    ',"candidates":', v_cands,
++    ',"ledger_snapshot_ids":', v_snap, '}');
++  IF v_canon IS NULL THEN RETURN NULL; END IF;
++  RETURN SHA2(v_canon, 256);
++END$$
++DELIMITER ;
++-- EXECUTE hanya untuk writer DEFINER (view/fungsi berjalan
++-- atas namanya); principal notify TIDAK diberi EXECUTE.
++GRANT EXECUTE ON FUNCTION `<schema_wg>`.paylist_php_json_string
++  TO '<writer_wg>'@'<writer_host>';
++GRANT EXECUTE ON FUNCTION
++  `<schema_wg>`.paylist_tuple_id_array_canonical
++  TO '<writer_wg>'@'<writer_host>';
++GRANT EXECUTE ON FUNCTION
++  `<schema_wg>`.paylist_notify_tuple_recomputed_sha256
++  TO '<writer_wg>'@'<writer_host>';
+ CREATE OR REPLACE
+   DEFINER='<writer_wg>'@'<writer_host>' SQL SECURITY DEFINER
+   VIEW `<schema_wg>`.paylist_notify_tuple_status AS
+@@ -60,7 +430,15 @@
+          JSON_UNQUOTE(JSON_EXTRACT(result_json, '$.tuple_sha256'))
+            AS tuple_sha256,
+          JSON_UNQUOTE(JSON_EXTRACT(result_json,
+-           '$.settlement.idtrx')) AS settlement_idtrx
++           '$.settlement.idtrx')) AS settlement_idtrx,
++         `<schema_wg>`.paylist_notify_tuple_recomputed_sha256(
++           operation_key_hash) AS tuple_recomputed_sha256,
++         JSON_TYPE(JSON_EXTRACT(result_json, '$.settlement'))
++           AS settlement_type,
++         JSON_TYPE(JSON_EXTRACT(result_json,
++           '$.settlement.idtrx')) AS settlement_idtrx_type,
++         JSON_LENGTH(JSON_EXTRACT(result_json, '$.settlement'))
++           AS settlement_key_count
+     FROM `<schema_wg>`.paylist_manual_operations;
+ GRANT SELECT ON `<schema_wg>`.paylist_notify_tuple_status
+   TO 'paylist_notify_wg'@'<host>';
