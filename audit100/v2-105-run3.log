@@ -1,0 +1,26 @@
+10.5.28-MariaDB-ubu2004
+trigger patched terpasang v2 10.5
++----------------------+------------------+----------------+
+| COLUMN_NAME          | COLUMN_TYPE      | COLLATION_NAME |
++----------------------+------------------+----------------+
+| matched_id_pelanggan | int(10) unsigned | NULL           |
+| matched_id_proforma  | int(10) unsigned | NULL           |
++----------------------+------------------+----------------+
++-------------+------------------+---------------+--------------+
+| cas_int_str | cas_leading_zero | cas_null_null | cas_val_null |
++-------------+------------------+---------------+--------------+
+|           1 |                0 |             1 |            0 |
++-------------+------------------+---------------+--------------+
++------+----------------------+---------------------+
+| id   | matched_id_pelanggan | matched_id_proforma |
++------+----------------------+---------------------+
+| 5930 |            999900001 |                  42 |
++------+----------------------+---------------------+
+PASS v2-105 no-op marker lolos
+PASS v2-105 mutasi matched marker ditolak: --------------
+UPDATE qris_notif_log SET matched_id_pelanggan=999900002 WHERE dedupe_key='audit85-handoff:a100v2marker'
+--------------
+
+ERROR 1644 (45000) at line 1: marker handoff hanya writer otoritas (audit95)
+999900001
+container v2-105 sisa=0 (wajib 0)
