@@ -1,0 +1,206 @@
+host=laptopgrt2 date=2026-12-19 18:43:35 WIB
+== docker staging (name/status/ports) ==
+paylist-job-17941-87752b Up 1 second 
+warganet-staging Up 2 days 0.0.0.0:3110->80/tcp, :::3110->80/tcp
+paylist-staging Up 4 days 0.0.0.0:4211->80/tcp, :::4211->80/tcp
+shnet-staging Up 4 days 0.0.0.0:4111->80/tcp, :::4111->80/tcp
+iqra-staging Up 4 days 0.0.0.0:4701->80/tcp, :::4701->80/tcp
+== listen staging ports ==
+State  Recv-Q Send-Q Local Address:Port  Peer Address:Port
+LISTEN 0      4096         0.0.0.0:3110       0.0.0.0:*   
+LISTEN 0      4096         0.0.0.0:4111       0.0.0.0:*   
+LISTEN 0      4096         0.0.0.0:4211       0.0.0.0:*   
+LISTEN 0      80           0.0.0.0:3306       0.0.0.0:*   
+LISTEN 0      4096         0.0.0.0:4701       0.0.0.0:*   
+LISTEN 0      4096            [::]:3110          [::]:*   
+LISTEN 0      4096            [::]:4111          [::]:*   
+LISTEN 0      4096            [::]:4211          [::]:*   
+LISTEN 0      4096            [::]:4701          [::]:*   
+== checkout flags staging containers (nonsecret keys only) ==
+-- warganet-staging
+PAYLIST_MIDTRANS_CHECKOUT_ENABLED=0
+PAYLIST_MIDTRANS_ENV=production
+-- paylist-staging
+no-such-flag-or-container
+-- shnet-staging
+no-such-flag-or-container
+== cron.d names + staging/paylist refs ==
+anacron
+e2scrub_all
+laptopgrt2-backup
+laptopgrt2-sync
+paylist-deny-refresh
+wg-staging-a34-watchdog
+wg-staging-cb-retry-worker
+wg-staging-effect-worker
+# Audit73 staging: refresh deny ujung ke ujung profile warganet tiap
+7 */6 * * * root /opt/paylist/deny-refresh.sh /opt/paylist/deny-refresh-warganet.env >> /var/log/paylist-deny.log 2>&1
+17 * * * * root /opt/paylist/deny-refresh.sh /opt/paylist/deny-refresh-warganet.env status-only >> /var/log/paylist-deny.log 2>&1
+*/1 * * * * root sleep 30; /usr/local/bin/paylist-wg-cron.sh watchdog >> /var/log/wg-staging-a34-watchdog.log 2>&1
+* * * * * root sleep 20; /usr/local/bin/paylist-wg-cron.sh cb-retry >> /var/log/wg-staging-cb-retry-worker.log 2>&1
+*/1 * * * * root /usr/local/bin/paylist-wg-cron.sh worker >> /var/log/wg-staging-effect-worker.log 2>&1
+root-crontab-lines=0
+no-root-crontab-ref
+== mariadb version/vars ==
+11.8.9-MariaDB-0+deb13u1 from Debian
+binlog_format	MIXED
+character_set_database	utf8mb4
+character_set_server	utf8mb4
+collation_database	utf8mb4_uca1400_ai_ci
+collation_server	utf8mb4_uca1400_ai_ci
+have_ssl	YES
+log_bin	OFF
+log_bin_trust_function_creators	OFF
+require_secure_transport	OFF
+sql_mode	STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION
+== schemas charset/collation ==
+warganet	utf8mb4	utf8mb4_general_ci
+warganet_staging	utf8mb4	utf8mb4_uca1400_ai_ci
+== candidate tables existence ==
+warganet	mitra	utf8mb4_general_ci
+warganet	paylist_log	utf8mb4_general_ci
+warganet	payment	utf8mb4_general_ci
+warganet	pelanggan	utf8mb4_general_ci
+warganet	pemasukan	utf8mb4_general_ci
+warganet	pemasukan_hotspot	utf8mb4_general_ci
+warganet	saldo_history	utf8mb4_general_ci
+warganet_staging	mitra	utf8mb4_general_ci
+warganet_staging	paylist_alert_outbox	utf8mb4_uca1400_ai_ci
+warganet_staging	paylist_effect_outbox	utf8mb4_uca1400_ai_ci
+warganet_staging	paylist_evidence_bindings	utf8mb4_general_ci
+warganet_staging	paylist_evidence_watch	utf8mb4_uca1400_ai_ci
+warganet_staging	paylist_log	utf8mb4_general_ci
+warganet_staging	paylist_manual_operations	utf8mb4_uca1400_ai_ci
+warganet_staging	paylist_manual_releases	utf8mb4_uca1400_ai_ci
+warganet_staging	paylist_receipt_claims	utf8mb4_general_ci
+warganet_staging	payment	utf8mb4_general_ci
+warganet_staging	pelanggan	utf8mb4_general_ci
+warganet_staging	pemasukan	utf8mb4_general_ci
+warganet_staging	pemasukan_hotspot	utf8mb4_general_ci
+warganet_staging	saldo_history	utf8mb4_general_ci
+== routines notify/definer ==
+== columns key charset/collation ==
+warganet	paylist_log	matched_id_pelanggan	bigint(20)	NULL	NULL
+warganet_staging	c2arch_g1_paylist_evidence_watch	account	varchar(64)	utf8mb4	utf8mb4_uca1400_ai_ci
+warganet_staging	c2arch_g1_paylist_evidence_watch	digits	varchar(32)	utf8mb4	utf8mb4_uca1400_ai_ci
+warganet_staging	c2arch_g1_paylist_evidence_watch	provider	varchar(16)	utf8mb4	utf8mb4_uca1400_ai_ci
+warganet_staging	c2arch_g1_paylist_log	matched_id_pelanggan	bigint(20)	NULL	NULL
+warganet_staging	c2arch_g1_paylist_log	receipt_ref	varchar(64)	utf8mb4	utf8mb4_general_ci
+warganet_staging	c2arch_g1_paylist_receipt_claims	account	varchar(64)	utf8mb4	utf8mb4_general_ci
+warganet_staging	c2arch_g1_paylist_receipt_claims	receipt_ref	varchar(64)	utf8mb4	utf8mb4_general_ci
+warganet_staging	c2arch_g2_paylist_evidence_watch	account	varchar(64)	utf8mb4	utf8mb4_uca1400_ai_ci
+warganet_staging	c2arch_g2_paylist_evidence_watch	digits	varchar(32)	utf8mb4	utf8mb4_uca1400_ai_ci
+warganet_staging	c2arch_g2_paylist_evidence_watch	provider	varchar(16)	utf8mb4	utf8mb4_uca1400_ai_ci
+warganet_staging	c2arch_g2_paylist_log	matched_id_pelanggan	bigint(20)	NULL	NULL
+warganet_staging	c2arch_g2_paylist_log	receipt_ref	varchar(64)	utf8mb4	utf8mb4_general_ci
+warganet_staging	c2arch_g2_paylist_receipt_claims	account	varchar(64)	utf8mb4	utf8mb4_general_ci
+warganet_staging	c2arch_g2_paylist_receipt_claims	receipt_ref	varchar(64)	utf8mb4	utf8mb4_general_ci
+warganet_staging	c2arch_g3_paylist_evidence_watch	account	varchar(64)	utf8mb4	utf8mb4_uca1400_ai_ci
+warganet_staging	c2arch_g3_paylist_evidence_watch	digits	varchar(32)	utf8mb4	utf8mb4_uca1400_ai_ci
+warganet_staging	c2arch_g3_paylist_evidence_watch	provider	varchar(16)	utf8mb4	utf8mb4_uca1400_ai_ci
+warganet_staging	c2arch_g3_paylist_log	matched_id_pelanggan	bigint(20)	NULL	NULL
+warganet_staging	c2arch_g3_paylist_log	receipt_ref	varchar(64)	utf8mb4	utf8mb4_general_ci
+warganet_staging	c2arch_g3_paylist_receipt_claims	account	varchar(64)	utf8mb4	utf8mb4_general_ci
+warganet_staging	c2arch_g3_paylist_receipt_claims	receipt_ref	varchar(64)	utf8mb4	utf8mb4_general_ci
+warganet_staging	paylist_callback_allocations	account	varchar(191)	utf8mb4	utf8mb4_bin
+warganet_staging	paylist_callback_allocations	provider	varchar(32)	utf8mb4	utf8mb4_bin
+warganet_staging	paylist_callback_retry_queue	account	varchar(191)	utf8mb4	utf8mb4_uca1400_ai_ci
+warganet_staging	paylist_callback_retry_queue	provider	varchar(32)	utf8mb4	utf8mb4_uca1400_ai_ci
+warganet_staging	paylist_event_claims	account	varchar(64)	utf8mb4	utf8mb4_uca1400_ai_ci
+warganet_staging	paylist_event_claims	receipt_ref	varchar(64)	utf8mb4	utf8mb4_uca1400_ai_ci
+warganet_staging	paylist_evidence_watch	account	varchar(64)	utf8mb4	utf8mb4_uca1400_ai_ci
+warganet_staging	paylist_evidence_watch	digits	varchar(32)	utf8mb4	utf8mb4_uca1400_ai_ci
+warganet_staging	paylist_evidence_watch	provider	varchar(16)	utf8mb4	utf8mb4_uca1400_ai_ci
+warganet_staging	paylist_legacy_ambiguity	account	varchar(64)	utf8mb4	utf8mb4_uca1400_ai_ci
+warganet_staging	paylist_legacy_quarantine_claims	account	varchar(64)	utf8mb4	utf8mb4_uca1400_ai_ci
+warganet_staging	paylist_log	matched_id_pelanggan	bigint(20)	NULL	NULL
+warganet_staging	paylist_log	receipt_ref	varchar(64)	utf8mb4	utf8mb4_general_ci
+warganet_staging	paylist_manual_operations	account	varchar(64)	utf8mb4	utf8mb4_uca1400_ai_ci
+warganet_staging	paylist_manual_operations	operation_key_hash	char(64)	utf8mb4	utf8mb4_uca1400_ai_ci
+warganet_staging	paylist_manual_operations	result_json	text	utf8mb4	utf8mb4_uca1400_ai_ci
+warganet_staging	paylist_manual_releases	account	varchar(64)	utf8mb4	utf8mb4_uca1400_ai_ci
+warganet_staging	paylist_manual_releases	provider	varchar(16)	utf8mb4	utf8mb4_uca1400_ai_ci
+warganet_staging	paylist_receipt_claims	account	varchar(64)	utf8mb4	utf8mb4_general_ci
+warganet_staging	paylist_receipt_claims	receipt_ref	varchar(64)	utf8mb4	utf8mb4_general_ci
+warganet_staging	paylist_spent_amount_locks	account	varchar(64)	utf8mb4	utf8mb4_uca1400_ai_ci
+warganet_staging	paylist_spent_claims	account	varchar(64)	utf8mb4	utf8mb4_uca1400_ai_ci
+warganet_staging	paylist_spent_claims	receipt_ref	varchar(64)	utf8mb4	utf8mb4_uca1400_ai_ci
+== principals candidate existence (user/host/ssl only) ==
+paylist_deny_ro	172.21.0.2	
+paylist_stg	172.17.0.%	
+== triggers staging ==
+warganet_staging	trg_a57_claims_del	paylist_event_claims
+warganet_staging	trg_a57_legacy_del	paylist_legacy_tombstone_total
+warganet_staging	trg_a57_payment_upd	payment
+warganet_staging	trg_a57_tomb_del	paylist_code_tombstone
+warganet_staging	trg_a58_cb_del	paylist_callback_allocations
+warganet_staging	trg_a58_cb_upd	paylist_callback_allocations
+warganet_staging	trg_a58_f_0c9002b923	payment
+warganet_staging	trg_a58_f_1cc35ea432	paylist_code_tombstone
+warganet_staging	trg_a58_f_1e3fdcf479	paylist_event_claims
+warganet_staging	trg_a58_f_26e2b22f65	pemasukan_hotspot
+warganet_staging	trg_a58_f_2916a74b34	deposit
+warganet_staging	trg_a58_f_30017feb58	paylist_allocation_generations
+warganet_staging	trg_a58_f_373316811a	paylist_callback_allocations
+warganet_staging	trg_a58_f_482722d20c	pemasukan
+warganet_staging	trg_a58_f_4964461382	paylist_event_claims
+warganet_staging	trg_a58_f_49ed83d30f	paylist_retention_config
+warganet_staging	trg_a58_f_50b4a56248	deposit
+warganet_staging	trg_a58_f_54bda51e1d	paylist_spent_claims
+warganet_staging	trg_a58_f_56e3e2e670	saldo_mitra
+warganet_staging	trg_a58_f_576885899f	paylist_retention_config
+warganet_staging	trg_a58_f_580e7d321f	paylist_merchant_registry
+warganet_staging	trg_a58_f_595c7b35b6	paylist_receipt_claims
+warganet_staging	trg_a58_f_649d40fa56	paylist_code_tombstone
+warganet_staging	trg_a58_f_6b9db8b208	paylist_merchant_registry
+warganet_staging	trg_a58_f_733c87e930	pemasukan
+warganet_staging	trg_a58_f_7387578a46	payment
+warganet_staging	trg_a58_f_74f22d362b	paylist_spent_claims
+warganet_staging	trg_a58_f_7b2c3b4d97	paylist_allocation_generations
+warganet_staging	trg_a58_f_8002fd7065	paylist_code_tombstone
+warganet_staging	trg_a58_f_8529c867ee	paylist_allocation_generations
+warganet_staging	trg_a58_f_9836e5c372	paylist_legacy_tombstone_total
+warganet_staging	trg_a58_f_9a3474933d	deposit
+warganet_staging	trg_a58_f_9b9f54dfed	saldo_mitra
+warganet_staging	trg_a58_f_9d5e37c832	paylist_legacy_tombstone_total
+warganet_staging	trg_a58_f_9fd9cd1a26	paylist_spent_claims
+warganet_staging	trg_a58_f_a21f69878d	saldo_mitra
+warganet_staging	trg_a58_f_a641f0616b	paylist_receipt_claims
+warganet_staging	trg_a58_f_a8edd70e3b	paylist_receipt_claims
+warganet_staging	trg_a58_f_ac380ac919	paylist_legacy_tombstone_total
+warganet_staging	trg_a58_f_af0bb892aa	paylist_merchant_registry
+warganet_staging	trg_a58_f_b41b9428fb	pemasukan_hotspot
+warganet_staging	trg_a58_f_b676c0f507	paylist_callback_allocations
+warganet_staging	trg_a58_f_b6b8d31c40	paylist_event_claims
+warganet_staging	trg_a58_f_c84737810c	pemasukan
+warganet_staging	trg_a58_f_d1ac5b74f0	pemasukan_hotspot
+warganet_staging	trg_a58_f_df85f0213f	saldo_history
+warganet_staging	trg_a58_f_e42d47f929	paylist_retention_config
+warganet_staging	trg_a58_f_edb4430e53	saldo_history
+warganet_staging	trg_a58_f_f36859058e	saldo_history
+warganet_staging	trg_a58_f_fd3e993404	paylist_callback_allocations
+warganet_staging	trg_a58_f_fence_del	paylist_writer_fence
+warganet_staging	trg_a58_f_fence_ins	paylist_writer_fence
+warganet_staging	trg_a58_f_fence_upd	paylist_writer_fence
+warganet_staging	trg_a58_f_log_del	paylist_log
+warganet_staging	trg_a58_f_log_ins	paylist_log
+warganet_staging	trg_a58_f_log_upd	paylist_log
+warganet_staging	trg_a58_f_payment_upd	payment
+warganet_staging	trg_a58_f_pelanggan_del	pelanggan
+warganet_staging	trg_a58_f_pelanggan_upd	pelanggan
+warganet_staging	trg_a58_gen_del	paylist_allocation_generations
+warganet_staging	trg_a58_gen_upd	paylist_allocation_generations
+warganet_staging	trg_a58_registry_immutable	paylist_merchant_registry
+warganet_staging	trg_a58_snapshot_immutable	payment
+warganet_staging	trg_a59_deadline_immutable	payment
+warganet_staging	trg_a59_f_alias_del	paylist_merchant_alias
+warganet_staging	trg_a59_f_alias_ins	paylist_merchant_alias
+warganet_staging	trg_a59_f_alias_upd	paylist_merchant_alias
+warganet_staging	trg_a60_f_hist_del	paylist_retention_config_history
+warganet_staging	trg_a60_f_hist_ins	paylist_retention_config_history
+warganet_staging	trg_a60_f_hist_upd	paylist_retention_config_history
+warganet_staging	trg_a60_f_tenant_del	paylist_merchant_tenant
+warganet_staging	trg_a60_f_tenant_ins	paylist_merchant_tenant
+warganet_staging	trg_a60_f_tenant_upd	paylist_merchant_tenant
+warganet_staging	trg_a71_cb_identity_ins	paylist_callback_allocations
+probe1-done

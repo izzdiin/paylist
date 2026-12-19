@@ -1,0 +1,134 @@
+AUDIT103 M1 iso mulai 2026-12-19T19:15:22+07:00 host=laptopgrt2
+image wg: sha256:bc52d24721dab941b9ccd83845ad9b53ba779bc7b55894fdb7b78fdd6fe5e31e ["mariadb@sha256:dbe56e20372fc6d6b8e0e396866ba89c4c7f128c38c4f59aaa54d957db95790c"]
+image v2: sha256:3fbc716e438d510bfb08969ad1f2dcbfd9512d0b1e4f50de1159350a482bbecb ["mariadb@sha256:c8bb76c7d0fd384a8a9f230c42a879be8e1052783c8007caa1320a630273b425"]
+PASS manifest hash kandidat A102 terverifikasi sebelum copy/jalan
+PASS hash berkas warisan a89 terverifikasi (inventaris, tree PHP tidak dipakai jalur SQL M1)
+PASS hash delta A101 6322cb9c terverifikasi
+schema-iso.sql sha256=fc5ac95698e75cc06a8635ea0364293d085fcb2c04a9a3af5e8ce1629cde07cc (fingerprint sanitized sebelum import)
+migrate-a102.py sha256=89a52a2984da40f9bb03e24eaa2a09ce05432fc25f9ce60efb68395eb336f9d3
+PASS DB WG iso TLS hidup 10.11.14
+PASS DB v2 iso TLS hidup 10.5.28
+10.11.14-MariaDB-ubu2204
+10.5.28-MariaDB-ubu2004
+fresh fingerprint skema WG=33b7cf18b963b8ba4e1753e848b2cba7ba8c08942e2f07042e8444a70bf3b4d9 v2=d53e9038be56819b195d8223a7b0cc4fc7e87a6d6c361de6eca490e175e76f11 (sanitized, sebelum migrasi)
+PASS drift hash kandidat = BLOCK, migrasi tidak jalan
+== JALUR FRESH ==
+PASS fresh pra: INSERT watch langsung memang absen
+PASS fresh: error SQL delta (view ditempati tabel) abort fail-closed rc=1
+PASS fresh interrupted sesudah delta WG rc=3 partial terencana
+PASS fresh partial: v2 belum disentuh (mentah masih ada, gate ditahan)
+    GRANT SELECT ON `a103_v2_iso`.`qris_release_operations` TO `a103_definer_v2`@`172.%`
+    GRANT SELECT, INSERT (`account`, `digits`, `target_id`, `provider`, `log_id`) ON `a103_v2_iso`.`qris_evidence_watch` TO `a103_definer_v2`@`172.%`
+    GRANT USAGE ON *.* TO `a103_definer_v2`@`172.%` IDENTIFIED BY PASSWORD '<redacted>' REQUIRE SSL
+manifest runtime efektif ditulis manifest-fresh.json
+HASIL migrate OK (gate tetap ditahan operator sampai smoke + keputusan owner; release OFF)
+PASS fresh rerun migrasi penuh konvergen rc=0
+fresh postcondition PASS lines=93
+PASS fresh postcondition hijau (93 PASS, 0 FAIL)
+PASS fresh CURRENT_USER WG intended (paylist_notify_wg@172.%)
+PASS fresh CURRENT_USER v2 intended (qris_notify_v2@172.%)
+PASS fresh duplicate ACK positif WG recomputed=stored
+PASS fresh duplicate ACK positif v2 recomputed=stored
+PASS fresh R1 false-ACK WG ditolak (recomputed!=stored)
+PASS fresh R1 false-ACK v2 ditolak
+PASS fresh R1 tuple dipulihkan WG ACK lagi
+PASS fresh R2 INSERT watch langsung WG ditolak efektif
+PASS fresh R2 INSERT watch langsung v2 ditolak efektif
+PASS fresh R2 prosedur digit masa depan WG SIGNAL
+PASS fresh R2 prosedur digit masa depan v2 SIGNAL
+PASS fresh jangkar sah WG persis (warganet/auto/105/0)
+PASS fresh jangkar sah v2 persis (netter-shopeepay/auto/205/0)
+PASS fresh SELECT mentah releases WG ditolak
+PASS fresh SELECT mentah bindings v2 ditolak
+PASS fresh writer tanpa EXECUTE prosedur WG (rc=1)
+PASS fresh writer tanpa EXECUTE prosedur v2 (rc=1)
+PASS fresh definer WG tidak bisa login aplikasi (lock/non-login, rc=1)
+PASS fresh definer v2 tidak bisa login aplikasi (rc=1)
+PASS fresh rerun penuh idempoten already-revoked aman
+PASS fresh rollback-park rc=0
+PASS fresh park: SELECT view dicabut (ACK park)
+PASS fresh park: EXECUTE prosedur dicabut
+PASS fresh park: INSERT watch tetap absen (no fallback A101)
+PASS fresh park: definisi prosedur baru dipertahankan
+PASS fresh sesudah park rerun migrasi pulih
+== JALUR EXISTING/PARTIAL A101 ==
+existing fingerprint skema WG=33b7cf18b963b8ba4e1753e848b2cba7ba8c08942e2f07042e8444a70bf3b4d9 v2=d53e9038be56819b195d8223a7b0cc4fc7e87a6d6c361de6eca490e175e76f11 (sanitized, sebelum migrasi)
+VULN existing pra: poisoning INSERT watch WG BERHASIL (keadaan A101)
+PASS existing pra: view lama A101 tanpa recomputed (R1 terbuka)
+  revoke EXECUTE qris_php_json_string (writer): absen, dilewati
+  revoke EXECUTE qris_tuple_id_array_canonical (writer): absen, dilewati
+  revoke EXECUTE qris_notify_tuple_recomputed_sha256 (writer): absen, dilewati
+  revoke EXECUTE qris_notify_watch_anchor (writer): absen, dilewati
+STOP-AFTER revoke (v2): fase revoke selesai, delta belum diinstall
+STOP-AFTER revoke kedua billing: state partial terencana, gate tetap park
+PASS existing interrupted sesudah revoke rc=3
+  revoke INSERT watch: REVOKE INSERT (`account`,`digits`,`log_id`,`provider`,`target_id`) ON `a103_wg_iso`.`paylist_evidence_watch` FROM 'paylist_notify_wg'@'172.%'; REVOKE INSERT ON `a103_wg_iso`.`paylist_evidence_watch` FROM `a103_watch_role` -- via role; REVOKE role a103_watch_role (kosong sesudah revoke) FROM paylist_notify_wg
+  revoke SELECT mentah paylist_manual_releases: sudah tercabut, dilewati
+  revoke INSERT watch: REVOKE INSERT (`account`,`digits`,`log_id`,`provider`,`target_id`) ON `a103_v2_iso`.`qris_evidence_watch` FROM 'qris_notify_v2'@'172.%'; REVOKE INSERT ON `a103_v2_iso`.`qris_evidence_watch` FROM 'qris_notify_v2'@'172.%'; REVOKE INSERT ON `a103_v2_iso`.* FROM 'qris_notify_v2'@'172.%'; REVOKE INSERT ON *.* FROM 'qris_notify_v2'@'172.%'
+  revoke SELECT mentah qris_evidence_bindings: sudah tercabut, dilewati
+  revoke SELECT mentah qris_manual_releases: sudah tercabut, dilewati
+PASS existing partial: INSERT watch WG (kolom+role) sudah tertutup
+PASS existing partial: INSERT watch v2 (kolom+tabel+db+global) tertutup
+PASS existing partial: view lama terparkir (SELECT dicabut)
+    GRANT SELECT ON `a103_v2_iso`.`qris_release_operations` TO `a103_definer_v2`@`172.%`
+    GRANT SELECT, INSERT (`account`, `digits`, `target_id`, `provider`, `log_id`) ON `a103_v2_iso`.`qris_evidence_watch` TO `a103_definer_v2`@`172.%`
+    GRANT USAGE ON *.* TO `a103_definer_v2`@`172.%` IDENTIFIED BY PASSWORD '<redacted>' REQUIRE SSL
+manifest runtime efektif ditulis manifest-existing.json
+HASIL migrate OK (gate tetap ditahan operator sampai smoke + keputusan owner; release OFF)
+PASS existing rerun migrasi penuh konvergen rc=0
+existing postcondition PASS lines=93
+PASS existing postcondition hijau (93 PASS, 0 FAIL)
+PASS existing CURRENT_USER WG intended (paylist_notify_wg@172.%)
+PASS existing CURRENT_USER v2 intended (qris_notify_v2@172.%)
+PASS existing duplicate ACK positif WG recomputed=stored
+PASS existing duplicate ACK positif v2 recomputed=stored
+PASS existing R1 false-ACK WG ditolak (recomputed!=stored)
+PASS existing R1 false-ACK v2 ditolak
+PASS existing R1 tuple dipulihkan WG ACK lagi
+PASS existing R2 INSERT watch langsung WG ditolak efektif
+PASS existing R2 INSERT watch langsung v2 ditolak efektif
+PASS existing R2 prosedur digit masa depan WG SIGNAL
+PASS existing R2 prosedur digit masa depan v2 SIGNAL
+PASS existing jangkar sah WG persis (warganet/auto/105/0)
+PASS existing jangkar sah v2 persis (netter-shopeepay/auto/205/0)
+PASS existing SELECT mentah releases WG ditolak
+PASS existing SELECT mentah bindings v2 ditolak
+PASS existing writer tanpa EXECUTE prosedur WG (rc=1)
+PASS existing writer tanpa EXECUTE prosedur v2 (rc=1)
+PASS existing definer WG tidak bisa login aplikasi (lock/non-login, rc=1)
+PASS existing definer v2 tidak bisa login aplikasi (rc=1)
+PASS existing rerun penuh idempoten already-revoked aman
+PASS existing rollback-park rc=0
+PASS existing park: SELECT view v2 dicabut
+PASS existing park: INSERT watch tetap absen
+PASS existing sesudah park rerun migrasi pulih
+konvergensi wg definitions: SAMA PERSIS
+konvergensi wg grants: SAMA PERSIS
+konvergensi wg definer_account_locked: SAMA PERSIS
+rerun definisi wg fresh=sama existing=sama
+ def wg paylist_notify_binding_status sha256=5fbe664120b39683a988bad334038902429c87d014b849295aedda3d328f7e43
+ def wg paylist_notify_receipt_claim_status sha256=06da032de824af6e8af56e5ea39a3730576469a0a2c99d3b6e3126aaf53b011b
+ def wg paylist_notify_release_status sha256=f90583850c8c6a51e8c4030e0765c6153aaf89b6af9c51f08baa5ed8440bc6f9
+ def wg paylist_notify_tuple_recomputed_sha256 sha256=555c972038281b7dec36dbd8e35d4527f8b28379387748270dd326fa193ea8c6
+ def wg paylist_notify_tuple_status sha256=a38f5a5fbb15d6b355d46a768aa191d675c584775975279ec2f944bf2cf07a65
+ def wg paylist_notify_watch_anchor sha256=59bf82988d12dee00401a8defbb87f45eecd3f0a758d1cf2504ea1aa68545c8f
+ def wg paylist_notify_watch_status sha256=3d7182c17d17de5e387d7bedffa0b28d0b62f0437ab2164dd40f72934c54f914
+ def wg paylist_php_json_string sha256=1c06444fe8218f80743e0cd64c6c3681aea741f72a96920a786a5eeaab78e347
+ def wg paylist_tuple_id_array_canonical sha256=75146cad995d2701519982610a852a02b9f98d05ddc8dcec97720bbd06147f59
+konvergensi v2 definitions: SAMA PERSIS
+konvergensi v2 grants: SAMA PERSIS
+konvergensi v2 definer_account_locked: SAMA PERSIS
+rerun definisi v2 fresh=sama existing=sama
+ def v2 qris_notify_binding_status sha256=f349b7939a8f6ea5720814554c9ef6d70f284b6c61480908c03cf42f3b98486f
+ def v2 qris_notify_receipt_claim_status sha256=0f5a94b07444b6cd2fa9d85010a99f0e76f5a6e1b4f307e2d8792c8c58107b9a
+ def v2 qris_notify_release_status sha256=c2b4d8c99ad08bc4a8935e34a70652c44c80f3abaabdf777f0cb67aba7b1c427
+ def v2 qris_notify_tuple_recomputed_sha256 sha256=baadd7b96ba48bccdea5540cc17d16435bc7317b0560210ad6050eb250e76c57
+ def v2 qris_notify_tuple_status sha256=d291528d9dc50a710ddd16b40412af96475ca2e24687f721a71c8e07072f7248
+ def v2 qris_notify_watch_anchor sha256=7449a8cd704f3c687d746d4066906aaa0f2a60674aea59a660e0c6bce727df28
+ def v2 qris_notify_watch_status sha256=024993b5740f93024ae2b867fd8a2d20037e027ab74a1bfdfe22ad6c9dfb5011
+ def v2 qris_php_json_string sha256=b9a201f7936d77bac58ffa067814dc20c76e1e30dc71066ff95cfaf2dea7f5ed
+ def v2 qris_tuple_id_array_canonical sha256=b9acc4e89156c212c72df59797ee255c83286271b14ea6d57fe1945feb170a7f
+PASS konvergensi definisi+grants+lock fresh=existing persis, rerun stabil
+container iso sisa=0 network sisa=0 berkas tls/gen sisa=0 (wajib 0)
+PASS cleanup container+network+secret iso
+AUDIT103 M1 PASS=71 FAIL=0 VULN_PRA=1 waktu=2026-12-19T19:18:42+07:00
