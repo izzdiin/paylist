@@ -1,0 +1,66 @@
+MODE=audit110a-integrated mulai=2026-12-20T09:53:26+07:00 host=laptopgrt2
+== pin raw kandidat ==
+./checkpoint_sink.py: OK
+./final/bayarQR/containment_b.php: OK
+./final/bayarQR/containment_release.php: OK
+./final/bayarQR/first_delivery_guard.php: OK
+./final/bayarQR/notify.php: OK
+./final/bayarQR/qris_apply.php: OK
+./final/bayarQR/qris_match.php: OK
+./final/bayarQR/release_authority.php: OK
+./final/paylist/c2_fence.php: OK
+./final/paylist/containment_b.php: OK
+./final/paylist/containment_release.php: OK
+./final/paylist/disburse_guard.php: OK
+./final/paylist/first_delivery_guard.php: OK
+./final/paylist/notify.php: OK
+./final/paylist/paylist_apply.php: OK
+./final/paylist/paylist_match.php: OK
+./final/paylist/release_authority.php: OK
+./finaltree-kontak.php: OK
+./finaltree-poin.php: OK
+./grant-delta.sql: OK
+./marker_guard_trigger.sql: OK
+./notify_principal.sql: OK
+./principal-delta.sql: OK
+./qris-release-ddl.sql: OK
+./revoke-rawkey-v2.sql: OK
+./support/kode_unik_alloc.php: OK
+./topup-ddl.sql: OK
+./validated-watch-contract.sql: OK
+PASS manifest kandidat 28 entri hash cocok
+manifest_sha256=68f0ea0abe634e469db35475e94d8ad4890c43aadaa5fda86a192d2ebca9df44
+raw topup-ddl.sql sha256=56eb32a6a02d79d6e57c445cbf9f3fda7dc13a64c0ce2b65e33f540b1b7153d9
+raw qris-release-ddl.sql sha256=e6d37f3f67e4bfdde5186ed06476e13ac19994703e6bbcba030c8a574077a487
+raw marker_guard_trigger.sql sha256=43565a1b7d664bdb28697d60a86b09f838dcf6a988e948c672a44c1dc95f04d8
+raw principal-delta.sql sha256=b1ec48520d242fa1f43ba2c9655fab092962a3d705ab2ae4a4ed942e93fd7744
+provision-a108.py sha256=399cb56c1002ce7b2642115fbbc20703e29b74a5e24bb52b7b34e9e056b66ca6
+PASS wrapper final provision-a108 persis (bukan a107)
+gen-config-a110.py sha256=53099deb2c2f33dea2777e17944c4ae2c5ba789cfbbe58a10a36b7ea8eae7427
+candidate env_loader.php sha256=8d09aae19ee96512941deba3c5fe932e47094bd8394654466e8c02c6d2ab1645
+candidate db_config.php sha256=7251034edcd674cf1af09fbad5ef672eb7e2b6209f72bef745cdd1a1b9d70c93
+PASS kandidat config audit109-A byte-identik (env_loader+db_config)
+proxy.py sha256=f78124ca687d4784b431583e9633a14ff37da78003096702e4d479d59c00696c entry.php sha256=024b34faf221f80adb0d9cd2a5e8aafe89996166c0feac6a8dc282f06f5e9022
+harness-a110a.php sha256=bfdd3edad30ee59261330ba7bbb5970ddf17fb8c5d7da3ee90ba96a757932350
+image mariadb:11.4.14 sudah ada lokal
+image wg sha256:10257c00055f1f6a244dc170e19d54b13b3bfc293b93c25716707715b70e3416 ["mariadb@sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc"]
+image v2 sha256:db5bdb1c703d42e53c6e6310e961281627d93a94df5e6dd4f72da66bf3480191 ["mariadb@sha256:a106fece95d9c406df814614fb6c7922df0687a04b38810c794223e12758eca0"]
+image web sha256:faae0a736491f9cb33547d9204632f9b67a903966ceaf3bf2743d7d6c4f3fb96
+php iso: PHP 8.4.28 (cli) (built: Nov 24 2026 04:23:55) (NTS) arch=x86_64
+NOT RUN valid-connect PHP persis deV2 8.4.27 arm64 (image persis hanya di stbjkt arm64, DB iso di laptopgrt2 x86_64, tanpa rute); iso terdekat 8.4.28 x86_64, kandidat byte-identik audit109 yang lint+CLI-negatifnya terbukti di image persis
+== schema-only aktual ==
+PASS dump schema-only WG staging --no-data
+schema-raw wg sha256=0bb4d229ed001b12aeb0051f2a4d2a78199c19d0434a00256987dbe698eee71a bytes=173148 insert_lines=0 trigger_lines=74
+schema-raw wg definers:      74 DEFINER=`warganet_stg`@`172.%`;
+PASS schema-raw wg nol INSERT + 74 trigger
+schema-raw v2 sha256=0c18051379081f41e621cb279264540e2b75ed6231f73deb650f1cfdb0884447 bytes=171779 insert_lines=0 trigger_lines=74
+schema-raw v2 definers:      74 DEFINER=`dev2_stg`@`%`;
+PASS schema-raw v2 nol INSERT + 74 trigger
+schema-import wg sha256=69e1e312b29e0c19a47befe0e2ccdac24e71ade57d089b281946dd759ccde566
+schema-import v2 sha256=56463d0bca44721c8eceebd3cbb4f6eee0c8f08dfa112032f90a91043092a7d7
+canonical-fp staging WG sha256=8354a7cfe467996df0b34ed97167265350c37a7f9616772e22e5ed76003ab721 lines=1172
+canonical-fp staging deV2 segar (read-only stbjkt) sha256=6fdd5bebf44a43625865dce42f168c1e29fe7fac6720e088ce34befad7287b84 lines=1174
+network iso a110a-net 172.20.0.0/16 gateway 172.20.0.1 (pin kandidat)
+PASS proxy penghitung attempt 172.20.0.1:3307 hidup
+chmod: cannot access '*/server-cert.pem': No such file or directory
+chmod: cannot access '*/server-key.pem': No such file or directory
