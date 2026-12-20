@@ -1,0 +1,40 @@
+11.8.9-MariaDB-ubu2404	STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION
+file v1_single_comments bs=1 sha256=e4eb6e1e42eb3839d71806d95be64ed6e181f29ff58ef8d9b4de0f6849b9ba22
+stored v1_single_comments sha=054f3f63a958694127432e2cf01040b1f92b931dac410544546932da0702b1a9 len=256 comment=True bs_runs_before_A=[] bs_runs_before_z=[]
+showcreate v1_single_comments bytes=546 comment=True bs_runs_before_A=[1, 1]
+behav v1_single_comments account='a109c-acct-1' rc=1 identity tidak valid
+behav v1_single_comments account='A1z!' rc=1 identity tidak valid
+behav v1_single_comments account='bad acct' rc=1 identity tidak valid
+file v2_double_comments bs=2 sha256=747b1d30b0d17f802654a305dc66f5222a56c79c95310fe7988560d5c6ba48d4
+stored v2_double_comments sha=22421383fde8b5bb52e99b30b2142a6ef2874605c340fe141d0e8d43cb860bd8 len=260 comment=True bs_runs_before_A=[1, 1] bs_runs_before_z=[1, 1]
+showcreate v2_double_comments bytes=550 comment=True bs_runs_before_A=[2, 2]
+behav v2_double_comments account='a109c-acct-1' rc=0 
+behav v2_double_comments account='A1z!' rc=1 identity tidak valid
+behav v2_double_comments account='bad acct' rc=1 identity tidak valid
+dump rc=0 bytes=3084
+dump comment=True bs_runs_before_A=[2, 2] bs_runs_before_z=[2, 2]
+file v3_double_skip bs=2 sha256=eb40bcfd1d35956d83b31140e76ed138d084d4d86f67c366b9b87ab9c20da852
+stored v3_double_skip sha=8da8c6a69f1530f703b18572690759c103d82b095071a1b04d9b98df7557e6fe len=235 comment=False bs_runs_before_A=[1, 1] bs_runs_before_z=[1, 1]
+showcreate v3_double_skip bytes=517 comment=False bs_runs_before_A=[2, 2]
+behav v3_double_skip account='a109c-acct-1' rc=0 
+behav v3_double_skip account='A1z!' rc=1 identity tidak valid
+behav v3_double_skip account='bad acct' rc=1 identity tidak valid
+file v4_single_skip bs=1 sha256=e23dd74af2676c30b4ba1f8bc436c00389875434ee4c09b7696187cfd870edf3
+stored v4_single_skip sha=74594b67859736ea6a8c228f9adb8109d04fdc117b725e5c81a7731a6b517e26 len=231 comment=False bs_runs_before_A=[] bs_runs_before_z=[]
+showcreate v4_single_skip bytes=513 comment=False bs_runs_before_A=[1, 1]
+behav v4_single_skip account='a109c-acct-1' rc=1 identity tidak valid
+behav v4_single_skip account='A1z!' rc=1 identity tidak valid
+behav v4_single_skip account='bad acct' rc=1 identity tidak valid
+import-plain rc=0
+stored v2_double_comments sha=8da8c6a69f1530f703b18572690759c103d82b095071a1b04d9b98df7557e6fe len=235 comment=False bs_runs_before_A=[1, 1] bs_runs_before_z=[1, 1]
+showcreate v2_double_comments bytes=525 comment=False bs_runs_before_A=[2, 2]
+behav import_plain account='a109c-acct-1' rc=0 
+behav import_plain account='A1z!' rc=1 identity tidak valid
+behav import_plain account='bad acct' rc=1 identity tidak valid
+import-comments rc=0
+stored v2_double_comments sha=22421383fde8b5bb52e99b30b2142a6ef2874605c340fe141d0e8d43cb860bd8 len=260 comment=True bs_runs_before_A=[1, 1] bs_runs_before_z=[1, 1]
+showcreate v2_double_comments bytes=550 comment=True bs_runs_before_A=[2, 2]
+behav import_comments account='a109c-acct-1' rc=0 
+behav import_comments account='A1z!' rc=1 identity tidak valid
+behav import_comments account='bad acct' rc=1 identity tidak valid
+probe cleanup container=0 network=0 workdir=bersih

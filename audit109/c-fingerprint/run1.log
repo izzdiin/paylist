@@ -1,0 +1,144 @@
+MODE=audit109c-orchestrator mulai=2026-12-20T02:02:16+00:00
+script raw-fp.sql sha256=62dbd18463129f37436e22824a2ddaf8fd21ba97282028e318ce54f986a2fb52
+script raw-fp-full.sql sha256=a9cfc863a5ed19fa846164762b2a33c28f4dfc829c23955513912a9cd7fceacc
+script a109c-helpers.py sha256=964aad3a783fe16cc655eae6e3ef6a175ee3014733a0f1c3f511c11c3c3fda49
+script run-a109c-remote.sh sha256=efe1655e6c7ef037cc9cad7e3f224b78bf4df46370d3f23b66253914c18f9b10
+script wg-pin.sh sha256=32f7e00302b45027297e22b6511c46867213f7ff56b42acf0347f949803d8188
+script fetch-dev2.sh sha256=c1886859fa8c9674aaf06b7e4c9ad82da046e0f058651a9a7e7ae2ee7c5f03a6
+PASS py_compile a109c-helpers.py
+PASS bash -n semua script
+PASS kandidat lokal topup-ddl.sql pin cocok
+PASS kandidat lokal qris-release-ddl.sql pin cocok
+PASS kandidat lokal marker_guard_trigger.sql pin cocok
+PASS kandidat lokal hashes-final.txt pin cocok
+workdir-dibuat
+PASS workdir /root/audit109c-work dibuat (belum ada sebelumnya)
+PASS transfer script ke laptopgrt2
+== pin raw WG staging before ==
+wg-before meta:
+11.8.9-MariaDB-0+deb13u1 from Debian	laptopgrt2	1	STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION
+tables	96
+triggers	74
+views	0
+routines	0
+definer	warganet_stg@172.%	74
+wg-before summary sha256=4fe3f4d8f239602d6ca552e5aeb3b8892fa35ccd519d2c69020dde705945237b lines=74
+wg-before full-hex sha256=eba935b05aba4e9273f3326a606c2318e5c9b7cdf63522beccbf06e4e4dbe9ff lines=74
+wg-before show-create trg_a58_cb_upd sha256=695c333bca50261b53a8ad894f43417af81cfa9a0678a126a1f9e44925d416a3 bytes=2982
+wg-before show-create trg_a71_cb_identity_ins sha256=7524995b2b5ebba5be1689a3333fecb990f83800543b2139d8f00091925d8854 bytes=1854
+PASS pin raw WG staging before (summary+full-hex+show-create, read-only)
+== pin raw deV2 staging before ==
+PASS transfer script pin ke stbjkt
+dev2-before meta:
+11.4.14-MariaDB-ubu2404	0d16dfd89ef7	1	STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION
+tables	94
+triggers	74
+views	0
+routines	0
+definer	dev2_stg@%	74
+dev2-before summary sha256=cf8f674a4a604f6cfffb82ebc3b309497a81831a0500b438ec2b67ff2b023b1f lines=74
+dev2-before full-hex sha256=ed41f1371e1c4e7653e6eb353a6a746b166660291efe884f61a81b365cb7c14c lines=74
+dev2-before dump sha256=527339b6110037a3065ad9608a23cdfd00ca71f59011480eabd8d5423946b39e bytes=171779 insert_lines=0 trigger_lines=74
+dev2-before dump definers:      74 DEFINER=`dev2_stg`@`%`;
+dev2-before show-create trg_a58_cb_upd sha256=2b2a37c863fb5e11784c2a5ca36d5a6314bfd1ad66cc278a65d93c0bdc8e9207 bytes=2968
+dev2-before show-create trg_a71_cb_identity_ins sha256=c4c19d5020dc820585c2afd0f633440bf80e2b117c011591042c195d9b200f5b bytes=1840
+PASS pin raw deV2 staging before + dump schema-only (read-only)
+== transfer artefak deV2 ke laptopgrt2 ==
+transfer dev2-dump.sql sha256=527339b6110037a3065ad9608a23cdfd00ca71f59011480eabd8d5423946b39e bytes=171779
+PASS transfer dump schema deV2 stbjkt->laptopgrt2 (salinan VM di-shred)
+transfer dev2-summary.tsv sha256=cf8f674a4a604f6cfffb82ebc3b309497a81831a0500b438ec2b67ff2b023b1f bytes=20229
+PASS transfer summary raw deV2 (salinan VM di-shred)
+transfer show-v2-a58.tsv sha256=2b2a37c863fb5e11784c2a5ca36d5a6314bfd1ad66cc278a65d93c0bdc8e9207 bytes=2968
+PASS transfer show-create deV2 trg_a58_cb_upd (salinan VM di-shred)
+transfer show-v2-a71.tsv sha256=c4c19d5020dc820585c2afd0f633440bf80e2b117c011591042c195d9b200f5b bytes=1840
+PASS transfer show-create deV2 trg_a71_cb_identity_ins (salinan VM di-shred)
+PASS dir transfer VM bersih
+full.tsv
+meta.txt
+summary.tsv
+PASS dump/show-create deV2 di stbjkt dihapus sesudah transfer (pin before dipertahankan)
+total 312
+drwx------   3 root root   4096 Dec 20 09:03 .
+drwx------ 123 root root  20480 Dec 20 09:02 ..
+-rw-r-----   1 root root  15646 Dec 20 09:02 a109c-helpers.py
+drwx------   2 root root   4096 Dec 20 09:02 before
+-rw-------   1 root root 171779 Dec 20 09:03 dev2-schema-raw.sql
+-rw-r-----   1 root root    262 Dec 20 09:02 raw-fp-full.sql
+-rw-r-----   1 root root    292 Dec 20 09:02 raw-fp.sql
+-rw-r-----   1 root root  24406 Dec 20 09:02 run-a109c-remote.sh
+-rw-------   1 root root   2968 Dec 20 09:03 show-v2-orig-trg_a58_cb_upd.tsv
+-rw-------   1 root root   1840 Dec 20 09:03 show-v2-orig-trg_a71_cb_identity_ins.tsv
+-rw-------   1 root root   2982 Dec 20 09:02 show-wg-orig-trg_a58_cb_upd.tsv
+-rw-------   1 root root   1854 Dec 20 09:02 show-wg-orig-trg_a71_cb_identity_ins.tsv
+-rw-------   1 root root  20229 Dec 20 09:03 summary-v2-staging.tsv
+-rw-------   1 root root  21118 Dec 20 09:02 summary-wg-staging.tsv
+-rw-r-----   1 root root   4161 Dec 20 09:02 wg-pin.sh
+PASS artefak laptopgrt2 chmod 600
+== disposable laptopgrt2 ==
+MODE=audit109c-fingerprint mulai=2026-12-20T09:04:09+07:00 host=laptopgrt2
+== pin raw + rendered DDL (sebelum mutasi disposable) ==
+manifest hashes-final.txt sha256=68f0ea0abe634e469db35475e94d8ad4890c43aadaa5fda86a192d2ebca9df44
+PASS manifest kandidat 68f0ea0a cocok
+raw topup-ddl.sql sha256=56eb32a6a02d79d6e57c445cbf9f3fda7dc13a64c0ce2b65e33f540b1b7153d9
+PASS raw topup-ddl.sql pin cocok
+raw qris-release-ddl.sql sha256=e6d37f3f67e4bfdde5186ed06476e13ac19994703e6bbcba030c8a574077a487
+PASS raw qris-release-ddl.sql pin cocok
+raw marker_guard_trigger.sql sha256=43565a1b7d664bdb28697d60a86b09f838dcf6a988e948c672a44c1dc95f04d8
+PASS raw marker_guard_trigger.sql pin cocok
+PIN_RENDERED rendered-topup-wg sha256=56eb32a6a02d79d6e57c445cbf9f3fda7dc13a64c0ce2b65e33f540b1b7153d9 bytes=577
+PIN_RENDERED rendered-qris-v2 sha256=e6d37f3f67e4bfdde5186ed06476e13ac19994703e6bbcba030c8a574077a487 bytes=1778
+PIN_RENDERED rendered-marker-wg sha256=127fc887281de7d3daf7b843225a4dfdd05e1c074a21700d2cb17c2416ca0968 bytes=6653
+PIN_RENDERED rendered-marker-v2 sha256=a8def64384c7ec5791cc5ab2af912a0f95b19e52d778f3ea27826bdd0ead2ecd bytes=6665
+PASS rendered topup == raw (tanpa placeholder)
+PASS rendered qris == raw (tanpa placeholder)
+PASS rendered marker nol placeholder tersisa
+== preflight disposable ==
+PASS nama container/network a109c bebas (tak menimpa run lain)
+image wg sha256:10257c00055f1f6a244dc170e19d54b13b3bfc293b93c25716707715b70e3416 ["mariadb@sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc"]
+image v2 sha256:db5bdb1c703d42e53c6e6310e961281627d93a94df5e6dd4f72da66bf3480191 ["mariadb@sha256:a106fece95d9c406df814614fb6c7922df0687a04b38810c794223e12758eca0"]
+== schema-only aktual ==
+PASS dump schema-only WG staging --no-data
+schema-raw wg sha256=86848736cd1760c6867bdaf0eb1f1b68549fd6277d3ecbe9754f19feeb2c51d5 bytes=173148 insert_lines=0 trigger_lines=74
+schema-raw wg definers:      74 DEFINER=`warganet_stg`@`172.%`;
+PASS schema-raw wg nol INSERT + 74 trigger
+schema-raw v2 sha256=527339b6110037a3065ad9608a23cdfd00ca71f59011480eabd8d5423946b39e bytes=171779 insert_lines=0 trigger_lines=74
+schema-raw v2 definers:      74 DEFINER=`dev2_stg`@`%`;
+PASS schema-raw v2 nol INSERT + 74 trigger
+schema-import wg sha256=c0f0df8da33712cf5a22f9fda6b6c04090e040b2ce90ca7b3924d95ea0820308 autoinc_stripped_lines=59
+PASS render import wg nol baris TRIGGER berubah (strip AUTO_INCREMENT saja)
+schema-import v2 sha256=c8fae8b3dd0bd1ca78083de01ca00d933d62609bd62ab5b0650808bc84dff1c2 autoinc_stripped_lines=56
+PASS render import v2 nol baris TRIGGER berubah (strip AUTO_INCREMENT saja)
+staging summary wg sha256=4fe3f4d8f239602d6ca552e5aeb3b8892fa35ccd519d2c69020dde705945237b lines=74
+staging summary v2 sha256=cf8f674a4a604f6cfffb82ebc3b309497a81831a0500b438ec2b67ff2b023b1f lines=74
+PASS staging summary raw 74 trigger tiap billing
+Error response from daemon: Pool overlaps with other one on this address space
+remote rc=2 PASS=? FAIL=? NOT_RUN=?
+FAIL remote disposable rc=0
+== pin raw staging after ==
+bash: /root/audit109c-work/wg-pin.sh: No such file or directory
+FAIL WG staging raw before==after + workdir laptopgrt2 bersih
+dev2-after meta:
+11.4.14-MariaDB-ubu2404	0d16dfd89ef7	1	STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION
+tables	94
+triggers	74
+views	0
+routines	0
+definer	dev2_stg@%	74
+dev2-after summary sha256=cf8f674a4a604f6cfffb82ebc3b309497a81831a0500b438ec2b67ff2b023b1f lines=74
+dev2-after full-hex sha256=ed41f1371e1c4e7653e6eb353a6a746b166660291efe884f61a81b365cb7c14c lines=74
+dev2 staging before/after raw identik rc=0
+dev2 temp cleanup sisa=0
+docker stbjkt:
+isolir-v2new Up 19 hours
+deV2 Up 3 days
+portainer.1.iq5s320o2ykfic9c4chrm5iup Up 5 days
+deV2-db-iso Up 5 days
+staging-sink Up 5 days
+wa-netter Up 5 days
+v2New Up 5 days
+shnetNew Up 5 days
+rt12 Up 5 days
+iqra Up 5 days
+ariang Up 5 days
+PASS deV2 staging raw before==after + temp stbjkt bersih
+RESULT audit109c PASS=19 FAIL=3 NOT_RUN=? (orchestrator=19/2 remote=?/?) selesai=2026-12-20T02:04:29+00:00

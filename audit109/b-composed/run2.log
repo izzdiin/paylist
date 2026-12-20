@@ -1,0 +1,61 @@
+MODE=audit109b-composed mulai=2026-12-20T09:10:08+07:00 host=laptopgrt2
+== pin raw kandidat ==
+./checkpoint_sink.py: OK
+./final/bayarQR/containment_b.php: OK
+./final/bayarQR/containment_release.php: OK
+./final/bayarQR/first_delivery_guard.php: OK
+./final/bayarQR/notify.php: OK
+./final/bayarQR/qris_apply.php: OK
+./final/bayarQR/qris_match.php: OK
+./final/bayarQR/release_authority.php: OK
+./final/paylist/c2_fence.php: OK
+./final/paylist/containment_b.php: OK
+./final/paylist/containment_release.php: OK
+./final/paylist/disburse_guard.php: OK
+./final/paylist/first_delivery_guard.php: OK
+./final/paylist/notify.php: OK
+./final/paylist/paylist_apply.php: OK
+./final/paylist/paylist_match.php: OK
+./final/paylist/release_authority.php: OK
+./finaltree-kontak.php: OK
+./finaltree-poin.php: OK
+./grant-delta.sql: OK
+./marker_guard_trigger.sql: OK
+./notify_principal.sql: OK
+./principal-delta.sql: OK
+./qris-release-ddl.sql: OK
+./revoke-rawkey-v2.sql: OK
+./support/kode_unik_alloc.php: OK
+./topup-ddl.sql: OK
+./validated-watch-contract.sql: OK
+PASS manifest kandidat 28 entri hash cocok
+manifest_sha256=68f0ea0abe634e469db35475e94d8ad4890c43aadaa5fda86a192d2ebca9df44
+raw topup-ddl.sql sha256=56eb32a6a02d79d6e57c445cbf9f3fda7dc13a64c0ce2b65e33f540b1b7153d9
+raw qris-release-ddl.sql sha256=e6d37f3f67e4bfdde5186ed06476e13ac19994703e6bbcba030c8a574077a487
+raw marker_guard_trigger.sql sha256=43565a1b7d664bdb28697d60a86b09f838dcf6a988e948c672a44c1dc95f04d8
+raw principal-delta.sql sha256=b1ec48520d242fa1f43ba2c9655fab092962a3d705ab2ae4a4ed942e93fd7744
+provision-a108.py sha256=399cb56c1002ce7b2642115fbbc20703e29b74a5e24bb52b7b34e9e056b66ca6
+PASS wrapper final provision-a108 persis (bukan a107)
+gen-config-a109.py sha256=9b53210111eaa8c5a538701536b726c78a41e39171d30e89592b493ba015c1c2
+unlock-loss-a109.py sha256=bb19aed8cc4109318df35e1dd33568ff38f3ef2e052666a4652dbbda5595b34b
+harness-a109b.php sha256=9de6fcc211f3a29e51f48f4d514cfaca49d9626d08dfdfcb238de9ab783adfc0
+image mariadb:11.4.14 sudah ada lokal
+image wg sha256:10257c00055f1f6a244dc170e19d54b13b3bfc293b93c25716707715b70e3416 ["mariadb@sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc"]
+image v2 sha256:db5bdb1c703d42e53c6e6310e961281627d93a94df5e6dd4f72da66bf3480191 ["mariadb@sha256:a106fece95d9c406df814614fb6c7922df0687a04b38810c794223e12758eca0"]
+image web sha256:faae0a736491f9cb33547d9204632f9b67a903966ceaf3bf2743d7d6c4f3fb96
+== schema-only aktual ==
+PASS dump schema-only WG staging --no-data
+schema-raw wg sha256=20cc7f605d7e6d8590a67b0c25deecc759d52d9bdead77fe7b911332cc17d3a6 bytes=173148 insert_lines=0 trigger_lines=74
+schema-raw wg definers:      74 DEFINER=`warganet_stg`@`172.%`;
+PASS schema-raw wg nol INSERT + 74 trigger
+schema-raw v2 sha256=93ec4b5cd2b5f5e44ec15f4cfa1db729f5b6f81e26923dfa9404252fe67f9645 bytes=171779 insert_lines=0 trigger_lines=74
+schema-raw v2 definers:      74 DEFINER=`dev2_stg`@`%`;
+PASS schema-raw v2 nol INSERT + 74 trigger
+schema-import wg sha256=7943656125fb7ce3024bbf3f551efb806ce5fcdcc6c683d972a583c7cf1aff4c
+schema-import v2 sha256=09666454a260780b68dc3009f72c8cb373271f7d8b3965fd3db5c2b4225957bb
+canonical-fp staging WG sha256=8354a7cfe467996df0b34ed97167265350c37a7f9616772e22e5ed76003ab721 lines=1172
+canonical-fp staging deV2 (diukur terpisah read-only stbjkt) sha256=6fdd5bebf44a43625865dce42f168c1e29fe7fac6720e088ce34befad7287b84 lines=1174
+network iso a109b-net 172.43.0.0/16
+FAIL DB wg iso 11.8.9 hidup
+PASS DB v2 iso 11.4.14 hidup
+ERROR 2002 (HY000): Can't connect to server on '127.0.0.1' (115)

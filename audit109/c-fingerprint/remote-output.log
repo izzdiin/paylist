@@ -1,0 +1,232 @@
+MODE=audit109c-fingerprint mulai=2026-12-20T09:37:00+07:00 host=laptopgrt2
+== pin raw + rendered DDL (sebelum mutasi disposable) ==
+manifest hashes-final.txt sha256=68f0ea0abe634e469db35475e94d8ad4890c43aadaa5fda86a192d2ebca9df44
+PASS manifest kandidat 68f0ea0a cocok
+raw topup-ddl.sql sha256=56eb32a6a02d79d6e57c445cbf9f3fda7dc13a64c0ce2b65e33f540b1b7153d9
+PASS raw topup-ddl.sql pin cocok
+raw qris-release-ddl.sql sha256=e6d37f3f67e4bfdde5186ed06476e13ac19994703e6bbcba030c8a574077a487
+PASS raw qris-release-ddl.sql pin cocok
+raw marker_guard_trigger.sql sha256=43565a1b7d664bdb28697d60a86b09f838dcf6a988e948c672a44c1dc95f04d8
+PASS raw marker_guard_trigger.sql pin cocok
+PIN_RENDERED rendered-topup-wg sha256=56eb32a6a02d79d6e57c445cbf9f3fda7dc13a64c0ce2b65e33f540b1b7153d9 bytes=577
+PIN_RENDERED rendered-qris-v2 sha256=e6d37f3f67e4bfdde5186ed06476e13ac19994703e6bbcba030c8a574077a487 bytes=1778
+PIN_RENDERED rendered-marker-wg sha256=127fc887281de7d3daf7b843225a4dfdd05e1c074a21700d2cb17c2416ca0968 bytes=6653
+PIN_RENDERED rendered-marker-v2 sha256=a8def64384c7ec5791cc5ab2af912a0f95b19e52d778f3ea27826bdd0ead2ecd bytes=6665
+PASS rendered topup == raw (tanpa placeholder)
+PASS rendered qris == raw (tanpa placeholder)
+PASS rendered marker nol placeholder tersisa
+== preflight disposable ==
+PASS nama container/network a109c bebas (tak menimpa run lain)
+image wg sha256:10257c00055f1f6a244dc170e19d54b13b3bfc293b93c25716707715b70e3416 ["mariadb@sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc"]
+image v2 sha256:db5bdb1c703d42e53c6e6310e961281627d93a94df5e6dd4f72da66bf3480191 ["mariadb@sha256:a106fece95d9c406df814614fb6c7922df0687a04b38810c794223e12758eca0"]
+== schema-only aktual ==
+PASS dump schema-only WG staging --no-data
+schema-raw wg sha256=3cb800777327427692e1070c5337a0f3b2cdea0b2bcd1b390de66fe50ebd109d bytes=173148 insert_lines=0 trigger_lines=74
+schema-raw wg definers:      74 DEFINER=`warganet_stg`@`172.%`;
+PASS schema-raw wg nol INSERT + 74 trigger
+schema-raw v2 sha256=ac0158d5be4ccd20dbddbab61713b79a72edf0206cf0d411480713e47abdabe9 bytes=171779 insert_lines=0 trigger_lines=74
+schema-raw v2 definers:      74 DEFINER=`dev2_stg`@`%`;
+PASS schema-raw v2 nol INSERT + 74 trigger
+dump-probe wg-dump-raw bytes=173148 audit71_comment_hits=2 backslash_runs_before_A=[2] backslash_runs_before_z=[2]
+dump-probe v2-dump-raw bytes=171779 audit71_comment_hits=2 backslash_runs_before_A=[2] backslash_runs_before_z=[2]
+catatan: klien mariadb default --skip-comments membuang komentar body saat import/clone via stdin; clone faithful di bawah memakai --comments + body HEX verbatim
+schema-import wg sha256=74be34136172184e24cb7a46c5f0747a95221d891b163848c940c72f21908ec7 autoinc_stripped_lines=59
+PASS render import wg nol baris TRIGGER berubah (strip AUTO_INCREMENT saja)
+schema-import v2 sha256=caefff5744c774bd7043cf4669ea1f6ff379a45082dce4ddee8c04c97746d88e autoinc_stripped_lines=56
+PASS render import v2 nol baris TRIGGER berubah (strip AUTO_INCREMENT saja)
+staging summary wg sha256=4fe3f4d8f239602d6ca552e5aeb3b8892fa35ccd519d2c69020dde705945237b lines=74
+staging summary v2 sha256=cf8f674a4a604f6cfffb82ebc3b309497a81831a0500b438ec2b67ff2b023b1f lines=74
+PASS staging summary raw 74 trigger tiap billing
+network iso a109c-net 172.44.0.0/16
+PASS DB wg iso 11.8.9 hidup
+PASS DB v2 iso 11.4.14 hidup
+definer placeholder iso/clone: warganet_stg@172.% / dev2_stg@% (nama/host literal staging, pw acak, ALL hanya skema iso/clone; tanpa REQUIRE SSL di leg ini)
+11.8.9-MariaDB-ubu2404	a109c-db-wg	10901	STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION	utf8mb4_uca1400_ai_ci
+11.4.14-MariaDB-ubu2404	a109c-db-v2	10902	STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION	utf8mb4_uca1400_ai_ci
+PASS impor schema aktual WG 74 trigger ke 11.8.9
+PASS impor schema aktual deV2 74 trigger ke 11.4.14
+counts wg tables/triggers/views/routines: 96	74	0	0
+counts v2 tables/triggers/views/routines: 94	74	0	0
+PASS counts WG aktual 96/74/0/0
+PASS counts deV2 aktual 94/74/0/0
+== raw literal staging vs import (tanpa normalisasi) ==
+iso summary wg sha256=326199971ea064b1e154dcfe1f0ab69ec1006eaf2b8ea69169c064d0a1819a32 lines=74
+iso summary v2 sha256=9372e8ae8ec07b2c977c5a5bc8b2e42c110f4093b7812f5f07eb4400ef721ab8 lines=74
+compare wg-staging-vs-import: a_rows=74 b_rows=74
+DIFF trg_a58_cb_upd: field_beda=body_sha256,body_len a_body_sha=100a7aaf8ba8e14908069d8e596817b828ae03712bf5124e0143a302378847e9 a_len=2673 b_body_sha=8438b0733f026e7707e5bbf6414461e76e7de6124a527a3b1e4f1e00031352ee b_len=2290
+DIFF trg_a71_cb_identity_ins: field_beda=body_sha256,body_len a_body_sha=c7b76b003754547855cd2362989d97bd2ea8c0c28cd5e730fe6836f3d68aa20a a_len=1517 b_body_sha=35aee8b6588a5384f8f45efa89a2e9202e153db5317c404bc4a7c21586c1f236 b_len=1024
+compare wg-staging-vs-import: identik_raw=72 beda_raw=2 nama_beda=trg_a58_cb_upd,trg_a71_cb_identity_ins
+compare wg-staging-vs-import: expect_diff=trg_a58_cb_upd,trg_a71_cb_identity_ins hasil=OK
+PASS WG raw: 72/74 identik literal, beda persis 2 body callback (field lain sama)
+compare v2-staging-vs-import: a_rows=74 b_rows=74
+DIFF trg_a58_cb_upd: field_beda=body_sha256,body_len a_body_sha=100a7aaf8ba8e14908069d8e596817b828ae03712bf5124e0143a302378847e9 a_len=2673 b_body_sha=8438b0733f026e7707e5bbf6414461e76e7de6124a527a3b1e4f1e00031352ee b_len=2290
+DIFF trg_a71_cb_identity_ins: field_beda=body_sha256,body_len a_body_sha=c7b76b003754547855cd2362989d97bd2ea8c0c28cd5e730fe6836f3d68aa20a a_len=1517 b_body_sha=35aee8b6588a5384f8f45efa89a2e9202e153db5317c404bc4a7c21586c1f236 b_len=1024
+compare v2-staging-vs-import: identik_raw=72 beda_raw=2 nama_beda=trg_a58_cb_upd,trg_a71_cb_identity_ins
+compare v2-staging-vs-import: expect_diff=trg_a58_cb_upd,trg_a71_cb_identity_ins hasil=OK
+PASS deV2 raw: 72/74 identik literal, beda persis 2 body callback (field lain sama)
+== import --comments (metode pin raw) ==
+PASS impor WG --comments ke 11.8.9
+PASS impor deV2 --comments ke 11.4.14
+counts wg isoc: 96	74	0	0
+counts v2 isoc: 94	74	0	0
+PASS counts WG isoc 96/74/0/0
+PASS counts deV2 isoc 94/74/0/0
+isoc summary wg sha256=4fe3f4d8f239602d6ca552e5aeb3b8892fa35ccd519d2c69020dde705945237b lines=74
+isoc summary v2 sha256=cf8f674a4a604f6cfffb82ebc3b309497a81831a0500b438ec2b67ff2b023b1f lines=74
+compare-exact wg-staging-vs-import-comments: a_rows=74 b_rows=74
+compare-exact wg-staging-vs-import-comments: identik_raw=74 beda_raw=0
+PASS WG import --comments raw identik staging 74/74 (tanpa normalisasi)
+compare-exact v2-staging-vs-import-comments: a_rows=74 b_rows=74
+compare-exact v2-staging-vs-import-comments: identik_raw=74 beda_raw=0
+PASS deV2 import --comments raw identik staging 74/74 (tanpa normalisasi)
+PASS WG hex2 callback isoc == staging literal persis
+PASS deV2 hex2 callback isoc == staging literal persis
+== clone original vs import (2 trigger callback) ==
+show-create iso wg trg_a58_cb_upd sha256=1fa0b9f79e486c5eeb745be96342b23f62af70596fec85c3f8ac04d999a48797
+show-create iso v2 trg_a58_cb_upd sha256=9120230bdb9be6120ea6cd71e95c112c13a52f751128d5cae6e9c8b3fd6e5d87
+show-create iso wg trg_a71_cb_identity_ins sha256=e5b68a625abdc22724778a8ed69bbab81f6150e5527bb29f02e5be0d206fb74e
+show-create iso v2 trg_a71_cb_identity_ins sha256=307ce94d93cd32efe729de29f225ea42b137f568f8b1acb7019ae74173d15872
+PASS clone tabel callback WG orig+imp (LIKE iso)
+PASS clone tabel callback deV2 orig+imp (LIKE iso)
+render-clone a109c_wg_orig.trg_a58_cb_upd sql_mode=STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION charset=utf8mb4 collation=utf8mb4_uca1400_ai_ci db_collation_show=utf8mb4_uca1400_ai_ci sha256=a0d5a2ab6665f961a8b399e75c8f5ce338e65cdf56a94adb2a7e0a5a2b7aebc3 bytes=3049
+PASS render clone wg orig trg_a58_cb_upd
+render-clone a109c_wg_orig.trg_a71_cb_identity_ins sql_mode=STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION charset=utf8mb4 collation=utf8mb4_uca1400_ai_ci db_collation_show=utf8mb4_uca1400_ai_ci sha256=20861bd5d70d9e0c64f65cb3d820a0ed45dcae9dce0aacf9b58887ebc93b0247 bytes=1912
+PASS render clone wg orig trg_a71_cb_identity_ins
+render-clone a109c_wg_imp.trg_a58_cb_upd sql_mode=STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION charset=utf8mb4 collation=utf8mb4_uca1400_ai_ci db_collation_show=utf8mb4_uca1400_ai_ci sha256=cf77cbfab8e7e5d26835598d698094740ba66a31b8a2f688969ae94f2dae199c bytes=2664
+PASS render clone wg imp trg_a58_cb_upd
+render-clone a109c_wg_imp.trg_a71_cb_identity_ins sql_mode=STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION charset=utf8mb4 collation=utf8mb4_uca1400_ai_ci db_collation_show=utf8mb4_uca1400_ai_ci sha256=4ae3404e6c2efdfacd8bd211e58c4b60a70b918413c7a62093b383f5961e37a0 bytes=1417
+PASS render clone wg imp trg_a71_cb_identity_ins
+render-clone a109c_v2_orig.trg_a58_cb_upd sql_mode=STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION charset=utf8mb4 collation=utf8mb4_uca1400_ai_ci db_collation_show=utf8mb4_general_ci sha256=cef2f2e760e14b418016da56e5a67a4d219a194e5a282667adccfd166736fa60 bytes=3038
+PASS render clone v2 orig trg_a58_cb_upd
+render-clone a109c_v2_orig.trg_a71_cb_identity_ins sql_mode=STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION charset=utf8mb4 collation=utf8mb4_uca1400_ai_ci db_collation_show=utf8mb4_general_ci sha256=b080f7470809d76c2d67053723275c2745c3315a8f3d95dd67367d597039af69 bytes=1901
+PASS render clone v2 orig trg_a71_cb_identity_ins
+render-clone a109c_v2_imp.trg_a58_cb_upd sql_mode=STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION charset=utf8mb4 collation=utf8mb4_uca1400_ai_ci db_collation_show=utf8mb4_general_ci sha256=73dc35f44cbe33665b65048138a2a904465083b741becb287febb3c753978182 bytes=2653
+PASS render clone v2 imp trg_a58_cb_upd
+render-clone a109c_v2_imp.trg_a71_cb_identity_ins sql_mode=STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION charset=utf8mb4 collation=utf8mb4_uca1400_ai_ci db_collation_show=utf8mb4_general_ci sha256=5aa535a3f9d9a10ec9492871c50546b3a585813d450f8f4734d57f1fced637a9 bytes=1406
+PASS render clone v2 imp trg_a71_cb_identity_ins
+PIN_RENDERED_CLONE clone-v2-imp-trg_a58_cb_upd.sql sha256=73dc35f44cbe33665b65048138a2a904465083b741becb287febb3c753978182
+PIN_RENDERED_CLONE clone-v2-imp-trg_a71_cb_identity_ins.sql sha256=5aa535a3f9d9a10ec9492871c50546b3a585813d450f8f4734d57f1fced637a9
+PIN_RENDERED_CLONE clone-v2-orig-trg_a58_cb_upd.sql sha256=cef2f2e760e14b418016da56e5a67a4d219a194e5a282667adccfd166736fa60
+PIN_RENDERED_CLONE clone-v2-orig-trg_a71_cb_identity_ins.sql sha256=b080f7470809d76c2d67053723275c2745c3315a8f3d95dd67367d597039af69
+PIN_RENDERED_CLONE clone-wg-imp-trg_a58_cb_upd.sql sha256=cf77cbfab8e7e5d26835598d698094740ba66a31b8a2f688969ae94f2dae199c
+PIN_RENDERED_CLONE clone-wg-imp-trg_a71_cb_identity_ins.sql sha256=4ae3404e6c2efdfacd8bd211e58c4b60a70b918413c7a62093b383f5961e37a0
+PIN_RENDERED_CLONE clone-wg-orig-trg_a58_cb_upd.sql sha256=a0d5a2ab6665f961a8b399e75c8f5ce338e65cdf56a94adb2a7e0a5a2b7aebc3
+PIN_RENDERED_CLONE clone-wg-orig-trg_a71_cb_identity_ins.sql sha256=20861bd5d70d9e0c64f65cb3d820a0ed45dcae9dce0aacf9b58887ebc93b0247
+PASS pasang clone wg orig 2 trigger (SQL_MODE staging, --comments)
+PASS pasang clone wg imp 2 trigger (SQL_MODE staging)
+PASS pasang clone v2 orig 2 trigger (SQL_MODE staging)
+PASS pasang clone v2 imp 2 trigger (SQL_MODE staging)
+compare-exact wg-orig-clone-vs-staging: a_rows=2 b_rows=2
+compare-exact wg-orig-clone-vs-staging: identik_raw=2 beda_raw=0
+PASS clone wg orig raw == staging 2 trigger persis (nama/definer/body/SQL_MODE/dll)
+compare-exact wg-imp-clone-vs-iso: a_rows=2 b_rows=2
+compare-exact wg-imp-clone-vs-iso: identik_raw=2 beda_raw=0
+PASS clone wg imp raw == iso import 2 trigger persis
+compare-exact v2-orig-clone-vs-staging: a_rows=2 b_rows=2
+compare-exact v2-orig-clone-vs-staging: identik_raw=2 beda_raw=0
+PASS clone v2 orig raw == staging 2 trigger persis (nama/definer/body/SQL_MODE/dll)
+compare-exact v2-imp-clone-vs-iso: a_rows=2 b_rows=2
+compare-exact v2-imp-clone-vs-iso: identik_raw=2 beda_raw=0
+PASS clone v2 imp raw == iso import 2 trigger persis
+compare wg-orig-vs-imp-clone: a_rows=2 b_rows=2
+DIFF trg_a58_cb_upd: field_beda=body_sha256,body_len a_body_sha=100a7aaf8ba8e14908069d8e596817b828ae03712bf5124e0143a302378847e9 a_len=2673 b_body_sha=8438b0733f026e7707e5bbf6414461e76e7de6124a527a3b1e4f1e00031352ee b_len=2290
+DIFF trg_a71_cb_identity_ins: field_beda=body_sha256,body_len a_body_sha=c7b76b003754547855cd2362989d97bd2ea8c0c28cd5e730fe6836f3d68aa20a a_len=1517 b_body_sha=35aee8b6588a5384f8f45efa89a2e9202e153db5317c404bc4a7c21586c1f236 b_len=1024
+compare wg-orig-vs-imp-clone: identik_raw=0 beda_raw=2 nama_beda=trg_a58_cb_upd,trg_a71_cb_identity_ins
+compare wg-orig-vs-imp-clone: expect_diff=trg_a58_cb_upd,trg_a71_cb_identity_ins hasil=OK
+PASS clone wg orig-vs-imp beda raw persis 2 body (reproduksi beda dump/import)
+compare v2-orig-vs-imp-clone: a_rows=2 b_rows=2
+DIFF trg_a58_cb_upd: field_beda=body_sha256,body_len a_body_sha=100a7aaf8ba8e14908069d8e596817b828ae03712bf5124e0143a302378847e9 a_len=2673 b_body_sha=8438b0733f026e7707e5bbf6414461e76e7de6124a527a3b1e4f1e00031352ee b_len=2290
+DIFF trg_a71_cb_identity_ins: field_beda=body_sha256,body_len a_body_sha=c7b76b003754547855cd2362989d97bd2ea8c0c28cd5e730fe6836f3d68aa20a a_len=1517 b_body_sha=35aee8b6588a5384f8f45efa89a2e9202e153db5317c404bc4a7c21586c1f236 b_len=1024
+compare v2-orig-vs-imp-clone: identik_raw=0 beda_raw=2 nama_beda=trg_a58_cb_upd,trg_a71_cb_identity_ins
+compare v2-orig-vs-imp-clone: expect_diff=trg_a58_cb_upd,trg_a71_cb_identity_ins hasil=OK
+PASS clone v2 orig-vs-imp beda raw persis 2 body (reproduksi beda dump/import)
+== behavioral synthetic (SQL_MODE staging, charset/collation trigger) ==
+PASS wg I1-valid-full orig=OK imp=OK
+PASS wg I2-valid-minimal-nulls orig=OK imp=OK
+PASS wg I3-account-space orig=REJECT:identity binding callback tidak valid: whitespace/alfabet di luar kontrak provider imp=REJECT:identity binding callback tidak valid: whitespace/alfabet di luar kontrak provider
+PASS wg I4-account-A1z-bang orig=REJECT:identity binding callback tidak valid: whitespace/alfabet di luar kontrak provider imp=REJECT:identity binding callback tidak valid: whitespace/alfabet di luar kontrak provider
+PASS wg I5-account-leading-space orig=REJECT:identity binding callback tidak valid: whitespace/alfabet di luar kontrak provider imp=REJECT:identity binding callback tidak valid: whitespace/alfabet di luar kontrak provider
+PASS wg I6-provider-digit-start orig=REJECT:identity binding callback tidak valid: whitespace/alfabet di luar kontrak provider imp=REJECT:identity binding callback tidak valid: whitespace/alfabet di luar kontrak provider
+PASS wg I7-hash-uppercase orig=REJECT:identity binding callback tidak valid: whitespace/alfabet di luar kontrak provider imp=REJECT:identity binding callback tidak valid: whitespace/alfabet di luar kontrak provider
+PASS wg I8-auth-space-bang orig=REJECT:identity binding callback tidak valid: whitespace/alfabet di luar kontrak provider imp=REJECT:identity binding callback tidak valid: whitespace/alfabet di luar kontrak provider
+PASS wg I9-merchant-space-bang orig=REJECT:identity binding callback tidak valid: whitespace/alfabet di luar kontrak provider imp=REJECT:identity binding callback tidak valid: whitespace/alfabet di luar kontrak provider
+PASS wg U1-bind-auth+id-valid orig=OK imp=OK
+PASS wg U2-bind-auth-space-bang orig=REJECT:authoritative_txn_id tidak valid: whitespace/alfabet di luar kontrak provider imp=REJECT:authoritative_txn_id tidak valid: whitespace/alfabet di luar kontrak provider
+PASS wg U3-bind-auth-A1z-bang orig=REJECT:authoritative_txn_id tidak valid: whitespace/alfabet di luar kontrak provider imp=REJECT:authoritative_txn_id tidak valid: whitespace/alfabet di luar kontrak provider
+PASS wg U4-bind-id-space-bang orig=REJECT:id_pelanggan tidak valid: whitespace/alfabet di luar kontrak imp=REJECT:id_pelanggan tidak valid: whitespace/alfabet di luar kontrak
+PASS wg U5-mutate-account orig=REJECT:field immutable binding callback tidak dapat diubah imp=REJECT:field immutable binding callback tidak dapat diubah
+PASS wg U6-state-pending-to-bound orig=OK imp=OK
+PASS wg U7-settled-amount_paid-change orig=REJECT:binding callback settled immutable imp=REJECT:binding callback settled immutable
+PASS wg U8-bind-auth-from-empty orig=OK imp=OK
+PASS wg U9-bind-auth-to-empty orig=REJECT:authoritative_txn_id tidak valid: whitespace/alfabet di luar kontrak provider imp=REJECT:authoritative_txn_id tidak valid: whitespace/alfabet di luar kontrak provider
+PASS wg D1-iso-valid-insert iso=OK
+PASS wg D2-iso-account-A1z-bang iso=REJECT:identity binding callback tidak valid: whitespace/alfabet di luar kontrak provider
+PASS wg D3-iso-bind-auth-valid iso=OK
+PASS wg D4-iso-mutate-provider iso=REJECT:field immutable binding callback tidak dapat diubah
+PASS v2 I1-valid-full orig=OK imp=OK
+PASS v2 I2-valid-minimal-nulls orig=OK imp=OK
+PASS v2 I3-account-space orig=REJECT:identity binding callback tidak valid: whitespace/alfabet di luar kontrak provider imp=REJECT:identity binding callback tidak valid: whitespace/alfabet di luar kontrak provider
+PASS v2 I4-account-A1z-bang orig=REJECT:identity binding callback tidak valid: whitespace/alfabet di luar kontrak provider imp=REJECT:identity binding callback tidak valid: whitespace/alfabet di luar kontrak provider
+PASS v2 I5-account-leading-space orig=REJECT:identity binding callback tidak valid: whitespace/alfabet di luar kontrak provider imp=REJECT:identity binding callback tidak valid: whitespace/alfabet di luar kontrak provider
+PASS v2 I6-provider-digit-start orig=REJECT:identity binding callback tidak valid: whitespace/alfabet di luar kontrak provider imp=REJECT:identity binding callback tidak valid: whitespace/alfabet di luar kontrak provider
+PASS v2 I7-hash-uppercase orig=REJECT:identity binding callback tidak valid: whitespace/alfabet di luar kontrak provider imp=REJECT:identity binding callback tidak valid: whitespace/alfabet di luar kontrak provider
+PASS v2 I8-auth-space-bang orig=REJECT:identity binding callback tidak valid: whitespace/alfabet di luar kontrak provider imp=REJECT:identity binding callback tidak valid: whitespace/alfabet di luar kontrak provider
+PASS v2 I9-merchant-space-bang orig=REJECT:identity binding callback tidak valid: whitespace/alfabet di luar kontrak provider imp=REJECT:identity binding callback tidak valid: whitespace/alfabet di luar kontrak provider
+PASS v2 U1-bind-auth+id-valid orig=OK imp=OK
+PASS v2 U2-bind-auth-space-bang orig=REJECT:authoritative_txn_id tidak valid: whitespace/alfabet di luar kontrak provider imp=REJECT:authoritative_txn_id tidak valid: whitespace/alfabet di luar kontrak provider
+PASS v2 U3-bind-auth-A1z-bang orig=REJECT:authoritative_txn_id tidak valid: whitespace/alfabet di luar kontrak provider imp=REJECT:authoritative_txn_id tidak valid: whitespace/alfabet di luar kontrak provider
+PASS v2 U4-bind-id-space-bang orig=REJECT:id_pelanggan tidak valid: whitespace/alfabet di luar kontrak imp=REJECT:id_pelanggan tidak valid: whitespace/alfabet di luar kontrak
+PASS v2 U5-mutate-account orig=REJECT:field immutable binding callback tidak dapat diubah imp=REJECT:field immutable binding callback tidak dapat diubah
+PASS v2 U6-state-pending-to-bound orig=OK imp=OK
+PASS v2 U7-settled-amount_paid-change orig=REJECT:binding callback settled immutable imp=REJECT:binding callback settled immutable
+PASS v2 U8-bind-auth-from-empty orig=OK imp=OK
+PASS v2 U9-bind-auth-to-empty orig=REJECT:authoritative_txn_id tidak valid: whitespace/alfabet di luar kontrak provider imp=REJECT:authoritative_txn_id tidak valid: whitespace/alfabet di luar kontrak provider
+PASS v2 D1-iso-valid-insert iso=OK
+PASS v2 D2-iso-account-A1z-bang iso=REJECT:identity binding callback tidak valid: whitespace/alfabet di luar kontrak provider
+PASS v2 D3-iso-bind-auth-valid iso=OK
+PASS v2 D4-iso-mutate-provider iso=REJECT:field immutable binding callback tidak dapat diubah
+BEHAVIOR PASS=44 FAIL=0 NOT_RUN=0
+behavior rc=0 (dihitung per kasus di atas, bukan cek tambahan)
+== DDL kandidat melintasi 74 trigger asli ==
+PASS pin rendered DDL utuh sesaat sebelum apply
+PASS DDL topup WG di 11.8.9
+PASS DDL qris tuple deV2 di 11.4.14
+PASS marker guard WG terpasang
+PASS marker guard deV2 terpasang
+counts wg sesudah DDL: 96	76	0	0
+counts v2 sesudah DDL: 96	76	0	0
+PASS counts WG sesudah DDL 96 tabel/76 trigger (74+2 marker)
+PASS counts deV2 sesudah DDL 96 tabel/76 trigger (94+2 tabel qris, 74+2 marker)
+iso-afterddl summary wg sha256=7fd9345945f312b728a66c5c0d02a8991e98512090321affcf8f40600650649c lines=76
+iso-afterddl summary v2 sha256=c44ef886f9d1b8dc9af87c00644ca39a08c89d3b0c77e15e7d3d04b787a1bcd1 lines=76
+compare-exact wg-74-asli-sebelum-vs-sesudah-ddl: a_rows=74 b_rows=74
+compare-exact wg-74-asli-sebelum-vs-sesudah-ddl: identik_raw=74 beda_raw=0
+PASS 74 trigger asli WG raw identik melintasi DDL kandidat (nama/definer/body/SQL_MODE/dll)
+compare-exact v2-74-asli-sebelum-vs-sesudah-ddl: a_rows=74 b_rows=74
+compare-exact v2-74-asli-sebelum-vs-sesudah-ddl: identik_raw=74 beda_raw=0
+PASS 74 trigger asli deV2 raw identik melintasi DDL kandidat (nama/definer/body/SQL_MODE/dll)
+compare wg-staging-vs-iso-sesudah-ddl: a_rows=74 b_rows=74
+DIFF trg_a58_cb_upd: field_beda=body_sha256,body_len a_body_sha=100a7aaf8ba8e14908069d8e596817b828ae03712bf5124e0143a302378847e9 a_len=2673 b_body_sha=8438b0733f026e7707e5bbf6414461e76e7de6124a527a3b1e4f1e00031352ee b_len=2290
+DIFF trg_a71_cb_identity_ins: field_beda=body_sha256,body_len a_body_sha=c7b76b003754547855cd2362989d97bd2ea8c0c28cd5e730fe6836f3d68aa20a a_len=1517 b_body_sha=35aee8b6588a5384f8f45efa89a2e9202e153db5317c404bc4a7c21586c1f236 b_len=1024
+compare wg-staging-vs-iso-sesudah-ddl: identik_raw=72 beda_raw=2 nama_beda=trg_a58_cb_upd,trg_a71_cb_identity_ins
+compare wg-staging-vs-iso-sesudah-ddl: expect_diff=trg_a58_cb_upd,trg_a71_cb_identity_ins hasil=OK
+PASS WG sesudah DDL vs staging: tetap 72 identik + persis 2 body callback beda
+compare v2-staging-vs-iso-sesudah-ddl: a_rows=74 b_rows=74
+DIFF trg_a58_cb_upd: field_beda=body_sha256,body_len a_body_sha=100a7aaf8ba8e14908069d8e596817b828ae03712bf5124e0143a302378847e9 a_len=2673 b_body_sha=8438b0733f026e7707e5bbf6414461e76e7de6124a527a3b1e4f1e00031352ee b_len=2290
+DIFF trg_a71_cb_identity_ins: field_beda=body_sha256,body_len a_body_sha=c7b76b003754547855cd2362989d97bd2ea8c0c28cd5e730fe6836f3d68aa20a a_len=1517 b_body_sha=35aee8b6588a5384f8f45efa89a2e9202e153db5317c404bc4a7c21586c1f236 b_len=1024
+compare v2-staging-vs-iso-sesudah-ddl: identik_raw=72 beda_raw=2 nama_beda=trg_a58_cb_upd,trg_a71_cb_identity_ins
+compare v2-staging-vs-iso-sesudah-ddl: expect_diff=trg_a58_cb_upd,trg_a71_cb_identity_ins hasil=OK
+PASS deV2 sesudah DDL vs staging: tetap 72 identik + persis 2 body callback beda
+paylist_marker_guard_ins	INSERT	BEFORE	paylist_log	root@172.%	STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION	utf8mb4	utf8mb4_uca1400_ai_ci	utf8mb4_uca1400_ai_ci	5808ce1308fa31cc308775d272599ba08710f90a739edfcda313cb4820be9715	719
+paylist_marker_guard_upd	UPDATE	BEFORE	paylist_log	root@172.%	STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION	utf8mb4	utf8mb4_uca1400_ai_ci	utf8mb4_uca1400_ai_ci	8b25a59a32c85b320783e8f5afacfd2746f31866cd972bb8eb94f5179f8d581f	3080
+paylist_marker_guard_ins	INSERT	BEFORE	qris_notif_log	root@172.%	STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION	utf8mb4	utf8mb4_uca1400_ai_ci	utf8mb4_general_ci	3d9843e299f2e05153558d2b2ad34b87acc9b28b11e95ac106c99462779ea98a	719
+paylist_marker_guard_upd	UPDATE	BEFORE	qris_notif_log	root@172.%	STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION	utf8mb4	utf8mb4_uca1400_ai_ci	utf8mb4_general_ci	f7417fc5b93f003b54b0bbaa21f67c088925989ec460a00046142bb04ca77b7e	3082
+PASS wg D5-postddl-iso-valid-insert iso=OK
+PASS wg D6-postddl-iso-account-A1z-bang iso=REJECT:identity binding callback tidak valid: whitespace/alfabet di luar kontrak provider
+PASS v2 D5-postddl-iso-valid-insert iso=OK
+PASS v2 D6-postddl-iso-account-A1z-bang iso=REJECT:identity binding callback tidak valid: whitespace/alfabet di luar kontrak provider
+BEHAVIOR_POST PASS=4 FAIL=0 NOT_RUN=0
+behavior-post rc=0 (dihitung per kasus di atas)
+cleanup container sisa=0 network sisa=0 berkas schema/gen sisa=0 workdir isi: a109c-helpers.py before raw-fp-full.sql raw-fp.sql run-a109c-remote.sh wg-pin.sh 
+PASS cleanup disposable terverifikasi (before/ staging pin dipertahankan utk after-compare)
+RESULT audit109c-remote PASS=110 FAIL=0 NOT_RUN=0 selesai=2026-12-20T09:41:09+07:00
