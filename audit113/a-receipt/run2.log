@@ -1,0 +1,355 @@
+MODE=audit113a-receipt mulai=2026-12-22T23:57:30+07:00 host=laptopgrt2
+== pin raw kandidat ==
+./checkpoint_sink.py: OK
+./final/bayarQR/containment_b.php: OK
+./final/bayarQR/containment_release.php: OK
+./final/bayarQR/first_delivery_guard.php: OK
+./final/bayarQR/notify.php: OK
+./final/bayarQR/qris_apply.php: OK
+./final/bayarQR/qris_match.php: OK
+./final/bayarQR/release_authority.php: OK
+./final/paylist/c2_fence.php: OK
+./final/paylist/containment_b.php: OK
+./final/paylist/containment_release.php: OK
+./final/paylist/disburse_guard.php: OK
+./final/paylist/first_delivery_guard.php: OK
+./final/paylist/notify.php: OK
+./final/paylist/paylist_apply.php: OK
+./final/paylist/paylist_match.php: OK
+./final/paylist/release_authority.php: OK
+./finaltree-kontak.php: OK
+./finaltree-poin.php: OK
+./grant-delta.sql: OK
+./marker_guard_trigger.sql: OK
+./notify_principal.sql: OK
+./principal-delta.sql: OK
+./qris-release-ddl.sql: OK
+./revoke-rawkey-v2.sql: OK
+./support/kode_unik_alloc.php: OK
+./topup-ddl.sql: OK
+./validated-watch-contract.sql: OK
+PASS manifest kandidat 28 entri hash cocok
+manifest_sha256=68f0ea0abe634e469db35475e94d8ad4890c43aadaa5fda86a192d2ebca9df44
+raw topup-ddl.sql sha256=56eb32a6a02d79d6e57c445cbf9f3fda7dc13a64c0ce2b65e33f540b1b7153d9
+raw qris-release-ddl.sql sha256=e6d37f3f67e4bfdde5186ed06476e13ac19994703e6bbcba030c8a574077a487
+raw marker_guard_trigger.sql sha256=43565a1b7d664bdb28697d60a86b09f838dcf6a988e948c672a44c1dc95f04d8
+raw principal-delta.sql sha256=b1ec48520d242fa1f43ba2c9655fab092962a3d705ab2ae4a4ed942e93fd7744
+provision-a108.py sha256=399cb56c1002ce7b2642115fbbc20703e29b74a5e24bb52b7b34e9e056b66ca6
+PASS wrapper final provision-a108 persis (bukan a107)
+gen-config-a113.py sha256=26b7c0aa2ca2173862d3b3065c763435e624aa2d4f4ed775086c0dfc32eed3da
+candidate env_loader.php sha256=8d09aae19ee96512941deba3c5fe932e47094bd8394654466e8c02c6d2ab1645
+candidate db_config.php sha256=7251034edcd674cf1af09fbad5ef672eb7e2b6209f72bef745cdd1a1b9d70c93
+PASS kandidat config audit109-A byte-identik (env_loader+db_config)
+proxy.py sha256=f78124ca687d4784b431583e9633a14ff37da78003096702e4d479d59c00696c sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+harness-a113a.php sha256=c5a88e869343335fef0bac33cd837e43b1f528ab0c8dfa2901a953c3be52bdec
+image mariadb:11.4.14 sudah ada lokal
+image wg sha256:10257c00055f1f6a244dc170e19d54b13b3bfc293b93c25716707715b70e3416 ["mariadb@sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc"]
+image v2 sha256:db5bdb1c703d42e53c6e6310e961281627d93a94df5e6dd4f72da66bf3480191 ["mariadb@sha256:a106fece95d9c406df814614fb6c7922df0687a04b38810c794223e12758eca0"]
+image web sha256:faae0a736491f9cb33547d9204632f9b67a903966ceaf3bf2743d7d6c4f3fb96
+php iso: PHP 8.4.28 (cli) (built: Nov 24 2026 04:23:55) (NTS) arch=x86_64
+NOT RUN valid-connect PHP persis deV2 8.4.27 arm64 (image persis hanya di stbjkt arm64, DB iso di laptopgrt2 x86_64, tanpa rute); iso terdekat 8.4.28 x86_64, kandidat byte-identik audit109 yang lint+CLI-negatifnya terbukti di image persis
+== schema-only aktual ==
+PASS dump schema-only WG staging --no-data
+schema-raw wg sha256=bb47f5185f96349d69cf17126ed317edfe74b227d54f54cb817c4177dc27b4c0 bytes=173148 insert_lines=0 trigger_lines=74
+schema-raw wg definers:      74 DEFINER=`warganet_stg`@`172.%`;
+PASS schema-raw wg nol INSERT + 74 trigger
+schema-raw v2 sha256=86de0659d113cf2ff3b2d6bb7400c635225caa125d608c98ef98c02989822a5d bytes=171779 insert_lines=0 trigger_lines=74
+schema-raw v2 definers:      74 DEFINER=`dev2_stg`@`%`;
+PASS schema-raw v2 nol INSERT + 74 trigger
+schema-import wg sha256=5902e3636496e4ebd9dcdbf2aef045c2133b19982b25fa1fe1a76d27e13a284f
+schema-import v2 sha256=b67d3702ceff8812e63a3046a75c24ef94188f7721f2a49a07abac5ed46d1e0b
+canonical-fp staging WG sha256=8354a7cfe467996df0b34ed97167265350c37a7f9616772e22e5ed76003ab721 lines=1172
+canonical-fp staging deV2 segar (read-only stbjkt) sha256=6fdd5bebf44a43625865dce42f168c1e29fe7fac6720e088ce34befad7287b84 lines=1174
+network iso a113a-net 172.20.0.0/16 gateway 172.20.0.1 (pin kandidat)
+PASS proxy penghitung attempt 172.20.0.1:3307 hidup
+PASS DB wg iso 11.8.9 hidup
+PASS DB v2 iso 11.4.14 hidup
+definer placeholder iso: warganet_stg@172.% / dev2_stg@% REQUIRE SSL, ALL hanya skema iso, pw acak tak dikenal aplikasi
+VERSION()	@@hostname	@@server_id	@@collation_server
+11.8.9-MariaDB-ubu2404	a113a-db-wg	11301	utf8mb4_uca1400_ai_ci
+VERSION()	@@hostname	@@server_id	@@collation_server
+11.4.14-MariaDB-ubu2404	a113a-db-v2	1	utf8mb4_uca1400_ai_ci
+PASS impor schema aktual WG 74 trigger ke 11.8.9
+PASS impor schema aktual deV2 74 trigger ke 11.4.14
+counts wg tables/triggers/views/routines: 96	74	0	0
+counts v2 tables/triggers/views/routines: 94	74	0	0
+PASS counts WG aktual 96/74/0/0
+PASS counts deV2 aktual 94/74/0/0
+canonical-fp iso WG sha256=3c754ad0898ef2c36feddc45a96d679e9927fde2424cfc8e62ef46428067caae lines=1172
+canonical-fp iso deV2 sha256=a4a0481121f752cbe45ac32da6418f9319361d953245662c2cb654fc1739cd9d lines=1174
+fp WG diff (staging vs iso, metadata saja):
+1099c1099
+< TR|trg_a58_cb_upd|UPDATE|BEFORE|paylist_callback_allocations|warganet_stg@172.%|100a7aaf8ba8e14908069d8e596817b828ae03712bf5124e0143a302378847e9
+---
+> TR|trg_a58_cb_upd|UPDATE|BEFORE|paylist_callback_allocations|warganet_stg@172.%|8438b0733f026e7707e5bbf6414461e76e7de6124a527a3b1e4f1e00031352ee
+1167c1167
+< TR|trg_a71_cb_identity_ins|INSERT|BEFORE|paylist_callback_allocations|warganet_stg@172.%|c7b76b003754547855cd2362989d97bd2ea8c0c28cd5e730fe6836f3d68aa20a
+---
+> TR|trg_a71_cb_identity_ins|INSERT|BEFORE|paylist_callback_allocations|warganet_stg@172.%|35aee8b6588a5384f8f45efa89a2e9202e153db5317c404bc4a7c21586c1f236
+fp WG diff lines=4
+canonical-nontrigger wg staging sha256=cd5aec9975963522aa32a1922b1944c2f6c0ca4eb93388e9a2878aa98d96932c iso sha256=cd5aec9975963522aa32a1922b1944c2f6c0ca4eb93388e9a2878aa98d96932c
+canonical-nontrigger v2 staging sha256=2336e264005b7c1c58f77f2579173b6d85a435329c2aea888687ddd50e7ec034 iso sha256=2336e264005b7c1c58f77f2579173b6d85a435329c2aea888687ddd50e7ec034
+PASS fingerprint kanonis non-trigger WG iso == staging aktual persis
+PASS fingerprint kanonis non-trigger deV2 iso == staging aktual segar persis
+trigger-normalized wg staging sha256=c0a7dc94c76c499e64d66740ed611a43b0217d98b8dd71f35d139b183f478a4a iso sha256=c0a7dc94c76c499e64d66740ed611a43b0217d98b8dd71f35d139b183f478a4a
+trigger-normalized v2 staging sha256=4300b373f16556960dcc923842245bd1f03de55a7e3012c432631d4dad541d3e iso sha256=4300b373f16556960dcc923842245bd1f03de55a7e3012c432631d4dad541d3e
+PASS 74 body trigger WG semantik ternormalisasi identik staging (raw hash beda 2/74 normalisasi dump)
+PASS 74 body trigger deV2 semantik ternormalisasi identik staging
+trigger-inventory wg before sha256=bf1b8a4073b2250209993838884cd065edbb0b5b425a7742513454c302036666 n=74
+trigger-inventory v2 before sha256=1dff144e53b81d2429a47da683a49ea731ad3fbdc8e86a03ce522a39f2f13019 n=74
+== varchar preservation WG ==
+bigint(20)	-
+PASS insert 5 baris sintetis paylist_log di bawah 3 trigger existing
+A113A-VC1	89900000101
+A113A-VC2	12345
+A113A-VC3	9999999999999
+A113A-VC4	89900000101
+A113A-VC5	NULL
+vc-before sha256=b9e3c048ff0ee329f56adab737ed87d02c8b37c761b954f63c240f36282863f1
+rendered topup-ddl sha256=56eb32a6a02d79d6e57c445cbf9f3fda7dc13a64c0ce2b65e33f540b1b7153d9 (raw==rendered, tanpa placeholder)
+PASS DDL topup varchar WG di 11.8.9 + 74 trigger
+A113A-VC1	89900000101
+A113A-VC2	12345
+A113A-VC3	9999999999999
+A113A-VC4	89900000101
+A113A-VC5	NULL
+PASS varchar preservation: multiset nilai positif existing identik string sesudah ALTER
+varchar(20)	utf8mb4_general_ci	YES
+PASS kolom matched_id_pelanggan varchar(20) utf8mb4_general_ci
+rendered qris-release-ddl sha256=e6d37f3f67e4bfdde5186ed06476e13ac19994703e6bbcba030c8a574077a487 (raw==rendered, tanpa placeholder)
+PASS DDL qris tuple v2 di 11.4.14 + 74 trigger
+counts v2 sesudah DDL: 96	74	0	0
+PASS v2 tabel 94->96 trigger tetap 74
+rendered marker wg sha256=cd5aeba22f374298a22270c819a573073a2a0e7afc1a36f4cacf3388a8d6815d
+rendered marker v2 sha256=32ca63a1146e952f75c9556280aa0652119f3ca5528324a8c7d9b4da25457f69
+PASS marker guard WG terpasang
+PASS marker guard v2 terpasang
+counts wg sesudah marker: 96	76	0	0
+counts v2 sesudah marker: 96	76	0	0
+PASS trigger WG 74 existing + 2 marker = 76
+PASS trigger v2 74 existing + 2 marker = 76
+PASS 74 trigger existing WG utuh (nama/event/timing/tabel/definer/body-hash) sesudah DDL+marker
+PASS 74 trigger existing deV2 utuh sesudah DDL+marker
+paylist_marker_guard_ins	root@172.%
+paylist_marker_guard_upd	root@172.%
+paylist_marker_guard_ins	root@172.%
+paylist_marker_guard_upd	root@172.%
+ identity wg versi=11.8.9-MariaDB-ubu2404 server_id=11301 host=a113a-db-wg skema=a113_wg_iso charset/collation=utf8mb4/utf8mb4_uca1400_ai_ci tls=TLS_AES_256_GCM_SHA384
+FINGERPRINT wg 589161cfb8355bd5500f7c0f2490442810dd1573d567957e62c8702c4426767d counts={'tables': 96, 'columns': 797, 'indexes': 200, 'constraints': 125, 'keycolusage': 147, 'checkconstraints': 3, 'refconstraints': 5, 'triggers': 76, 'routines': 0, 'views': 0}
+ identity v2 versi=11.4.14-MariaDB-ubu2404 server_id=1 host=a113a-db-v2 skema=deV2 charset/collation=utf8mb4/utf8mb4_general_ci tls=TLS_AES_256_GCM_SHA384
+FINGERPRINT v2 f6484bbaede148d344509cc5ad34e0b6f73f3bfdd75386294727dba15425239a counts={'tables': 96, 'columns': 819, 'indexes': 215, 'constraints': 125, 'keycolusage': 141, 'checkconstraints': 7, 'refconstraints': 2, 'triggers': 76, 'routines': 0, 'views': 0}
+PASS print-fingerprint fresh (schema aktual+DDL+marker) rc=0
+ kandidat manifest terpin: 28 entri digest=68f0ea0abe634e469db35475e94d8ad4890c43aadaa5fda86a192d2ebca9df44 semua hash cocok
+RENDERED wg 2d83de505b279d8346e376ed28df5c28d296c576af9f656311e10dfce112f1b0 pin_match=False
+RENDERED v2 597e8ecf58bb81e2fe22933a0f0e6457bbefdd897321494876e88c426debd64a pin_match=False
+PASS print-rendered-pin principal-delta rc=0
+pin rendered principal-delta wg=2d83de505b279d8346e376ed28df5c28d296c576af9f656311e10dfce112f1b0 v2=597e8ecf58bb81e2fe22933a0f0e6457bbefdd897321494876e88c426debd64a (schema/host/definer iso a113)
+CONTROL_STATE=locked-held gate_held=True external_hold_confirmed=False
+ kandidat manifest terpin: 28 entri digest=68f0ea0abe634e469db35475e94d8ad4890c43aadaa5fda86a192d2ebca9df44 semua hash cocok
+ rendered wg terpin 2d83de505b279d8346e376ed28df5c28d296c576af9f656311e10dfce112f1b0 terverifikasi sebelum mutasi
+ rendered v2 terpin 597e8ecf58bb81e2fe22933a0f0e6457bbefdd897321494876e88c426debd64a terverifikasi sebelum mutasi
+ identity wg versi=11.8.9-MariaDB-ubu2404 server_id=11301 host=a113a-db-wg skema=a113_wg_iso charset/collation=utf8mb4/utf8mb4_uca1400_ai_ci tls=TLS_AES_256_GCM_SHA384
+ classify wg fingerprint=589161cfb8355bd5500f7c0f2490442810dd1573d567957e62c8702c4426767d counts={'tables': 96, 'columns': 797, 'indexes': 200, 'constraints': 125, 'keycolusage': 147, 'checkconstraints': 3, 'refconstraints': 5, 'triggers': 76, 'routines': 0, 'views': 0}
+ classify wg state=fresh
+ identity v2 versi=11.4.14-MariaDB-ubu2404 server_id=1 host=a113a-db-v2 skema=deV2 charset/collation=utf8mb4/utf8mb4_general_ci tls=TLS_AES_256_GCM_SHA384
+ classify v2 fingerprint=f6484bbaede148d344509cc5ad34e0b6f73f3bfdd75386294727dba15425239a counts={'tables': 96, 'columns': 819, 'indexes': 215, 'constraints': 125, 'keycolusage': 141, 'checkconstraints': 7, 'refconstraints': 2, 'triggers': 76, 'routines': 0, 'views': 0}
+ classify v2 state=fresh
+ states sebelum mutasi: {'wg': 'fresh', 'v2': 'fresh'} activate=False
+== wg skema=a113_wg_iso state=fresh -> locked-exact ==
+  principal definer 'a106_definer_wg'@'172.%' dibuat REQUIRE SSL ACCOUNT LOCK (sebelum grant apa pun)
+  principal definer 'a106_definer_wg'@'172.%' account_locked=True ssl=ANY terverifikasi
+  principal notify 'paylist_notify_wg'@'172.%' dibuat REQUIRE SSL ACCOUNT LOCK (sebelum grant apa pun)
+  principal notify 'paylist_notify_wg'@'172.%' account_locked=True ssl=ANY terverifikasi
+  principal writer 'a106_writer_wg'@'172.%' dibuat REQUIRE SSL ACCOUNT LOCK (sebelum grant apa pun)
+  principal writer 'a106_writer_wg'@'172.%' account_locked=True ssl=ANY terverifikasi
+  principal ro 'a106_ro_wg'@'172.%' dibuat REQUIRE SSL ACCOUNT LOCK (sebelum grant apa pun)
+  principal ro 'a106_ro_wg'@'172.%' account_locked=True ssl=ANY terverifikasi
+  principal worker 'a106_worker_wg'@'172.%' dibuat REQUIRE SSL ACCOUNT LOCK (sebelum grant apa pun)
+  principal worker 'a106_worker_wg'@'172.%' account_locked=True ssl=ANY terverifikasi
+  principal web 'a106_web_wg'@'172.%' dibuat REQUIRE SSL ACCOUNT LOCK (sebelum grant apa pun)
+  principal web 'a106_web_wg'@'172.%' account_locked=True ssl=ANY terverifikasi
+  grant notify 'paylist_notify_wg'@'172.%': 23 entri restricted
+  grant writer 'a106_writer_wg'@'172.%': 63 entri restricted
+  grant ro 'a106_ro_wg'@'172.%': 29 entri restricted
+  grant worker 'a106_worker_wg'@'172.%': 5 entri restricted
+  grant web 'a106_web_wg'@'172.%': 4 entri restricted
+  delta principal A102 terpasang wg (semua akun tetap terkunci)
+ classify wg fingerprint=32a23c1cdce3ab7ca8b744b2bcc250f23e0778773307e37f1777aeb25886012d counts={'tables': 101, 'columns': 846, 'indexes': 200, 'constraints': 125, 'keycolusage': 147, 'checkconstraints': 3, 'refconstraints': 5, 'triggers': 76, 'routines': 4, 'views': 5}
+PROVISION-PARTIAL-HELD: selesai=[] gagal=target wg fingerprint skema/constraint/trigger drift: 32a23c1cdce3ab7ca8b744b2bcc250f23e0778773307e37f1777aeb25886012d != expected terpaku {'fresh': '589161cfb8355bd5500f7c0f2490442810dd1573d567957e62c8702c4426767d', 'provisioned': '0000000000000000000000000000000000000000000000000000000000000000'} (BLOCK sebelum mutasi apa pun); target selesai tetap terkunci, tidak ada unlock
+BLOCK/FAIL-CLOSED: target wg fingerprint skema/constraint/trigger drift: 32a23c1cdce3ab7ca8b744b2bcc250f23e0778773307e37f1777aeb25886012d != expected terpaku {'fresh': '589161cfb8355bd5500f7c0f2490442810dd1573d567957e62c8702c4426767d', 'provisioned': '0000000000000000000000000000000000000000000000000000000000000000'} (BLOCK sebelum mutasi apa pun)
+PASS provision tahap WG schema aktual: partial-held 6/6 terkunci, v2 nol akun
+ identity wg versi=11.8.9-MariaDB-ubu2404 server_id=11301 host=a113a-db-wg skema=a113_wg_iso charset/collation=utf8mb4/utf8mb4_uca1400_ai_ci tls=TLS_AES_256_GCM_SHA384
+FINGERPRINT wg 32a23c1cdce3ab7ca8b744b2bcc250f23e0778773307e37f1777aeb25886012d counts={'tables': 101, 'columns': 846, 'indexes': 200, 'constraints': 125, 'keycolusage': 147, 'checkconstraints': 3, 'refconstraints': 5, 'triggers': 76, 'routines': 4, 'views': 5}
+ identity v2 versi=11.4.14-MariaDB-ubu2404 server_id=1 host=a113a-db-v2 skema=deV2 charset/collation=utf8mb4/utf8mb4_general_ci tls=TLS_AES_256_GCM_SHA384
+FINGERPRINT v2 f6484bbaede148d344509cc5ad34e0b6f73f3bfdd75386294727dba15425239a counts={'tables': 96, 'columns': 819, 'indexes': 215, 'constraints': 125, 'keycolusage': 141, 'checkconstraints': 7, 'refconstraints': 2, 'triggers': 76, 'routines': 0, 'views': 0}
+pin provisioned wg=32a23c1cdce3ab7ca8b744b2bcc250f23e0778773307e37f1777aeb25886012d
+CONTROL_STATE=locked-held gate_held=True external_hold_confirmed=False
+ kandidat manifest terpin: 28 entri digest=68f0ea0abe634e469db35475e94d8ad4890c43aadaa5fda86a192d2ebca9df44 semua hash cocok
+ rendered wg terpin 2d83de505b279d8346e376ed28df5c28d296c576af9f656311e10dfce112f1b0 terverifikasi sebelum mutasi
+ rendered v2 terpin 597e8ecf58bb81e2fe22933a0f0e6457bbefdd897321494876e88c426debd64a terverifikasi sebelum mutasi
+ identity wg versi=11.8.9-MariaDB-ubu2404 server_id=11301 host=a113a-db-wg skema=a113_wg_iso charset/collation=utf8mb4/utf8mb4_uca1400_ai_ci tls=TLS_AES_256_GCM_SHA384
+ classify wg fingerprint=32a23c1cdce3ab7ca8b744b2bcc250f23e0778773307e37f1777aeb25886012d counts={'tables': 101, 'columns': 846, 'indexes': 200, 'constraints': 125, 'keycolusage': 147, 'checkconstraints': 3, 'refconstraints': 5, 'triggers': 76, 'routines': 4, 'views': 5}
+ classify wg state=locked-exact grant+lock+SSL exact 6 principal, tanpa reset password
+ identity v2 versi=11.4.14-MariaDB-ubu2404 server_id=1 host=a113a-db-v2 skema=deV2 charset/collation=utf8mb4/utf8mb4_general_ci tls=TLS_AES_256_GCM_SHA384
+ classify v2 fingerprint=f6484bbaede148d344509cc5ad34e0b6f73f3bfdd75386294727dba15425239a counts={'tables': 96, 'columns': 819, 'indexes': 215, 'constraints': 125, 'keycolusage': 141, 'checkconstraints': 7, 'refconstraints': 2, 'triggers': 76, 'routines': 0, 'views': 0}
+ classify v2 state=fresh
+ states sebelum mutasi: {'wg': 'locked-exact', 'v2': 'fresh'} activate=False
+== wg locked-exact existing: nol mutasi, tanpa reset ==
+ classify wg fingerprint=32a23c1cdce3ab7ca8b744b2bcc250f23e0778773307e37f1777aeb25886012d counts={'tables': 101, 'columns': 846, 'indexes': 200, 'constraints': 125, 'keycolusage': 147, 'checkconstraints': 3, 'refconstraints': 5, 'triggers': 76, 'routines': 4, 'views': 5}
+ classify wg state=locked-exact grant+lock+SSL exact 6 principal, tanpa reset password
+ postcondition wg exact state=locked-exact terverifikasi
+== v2 skema=deV2 state=fresh -> locked-exact ==
+  principal definer 'a106_definer_v2'@'172.%' dibuat REQUIRE SSL ACCOUNT LOCK (sebelum grant apa pun)
+  principal definer 'a106_definer_v2'@'172.%' account_locked=True ssl=ANY terverifikasi
+  principal notify 'qris_notify_v2'@'172.%' dibuat REQUIRE SSL ACCOUNT LOCK (sebelum grant apa pun)
+  principal notify 'qris_notify_v2'@'172.%' account_locked=True ssl=ANY terverifikasi
+  principal writer 'a106_writer_v2'@'172.%' dibuat REQUIRE SSL ACCOUNT LOCK (sebelum grant apa pun)
+  principal writer 'a106_writer_v2'@'172.%' account_locked=True ssl=ANY terverifikasi
+  principal ro 'a106_ro_v2'@'172.%' dibuat REQUIRE SSL ACCOUNT LOCK (sebelum grant apa pun)
+  principal ro 'a106_ro_v2'@'172.%' account_locked=True ssl=ANY terverifikasi
+  principal worker 'a106_worker_v2'@'172.%' dibuat REQUIRE SSL ACCOUNT LOCK (sebelum grant apa pun)
+  principal worker 'a106_worker_v2'@'172.%' account_locked=True ssl=ANY terverifikasi
+  principal web 'a106_web_v2'@'172.%' dibuat REQUIRE SSL ACCOUNT LOCK (sebelum grant apa pun)
+  principal web 'a106_web_v2'@'172.%' account_locked=True ssl=ANY terverifikasi
+  grant notify 'qris_notify_v2'@'172.%': 18 entri restricted
+  grant writer 'a106_writer_v2'@'172.%': 58 entri restricted
+  grant ro 'a106_ro_v2'@'172.%': 30 entri restricted
+  grant worker 'a106_worker_v2'@'172.%': 5 entri restricted
+  grant web 'a106_web_v2'@'172.%': 4 entri restricted
+  delta principal A102 terpasang v2 (semua akun tetap terkunci)
+ classify v2 fingerprint=2fea0e1cc6ed1597c3a318e565377192557ae3f10cea9dd56f5f84f4d9773676 counts={'tables': 101, 'columns': 868, 'indexes': 215, 'constraints': 125, 'keycolusage': 141, 'checkconstraints': 7, 'refconstraints': 2, 'triggers': 76, 'routines': 4, 'views': 5}
+PROVISION-PARTIAL-HELD: selesai=['wg'] gagal=target v2 fingerprint skema/constraint/trigger drift: 2fea0e1cc6ed1597c3a318e565377192557ae3f10cea9dd56f5f84f4d9773676 != expected terpaku {'fresh': 'f6484bbaede148d344509cc5ad34e0b6f73f3bfdd75386294727dba15425239a', 'provisioned': '0000000000000000000000000000000000000000000000000000000000000000'} (BLOCK sebelum mutasi apa pun); target selesai tetap terkunci, tidak ada unlock
+ classify wg fingerprint=32a23c1cdce3ab7ca8b744b2bcc250f23e0778773307e37f1777aeb25886012d counts={'tables': 101, 'columns': 846, 'indexes': 200, 'constraints': 125, 'keycolusage': 147, 'checkconstraints': 3, 'refconstraints': 5, 'triggers': 76, 'routines': 4, 'views': 5}
+ classify wg state=locked-exact grant+lock+SSL exact 6 principal, tanpa reset password
+ held-check wg state=locked-exact
+BLOCK/FAIL-CLOSED: target v2 fingerprint skema/constraint/trigger drift: 2fea0e1cc6ed1597c3a318e565377192557ae3f10cea9dd56f5f84f4d9773676 != expected terpaku {'fresh': 'f6484bbaede148d344509cc5ad34e0b6f73f3bfdd75386294727dba15425239a', 'provisioned': '0000000000000000000000000000000000000000000000000000000000000000'} (BLOCK sebelum mutasi apa pun)
+PASS provision tahap v2 schema aktual: 12/12 terkunci held
+ identity wg versi=11.8.9-MariaDB-ubu2404 server_id=11301 host=a113a-db-wg skema=a113_wg_iso charset/collation=utf8mb4/utf8mb4_uca1400_ai_ci tls=TLS_AES_256_GCM_SHA384
+FINGERPRINT wg 32a23c1cdce3ab7ca8b744b2bcc250f23e0778773307e37f1777aeb25886012d counts={'tables': 101, 'columns': 846, 'indexes': 200, 'constraints': 125, 'keycolusage': 147, 'checkconstraints': 3, 'refconstraints': 5, 'triggers': 76, 'routines': 4, 'views': 5}
+ identity v2 versi=11.4.14-MariaDB-ubu2404 server_id=1 host=a113a-db-v2 skema=deV2 charset/collation=utf8mb4/utf8mb4_general_ci tls=TLS_AES_256_GCM_SHA384
+FINGERPRINT v2 2fea0e1cc6ed1597c3a318e565377192557ae3f10cea9dd56f5f84f4d9773676 counts={'tables': 101, 'columns': 868, 'indexes': 215, 'constraints': 125, 'keycolusage': 141, 'checkconstraints': 7, 'refconstraints': 2, 'triggers': 76, 'routines': 4, 'views': 5}
+pin provisioned v2=2fea0e1cc6ed1597c3a318e565377192557ae3f10cea9dd56f5f84f4d9773676
+fingerprint provision wg fresh=589161cfb8355bd5500f7c0f2490442810dd1573d567957e62c8702c4426767d provisioned=32a23c1cdce3ab7ca8b744b2bcc250f23e0778773307e37f1777aeb25886012d
+fingerprint provision v2 fresh=f6484bbaede148d344509cc5ad34e0b6f73f3bfdd75386294727dba15425239a provisioned=2fea0e1cc6ed1597c3a318e565377192557ae3f10cea9dd56f5f84f4d9773676
+CONTROL_STATE=locked-held gate_held=True external_hold_confirmed=False
+ kandidat manifest terpin: 28 entri digest=68f0ea0abe634e469db35475e94d8ad4890c43aadaa5fda86a192d2ebca9df44 semua hash cocok
+ rendered wg terpin 2d83de505b279d8346e376ed28df5c28d296c576af9f656311e10dfce112f1b0 terverifikasi sebelum mutasi
+ rendered v2 terpin 597e8ecf58bb81e2fe22933a0f0e6457bbefdd897321494876e88c426debd64a terverifikasi sebelum mutasi
+ identity wg versi=11.8.9-MariaDB-ubu2404 server_id=11301 host=a113a-db-wg skema=a113_wg_iso charset/collation=utf8mb4/utf8mb4_uca1400_ai_ci tls=TLS_AES_256_GCM_SHA384
+ classify wg fingerprint=32a23c1cdce3ab7ca8b744b2bcc250f23e0778773307e37f1777aeb25886012d counts={'tables': 101, 'columns': 846, 'indexes': 200, 'constraints': 125, 'keycolusage': 147, 'checkconstraints': 3, 'refconstraints': 5, 'triggers': 76, 'routines': 4, 'views': 5}
+ classify wg state=locked-exact grant+lock+SSL exact 6 principal, tanpa reset password
+ identity v2 versi=11.4.14-MariaDB-ubu2404 server_id=1 host=a113a-db-v2 skema=deV2 charset/collation=utf8mb4/utf8mb4_general_ci tls=TLS_AES_256_GCM_SHA384
+ classify v2 fingerprint=2fea0e1cc6ed1597c3a318e565377192557ae3f10cea9dd56f5f84f4d9773676 counts={'tables': 101, 'columns': 868, 'indexes': 215, 'constraints': 125, 'keycolusage': 141, 'checkconstraints': 7, 'refconstraints': 2, 'triggers': 76, 'routines': 4, 'views': 5}
+ classify v2 state=locked-exact grant+lock+SSL exact 6 principal, tanpa reset password
+ states sebelum mutasi: {'wg': 'locked-exact', 'v2': 'locked-exact'} activate=False
+== wg locked-exact existing: nol mutasi, tanpa reset ==
+ classify wg fingerprint=32a23c1cdce3ab7ca8b744b2bcc250f23e0778773307e37f1777aeb25886012d counts={'tables': 101, 'columns': 846, 'indexes': 200, 'constraints': 125, 'keycolusage': 147, 'checkconstraints': 3, 'refconstraints': 5, 'triggers': 76, 'routines': 4, 'views': 5}
+ classify wg state=locked-exact grant+lock+SSL exact 6 principal, tanpa reset password
+ postcondition wg exact state=locked-exact terverifikasi
+== v2 locked-exact existing: nol mutasi, tanpa reset ==
+ classify v2 fingerprint=2fea0e1cc6ed1597c3a318e565377192557ae3f10cea9dd56f5f84f4d9773676 counts={'tables': 101, 'columns': 868, 'indexes': 215, 'constraints': 125, 'keycolusage': 141, 'checkconstraints': 7, 'refconstraints': 2, 'triggers': 76, 'routines': 4, 'views': 5}
+ classify v2 state=locked-exact grant+lock+SSL exact 6 principal, tanpa reset password
+ postcondition v2 exact state=locked-exact terverifikasi
+HASIL provision OK CONTROL_STATE=locked-held (kedua target locked-exact, aktivasi hanya --activate cutover terencana; release OFF)
+PASS provision schema aktual berakhir locked-held 12/12
+counts wg sesudah provision: 96	76	5	4
+counts v2 sesudah provision: 96	76	5	4
+BLOCK: --external-hold-confirmed wajib bersama --activate (external hold operator sebelum unlock apa pun; nol mutasi)
+PASS activate tanpa external-hold ditolak rc=2 nol unlock (12/12 tetap terkunci)
+unlock-loss: TIDAK diulang (diterima audit109, perilaku wrapper tidak berubah)
+CONTROL_STATE=activating gate_held=True external_hold_confirmed=True
+ kandidat manifest terpin: 28 entri digest=68f0ea0abe634e469db35475e94d8ad4890c43aadaa5fda86a192d2ebca9df44 semua hash cocok
+ rendered wg terpin 2d83de505b279d8346e376ed28df5c28d296c576af9f656311e10dfce112f1b0 terverifikasi sebelum mutasi
+ rendered v2 terpin 597e8ecf58bb81e2fe22933a0f0e6457bbefdd897321494876e88c426debd64a terverifikasi sebelum mutasi
+ identity wg versi=11.8.9-MariaDB-ubu2404 server_id=11301 host=a113a-db-wg skema=a113_wg_iso charset/collation=utf8mb4/utf8mb4_uca1400_ai_ci tls=TLS_AES_256_GCM_SHA384
+ classify wg fingerprint=32a23c1cdce3ab7ca8b744b2bcc250f23e0778773307e37f1777aeb25886012d counts={'tables': 101, 'columns': 846, 'indexes': 200, 'constraints': 125, 'keycolusage': 147, 'checkconstraints': 3, 'refconstraints': 5, 'triggers': 76, 'routines': 4, 'views': 5}
+ classify wg state=locked-exact grant+lock+SSL exact 6 principal, tanpa reset password
+ identity v2 versi=11.4.14-MariaDB-ubu2404 server_id=1 host=a113a-db-v2 skema=deV2 charset/collation=utf8mb4/utf8mb4_general_ci tls=TLS_AES_256_GCM_SHA384
+ classify v2 fingerprint=2fea0e1cc6ed1597c3a318e565377192557ae3f10cea9dd56f5f84f4d9773676 counts={'tables': 101, 'columns': 868, 'indexes': 215, 'constraints': 125, 'keycolusage': 141, 'checkconstraints': 7, 'refconstraints': 2, 'triggers': 76, 'routines': 4, 'views': 5}
+ classify v2 state=locked-exact grant+lock+SSL exact 6 principal, tanpa reset password
+ states sebelum mutasi: {'wg': 'locked-exact', 'v2': 'locked-exact'} activate=True
+== wg locked-exact existing: nol mutasi, tanpa reset ==
+ classify wg fingerprint=32a23c1cdce3ab7ca8b744b2bcc250f23e0778773307e37f1777aeb25886012d counts={'tables': 101, 'columns': 846, 'indexes': 200, 'constraints': 125, 'keycolusage': 147, 'checkconstraints': 3, 'refconstraints': 5, 'triggers': 76, 'routines': 4, 'views': 5}
+ classify wg state=locked-exact grant+lock+SSL exact 6 principal, tanpa reset password
+ postcondition wg exact state=locked-exact terverifikasi
+== v2 locked-exact existing: nol mutasi, tanpa reset ==
+ classify v2 fingerprint=2fea0e1cc6ed1597c3a318e565377192557ae3f10cea9dd56f5f84f4d9773676 counts={'tables': 101, 'columns': 868, 'indexes': 215, 'constraints': 125, 'keycolusage': 141, 'checkconstraints': 7, 'refconstraints': 2, 'triggers': 76, 'routines': 4, 'views': 5}
+ classify v2 state=locked-exact grant+lock+SSL exact 6 principal, tanpa reset password
+ postcondition v2 exact state=locked-exact terverifikasi
+  wg notify account_locked=False terverifikasi
+  wg writer account_locked=False terverifikasi
+  wg ro account_locked=False terverifikasi
+  wg worker account_locked=False terverifikasi
+  wg web account_locked=False terverifikasi
+  v2 notify account_locked=False terverifikasi
+  v2 writer account_locked=False terverifikasi
+  v2 ro account_locked=False terverifikasi
+  v2 worker account_locked=False terverifikasi
+  v2 web account_locked=False terverifikasi
+ classify wg fingerprint=32a23c1cdce3ab7ca8b744b2bcc250f23e0778773307e37f1777aeb25886012d counts={'tables': 101, 'columns': 846, 'indexes': 200, 'constraints': 125, 'keycolusage': 147, 'checkconstraints': 3, 'refconstraints': 5, 'triggers': 76, 'routines': 4, 'views': 5}
+ classify wg state=active-exact grant+lock+SSL exact 6 principal, tanpa reset password
+ postcondition wg exact state=active-exact terverifikasi
+ classify v2 fingerprint=2fea0e1cc6ed1597c3a318e565377192557ae3f10cea9dd56f5f84f4d9773676 counts={'tables': 101, 'columns': 868, 'indexes': 215, 'constraints': 125, 'keycolusage': 141, 'checkconstraints': 7, 'refconstraints': 2, 'triggers': 76, 'routines': 4, 'views': 5}
+ classify v2 state=active-exact grant+lock+SSL exact 6 principal, tanpa reset password
+ postcondition v2 exact state=active-exact terverifikasi
+HASIL provision OK CONTROL_STATE=active (kedua target active-exact, definer tetap terkunci; release OFF sampai GO terpisah)
+PASS aktivasi external-hold: non-definer unlock, definer tetap terkunci
+PASS setup executor db_config notify WG restricted saja
+PASS setup non-executor kandidat audit109-A phase2-final notify require-verify
+7251034edcd674cf1af09fbad5ef672eb7e2b6209f72bef745cdd1a1b9d70c93  /srv/a113/html/db_config.php
+8d09aae19ee96512941deba3c5fe932e47094bd8394654466e8c02c6d2ab1645  /srv/a113/html/env_loader.php
+DB_HOST=172.20.0.1:3307
+DB_USERNAME=qris_notify_v2
+DB_NAME=deV2
+DB_TLS_MODE=require-verify
+DB_CONFIG_PHASE=phase2-final
+DB_ROLE=notify
+640 a113op:a113webgrp /var/www/.env
+644 root:root /var/www/tls/deV2-db-ca.pem
+PASS non-executor kandidat byte-identik, .env notify saja tanpa writer/ro/legacy/plaintext
+catat.php sha256=531fedda765c3b72af930e2ee27524d5abd8b58aabbcda734da0107ad300feae (staging WG read-only, pin 531fedda)
+PASS catat.php recorder-only persis staging WG read-only
+PASS lint php tree kandidat final+harness
+PASS non-executor tanpa config otoritas/authority/tree paylist
+PASS web executor hidup uid1002
+PASS web non-executor hidup uid1002
+probe config/privilege/merchant/txn-failure TIDAK diulang (diterima audit110/111, perilaku tidak berubah); fokus audit113-A exact receipt-claim Shopee + discriminator rute + recorder-only
+init-journal operator uid1000 (release_enabled=false): {"ok":true,"applied":false,"note":"genesis journal+anchor terprovisi; owner pin journal_identity+lock_identity+journal_anchor_provisioned=true ke config + reconcile read-only lulus sebelum keputusan enable terpisah (audit91)","journal_identity":{"device":118,"inode":14551642,"genesis_sha256":"1d209ac05d446be7858d75ff1ae2eb566077a662859abdf4d7b72b0e14a4feb7"},"lock_identity":{"device":118,"inode":14551641}}
+PASS genesis journal+anchor operator config disabled
+PASS sink checkpoint CAS hidup gateway iso 172.20.0.1:18999
+checkpoint-recover genesis disabled percobaan 1: {"ok":true,"applied":false,"note":"suffix checkpoint tertunda pulih berurutan CAS 1 record, anchor+latest sink persis tail journal; reconcile read-only lulus + keputusan enable owner terpisah wajib, release tetap disabled (audit93)","read_only":false,"anchor_status_before":"exact","seq":0,"head_sha256":"1d209ac05d446be7858d75ff1ae2eb566077a662859abdf4d7b72b0e14a4feb7","release_enabled":false,"journal_scan":{"reservations":0,"scanned_log":0,"scanned_ops":0,"page_size":200},"checkpoint_seq_before":-1,"checkpoint_pushed":1,"checkpoint_seq":0,"checkpoint_head_sha256":"1d209ac05d446be7858d75ff1ae2eb566077a662859abdf4d7b72b0e14a4feb7","checkpoint_sha256":"9b7d60214952350ca6f91055607acd673e7046e126f3326cf35a448262c0942d","anchor_status":"exact"}
+PASS genesis tercheckpoint via recovery disabled pushed1
+config otoritas final restricted enabled iso (ro/writer per billing, TLS verify)
+PASS C0 tabel recorder catat_config+catat_uang ada di skema WG aktual iso [tables=2]
+PASS S1 receipt Shopee sah rute v2 (pkg com.shopeepay.merchant.id): 200 ambiguous terikat persis, receipt_ref eksak shopee:<digit>, applied kosong, UNPAID ledger0 poin7 masa5, klaim receipt belum ada sebelum apply [http=200 resp={"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"quarantined":true}} row={"id":"1","match_status":"ambiguous","matched_id_pelanggan":"999913001","matched_id_proforma":"1","applied_at":null,"receipt_ref":"shopee:2026122200011301","source_pkg":"com.shopeepay.merchant.id"} amt=100913]
+PASS S2 CLI release receipt sah: ok applied PAID ledger tepat1 poin7->17 masa5->35, qris_receipt_claims tepat1 account=netter-shopeepay log persis [{"ok":true,"applied":true,"note":"dilunasi","authority_decision":"ALLOW_OPERATOR_SINGLE","authority_billing":"warganet","destination_billing":"v2new","origin_hash":"408f0ae7e9ee63e0ecc9d93ef4a193b9207f279a2add40c50a0c55573e080bd0","original_actor":"Izzudin","acting_actor":"Izzudin","takeover":false,"authority_lock_wait_ms":0,"authority_outcome_audited":true,"_rc":0,"_raw":"{\"ok\":true,\"applied\":true,\"note\":\"dilunasi\",\"authority_decision\":\"ALLOW_OPERATOR_SINGLE\",\"authority_billing\":\"warganet\",\"destination_billing\":\"v2new\",\"origin_hash\":\"408f0ae7e9ee63e0ecc9d93ef4a193b9207f279a2add40c50a0c55573e080bd0\",\"original_actor\":\"Izzudin\",\"acting_actor\":\"Izzudin\",\"takeover\":false,\"authority_lock_wait_ms\":0,\"authority_outcome_audited\":true}"} claim={"receipt_ref":"shopee:2026122200011301","log_id":"1","account":"netter-shopeepay"} st={"poin":17,"masa":35,"ledger":1}]
+PASS S3 duplikat dedupe identik pasca-kredit: ACK 200 matched, tepat1 baris log, ledger tetap1 nol efek kedua [http=200 resp={"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"matched","candidates":1,"durable":true,"rematch":true,"payment":1,"proforma":1,"id_pelanggan":999913001,"apply":"ok"}}]
+PASS S4 duplikat receipt beda dedupe/nominal/pkg kedua com.shopeepay.id: TIDAK applied, receipt_ref sama persis, proforma2 UNPAID ledger0 poin7 masa5 [http=200 resp={"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":0,"quarantined":true,"disbursement":false}} row={"id":"3","match_status":"logged","matched_id_pelanggan":null,"matched_id_proforma":null,"applied_at":null,"receipt_ref":"shopee:2026122200011301","spent_of_log_id":"1"}]
+PASS S5 CLI release duplikat receipt ditolak: bukan ok/applied, proforma2 UNPAID ledger0, kredit v2 total tetap tepat1, klaim receipt tetap1 [{"ok":false,"applied":false,"note":"receipt sudah terikat di billing 'v2new' log lain \u2014 kredit kedua ditolak (audit87) \u2014 nol kredit baru (audit87)","authority_decision":"BLOCK_CURRENT_DB","origin_hash":"1e706b71e8889fcffa1670093cf429a6fb79facd713a5b14b85afdbc3c91ab41","destination_billing":"v2new","authority_lock_wait_ms":0,"_rc":1,"_raw":"{\"ok\":false,\"applied\":false,\"note\":\"receipt sudah terikat di billing 'v2new' log lain \\u2014 kredit kedua ditolak (audit87) \\u2014 nol kredit baru (audit87)\",\"authority_decision\":\"BLOCK_CURRENT_DB\",\"origin_hash\":\"1e706b71e8889fcffa1670093cf429a6fb79facd713a5b14b85afdbc3c91ab41\",\"destination_billing\":\"v2new\",\"authority_lock_wait_ms\":0}"}]
+PASS X0 fixture amount collision WG==v2 Shopee persis (prasyarat uji cross-billing) [amtW=100913 amtV=100913]
+PASS X1 event Shopee sama salah rute ke WG: TIDAK applied/credit, receipt_ref eksak tercatat, payment WG UNPAID ledger0 poin7 masa5, klaim receipt WG nol (containment held/logged, bukan kredit) [http=200 resp={"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"quarantined":true}} row={"id":"6","match_status":"ambiguous","matched_id_pelanggan":"999913101","matched_id_payment":"1","applied_at":null,"receipt_ref":"shopee:2026122200011301"}]
+PASS X2 CLI release cross-billing WG receipt sama DITOLAK (cek lintas DB authority): bukan applied, WG UNPAID ledger0, kredit dimaksud v2 tetap tepat1 [{"ok":false,"applied":false,"note":"receipt sudah terikat di billing 'v2new' log lain \u2014 kredit kedua ditolak (audit87) \u2014 nol kredit baru (audit87)","authority_decision":"BLOCK_OTHER_DB","origin_hash":"ffc368455cbcd65cfcc1b884eb12eb68c978ad917654a9bc2196c6f31e7cb1cf","destination_billing":"warganet","authority_lock_wait_ms":0,"_rc":1,"_raw":"{\"ok\":false,\"applied\":false,\"note\":\"receipt sudah terikat di billing 'v2new' log lain \\u2014 kredit kedua ditolak (audit87) \\u2014 nol kredit baru (audit87)\",\"authority_decision\":\"BLOCK_OTHER_DB\",\"origin_hash\":\"ffc368455cbcd65cfcc1b884eb12eb68c978ad917654a9bc2196c6f31e7cb1cf\",\"destination_billing\":\"warganet\",\"authority_lock_wait_ms\":0}"}]
+PASS X3 secret rute salah ke v2: ditolak 401, nol baris log baru, nol kredit tambahan [http=401 resp={"ok":false,"error":"unauthorized"}]
+PASS G0 fixture amount collision GoPay WG==v2 persis (paket sama, nominal sama) [amtW=90845 amtV=90845]
+PASS G1 event GoPay rute WG: 200 ambiguous terikat WG persis, receipt_ref null (GoPay tanpa referensi), applied kosong ledger0 [http=200 resp={"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"quarantined":true}} row={"id":"7","match_status":"ambiguous","matched_id_pelanggan":"999913102","matched_id_payment":"2","applied_at":null,"receipt_ref":null,"source_pkg":"com.gojek.gopaymerchant"}]
+PASS G2 event GoPay SAMA rute v2 (paket identik): TIDAK applied, receipt_ref null, proforma v2 UNPAID ledger0 (package saja bukan discriminator; kedua rute held, nol kredit) [http=200 resp={"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"quarantined":true}} row={"id":"4","match_status":"ambiguous","matched_id_pelanggan":"999913003","matched_id_proforma":"3","applied_at":null,"receipt_ref":null,"source_pkg":"com.gojek.gopaymerchant"}]
+PASS G3 CLI release GoPay billing dimaksud WG: ok applied PAID ledger tepat1 poin17 masa35 [{"ok":true,"applied":true,"note":"release84 containment: paid_at=2026-12-22 23:00:00; provider=gopay; payment=2; amount=90845; target=999913102; aktor=Izzudin; bukti_sha256=18c741ca49914d0f867fa9092aeeda541d12a6d986b833e5e3bacbbdab5a3a38; tuple_sha256=49482c0a189a1d5af219452bbde1c964","authority_decision":"ALLOW_OPERATOR_SINGLE","authority_billing":"warganet","destination_billing":"warganet","origin_hash":"e8a10d59f0a31e6984181e80ce3fbd8b36da219a8f08709cac533f9f46d24eef","original_actor":"Izzudin","acting_actor":"Izzudin","takeover":false,"authority_lock_wait_ms":0,"authority_outcome_audited":true,"_rc":0,"_raw":"{\"ok\":true,\"applied\":true,\"note\":\"release84 containment: paid_at=2026-12-22 23:00:00; provider=gopay; payment=2; amount=90845; target=999913102; aktor=Izzudin; bukti_sha256=18c741ca49914d0f867fa9092aeeda541d12a6d986b833e5e3bacbbdab5a3a38; tuple_sha256=49482c0a189a1d5af219452bbde1c964\",\"authority_decision\":\"ALLOW_OPERATOR_SINGLE\",\"authority_billing\":\"warganet\",\"destination_billing\":\"warganet\",\"origin_hash\":\"e8a10d59f0a31e6984181e80ce3fbd8b36da219a8f08709cac533f9f46d24eef\",\"original_actor\":\"Izzudin\",\"acting_actor\":\"Izzudin\",\"takeover\":false,\"authority_lock_wait_ms\":0,\"authority_outcome_audited\":true}"}]
+PASS G4 CLI release GoPay billing lain v2 bukti sama DITOLAK: bukan applied, v2 UNPAID ledger0, kredit GoPay total tepat1 di WG [{"ok":false,"applied":false,"note":"receipt sudah terikat di billing 'warganet' log lain \u2014 kredit kedua ditolak (audit87) \u2014 nol kredit baru (audit87)","authority_decision":"BLOCK_OTHER_DB","origin_hash":"44f78e1023b608bf10a11fd4d6df73af0f33955782ebf699393a7cce9aa0317f","destination_billing":"v2new","authority_lock_wait_ms":0,"_rc":1,"_raw":"{\"ok\":false,\"applied\":false,\"note\":\"receipt sudah terikat di billing 'warganet' log lain \\u2014 kredit kedua ditolak (audit87) \\u2014 nol kredit baru (audit87)\",\"authority_decision\":\"BLOCK_OTHER_DB\",\"origin_hash\":\"44f78e1023b608bf10a11fd4d6df73af0f33955782ebf699393a7cce9aa0317f\",\"destination_billing\":\"v2new\",\"authority_lock_wait_ms\":0}"}]
+PASS G5 duplikat GoPay kedua rute pasca-kredit WG: WG ACK matched ledger tetap1; v2 tetap tidak applied ledger0 [wg http=200 {"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"matched","candidates":1,"durable":true,"rematch":true,"payment":2,"id_pelanggan":"999913102","apply":"ok"}} v2 http=200 {"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"ambiguous","candidates":0,"quarantined":true,"origin_pending":true,"durable":true,"rematch":true}}]
+PASS C1 recorder apa-adanya principal notify restricted: fail-closed 401 (grant catat_config/catat_uang tidak ada di principal-delta), nol catatan, payment UNPAID ledger0 (nol efek settlement; fungsi catat belum terbukti) [http=401 resp={"ok":false,"error":"unauthorized"} catat=0 amt=80674]
+FAIL C2 recorder sesudah grant minimal iso eksplisit: 200 ok match=logged catat_uang tepat1, paylist_log nol, payment UNPAID ledger0 poin7 masa5 (nol efek settlement) [http=500 resp={"ok":false,"error":"prepare_failed"} catat=0]
+FAIL C3 duplikat recorder-only: tetap catat_uang tepat1, nol settlement kedua [http=500 resp={"ok":false,"error":"prepare_failed"} catat=0]
+PASS C4 recorder secret salah: 401, nol catatan baru, nol settlement [http=401 resp={"ok":false,"error":"unauthorized"}]
+PASS F1 total kredit fixture tepat2 (Shopee v2 1 + GoPay WG 1), klaim receipt v2 tepat1 WG nol, outbox attempts kedua billing nol (nol dispatch/efek eksternal) [v2Ledger=1 wgLedger=1 attV=0 attW=0]
+RESULT harness-a113a PASS=19 FAIL=2
+FAIL harness exact receipt-claim/discriminator/recorder rc=0
+proxy attempts kandidat selama harness: sebelum=0 sesudah=6 delta=6
+PASS notify deV2 composed benar-benar lewat kandidat pin 172.20.0.1:3307 (delta attempt >0)
+PASS 74 trigger existing WG utuh akhir composed
+PASS 74 trigger existing deV2 utuh akhir composed
+counts final wg: 96	76	5	4 v2: 96	76	5	4
+outbox attempts wg effect/alert: 0	0
+outbox attempts v2 effect/alert: 0	0
+cleanup container sisa=0 network sisa=0 berkas schema/secret/tls sisa=0
+PASS cleanup disposable terverifikasi
+RESULT audit113a-receipt PASS=70 FAIL=3 (runner=51/1 harness=19/2) selesai=2026-12-23T00:02:25+07:00
