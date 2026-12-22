@@ -1,0 +1,8 @@
+dcc14d8a2a155cae9dc0ddfe7e5d0e95a0cc4ec614dbd5af4c527b2d1a97d79a  a-tls-exact/a-tls-exact.md
+7251034edcd674cf1af09fbad5ef672eb7e2b6209f72bef745cdd1a1b9d70c93  a-tls-exact/candidate/db_config.php
+8d09aae19ee96512941deba3c5fe932e47094bd8394654466e8c02c6d2ab1645  a-tls-exact/candidate/env_loader.php
+024b34faf221f80adb0d9cd2a5e8aafe89996166c0feac6a8dc282f06f5e9022  a-tls-exact/harness/entry.php
+e9f881b227c15f8262276c2b55e0a5f99cfc8487decdc8ea95d6023abdd2e4d8  a-tls-exact/harness/remote_exact_tls.sh
+31d19cfea3be4b0fa8a15a19d835340b0cc1d41eebee4b165d9ae7f319bf90f5  a-tls-exact/logs/harness-exact-tls-stbjkt.log
+222ab4a52649f76c885137f0aa9350a2ac0860aead1fcbb94f492e885ca61195  a-tls-exact/logs/run1-failed-startdb.log
+1d7249ce8f2d6b80504b3542f2ba1d81d679f2d18c2947ee0d57938a644a4550  audit112.md
