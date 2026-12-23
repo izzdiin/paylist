@@ -1,0 +1,609 @@
+=== A46 rollback drive warganet-staging dir=paylist port=3110 2026-12-13T11:23:05+07:00 host=laptopgrt2 ===
+PASS: fence awal absen
+billing=warganet log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+klaim_nonfixture=[80,"157543864692"]
+effect_outbox=2 effect_status=pending=2 alert_outbox=34 alert_status=pending=2,failed=6,cancelled=26 prov=1 alert_enabled=1
+PASS: log 918/919/920 logged 3/3 awal
+tool_awal=c41966a73cedcb10dd2ed895c8b9829a72118cc18b05d2a02b2d193b6c6bc578 runlib=83a5990ac80227517e46e5507b0eac66c0c7b81ebef546ca20fd6994dd4d92ab fence_php=c9c8487c397c73a15fdbd584d558c589cf5b51c7f4d5d84e2f3eb9897f6f0339 db_config_prefix=41fa89720b7c
+PASS: fixture a46rb belum ada
+MANUAL-LOCK-OK fence absen
+PASS: manual lock pasang alat
+PASS: backup .bak alat lama di luar webroot sha persis
+PASS: bash -n alat baru
+PASS: alat terpasang sha persis sumber diperbaiki
+--- alat install-v1 rc=3 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-BUSY: /var/lock/paylist-staging-singlewriter.lock dipegang penulis lain — ditolak bersih, tidak ada yang ditulis
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+FAIL: install-new fixture v1 rc0
+  hash-beda f1.php got= want=c71cf3341d0441d5472dbddbcdc821ddbd6b0323dd8944779e2eb90c7660f164
+  hash-beda f2.php got= want=e87daa80dbb6dd8fbaf1fd2b3eccb0a698251923b5c5cf7df108cf0f5fb15d6f
+  hash-beda f3.php got= want=ab2a4e8d1cf74bdd60b48dc6a8b1190cf2c95ccfdc41c486486f15f84bbb30ab
+  hash-beda f4.php got= want=4733b2f7afb19a176198556e86e4a4b75b6ba9d4e32c954817427a76a1f4d98f
+  hash-beda config.php got= want=bdb6634a0559681520cb698f84299fa7b499687ad8d79632a811630c824b6e88
+  hash-beda sub/config.php got= want=1eef972d9b0ad0252261bd96ff6fff612771243395146f4ef93ef80d124b905f
+FAIL: hash fixture persis v1 (install-v1)
+  mode/owner beda f1.php: 
+  mode/owner beda f2.php: 
+  mode/owner beda f3.php: 
+  mode/owner beda f4.php: 
+  mode/owner beda config.php: 
+  mode/owner beda sub/config.php: 
+FAIL: mode/owner fixture 644 www-data (install-v1)
+PASS: temp stage/rollback absen (install-v1) n=0
+PASS: fence absen sesudah install-new sukses (ack)
+FAIL: state pembayaran/antrean/log918 identik (install-v1)
+STATE-AWAL:
+billing=warganet log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+klaim_nonfixture=[80,"157543864692"]
+effect_outbox=2 effect_status=pending=2 alert_outbox=34 alert_status=pending=2,failed=6,cancelled=26 prov=1 alert_enabled=1
+STATE-KINI:
+billing=warganet log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+klaim_nonfixture=[61,"115932722886"]
+effect_outbox=0 effect_status=kosong alert_outbox=34 alert_status=pending=2,failed=6,cancelled=26 prov=0 alert_enabled=1
+--- alat malformed rc=2 ---
+GAGAL: format --smoke-url/--auth-probe harus url:code (code 3 digit), diberi: http://127.0.0.1:3110
+PASS: smoke-url malformed rc2
+  hash-beda f1.php got= want=c71cf3341d0441d5472dbddbcdc821ddbd6b0323dd8944779e2eb90c7660f164
+  hash-beda f2.php got= want=e87daa80dbb6dd8fbaf1fd2b3eccb0a698251923b5c5cf7df108cf0f5fb15d6f
+  hash-beda f3.php got= want=ab2a4e8d1cf74bdd60b48dc6a8b1190cf2c95ccfdc41c486486f15f84bbb30ab
+  hash-beda f4.php got= want=4733b2f7afb19a176198556e86e4a4b75b6ba9d4e32c954817427a76a1f4d98f
+  hash-beda config.php got= want=bdb6634a0559681520cb698f84299fa7b499687ad8d79632a811630c824b6e88
+  hash-beda sub/config.php got= want=1eef972d9b0ad0252261bd96ff6fff612771243395146f4ef93ef80d124b905f
+FAIL: hash fixture persis v1 (malformed)
+PASS: fence absen sesudah malformed
+--- alat inject-backup rc=3 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-BUSY: /var/lock/paylist-staging-singlewriter.lock dipegang penulis lain — ditolak bersih, tidak ada yang ditulis
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+FAIL: injeksi backup:3 rc1
+FAIL: ROLLBACK-OK injeksi backup
+FAIL: baris rollback unik 0/2 (inject-backup)
+  hash-beda f1.php got= want=c71cf3341d0441d5472dbddbcdc821ddbd6b0323dd8944779e2eb90c7660f164
+  hash-beda f2.php got= want=e87daa80dbb6dd8fbaf1fd2b3eccb0a698251923b5c5cf7df108cf0f5fb15d6f
+  hash-beda f3.php got= want=ab2a4e8d1cf74bdd60b48dc6a8b1190cf2c95ccfdc41c486486f15f84bbb30ab
+  hash-beda f4.php got= want=4733b2f7afb19a176198556e86e4a4b75b6ba9d4e32c954817427a76a1f4d98f
+  hash-beda config.php got= want=bdb6634a0559681520cb698f84299fa7b499687ad8d79632a811630c824b6e88
+  hash-beda sub/config.php got= want=1eef972d9b0ad0252261bd96ff6fff612771243395146f4ef93ef80d124b905f
+FAIL: hash fixture persis v1 (inject-backup)
+  mode/owner beda f1.php: 
+  mode/owner beda f2.php: 
+  mode/owner beda f3.php: 
+  mode/owner beda f4.php: 
+  mode/owner beda config.php: 
+  mode/owner beda sub/config.php: 
+FAIL: mode/owner fixture 644 www-data (inject-backup)
+PASS: temp stage/rollback absen (inject-backup) n=0
+  aset .bak basis hilang untuk f1.php
+  aset .bak basis hilang untuk f2.php
+  aset .bak basis hilang untuk f3.php
+  aset .bak basis hilang untuk f4.php
+  aset .bak basis hilang untuk config.php
+  aset .bak basis hilang untuk sub/config.php
+FAIL: aset .bak basis v1 dipertahankan di luar webroot (inject-backup)
+FAIL: fence kotor dipertahankan sesudah gagal (inject-backup)
+FENCE-ABSENT scan lengkap, tidak ada writer hidup
+FENCE-ABSENT host+container scan lengkap tidak ada writer
+PASS: clear-verify isolasi+rekonsiliasi (inject-backup)
+PASS: fence absen sesudah clear (inject-backup)
+FAIL: state pembayaran/antrean/log918 identik (inject-backup)
+STATE-AWAL:
+billing=warganet log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+klaim_nonfixture=[80,"157543864692"]
+effect_outbox=2 effect_status=pending=2 alert_outbox=34 alert_status=pending=2,failed=6,cancelled=26 prov=1 alert_enabled=1
+STATE-KINI:
+billing=warganet log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+klaim_nonfixture=[61,"115932722886"]
+effect_outbox=0 effect_status=kosong alert_outbox=34 alert_status=pending=2,failed=6,cancelled=26 prov=0 alert_enabled=1
+--- alat inject-stage rc=3 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-BUSY: /var/lock/paylist-staging-singlewriter.lock dipegang penulis lain — ditolak bersih, tidak ada yang ditulis
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+FAIL: injeksi stage:3 rc1
+FAIL: ROLLBACK-OK injeksi stage
+FAIL: baris rollback unik 0/2 (inject-stage)
+  hash-beda f1.php got= want=c71cf3341d0441d5472dbddbcdc821ddbd6b0323dd8944779e2eb90c7660f164
+  hash-beda f2.php got= want=e87daa80dbb6dd8fbaf1fd2b3eccb0a698251923b5c5cf7df108cf0f5fb15d6f
+  hash-beda f3.php got= want=ab2a4e8d1cf74bdd60b48dc6a8b1190cf2c95ccfdc41c486486f15f84bbb30ab
+  hash-beda f4.php got= want=4733b2f7afb19a176198556e86e4a4b75b6ba9d4e32c954817427a76a1f4d98f
+  hash-beda config.php got= want=bdb6634a0559681520cb698f84299fa7b499687ad8d79632a811630c824b6e88
+  hash-beda sub/config.php got= want=1eef972d9b0ad0252261bd96ff6fff612771243395146f4ef93ef80d124b905f
+FAIL: hash fixture persis v1 (inject-stage)
+  mode/owner beda f1.php: 
+  mode/owner beda f2.php: 
+  mode/owner beda f3.php: 
+  mode/owner beda f4.php: 
+  mode/owner beda config.php: 
+  mode/owner beda sub/config.php: 
+FAIL: mode/owner fixture 644 www-data (inject-stage)
+PASS: temp stage/rollback absen (inject-stage) n=0
+  aset .bak basis hilang untuk f1.php
+  aset .bak basis hilang untuk f2.php
+  aset .bak basis hilang untuk f3.php
+  aset .bak basis hilang untuk f4.php
+  aset .bak basis hilang untuk config.php
+  aset .bak basis hilang untuk sub/config.php
+FAIL: aset .bak basis v1 dipertahankan di luar webroot (inject-stage)
+FAIL: fence kotor dipertahankan sesudah gagal (inject-stage)
+LOCK-BUSY clear-verify ditolak
+FAIL: clear-verify isolasi+rekonsiliasi (inject-stage)
+PASS: fence absen sesudah clear (inject-stage)
+FAIL: state pembayaran/antrean/log918 identik (inject-stage)
+STATE-AWAL:
+billing=warganet log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+klaim_nonfixture=[80,"157543864692"]
+effect_outbox=2 effect_status=pending=2 alert_outbox=34 alert_status=pending=2,failed=6,cancelled=26 prov=1 alert_enabled=1
+STATE-KINI:
+billing=warganet log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+klaim_nonfixture=[61,"115932722886"]
+effect_outbox=0 effect_status=kosong alert_outbox=34 alert_status=pending=2,failed=6,cancelled=26 prov=0 alert_enabled=1
+--- alat inject-preflight rc=3 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-BUSY: /var/lock/paylist-staging-singlewriter.lock dipegang penulis lain — ditolak bersih, tidak ada yang ditulis
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+FAIL: injeksi preflight:3 rc1
+FAIL: ROLLBACK-OK injeksi preflight
+FAIL: baris rollback unik 0/2 (inject-preflight)
+  hash-beda f1.php got= want=c71cf3341d0441d5472dbddbcdc821ddbd6b0323dd8944779e2eb90c7660f164
+  hash-beda f2.php got= want=e87daa80dbb6dd8fbaf1fd2b3eccb0a698251923b5c5cf7df108cf0f5fb15d6f
+  hash-beda f3.php got= want=ab2a4e8d1cf74bdd60b48dc6a8b1190cf2c95ccfdc41c486486f15f84bbb30ab
+  hash-beda f4.php got= want=4733b2f7afb19a176198556e86e4a4b75b6ba9d4e32c954817427a76a1f4d98f
+  hash-beda config.php got= want=bdb6634a0559681520cb698f84299fa7b499687ad8d79632a811630c824b6e88
+  hash-beda sub/config.php got= want=1eef972d9b0ad0252261bd96ff6fff612771243395146f4ef93ef80d124b905f
+FAIL: hash fixture persis v1 (inject-preflight)
+  mode/owner beda f1.php: 
+  mode/owner beda f2.php: 
+  mode/owner beda f3.php: 
+  mode/owner beda f4.php: 
+  mode/owner beda config.php: 
+  mode/owner beda sub/config.php: 
+FAIL: mode/owner fixture 644 www-data (inject-preflight)
+PASS: temp stage/rollback absen (inject-preflight) n=0
+  aset .bak basis hilang untuk f1.php
+  aset .bak basis hilang untuk f2.php
+  aset .bak basis hilang untuk f3.php
+  aset .bak basis hilang untuk f4.php
+  aset .bak basis hilang untuk config.php
+  aset .bak basis hilang untuk sub/config.php
+FAIL: aset .bak basis v1 dipertahankan di luar webroot (inject-preflight)
+FAIL: fence kotor dipertahankan sesudah gagal (inject-preflight)
+LOCK-BUSY clear-verify ditolak
+FAIL: clear-verify isolasi+rekonsiliasi (inject-preflight)
+PASS: fence absen sesudah clear (inject-preflight)
+FAIL: state pembayaran/antrean/log918 identik (inject-preflight)
+STATE-AWAL:
+billing=warganet log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+klaim_nonfixture=[80,"157543864692"]
+effect_outbox=2 effect_status=pending=2 alert_outbox=34 alert_status=pending=2,failed=6,cancelled=26 prov=1 alert_enabled=1
+STATE-KINI:
+billing=warganet log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+klaim_nonfixture=[65,"123824961574"]
+effect_outbox=6 effect_status=pending=4,sent=1,cancelled=1 alert_outbox=34 alert_status=pending=2,failed=6,cancelled=26 prov=3 alert_enabled=1
+--- alat inject-prerename rc=3 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-BUSY: /var/lock/paylist-staging-singlewriter.lock dipegang penulis lain — ditolak bersih, tidak ada yang ditulis
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+FAIL: injeksi prerename:3 rc1
+FAIL: ROLLBACK-OK injeksi prerename
+FAIL: baris rollback unik 0/2 (inject-prerename)
+  hash-beda f1.php got= want=c71cf3341d0441d5472dbddbcdc821ddbd6b0323dd8944779e2eb90c7660f164
+  hash-beda f2.php got= want=e87daa80dbb6dd8fbaf1fd2b3eccb0a698251923b5c5cf7df108cf0f5fb15d6f
+  hash-beda f3.php got= want=ab2a4e8d1cf74bdd60b48dc6a8b1190cf2c95ccfdc41c486486f15f84bbb30ab
+  hash-beda f4.php got= want=4733b2f7afb19a176198556e86e4a4b75b6ba9d4e32c954817427a76a1f4d98f
+  hash-beda config.php got= want=bdb6634a0559681520cb698f84299fa7b499687ad8d79632a811630c824b6e88
+  hash-beda sub/config.php got= want=1eef972d9b0ad0252261bd96ff6fff612771243395146f4ef93ef80d124b905f
+FAIL: hash fixture persis v1 (inject-prerename)
+  mode/owner beda f1.php: 
+  mode/owner beda f2.php: 
+  mode/owner beda f3.php: 
+  mode/owner beda f4.php: 
+  mode/owner beda config.php: 
+  mode/owner beda sub/config.php: 
+FAIL: mode/owner fixture 644 www-data (inject-prerename)
+PASS: temp stage/rollback absen (inject-prerename) n=0
+  aset .bak basis hilang untuk f1.php
+  aset .bak basis hilang untuk f2.php
+  aset .bak basis hilang untuk f3.php
+  aset .bak basis hilang untuk f4.php
+  aset .bak basis hilang untuk config.php
+  aset .bak basis hilang untuk sub/config.php
+FAIL: aset .bak basis v1 dipertahankan di luar webroot (inject-prerename)
+PASS: fence kotor dipertahankan sesudah gagal (inject-prerename)
+LOCK-BUSY clear-verify ditolak
+FAIL: clear-verify isolasi+rekonsiliasi (inject-prerename)
+PASS: fence absen sesudah clear (inject-prerename)
+FAIL: state pembayaran/antrean/log918 identik (inject-prerename)
+STATE-AWAL:
+billing=warganet log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+klaim_nonfixture=[80,"157543864692"]
+effect_outbox=2 effect_status=pending=2 alert_outbox=34 alert_status=pending=2,failed=6,cancelled=26 prov=1 alert_enabled=1
+STATE-KINI:
+billing=warganet log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+klaim_nonfixture=[65,"123824961574"]
+effect_outbox=6 effect_status=pending=3,sent=2,cancelled=1 alert_outbox=34 alert_status=pending=2,failed=6,cancelled=26 prov=3 alert_enabled=1
+--- alat inject-postrename rc=3 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-BUSY: /var/lock/paylist-staging-singlewriter.lock dipegang penulis lain — ditolak bersih, tidak ada yang ditulis
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+FAIL: injeksi postrename:3 rc1
+FAIL: ROLLBACK-OK injeksi postrename
+FAIL: baris rollback unik 0/3 (inject-postrename)
+  hash-beda f1.php got= want=c71cf3341d0441d5472dbddbcdc821ddbd6b0323dd8944779e2eb90c7660f164
+  hash-beda f2.php got= want=e87daa80dbb6dd8fbaf1fd2b3eccb0a698251923b5c5cf7df108cf0f5fb15d6f
+  hash-beda f3.php got= want=ab2a4e8d1cf74bdd60b48dc6a8b1190cf2c95ccfdc41c486486f15f84bbb30ab
+  hash-beda f4.php got= want=4733b2f7afb19a176198556e86e4a4b75b6ba9d4e32c954817427a76a1f4d98f
+  hash-beda config.php got= want=bdb6634a0559681520cb698f84299fa7b499687ad8d79632a811630c824b6e88
+  hash-beda sub/config.php got= want=1eef972d9b0ad0252261bd96ff6fff612771243395146f4ef93ef80d124b905f
+FAIL: hash fixture persis v1 (inject-postrename)
+  mode/owner beda f1.php: 
+  mode/owner beda f2.php: 
+  mode/owner beda f3.php: 
+  mode/owner beda f4.php: 
+  mode/owner beda config.php: 
+  mode/owner beda sub/config.php: 
+FAIL: mode/owner fixture 644 www-data (inject-postrename)
+PASS: temp stage/rollback absen (inject-postrename) n=0
+  aset .bak basis hilang untuk f1.php
+  aset .bak basis hilang untuk f2.php
+  aset .bak basis hilang untuk f3.php
+  aset .bak basis hilang untuk f4.php
+  aset .bak basis hilang untuk config.php
+  aset .bak basis hilang untuk sub/config.php
+FAIL: aset .bak basis v1 dipertahankan di luar webroot (inject-postrename)
+PASS: fence kotor dipertahankan sesudah gagal (inject-postrename)
+FENCE-ABSENT scan lengkap, tidak ada writer hidup
+FENCE-ABSENT host+container scan lengkap tidak ada writer
+PASS: clear-verify isolasi+rekonsiliasi (inject-postrename)
+PASS: fence absen sesudah clear (inject-postrename)
+FAIL: state pembayaran/antrean/log918 identik (inject-postrename)
+STATE-AWAL:
+billing=warganet log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+klaim_nonfixture=[80,"157543864692"]
+effect_outbox=2 effect_status=pending=2 alert_outbox=34 alert_status=pending=2,failed=6,cancelled=26 prov=1 alert_enabled=1
+STATE-KINI:
+billing=warganet log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+klaim_nonfixture=[61,"115932722886"]
+effect_outbox=0 effect_status=kosong alert_outbox=34 alert_status=pending=2,failed=6,cancelled=26 prov=0 alert_enabled=1
+--- alat inject-smoke rc=3 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-BUSY: /var/lock/paylist-staging-singlewriter.lock dipegang penulis lain — ditolak bersih, tidak ada yang ditulis
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+FAIL: injeksi smoke rc1
+FAIL: baris rollback unik 0/6 (inject-smoke)
+FAIL: urutan rollback terbalik persis, f1 terakhir dipulihkan
+  hash-beda f1.php got= want=c71cf3341d0441d5472dbddbcdc821ddbd6b0323dd8944779e2eb90c7660f164
+  hash-beda f2.php got= want=e87daa80dbb6dd8fbaf1fd2b3eccb0a698251923b5c5cf7df108cf0f5fb15d6f
+  hash-beda f3.php got= want=ab2a4e8d1cf74bdd60b48dc6a8b1190cf2c95ccfdc41c486486f15f84bbb30ab
+  hash-beda f4.php got= want=4733b2f7afb19a176198556e86e4a4b75b6ba9d4e32c954817427a76a1f4d98f
+  hash-beda config.php got= want=bdb6634a0559681520cb698f84299fa7b499687ad8d79632a811630c824b6e88
+  hash-beda sub/config.php got= want=1eef972d9b0ad0252261bd96ff6fff612771243395146f4ef93ef80d124b905f
+FAIL: hash fixture persis v1 (inject-smoke)
+  mode/owner beda f1.php: 
+  mode/owner beda f2.php: 
+  mode/owner beda f3.php: 
+  mode/owner beda f4.php: 
+  mode/owner beda config.php: 
+  mode/owner beda sub/config.php: 
+FAIL: mode/owner fixture 644 www-data (inject-smoke)
+PASS: temp stage/rollback absen (inject-smoke) n=0
+  aset .bak basis hilang untuk f1.php
+  aset .bak basis hilang untuk f2.php
+  aset .bak basis hilang untuk f3.php
+  aset .bak basis hilang untuk f4.php
+  aset .bak basis hilang untuk config.php
+  aset .bak basis hilang untuk sub/config.php
+FAIL: aset .bak basis v1 dipertahankan di luar webroot (inject-smoke)
+FAIL: fence kotor dipertahankan sesudah injeksi smoke
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-BUSY: /var/lock/paylist-staging-singlewriter.lock dipegang penulis lain — ditolak bersih, tidak ada yang ditulis
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+FAIL: deploy selagi fence kotor rc6 FENCE-REFUSED
+  hash-beda f1.php got= want=c71cf3341d0441d5472dbddbcdc821ddbd6b0323dd8944779e2eb90c7660f164
+  hash-beda f2.php got= want=e87daa80dbb6dd8fbaf1fd2b3eccb0a698251923b5c5cf7df108cf0f5fb15d6f
+  hash-beda f3.php got= want=ab2a4e8d1cf74bdd60b48dc6a8b1190cf2c95ccfdc41c486486f15f84bbb30ab
+  hash-beda f4.php got= want=4733b2f7afb19a176198556e86e4a4b75b6ba9d4e32c954817427a76a1f4d98f
+  hash-beda config.php got= want=bdb6634a0559681520cb698f84299fa7b499687ad8d79632a811630c824b6e88
+  hash-beda sub/config.php got= want=1eef972d9b0ad0252261bd96ff6fff612771243395146f4ef93ef80d124b905f
+FAIL: hash fixture persis v1 (fence-refused)
+FAIL: fence kotor dipertahankan sesudah gagal (inject-smoke)
+FENCE-ABSENT scan lengkap, tidak ada writer hidup
+FENCE-ABSENT host+container scan lengkap tidak ada writer
+PASS: clear-verify isolasi+rekonsiliasi (inject-smoke)
+PASS: fence absen sesudah clear (inject-smoke)
+FAIL: state pembayaran/antrean/log918 identik (inject-smoke)
+STATE-AWAL:
+billing=warganet log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+klaim_nonfixture=[80,"157543864692"]
+effect_outbox=2 effect_status=pending=2 alert_outbox=34 alert_status=pending=2,failed=6,cancelled=26 prov=1 alert_enabled=1
+STATE-KINI:
+billing=warganet log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+klaim_nonfixture=[61,"115932722886"]
+effect_outbox=0 effect_status=kosong alert_outbox=34 alert_status=pending=2,failed=6,cancelled=26 prov=0 alert_enabled=1
+--- alat smoke-wrong-code rc=3 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-BUSY: /var/lock/paylist-staging-singlewriter.lock dipegang penulis lain — ditolak bersih, tidak ada yang ditulis
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+FAIL: smoke kode salah nyata rc1
+FAIL: baris rollback unik 0/6 (smoke-wrong-code)
+  hash-beda f1.php got= want=c71cf3341d0441d5472dbddbcdc821ddbd6b0323dd8944779e2eb90c7660f164
+  hash-beda f2.php got= want=e87daa80dbb6dd8fbaf1fd2b3eccb0a698251923b5c5cf7df108cf0f5fb15d6f
+  hash-beda f3.php got= want=ab2a4e8d1cf74bdd60b48dc6a8b1190cf2c95ccfdc41c486486f15f84bbb30ab
+  hash-beda f4.php got= want=4733b2f7afb19a176198556e86e4a4b75b6ba9d4e32c954817427a76a1f4d98f
+  hash-beda config.php got= want=bdb6634a0559681520cb698f84299fa7b499687ad8d79632a811630c824b6e88
+  hash-beda sub/config.php got= want=1eef972d9b0ad0252261bd96ff6fff612771243395146f4ef93ef80d124b905f
+FAIL: hash fixture persis v1 (smoke-wrong-code)
+FAIL: fence kotor dipertahankan sesudah gagal (smoke-wrong-code)
+FENCE-ABSENT scan lengkap, tidak ada writer hidup
+FENCE-ABSENT host+container scan lengkap tidak ada writer
+PASS: clear-verify isolasi+rekonsiliasi (smoke-wrong-code)
+PASS: fence absen sesudah clear (smoke-wrong-code)
+FAIL: state pembayaran/antrean/log918 identik (smoke-wrong-code)
+STATE-AWAL:
+billing=warganet log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+klaim_nonfixture=[80,"157543864692"]
+effect_outbox=2 effect_status=pending=2 alert_outbox=34 alert_status=pending=2,failed=6,cancelled=26 prov=1 alert_enabled=1
+STATE-KINI:
+billing=warganet log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+klaim_nonfixture=[61,"115932722886"]
+effect_outbox=0 effect_status=kosong alert_outbox=34 alert_status=pending=2,failed=6,cancelled=26 prov=0 alert_enabled=1
+--- alat broken-php rc=1 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 782788, host laptopgrt2, mode deploy)
+FENCE-ACQUIRED label=deploy generation=1855 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=1855
+SPEC: 6 berkas (mode deploy)
+sha256sum: /var/www/html/paylist/a46rb/f1.php: No such file or directory
+GAGAL: tidak bisa membaca sha live paylist/a46rb/f1.php
+FENCING deploy exit=1 abnormal — tanpa ack, fence host+container ditinggalkan kotor sampai clear-verify isolasi+rekonsiliasi
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: php -l gagal nyata f3 rc1
+FAIL: gerbang php -l www-data menangkap sintaks rusak
+FAIL: baris rollback unik 0/2 (broken-php)
+  hash-beda f1.php got= want=c71cf3341d0441d5472dbddbcdc821ddbd6b0323dd8944779e2eb90c7660f164
+  hash-beda f2.php got= want=e87daa80dbb6dd8fbaf1fd2b3eccb0a698251923b5c5cf7df108cf0f5fb15d6f
+  hash-beda f3.php got= want=ab2a4e8d1cf74bdd60b48dc6a8b1190cf2c95ccfdc41c486486f15f84bbb30ab
+  hash-beda f4.php got= want=4733b2f7afb19a176198556e86e4a4b75b6ba9d4e32c954817427a76a1f4d98f
+  hash-beda config.php got= want=bdb6634a0559681520cb698f84299fa7b499687ad8d79632a811630c824b6e88
+  hash-beda sub/config.php got= want=1eef972d9b0ad0252261bd96ff6fff612771243395146f4ef93ef80d124b905f
+FAIL: hash fixture persis v1 (broken-php)
+PASS: temp stage/rollback absen (broken-php) n=0
+PASS: fence kotor dipertahankan sesudah gagal (broken-php)
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=dba171eafa86
+FENCE-CLEARED generation=1855 label=deploy isolasi/restart+rekonsiliasi terverifikasi
+PASS: clear-verify isolasi+rekonsiliasi (broken-php)
+PASS: fence absen sesudah clear (broken-php)
+FAIL: state pembayaran/antrean/log918 identik (broken-php)
+STATE-AWAL:
+billing=warganet log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+klaim_nonfixture=[80,"157543864692"]
+effect_outbox=2 effect_status=pending=2 alert_outbox=34 alert_status=pending=2,failed=6,cancelled=26 prov=1 alert_enabled=1
+STATE-KINI:
+billing=warganet log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+klaim_nonfixture=[61,"115932722886"]
+effect_outbox=0 effect_status=kosong alert_outbox=34 alert_status=pending=2,failed=6,cancelled=26 prov=0 alert_enabled=1
+--- alat sha-mismatch rc=1 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 783362, host laptopgrt2, mode deploy)
+FENCE-ACQUIRED label=deploy generation=1856 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=1856
+SPEC: 6 berkas (mode deploy)
+sha256sum: /var/www/html/paylist/a46rb/f1.php: No such file or directory
+GAGAL: tidak bisa membaca sha live paylist/a46rb/f1.php
+FENCING deploy exit=1 abnormal — tanpa ack, fence host+container ditinggalkan kotor sampai clear-verify isolasi+rekonsiliasi
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+FAIL: SHA mismatch fase A rc4
+  hash-beda f1.php got= want=c71cf3341d0441d5472dbddbcdc821ddbd6b0323dd8944779e2eb90c7660f164
+  hash-beda f2.php got= want=e87daa80dbb6dd8fbaf1fd2b3eccb0a698251923b5c5cf7df108cf0f5fb15d6f
+  hash-beda f3.php got= want=ab2a4e8d1cf74bdd60b48dc6a8b1190cf2c95ccfdc41c486486f15f84bbb30ab
+  hash-beda f4.php got= want=4733b2f7afb19a176198556e86e4a4b75b6ba9d4e32c954817427a76a1f4d98f
+  hash-beda config.php got= want=bdb6634a0559681520cb698f84299fa7b499687ad8d79632a811630c824b6e88
+  hash-beda sub/config.php got= want=1eef972d9b0ad0252261bd96ff6fff612771243395146f4ef93ef80d124b905f
+FAIL: hash fixture persis v1 (sha-mismatch)
+FAIL: fence ack-dibersihkan sesudah SHA mismatch tanpa tulisan
+FAIL: state pembayaran/antrean/log918 identik (sha-mismatch)
+STATE-AWAL:
+billing=warganet log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+klaim_nonfixture=[80,"157543864692"]
+effect_outbox=2 effect_status=pending=2 alert_outbox=34 alert_status=pending=2,failed=6,cancelled=26 prov=1 alert_enabled=1
+STATE-KINI:
+billing=warganet log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+klaim_nonfixture=[61,"115932722886"]
+effect_outbox=0 effect_status=kosong alert_outbox=34 alert_status=pending=2,failed=6,cancelled=26 prov=0 alert_enabled=1
+PASS: drive memegang flock untuk uji lock-busy
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-BUSY: /var/lock/paylist-staging-singlewriter.lock dipegang penulis lain — ditolak bersih, tidak ada yang ditulis
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: lock busy rc3
+  hash-beda f1.php got= want=c71cf3341d0441d5472dbddbcdc821ddbd6b0323dd8944779e2eb90c7660f164
+  hash-beda f2.php got= want=e87daa80dbb6dd8fbaf1fd2b3eccb0a698251923b5c5cf7df108cf0f5fb15d6f
+  hash-beda f3.php got= want=ab2a4e8d1cf74bdd60b48dc6a8b1190cf2c95ccfdc41c486486f15f84bbb30ab
+  hash-beda f4.php got= want=4733b2f7afb19a176198556e86e4a4b75b6ba9d4e32c954817427a76a1f4d98f
+  hash-beda config.php got= want=bdb6634a0559681520cb698f84299fa7b499687ad8d79632a811630c824b6e88
+  hash-beda sub/config.php got= want=1eef972d9b0ad0252261bd96ff6fff612771243395146f4ef93ef80d124b905f
+FAIL: hash fixture persis v1 (lock-busy)
+FAIL: fence absen sesudah lock busy
+RETRY f1-v2: rc6 fence job lain, tunggu fence absen (attempt 1)
+--- alat f1-v2 rc=3 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-BUSY: /var/lock/paylist-staging-singlewriter.lock dipegang penulis lain — ditolak bersih, tidak ada yang ditulis
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+FAIL: deploy f1 saja ke v2 rc0
+  hash-beda f1.php got= want=1c39228dfce015138861476274f3269e9cefe75896b844f5af3f71e7110baea6
+  hash-beda f2.php got= want=e87daa80dbb6dd8fbaf1fd2b3eccb0a698251923b5c5cf7df108cf0f5fb15d6f
+  hash-beda f3.php got= want=ab2a4e8d1cf74bdd60b48dc6a8b1190cf2c95ccfdc41c486486f15f84bbb30ab
+  hash-beda f4.php got= want=4733b2f7afb19a176198556e86e4a4b75b6ba9d4e32c954817427a76a1f4d98f
+  hash-beda config.php got= want=bdb6634a0559681520cb698f84299fa7b499687ad8d79632a811630c824b6e88
+  hash-beda sub/config.php got= want=1eef972d9b0ad0252261bd96ff6fff612771243395146f4ef93ef80d124b905f
+FAIL: hash fixture persis f1v2 (f1-v2)
+--- alat partial-smoke rc=3 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-BUSY: /var/lock/paylist-staging-singlewriter.lock dipegang penulis lain — ditolak bersih, tidak ada yang ditulis
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+FAIL: injeksi smoke parsial already-patched rc1
+FAIL: baris rollback unik 0/5 (partial-smoke)
+  hash-beda f1.php got= want=1c39228dfce015138861476274f3269e9cefe75896b844f5af3f71e7110baea6
+  hash-beda f2.php got= want=e87daa80dbb6dd8fbaf1fd2b3eccb0a698251923b5c5cf7df108cf0f5fb15d6f
+  hash-beda f3.php got= want=ab2a4e8d1cf74bdd60b48dc6a8b1190cf2c95ccfdc41c486486f15f84bbb30ab
+  hash-beda f4.php got= want=4733b2f7afb19a176198556e86e4a4b75b6ba9d4e32c954817427a76a1f4d98f
+  hash-beda config.php got= want=bdb6634a0559681520cb698f84299fa7b499687ad8d79632a811630c824b6e88
+  hash-beda sub/config.php got= want=1eef972d9b0ad0252261bd96ff6fff612771243395146f4ef93ef80d124b905f
+FAIL: hash fixture persis f1v2 (partial-smoke)
+PASS: fence kotor dipertahankan sesudah gagal (partial-smoke)
+FENCE-ABSENT scan lengkap, tidak ada writer hidup
+FENCE-ABSENT host+container scan lengkap tidak ada writer
+PASS: clear-verify isolasi+rekonsiliasi (partial-smoke)
+PASS: fence absen sesudah clear (partial-smoke)
+--- alat f1-back rc=3 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-BUSY: /var/lock/paylist-staging-singlewriter.lock dipegang penulis lain — ditolak bersih, tidak ada yang ditulis
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+FAIL: deploy f1 kembali v1 rc0
+  hash-beda f1.php got= want=c71cf3341d0441d5472dbddbcdc821ddbd6b0323dd8944779e2eb90c7660f164
+  hash-beda f2.php got= want=e87daa80dbb6dd8fbaf1fd2b3eccb0a698251923b5c5cf7df108cf0f5fb15d6f
+  hash-beda f3.php got= want=ab2a4e8d1cf74bdd60b48dc6a8b1190cf2c95ccfdc41c486486f15f84bbb30ab
+  hash-beda f4.php got= want=4733b2f7afb19a176198556e86e4a4b75b6ba9d4e32c954817427a76a1f4d98f
+  hash-beda config.php got= want=bdb6634a0559681520cb698f84299fa7b499687ad8d79632a811630c824b6e88
+  hash-beda sub/config.php got= want=1eef972d9b0ad0252261bd96ff6fff612771243395146f4ef93ef80d124b905f
+FAIL: hash fixture persis v1 (f1-back)
+FAIL: state pembayaran/antrean/log918 identik (partial)
+STATE-AWAL:
+billing=warganet log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+klaim_nonfixture=[80,"157543864692"]
+effect_outbox=2 effect_status=pending=2 alert_outbox=34 alert_status=pending=2,failed=6,cancelled=26 prov=1 alert_enabled=1
+STATE-KINI:
+billing=warganet log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+klaim_nonfixture=[61,"115932722886"]
+effect_outbox=0 effect_status=kosong alert_outbox=34 alert_status=pending=2,failed=6,cancelled=26 prov=0 alert_enabled=1
+--- alat g-smoke-wrong rc=3 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-BUSY: /var/lock/paylist-staging-singlewriter.lock dipegang penulis lain — ditolak bersih, tidak ada yang ditulis
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+FAIL: install-new smoke salah rc1
+FAIL: rollback install-new menghapus 3 berkas baru n=0
+PASS: g1-g3 absen sesudah rollback install-new
+PASS: fence kotor dipertahankan sesudah gagal (g-smoke-wrong)
+FENCE-ABSENT scan lengkap, tidak ada writer hidup
+FENCE-ABSENT host+container scan lengkap tidak ada writer
+PASS: clear-verify isolasi+rekonsiliasi (g-smoke-wrong)
+PASS: fence absen sesudah clear (g-smoke-wrong)
+--- alat g-postrename rc=1 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 787358, host laptopgrt2, mode install-new)
+FENCE-ACQUIRED label=deploy generation=1865 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=1865
+SPEC: 3 berkas (mode install-new)
+[A] paylist/a46rb/g1.php: live BELUM ADA (berkas baru, akan dipasang)
+[A] paylist/a46rb/g2.php: live BELUM ADA (berkas baru, akan dipasang)
+[A] paylist/a46rb/g3.php: live BELUM ADA (berkas baru, akan dipasang)
+[B] paylist/a46rb/g1.php
+  [B1] install-new: tanpa .bak (tidak ada live sebelumnya; rollback = hapus berkas)
+  [B2] stage /var/www/html/paylist/a46rb/.g1.php.a35tmp sha cocok patch 19f89fe8b941… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=19f89fe8b941… 644 www-data:www-data
+[B] paylist/a46rb/g2.php
+  [B1] install-new: tanpa .bak (tidak ada live sebelumnya; rollback = hapus berkas)
+  [B2] stage /var/www/html/paylist/a46rb/.g2.php.a35tmp sha cocok patch 8b3e0b655e04… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+GAGAL: injeksi-kegagalan sesudah rename sebelum verifikasi (uji rollback)
+== ROLLBACK (2 berkas) ==
+  rollback paylist/a46rb/g2.php: berkas baru dihapus (kembali belum ada)
+  rollback paylist/a46rb/g1.php: berkas baru dihapus (kembali belum ada)
+ROLLBACK-OK
+FENCING deploy exit=1 abnormal — tanpa ack, fence host+container ditinggalkan kotor sampai clear-verify isolasi+rekonsiliasi
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: install-new injeksi postrename:2 rc1
+PASS: g1-g3 absen sesudah rollback postrename install-new
+PASS: fence kotor dipertahankan sesudah gagal (g-postrename)
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=dba171eafa86
+FENCE-CLEARED generation=1865 label=deploy isolasi/restart+rekonsiliasi terverifikasi
+PASS: clear-verify isolasi+rekonsiliasi (g-postrename)
+PASS: fence absen sesudah clear (g-postrename)
+FAIL: state pembayaran/antrean/log918 identik (install-new-rollback)
+STATE-AWAL:
+billing=warganet log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+klaim_nonfixture=[80,"157543864692"]
+effect_outbox=2 effect_status=pending=2 alert_outbox=34 alert_status=pending=2,failed=6,cancelled=26 prov=1 alert_enabled=1
+STATE-KINI:
+billing=warganet log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+klaim_nonfixture=[61,"115932722886"]
+effect_outbox=0 effect_status=kosong alert_outbox=34 alert_status=pending=2,failed=6,cancelled=26 prov=0 alert_enabled=1
+--- alat rollback-asset rc=1 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 788816, host laptopgrt2, mode deploy)
+FENCE-ACQUIRED label=deploy generation=1866 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=1866
+SPEC: 6 berkas (mode deploy)
+sha256sum: /var/www/html/paylist/a46rb/f1.php: No such file or directory
+GAGAL: tidak bisa membaca sha live paylist/a46rb/f1.php
+FENCING deploy exit=1 abnormal — tanpa ack, fence host+container ditinggalkan kotor sampai clear-verify isolasi+rekonsiliasi
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS: injeksi aset rollback rusak rc1
+FAIL: ROLLBACK-TIDAK-LENGKAP dilaporkan jujur
+FAIL: aset rusak ditolak sebelum menimpa live
+FAIL: f3 live tetap v2 (tidak ditimpa aset rusak, menunggu manual)
+FAIL: berkas lain kembali v1 pada rollback tak lengkap
+PASS: fence dipertahankan pada rollback tak lengkap
+FAIL: aset rusak dipertahankan untuk forensik
+PASS: flock pemulihan manual f3
+PASS: f3 pulih manual hash persis v1
+PASS: fence masih kotor sebelum clear sesudah pemulihan manual
+PASS: fence kotor dipertahankan sesudah gagal (rollback-asset)
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=dba171eafa86
+FENCE-CLEARED generation=1866 label=deploy isolasi/restart+rekonsiliasi terverifikasi
+PASS: clear-verify isolasi+rekonsiliasi (rollback-asset)
+PASS: fence absen sesudah clear (rollback-asset)
+  hash-beda f1.php got= want=c71cf3341d0441d5472dbddbcdc821ddbd6b0323dd8944779e2eb90c7660f164
+  hash-beda f2.php got= want=e87daa80dbb6dd8fbaf1fd2b3eccb0a698251923b5c5cf7df108cf0f5fb15d6f
+  hash-beda f4.php got= want=4733b2f7afb19a176198556e86e4a4b75b6ba9d4e32c954817427a76a1f4d98f
+  hash-beda config.php got= want=bdb6634a0559681520cb698f84299fa7b499687ad8d79632a811630c824b6e88
+  hash-beda sub/config.php got= want=1eef972d9b0ad0252261bd96ff6fff612771243395146f4ef93ef80d124b905f
+FAIL: hash fixture persis v1 (rollback-asset-pulih)
+  mode/owner beda f1.php: 
+  mode/owner beda f2.php: 
+  mode/owner beda f4.php: 
+  mode/owner beda config.php: 
+  mode/owner beda sub/config.php: 
+FAIL: mode/owner fixture 644 www-data (rollback-asset-pulih)
+FAIL: state pembayaran/antrean/log918 identik (rollback-asset)
+STATE-AWAL:
+billing=warganet log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+klaim_nonfixture=[80,"157543864692"]
+effect_outbox=2 effect_status=pending=2 alert_outbox=34 alert_status=pending=2,failed=6,cancelled=26 prov=1 alert_enabled=1
+STATE-KINI:
+billing=warganet log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+klaim_nonfixture=[61,"115932722886"]
+effect_outbox=0 effect_status=kosong alert_outbox=34 alert_status=pending=2,failed=6,cancelled=26 prov=0 alert_enabled=1
+--- alat sukses-v2 rc=1 ---
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 790042, host laptopgrt2, mode deploy)
+FENCE-ACQUIRED label=deploy generation=1867 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=1867
+SPEC: 6 berkas (mode deploy)
+sha256sum: /var/www/html/paylist/a46rb/f1.php: No such file or directory
+GAGAL: tidak bisa membaca sha live paylist/a46rb/f1.php
+FENCING deploy exit=1 abnormal — tanpa ack, fence host+container ditinggalkan kotor sampai clear-verify isolasi+rekonsiliasi
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+FAIL: deploy sukses v2 rc0
+  hash-beda f1.php got= want=1c39228dfce015138861476274f3269e9cefe75896b844f5af3f71e7110baea6
+  hash-beda f2.php got= want=641a844882492f80f88bce83af9aa273adab00cf4641172dfbe9b7f5fad2b2fa
+  hash-beda f3.php got=ab2a4e8d1cf74bdd60b48dc6a8b1190cf2c95ccfdc41c486486f15f84bbb30ab want=10e832b864807a9ef88e65b7d0cb8cb1cac867d9739be8c15edc420a4e3719b4
+  hash-beda f4.php got= want=0d8552b9b4372a104132844b1c8a24b505dc8a2bd8af1666c64d1c110b950735
+  hash-beda config.php got= want=f7249701018cbfc9a63a2d77f3f43369f844d74851a946a6b708edff27d1bcc2
+  hash-beda sub/config.php got= want=fe4f3d1521e7969a4d726833dad319299bce559c8aecf80b906a4d6bc7f7b09a
+FAIL: hash fixture persis v2 (sukses-v2)
+  mode/owner beda f1.php: 
+  mode/owner beda f2.php: 
+  mode/owner beda f4.php: 
+  mode/owner beda config.php: 
+  mode/owner beda sub/config.php: 
+FAIL: mode/owner fixture 644 www-data (sukses-v2)
+  aset .bak basis hilang untuk f1.php
+  aset .bak basis hilang untuk f2.php
+  aset .bak basis hilang untuk f3.php
+  aset .bak basis hilang untuk f4.php
+  aset .bak basis hilang untuk config.php
+  aset .bak basis hilang untuk sub/config.php
+FAIL: aset .bak basis v1 dipertahankan di luar webroot (sukses-v2)
+FAIL: fence ack-dibersihkan sesudah sukses terverifikasi
+RETRY sukses-v1back: rc6 fence job lain, tunggu fence absen (attempt 1)
+RETRY sukses-v1back: rc6 fence job lain, tunggu fence absen (attempt 2)

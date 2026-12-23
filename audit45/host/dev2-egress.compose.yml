@@ -1,0 +1,42 @@
+# Audit45 — definisi durable deV2 staging (stbjkt, :4600).
+# Pengganti docker run ad-hoc + pin /etc/hosts. Destinasi legacy
+# di-pin ke staging-sink 172.20.0.250; deny-default ada di
+# DOCKER-USER (dev2-egress-firewall.sh), DNS tertutup di sink:53.
+# Image dipin ke ID lokal (tanpa RepoDigests di registry).
+services:
+  deV2:
+    image: "sha256:5670c236aa853639ff994fc3ba5a06149f435b2d99d4e8bda62df7a9eab28988"
+    container_name: deV2
+    restart: always
+    ports:
+      - "4600:80"
+    volumes:
+      - /usr/local/app/deV2/.env:/var/www/.env:ro
+      - /usr/local/app/deV2/html:/var/www/html
+    networks:
+      html_default:
+        ipv4_address: 172.20.0.4
+    dns:
+      - 172.20.0.250
+    extra_hosts:
+      - "api.fonnte.com:172.20.0.250"
+      - "wa.netter.my.id:172.20.0.250"
+      - "wawarga.netter.my.id:172.20.0.250"
+      - "smtp.zoho.com:172.20.0.250"
+      - "tripay.co.id:172.20.0.250"
+      - "assets.tripay.co.id:172.20.0.250"
+      - "api.midtrans.com:172.20.0.250"
+      - "app.midtrans.com:172.20.0.250"
+      - "api.sandbox.midtrans.com:172.20.0.250"
+      - "app.sandbox.midtrans.com:172.20.0.250"
+      - "www.google.com:172.20.0.250"
+      - "web.whatsapp.com:172.20.0.250"
+      - "bill.netterhome.net:172.20.0.250"
+      - "nominatim.openstreetmap.org:172.20.0.250"
+      - "router.project-osrm.org:172.20.0.250"
+    sysctls:
+      net.ipv6.conf.all.disable_ipv6: "1"
+networks:
+  html_default:
+    external: true
+    name: html_default

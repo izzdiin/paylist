@@ -1,0 +1,26 @@
+PASS login_otp.php tanpa pola rahasia lama
+PASS login_otp.php node --check 2 blok inline
+PASS index.php tanpa pola rahasia lama
+PASS index.php node --check 2 blok inline
+PASS index.php promoText terisi netral
+PASS index.php tautan promo netral (#/kosong)
+PASS index.php closePromoBanner tetangga jalan
+PASS index.php promo pageerror nol
+PASS index_promonotif.php tanpa pola rahasia lama
+PASS index_promonotif.php node --check 2 blok inline
+PASS index_promonotif.php promoText terisi netral
+PASS index_promonotif.php tautan promo netral (#/kosong)
+PASS index_promonotif.php closePromoBanner tetangga jalan
+PASS index_promonotif.php promo pageerror nol
+PASS index_trafik.php tanpa pola rahasia lama
+PASS index_trafik.php node --check 3 blok inline
+PASS index_trafik.php promoText terisi netral
+PASS index_trafik.php tautan promo netral (#/kosong)
+PASS index_trafik.php closePromoBanner tetangga jalan
+PASS index_trafik.php promo pageerror nol
+PASS login_otp render judul
+PASS login_otp form nomor+otp+2 tombol ada
+PASS login_otp validatePhoneNumber 0xxx ditolak+Swal
+PASS login_otp validatePhoneNumber 62xxx diterima
+PASS login_otp pageerror nol
+TOTAL PASS=25 FAIL=0

@@ -1,0 +1,897 @@
+<?php
+// Outbox transaksional efek luar QRIS deV2 (prototipe staging D16).
+// Baris di-INSERT di dalam transaksi apply yang sama dengan pelunasan;
+// notify tidak melakukan I/O luar. Worker (effect_worker.php) mengklaim
+// dengan fencing token, backoff, dan batas 5 percobaan. Payload TIDAK
+// memuat password router/gateway: kredensial dibaca worker saat eksekusi.
+
+function qris_effect_enqueue(mysqli $db, $logId, $kind, array $payload, $source = 'qris') {
+    $json = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if ($json === false) throw new RuntimeException('payload outbox tidak bisa di-encode JSON');
+    if (!in_array($kind, ['mikrotik', 'wa', 'email'], true)) throw new InvalidArgumentException('kind outbox tidak dikenal: ' . $kind);
+    if (!in_array($source, ['qris', 'manual'], true)) throw new InvalidArgumentException('source outbox tidak dikenal: ' . $source);
+    if ((int)$logId <= 0) throw new InvalidArgumentException('log_id outbox tidak valid');
+    // INSERT biasa, bukan INSERT IGNORE: duplikat kunci unik
+    // (log_id, kind) adalah no-op idempoten (retry apply), tetapi
+    // kegagalan insert lain (kind tidak valid, payload rusak, dsb.)
+    // WAJIB melempar agar transaksi apply rollback, bukan tertelan
+    // diam-diam sementara pelunasan ter-commit tanpa efek.
+    // A34-MT: source membedakan baris QRIS (log_id = qris_notif_log.id)
+    // dari baris manual finance/in.php (log_id = proforma.id); kunci
+    // unik (source, log_id, kind) mencegah tabrakan antar jalur.
+    try {
+        $stmt = $db->prepare("INSERT INTO qris_effect_outbox (source, log_id, kind, payload) VALUES (?, ?, ?, ?)");
+        $stmt->bind_param('siss', $source, $logId, $kind, $json);
+        $stmt->execute();
+        $n = $stmt->affected_rows;
+        $stmt->close();
+        return $n;
+    } catch (mysqli_sql_exception $e) {
+        if ((int)$e->getCode() === 1062) return 0; // duplikat unik: sudah terantri
+        throw $e;
+    }
+}
+
+// Audit31: kunci dedupe deterministik per efek luar, TERLINGKUP
+// tenant/billing + event: '<tenant>:effect-<log_id>-<kind>'.
+// Tanpa prefix tenant, log_id numerik yang sama di deV2 dan warganet
+// menghasilkan kunci identik (kunci juga dipakai korelasi log).
+// Gateway WA dan SMTP Zoho TIDAK punya API idempotensi: kunci yang sama
+// dikirim ulang tidak menjamin gateway mengabaikan kiriman kedua. Kunci
+// ini dipakai sebagai field + header (WA) dan korelasi log. Sisa risiko
+// at-least-once didokumentasikan pada tiap executor di bawah.
+function qris_effect_dedupe_key($logId, $kind, $source = 'qris') {
+    if ($source === 'manual') return 'dev2:effect-manual-' . (int)$logId . '-' . $kind;
+    return 'dev2:effect-' . (int)$logId . '-' . $kind;
+}
+
+// Audit31 WA-basi (11 Des 2026): payload WA yang diantrikan apply memuat
+// tanggal "Berlaku Sampai" dari masa segar PADA SAAT apply itu commit
+// (qris_apply.php membaca ulang masa_aktif di bawah kunci pelanggan).
+// Bila DUA apply atas pelanggan yang sama sama-sama lolos, WA pertama
+// tetap membawa tanggal lama (hari ini+30) padahal apply kedua sudah
+// menggeser jatuhTempo ke hari ini+60 SEBELUM worker sempat mengirim —
+// payload pertama basi terhadap state akhir. Worker mengirim pesan
+// tersimpan apa adanya, jadi perbaikan ada di sisi kirim: SEBELUM
+// mengirim, baca ulang jatuhTempo pelanggan dari state akhir dan tulis
+// ulang baris "*Berlaku Sampai:*" dengan tanggal itu.
+// Audit31 Fail-open (11 Des 2026): refresh ini FAIL-CLOSED, disamakan
+// dengan email (qris_effect_email_render) dan dengan WA warganet
+// (paylist_wa_render_receipt -> [false, ...]). Sebelumnya fail-open:
+// bila lookup gagal, pesan tersimpan dipakai apa adanya — sehingga
+// tanggal basi yang SUDAH diketahui usang tetap bisa terkirim, diam-diam,
+// tanpa jejak kegagalan. Kini bila tanggal segar tidak bisa diverifikasi
+// (log_id tidak valid, pesan tanpa baris Berlaku Sampai, log belum
+// matched, pelanggan tidak ada, jatuhTempo tidak valid, atau hasil
+// tulis-ulang tidak memuat tanggal segar) refresh mengembalikan
+// [false, ...] -> execute_wa / flush mengembalikan gagal -> finalize
+// me-requeue dengan backoff (maks 5 percobaan), BUKAN kirim basi.
+// Pesan tanpa baris Berlaku Sampai ikut gagal: satu-satunya pembangun
+// payload WA outbox adalah qris_apply.php (selalu memuat baris itu),
+// jadi pesan tanpa baris itu adalah payload anomali. Uang/pelunasan
+// TIDAK terdampak: refresh hanya menunda struk WA, bukan apply.
+// Kembalikan: [bool $ok, string $message, string $err].
+function qris_effect_wa_refresh_message(mysqli $db, int $logId, string $message, $source = 'qris', array $payload = []): array {
+    if ($logId <= 0) return [false, $message, 'log_id WA tidak valid'];
+    if (strpos($message, 'Berlaku Sampai:') === false) {
+        return [false, $message, 'pesan WA tidak memuat baris Berlaku Sampai'];
+    }
+    // A34-MT: baris manual (source='manual') tidak punya baris
+    // qris_notif_log; pelanggan diambil dari payload (id_pelanggan).
+    if ($source === 'manual') {
+        $idp = (int)($payload['id_pelanggan'] ?? 0);
+        if ($idp <= 0) return [false, $message, 'payload WA manual tanpa id_pelanggan'];
+        $p = $db->prepare("SELECT jatuhTempo FROM pelanggan WHERE id_pelanggan = ? LIMIT 1");
+        if (!$p) return [false, $message, 'lookup pelanggan WA gagal'];
+        $p->bind_param('i', $idp);
+        $p->execute();
+        $prow = $p->get_result()->fetch_assoc();
+        $p->close();
+        $exp = (string)($prow['jatuhTempo'] ?? '');
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $exp)) {
+            return [false, $message, 'jatuhTempo pelanggan tidak valid'];
+        }
+        $segar = preg_replace_callback(
+            '/(\*Berlaku Sampai:\* )\d{4}-\d{2}-\d{2}/',
+            static fn(array $m): string => $m[1] . $exp,
+            $message,
+            1
+        );
+        if (!is_string($segar) || strpos($segar, $exp) === false) {
+            return [false, $message, 'tulis-ulang tanggal WA gagal'];
+        }
+        return [true, $segar, ''];
+    }
+    $s = $db->prepare("SELECT matched_id_pelanggan FROM qris_notif_log WHERE id = ? LIMIT 1");
+    if (!$s) return [false, $message, 'lookup log WA gagal'];
+    $s->bind_param('i', $logId);
+    $s->execute();
+    $row = $s->get_result()->fetch_assoc();
+    $s->close();
+    if (!$row || empty($row['matched_id_pelanggan'])) {
+        return [false, $message, 'log WA belum matched ke pelanggan'];
+    }
+    $p = $db->prepare("SELECT jatuhTempo FROM pelanggan WHERE id_pelanggan = ? LIMIT 1");
+    if (!$p) return [false, $message, 'lookup pelanggan WA gagal'];
+    $idp = (int)$row['matched_id_pelanggan'];
+    $p->bind_param('i', $idp);
+    $p->execute();
+    $prow = $p->get_result()->fetch_assoc();
+    $p->close();
+    $exp = (string)($prow['jatuhTempo'] ?? '');
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $exp)) {
+        return [false, $message, 'jatuhTempo pelanggan tidak valid'];
+    }
+    // preg_replace_callback dipakai (bukan '$1' . $exp): '$1' yang
+    // diikuti digit tanggal ("2027-...") dibaca preg_replace sebagai
+    // referensi grup $12 — label + "20" hilang ("027-02-09").
+    $segar = preg_replace_callback(
+        '/(\*Berlaku Sampai:\* )\d{4}-\d{2}-\d{2}/',
+        static fn(array $m): string => $m[1] . $exp,
+        $message,
+        1
+    );
+    if (!is_string($segar) || strpos($segar, $exp) === false) {
+        return [false, $message, 'tulis-ulang tanggal WA gagal'];
+    }
+    return [true, $segar, ''];
+}
+
+// Audit31 — cek lokal EVENT-scoped: baris outbox untuk (log_id,
+// 'wa') yang sama dan sudah PERNAH terkirim (message_id tercatat)
+// menahan kirim ulang. Status SENGAJA tidak difilter: re-drive/reaper
+// mengembalikan status ke 'pending' sementara message_id tetap
+// tercatat — dengan filter status='sent', cek ini tidak pernah kena
+// (temuan uji H1c putaran pertama). Cek lama (target+message di report)
+// bersifat PESAN-scoped: dua event berbeda dengan nomor+teks sama (teks
+// struk tidak memuat idtrx — dua pembayaran pelanggan yang sama bisa
+// identik byte-per-byte) akan salah menahan kiriman kedua. Tenant
+// tercakup karena tabel outbox per-billing.
+// Cek ini TIDAK menutup jendela crash antara gateway sukses dan finalize
+// (message_id belum tercatat): kirim ganda masih mungkin di jendela itu
+// (at-least-once, residual).
+function qris_effect_wa_already_sent(mysqli $db, $logId, $source = 'qris') {
+    $logId = (int)$logId;
+    if ($logId <= 0) return null;
+    $s = $db->prepare("SELECT message_id FROM qris_effect_outbox WHERE source = ? AND log_id = ? AND kind = 'wa' AND message_id IS NOT NULL AND message_id <> '' ORDER BY id DESC LIMIT 1");
+    if (!$s) return null;
+    $s->bind_param('si', $source, $logId);
+    $s->execute();
+    $row = $s->get_result()->fetch_assoc();
+    $s->close();
+    return $row ? (string)$row['message_id'] : null;
+}
+// Audit31 Email-basi (11 Des 2026): payload email yang diantrikan apply
+// memuat field 'expired' dari tanggal saat apply itu commit (qris_apply.php
+// menghitung $tanggalExpired dari masa segar di bawah kunci pelanggan).
+// Bila DUA apply atas pelanggan yang sama sama-sama lolos, email pertama
+// tetap membawa tanggal lama (hari ini+30) padahal apply kedua sudah
+// menggeser jatuhTempo ke hari ini+60 SEBELUM worker sempat mengirim —
+// pola basi yang sama dengan WA (Audit31 WA-basi). Perbaikan ada di sisi
+// kirim, mengikuti pola WA: SEBELUM mengirim, render ulang struk dari
+// state akhir — baca ulang jatuhTempo pelanggan dari DB, lalu panggil
+// emailTemplatePembayaran dengan tanggal segar itu. Field 'expired'
+// tersimpan di payload TIDAK PERNAH dipakai saat kirim.
+// Gagal render = [false, ...] -> execute_email mengembalikan gagal ->
+// finalize me-requeue fail-closed (backoff, maks 5 percobaan), BUKAN
+// kirim basi. Refresh WA kini fail-closed juga (Audit31 Fail-open):
+// struk (WA maupun email) tidak boleh terkirim dengan tanggal yang
+// sudah diketahui usang. Penjaga template: hasil render WAJIB memuat tanggal segar;
+// bila template berubah/rusak sehingga baris Berlaku Sampai hilang,
+// render dianggap gagal.
+// Kembalikan: [bool $ok, string $html, string $expiredSegar, string $err].
+function qris_effect_email_render(mysqli $db, int $logId, array $payload, $source = 'qris'): array {
+    $email = (string)($payload['email'] ?? '');
+    if ($email === '' || strpos($email, '@') === false) {
+        return [false, '', '', 'payload email tidak lengkap'];
+    }
+    foreach (['id_pelanggan', 'nama_pelanggan', 'layanan', 'total', 'idtrx'] as $k) {
+        if (!isset($payload[$k]) || (string)$payload[$k] === '') {
+            return [false, '', '', "payload email tidak lengkap: $k kosong"];
+        }
+    }
+    if ($logId <= 0) return [false, '', '', 'log_id email tidak valid'];
+    // A34-MT: baris manual tidak punya baris log; pelanggan diambil
+    // langsung dari payload (tanpa cross-check log).
+    if ($source === 'manual') {
+        $idp = (int)($payload['id_pelanggan'] ?? 0);
+        if ($idp <= 0) return [false, '', '', 'payload email manual tanpa id_pelanggan'];
+    } else {
+        $s = $db->prepare("SELECT matched_id_pelanggan FROM qris_notif_log WHERE id = ? LIMIT 1");
+        if (!$s) return [false, '', '', 'lookup log email gagal'];
+        $s->bind_param('i', $logId);
+        $s->execute();
+        $row = $s->get_result()->fetch_assoc();
+        $s->close();
+        if (!$row || empty($row['matched_id_pelanggan'])) {
+            return [false, '', '', 'log email belum matched ke pelanggan'];
+        }
+        $idp = (int)$row['matched_id_pelanggan'];
+        // Cross-check: id pelanggan payload harus sama dengan matched log,
+        // supaya render tidak memakai jatuhTempo pelanggan yang salah.
+        if ((int)$payload['id_pelanggan'] !== $idp) {
+            return [false, '', '', 'id_pelanggan payload tidak cocok dengan log'];
+        }
+    }
+    $p = $db->prepare("SELECT jatuhTempo FROM pelanggan WHERE id_pelanggan = ? LIMIT 1");
+    if (!$p) return [false, '', '', 'lookup pelanggan email gagal'];
+    $p->bind_param('i', $idp);
+    $p->execute();
+    $prow = $p->get_result()->fetch_assoc();
+    $p->close();
+    $exp = (string)($prow['jatuhTempo'] ?? '');
+    if (!preg_match('/^\\d{4}-\\d{2}-\\d{2}$/', $exp)) {
+        return [false, '', '', 'jatuhTempo pelanggan tidak valid'];
+    }
+    $tplFile = __DIR__ . '/../finance/email_template.php';
+    if (!file_exists($tplFile)) return [false, '', '', 'file template email tidak ada'];
+    require_once $tplFile;
+    if (!function_exists('emailTemplatePembayaran')) {
+        return [false, '', '', 'fungsi template email tidak tersedia'];
+    }
+    $data = [
+        'id' => $payload['id_pelanggan'],
+        'nama' => $payload['nama_pelanggan'],
+        'layanan' => $payload['layanan'],
+        'tagihan' => $payload['total'],
+        'expired' => $exp,
+    ];
+    try {
+        $html = emailTemplatePembayaran($data);
+    } catch (Throwable $e) {
+        return [false, '', '', 'render template email gagal: ' . $e->getMessage()];
+    }
+    if (!is_string($html) || $html === '') {
+        return [false, '', '', 'render template email kosong'];
+    }
+    if (strpos($html, $exp) === false) {
+        return [false, '', '', 'render template email tidak memuat tanggal segar'];
+    }
+    return [true, $html, $exp, ''];
+}
+
+function qris_effect_email_already_sent(mysqli $db, $email, $subject) {
+    $s = $db->prepare("SELECT id FROM email_report WHERE email = ? AND subject = ? AND status = 'success' ORDER BY id DESC LIMIT 1");
+    if (!$s) return false;
+    $s->bind_param('ss', $email, $subject);
+    $s->execute();
+    $row = $s->get_result()->fetch_assoc();
+    $s->close();
+    return $row !== null && $row !== false;
+}
+function qris_effect_backoff_seconds($attempts) {
+    $map = [1 => 60, 2 => 300, 3 => 900, 4 => 3600];
+    return $map[(int)$attempts] ?? 3600;
+}
+
+// ================= Audit34-MT (11 Des 2026) =================
+// MikroTik asinkron: desired state + generation fencing + serialisasi
+// per pelanggan + anggaran per kind + watchdog.
+// Anggaran default per putaran worker: mikrotik 2, wa 2, email 1.
+// Cap MikroTik per router per putaran: 1 (serialisasi antar proses
+// lewat GET_LOCK per router; antar pelanggan lewat GET_LOCK per
+// pelanggan, non-blocking — sibuk berarti baris dilewati putaran ini).
+define('A34_MT_PER_ROUTER_PER_PASS', 1);
+
+function qris_a34_lock_name_pelanggan($idPelanggan) { return 'a34mt-dev2-p-' . (int)$idPelanggan; }
+function qris_a34_lock_name_router($router) { return 'a34mt-dev2-r-' . substr(md5((string)$router), 0, 16); }
+function qris_a34_get_lock(mysqli $db, $name) {
+    $s = $db->prepare("SELECT GET_LOCK(?, 0) AS g");
+    if (!$s) return false;
+    $s->bind_param('s', $name);
+    $s->execute();
+    $row = $s->get_result()->fetch_assoc();
+    $s->close();
+    return $row && (int)$row['g'] === 1;
+}
+function qris_a34_release_lock(mysqli $db, $name) {
+    try {
+        $s = $db->prepare("SELECT RELEASE_LOCK(?) AS r");
+        if (!$s) return;
+        $s->bind_param('s', $name);
+        $s->execute();
+        $s->close();
+    } catch (Throwable $e) { /* lepas kunci best-effort */ }
+}
+
+// --- Provisioning MikroTik: desired state + generation fencing ---
+// Satu baris per (id_pelanggan, generation). Generation naik 1 tiap
+// settlement baru atas pelanggan yang sama; worker hanya menerapkan
+// baris generation == MAX(generation) pelanggan itu. Baris lama =
+// superseded (outbox-nya cancelled, tanpa set ke router).
+// last_known_profile = profil live terakhir yang TERVERIFIKASI worker
+// (NULL = belum ada baseline; live pertama diterima sebagai baseline
+// dan dicatat di live_profile, bukan ditolak sebagai override).
+// force_next = 1: operator mengakui override tak dikenal untuk satu
+// eksekusi berikutnya (di-set requeue --force, dibersihkan worker).
+// WAJIB dipanggil sambil memegang kunci baris pelanggan (FOR UPDATE)
+// di transaksi settlement — kedua pemanggil (qris_apply.php,
+// finance/in.php) sudah melakukannya.
+function qris_mikrotik_prov_create(mysqli $db, $logId, $idPelanggan, $username, $layanan, $router, $source = 'qris') {
+    $idPelanggan = (int)$idPelanggan;
+    $logId = (int)$logId;
+    if ($idPelanggan <= 0 || $layanan === '' || $router === '') throw new InvalidArgumentException('provisioning mikrotik tidak lengkap');
+    if (!in_array($source, ['qris', 'manual'], true)) throw new InvalidArgumentException('source provisioning tidak dikenal: ' . $source);
+    $q = $db->prepare("SELECT COALESCE(MAX(generation), 0) AS m FROM qris_mikrotik_provisioning WHERE id_pelanggan = ?");
+    $q->bind_param('i', $idPelanggan);
+    $q->execute();
+    $gen = (int)$q->get_result()->fetch_assoc()['m'] + 1;
+    $q->close();
+    // A34-MT: wariskan last_known_profile generasi sebelumnya — tanpa
+    // ini, generasi baru mulai dengan last_known NULL sehingga perubahan
+    // manual yang terjadi ANTAR settlement tidak terdeteksi sebagai
+    // override (celah: operator mengubah profil sesudah gen lama
+    // terverifikasi, gen baru menimpanya diam-diam).
+    $prevKnown = null;
+    $pq = $db->prepare("SELECT last_known_profile FROM qris_mikrotik_provisioning WHERE id_pelanggan = ? ORDER BY generation DESC LIMIT 1");
+    $pq->bind_param('i', $idPelanggan);
+    $pq->execute();
+    $prow = $pq->get_result()->fetch_assoc();
+    $pq->close();
+    if ($prow && $prow['last_known_profile'] !== null && (string)$prow['last_known_profile'] !== '') $prevKnown = (string)$prow['last_known_profile'];
+    try {
+        $ins = $db->prepare("INSERT INTO qris_mikrotik_provisioning (id_pelanggan, log_id, source, router, username, desired_profile, generation, status, last_known_profile) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)");
+        $ins->bind_param('iissssis', $idPelanggan, $logId, $source, $router, $username, $layanan, $gen, $prevKnown);
+        $ins->execute();
+        $id = (int)$ins->insert_id;
+        $ins->close();
+        return [$id, $gen];
+    } catch (mysqli_sql_exception $e) {
+        if ((int)$e->getCode() !== 1062) throw $e;
+        // Duplikat (id_pelanggan, generation): hanya boleh dipakai ulang
+        // bila baris itu milik event yang sama (retry dalam transaksi
+        // yang sama); bila milik event lain -> tabrakan nyata, lempar.
+        $f = $db->prepare("SELECT id, log_id, source FROM qris_mikrotik_provisioning WHERE id_pelanggan = ? AND generation = ? LIMIT 1");
+        $f->bind_param('ii', $idPelanggan, $gen);
+        $f->execute();
+        $row = $f->get_result()->fetch_assoc();
+        $f->close();
+        if ($row && (int)$row['log_id'] === $logId && (string)$row['source'] === $source) return [(int)$row['id'], $gen];
+        throw $e;
+    }
+}
+function qris_mikrotik_prov_get(mysqli $db, $provId) {
+    $s = $db->prepare("SELECT * FROM qris_mikrotik_provisioning WHERE id = ? LIMIT 1");
+    $s->bind_param('i', $provId);
+    $s->execute();
+    $row = $s->get_result()->fetch_assoc();
+    $s->close();
+    return $row ?: null;
+}
+// Update best-effort atas kolom provisioning (whitelist); tidak pernah
+// melempar — kegagalan catat tidak boleh menggagalkan eksekusi MT.
+// Nilai 'NOW' untuk verified_at diterjemahkan ke NOW() SQL.
+function qris_mikrotik_prov_update(mysqli $db, $provId, array $fields) {
+    $allowed = ['status','live_profile','last_known_profile','last_error','operator_note','force_next','verified_at','attempts','requeue_count'];
+    $sets = []; $vals = []; $types = '';
+    foreach ($fields as $k => $v) {
+        if (!in_array($k, $allowed, true)) continue;
+        if ($k === 'verified_at' && $v === 'NOW') { $sets[] = "`verified_at` = NOW()"; continue; }
+        $sets[] = "`$k` = ?";
+        $vals[] = $v;
+        $types .= is_int($v) ? 'i' : 's';
+    }
+    if (!$sets) return false;
+    try {
+        $sql = "UPDATE qris_mikrotik_provisioning SET " . implode(', ', $sets) . " WHERE id = ?";
+        $vals[] = (int)$provId; $types .= 'i';
+        $s = $db->prepare($sql);
+        if (!$s) return false;
+        $s->bind_param($types, ...$vals);
+        $s->execute();
+        $ok = $s->affected_rows >= 0;
+        $s->close();
+        return $ok;
+    } catch (Throwable $e) { error_log('A34 prov update gagal: prov=' . $provId . ' ' . $e->getMessage()); return false; }
+}
+function qris_mikrotik_prov_mark_failed(mysqli $db, $provId, $errShort) {
+    try {
+        $s = $db->prepare("UPDATE qris_mikrotik_provisioning SET status = 'failed', last_error = ? WHERE id = ? AND status = 'pending'");
+        $s->bind_param('si', $errShort, $provId);
+        $s->execute();
+        $s->close();
+    } catch (Throwable $e) { error_log('A34 prov mark-failed gagal: prov=' . $provId . ' ' . $e->getMessage()); }
+}
+// Requeue manual operator (CLI mikrotik_requeue.php): provisioning
+// kembali pending (+1 requeue, force_next bila --force) dan baris outbox
+// mikrotik terkait (failed/cancelled) kembali pending attempts=0.
+// TIDAK menyentuh payment/proforma/pelanggan: status bayar tetap PAID.
+function qris_mikrotik_requeue(mysqli $db, $provId, $force = false) {
+    $prov = qris_mikrotik_prov_get($db, (int)$provId);
+    if (!$prov) return [false, 'provisioning tidak ditemukan: ' . $provId];
+    if ($prov['status'] === 'active') return [false, 'provisioning sudah active — tidak perlu requeue'];
+    if ($prov['status'] === 'pending') return [false, 'provisioning masih pending — tidak perlu requeue'];
+    $db->begin_transaction();
+    try {
+        $rq = (int)$prov['requeue_count'] + 1;
+        $fn = $force ? 1 : 0;
+        $u = $db->prepare("UPDATE qris_mikrotik_provisioning SET status = 'pending', last_error = NULL, force_next = ?, requeue_count = ?, verified_at = NULL WHERE id = ?");
+        $u->bind_param('iii', $fn, $rq, $provId);
+        $u->execute();
+        $u->close();
+        // Reset outbox mikrotik terkait: filter provisioning_id di PHP
+        // (tanpa fungsi JSON SQL, agar sama di MySQL/MariaDB).
+        $sel = $db->prepare("SELECT id, payload FROM qris_effect_outbox WHERE kind = 'mikrotik' AND status IN ('failed','cancelled')");
+        $sel->execute();
+        $rows = $sel->get_result()->fetch_all(MYSQLI_ASSOC);
+        $sel->close();
+        $nOut = 0;
+        foreach ($rows as $r) {
+            $pl = json_decode((string)$r['payload'], true);
+            if (!is_array($pl) || (int)($pl['provisioning_id'] ?? 0) !== (int)$provId) continue;
+            $o = $db->prepare("UPDATE qris_effect_outbox SET status = 'pending', attempts = 0, next_attempt_at = NULL, last_error = NULL, claimed_at = NULL, claim_token = NULL WHERE id = ?");
+            $oid = (int)$r['id'];
+            $o->bind_param('i', $oid);
+            $o->execute();
+            $nOut += (int)$o->affected_rows;
+            $o->close();
+        }
+        $db->commit();
+        return [true, 'provisioning ' . $provId . ' kembali pending (requeue ke-' . $rq . ', force=' . ($force ? 'ya' : 'tidak') . '), outbox mikrotik direset: ' . $nOut];
+    } catch (Throwable $e) {
+        $db->rollback();
+        return [false, 'requeue gagal: ' . $e->getMessage()];
+    }
+}
+// ================= Akhir Audit34-MT =================
+
+function qris_effect_claim(mysqli $db, $outboxId) {
+    $token = bin2hex(random_bytes(16));
+    $claim = $db->prepare("UPDATE qris_effect_outbox SET status = 'sending', claimed_at = NOW(), claim_token = ?, attempts = attempts + 1 WHERE id = ? AND status = 'pending' AND (next_attempt_at IS NULL OR next_attempt_at <= NOW())");
+    $claim->bind_param('si', $token, $outboxId);
+    $claim->execute();
+    $ok = $claim->affected_rows === 1;
+    $claim->close();
+    if (!$ok) return null;
+    $sel = $db->prepare("SELECT attempts FROM qris_effect_outbox WHERE id = ?");
+    $sel->bind_param('i', $outboxId);
+    $sel->execute();
+    $att = $sel->get_result()->fetch_assoc();
+    $sel->close();
+    return [$token, $att ? (int)$att['attempts'] : 0];
+}
+
+function qris_effect_execute_mikrotik(mysqli $db, array $payload) {
+    $username = (string)($payload['username'] ?? '');
+    $nama = (string)($payload['nama_pelanggan'] ?? '');
+    $layanan = (string)($payload['layanan'] ?? '');
+    $routerName = (string)($payload['router'] ?? '');
+    $statusLama = (string)($payload['status_lama'] ?? '');
+    $provId = (int)($payload['provisioning_id'] ?? 0);
+    if ($layanan === '' || $routerName === '') return [false, null, 'payload mikrotik tidak lengkap'];
+    // Username PPPoE kosong: perilaku lama — dilewati sebagai sukses,
+    // supaya pelanggan tanpa username tidak memblokir antrean selamanya.
+    if ($username === '') return [true, null, null];
+    $prov = null;
+    if ($provId > 0) {
+        $prov = qris_mikrotik_prov_get($db, $provId);
+        if ($prov === null) error_log('[A34-MT] provisioning ' . $provId . ' tidak ditemukan; eksekusi legacy tanpa fencing');
+    }
+    try {
+        $stmt = $db->prepare("SELECT host, user, password FROM router WHERE router = ? LIMIT 1");
+        $stmt->bind_param('s', $routerName);
+        $stmt->execute();
+        $rtr = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        if (!$rtr || empty($rtr['host'])) return [false, null, 'router tidak ditemukan/kosong: ' . $routerName];
+        $apiFile = __DIR__ . '/../router/routeros_api.class.php';
+        if (!file_exists($apiFile)) return [false, null, 'file API router tidak ada'];
+        require_once $apiFile;
+        $API = new RouterosAPI();
+        // Retry milik outbox, bukan loop kelas (akar B4).
+        $API->attempts = 1;
+        $API->delay = 0;
+        $API->timeout = 3;
+        // Audit30 (butir 2): deadline total 10 detik untuk koneksi + baca RouterOS.
+        $API->setDeadlineSeconds(10);
+        if (!@$API->connect($rtr['host'], $rtr['user'], $rtr['password'])) {
+            if ($prov !== null) qris_mikrotik_prov_update($db, $provId, ['attempts' => (int)$prov['attempts'] + 1, 'last_error' => 'mikrotik connect gagal']);
+            return [false, null, 'mikrotik connect gagal'];
+        }
+        // A34-MT: fencing generasi — hanya generasi terbaru pelanggan
+        // yang boleh diterapkan; generasi lama = superseded.
+        if ($prov !== null) {
+            $q = $db->prepare("SELECT COALESCE(MAX(generation), 0) AS m FROM qris_mikrotik_provisioning WHERE id_pelanggan = ?");
+            $idPelProv = (int)$prov['id_pelanggan'];
+            $q->bind_param('i', $idPelProv);
+            $q->execute();
+            $maxGen = (int)$q->get_result()->fetch_assoc()['m'];
+            $q->close();
+            if ((int)$prov['generation'] < $maxGen) {
+                qris_mikrotik_prov_update($db, $provId, ['status' => 'superseded', 'last_error' => 'generasi kedaluwarsa: gen ' . $prov['generation'] . ' < gen ' . $maxGen]);
+                $API->disconnect();
+                error_log('[A34-SUPERSEDED] prov=' . $provId . ' pelanggan=' . $prov['id_pelanggan'] . ' gen=' . $prov['generation'] . ' < max=' . $maxGen . '; tidak diterapkan');
+                return [false, null, 'TERMINAL-CANCEL: generasi kedaluwarsa (gen ' . $prov['generation'] . ' < gen ' . $maxGen . ')'];
+            }
+        }
+        $profiles = $API->comm('/ppp/profile/print', ['?name' => $layanan]);
+        if (empty($profiles) || isset($profiles['!trap'])) {
+            $API->disconnect();
+            if ($prov !== null) qris_mikrotik_prov_update($db, $provId, ['attempts' => (int)$prov['attempts'] + 1, 'last_error' => 'profil "' . $layanan . '" tidak ada di router']);
+            return [false, null, 'profil "' . $layanan . '" tidak ada di router'];
+        }
+        $secrets = $API->comm('/ppp/secret/print', ['?name' => $username]);
+        if (empty($secrets) || !isset($secrets[0]['.id'])) {
+            $API->disconnect();
+            return [true, null, null]; // secret tidak ada: dilewati seperti apply lama
+        }
+        $liveProfile = (string)($secrets[0]['profile'] ?? '');
+        if ($prov !== null) {
+            // Konvergensi: live sudah == desired — tidak ada set,
+            // langsung catat terverifikasi (idempoten).
+            if ($liveProfile === $layanan) {
+                qris_mikrotik_prov_update($db, $provId, ['status' => 'active', 'live_profile' => $layanan, 'last_known_profile' => $layanan, 'verified_at' => 'NOW', 'attempts' => (int)$prov['attempts'] + 1]);
+                $API->disconnect();
+                return [true, null, null];
+            }
+            qris_mikrotik_prov_update($db, $provId, ['live_profile' => $liveProfile]);
+            if ((int)$prov['force_next'] === 1) {
+                qris_mikrotik_prov_update($db, $provId, ['force_next' => 0, 'operator_note' => 'override diakui operator (force requeue)']);
+            } elseif ($prov['last_known_profile'] !== null && (string)$prov['last_known_profile'] !== '' && $liveProfile !== (string)$prov['last_known_profile']) {
+                // Perubahan manual TAK DIKENAL: live bukan desired dan
+                // bukan profil terakhir yang diverifikasi sistem.
+                // JANGAN timpa: batalkan + flag untuk operator.
+                qris_mikrotik_prov_update($db, $provId, ['status' => 'overridden', 'last_error' => 'override manual tak dikenal: live="' . $liveProfile . '"', 'operator_note' => 'Tinjau manual di router sebelum requeue --force']);
+                $API->disconnect();
+                error_log('[A34-OVERRIDE] prov=' . $provId . ' pelanggan=' . $prov['id_pelanggan'] . ' live="' . $liveProfile . '" desired="' . $layanan . '" last_known="' . $prov['last_known_profile'] . '"; tidak ditimpa');
+                return [false, null, 'TERMINAL-OVERRIDE: override manual tak dikenal (live="' . $liveProfile . '")'];
+            }
+        }
+        $API->write('/ppp/secret/set', false);
+        $API->write('=.id=' . $secrets[0]['.id'], false);
+        $API->write('=comment=' . $nama, false);
+        $API->write('=profile=' . $layanan);
+        $setResp = $API->read();
+        if (isset($setResp['!trap'])) {
+            $msg = $setResp['!trap'][0]['message'] ?? 'error router tidak dikenal';
+            $API->disconnect();
+            if ($prov !== null) qris_mikrotik_prov_update($db, $provId, ['attempts' => (int)$prov['attempts'] + 1, 'last_error' => 'set profil ditolak router: ' . $msg]);
+            return [false, null, 'set profil ditolak router: ' . $msg];
+        }
+        $cek = $API->comm('/ppp/secret/print', ['?name' => $username]);
+        $profilKini = $cek[0]['profile'] ?? null;
+        if ($profilKini !== $layanan) {
+            $API->disconnect();
+            if ($prov !== null) qris_mikrotik_prov_update($db, $provId, ['attempts' => (int)$prov['attempts'] + 1, 'last_error' => 'verifikasi profil gagal, terbaca "' . (string)$profilKini . '"']);
+            return [false, null, 'verifikasi profil gagal, terbaca "' . (string)$profilKini . '"'];
+        }
+        if ($prov !== null) {
+            qris_mikrotik_prov_update($db, $provId, ['status' => 'active', 'live_profile' => $layanan, 'last_known_profile' => $layanan, 'verified_at' => 'NOW', 'attempts' => (int)$prov['attempts'] + 1]);
+        }
+        if ($statusLama === 'ISOLIR' || $statusLama === 'SUSPEND') {
+            $active = $API->comm('/ppp/active/print', ['?name' => $username]);
+            if (!empty($active) && !isset($active['!trap'])) {
+                foreach ($active as $a) $API->comm('/ppp/active/remove', ['numbers' => $a['.id']]);
+            }
+        }
+        $API->disconnect();
+        return [true, null, null];
+    } catch (Throwable $e) {
+        return [false, null, $e->getMessage()];
+    }
+}
+
+// RESIDUAL Audit31 (butir 1): gateway WA tidak punya API idempotensi.
+// X-Idempotency-Key + field dedupe_key 'dev2:effect-<log_id>-wa'
+// dikirim, dan cek lokal EVENT-scoped menahan kirim ulang event yang
+// sama bila message_id-nya sudah tercatat; tetapi crash antara gateway
+// sukses dan finalize tetap bisa mengirim ganda (at-least-once). Keputusan
+// owner diperlukan untuk menerima residual ini.
+function qris_effect_execute_wa(mysqli $db, array $payload, $logId = 0, $source = 'qris') {
+    $phone = (string)($payload['phone'] ?? '');
+    $message = (string)($payload['message'] ?? '');
+    if ($phone === '' || $message === '') return [false, null, 'payload wa tidak lengkap'];
+    // Audit31: cek lokal event-scoped sebelum kirim ulang — didahulukan
+    // dari refresh: kirim ulang idempoten tetap sukses tanpa perlu
+    // refresh (message_id sudah tercatat, tidak ada kirim baru).
+    $sudah = qris_effect_wa_already_sent($db, (int)$logId, $source);
+    if ($sudah !== null) return [true, $sudah, null];
+    // Audit31 WA-basi: segarkan tanggal "Berlaku Sampai" dari state akhir
+    // sebelum kirim (lihat qris_effect_wa_refresh_message).
+    // Audit31 Fail-open: refresh gagal = requeue fail-closed, bukan
+    // kirim pesan tersimpan yang bisa basi.
+    [$refreshOk, $message, $refreshErr] = qris_effect_wa_refresh_message($db, (int)$logId, $message, $source, $payload);
+    if (!$refreshOk) return [false, null, 'refresh WA gagal: ' . $refreshErr];
+    $dedupeKey = qris_effect_dedupe_key($logId, 'wa', $source);
+    try {
+        $waCfg = __DIR__ . '/../wa/wa_config.php';
+        if (file_exists($waCfg)) require_once $waCfg;
+        if (!function_exists('getWaHeaders')) return [false, null, 'getWaHeaders tidak tersedia'];
+        $curl = curl_init();
+        curl_setopt_array($curl, [
+            CURLOPT_URL => 'https://wa.netter.my.id/send/image',
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST => true,
+            CURLOPT_CONNECTTIMEOUT => 3,
+            CURLOPT_TIMEOUT => 10,
+            CURLOPT_HTTPHEADER => array_merge(getWaHeaders(), ['X-Idempotency-Key: ' . $dedupeKey]),
+            CURLOPT_POSTFIELDS => [
+                'phone' => $phone,
+                'caption' => $message,
+                'dedupe_key' => $dedupeKey,
+                'image_url' => 'http://172.17.0.1:4660/img/logo/logo.png',
+                'view_once' => 'false',
+                'compress' => 'false',
+                'duration' => '0',
+                'is_forwarded' => 'false',
+            ],
+        ]);
+        $response = curl_exec($curl);
+        $curlErr = curl_error($curl);
+        $res = json_decode((string)$response, true);
+        if (isset($res['results']['status'], $res['results']['message_id'])) {
+            return [true, (string)$res['results']['message_id'], null];
+        }
+        return [false, null, $curlErr !== '' ? 'curl: ' . $curlErr : 'gateway menjawab tanpa message_id'];
+    } catch (Throwable $e) {
+        return [false, null, $e->getMessage()];
+    }
+}
+
+function qris_effect_execute_email(mysqli $db, array $payload, $logId = 0, $source = 'qris') {
+    $email = (string)($payload['email'] ?? '');
+    if ($email === '') return [false, null, 'payload email tidak lengkap'];
+    // idtrx dipakai menyusun subject untuk cek-kirim-ulang; tanpa itu
+    // subject tidak bisa dibedakan dari kiriman lain -> gagal fail-closed.
+    if ((string)($payload['idtrx'] ?? '') === '') return [false, null, 'payload email tidak lengkap: idtrx kosong'];
+    try {
+        $sendFile = __DIR__ . '/../finance/send_email.php';
+        if (!file_exists($sendFile)) return [false, null, 'file email tidak ada'];
+        require_once $sendFile;
+        if (!function_exists('sendEmailZoho')) {
+            return [false, null, 'fungsi email tidak tersedia'];
+        }
+        $subject = 'Pembayaran Berhasil - ' . (string)($payload['idtrx'] ?? '');
+        // Audit30 (butir 1): cek lokal sebelum kirim ulang (SMTP tidak
+        // punya padanan header idempotensi; residual at-least-once sama
+        // seperti WA bila crash antara SMTP sukses dan finalize).
+        if (qris_effect_email_already_sent($db, $email, $subject)) return [true, null, null];
+        // Audit31 Email-basi: render ulang struk dari state akhir saat
+        // kirim (lihat qris_effect_email_render); gagal render = requeue
+        // fail-closed, bukan kirim basi. 'expired' tersimpan tidak dipakai.
+        [$renderOk, $html, $expiredSegar, $renderErr] = qris_effect_email_render($db, (int)$logId, $payload, $source);
+        if (!$renderOk) return [false, null, 'render email gagal: ' . $renderErr];
+        $ok = @sendEmailZoho($db, $email, (string)($payload['nama_pelanggan'] ?? ''), $subject, $html);
+        // sendEmailZoho lama tidak selalu mengembalikan status tegas;
+        // false eksplisit = gagal, selain itu dianggap terkirim.
+        if ($ok === false) return [false, null, 'sendEmailZoho mengembalikan false'];
+        return [true, null, null];
+    } catch (Throwable $e) {
+        return [false, null, $e->getMessage()];
+    }
+}
+
+// Audit31 lajur 3 (failed-alert, 11 Des 2026) — pencatatan INTERNAL
+// saja untuk baris outbox yang mencapai failed (maks 5 percobaan).
+// Satu baris per outbox_id di qris_effect_failed_log (UNIQUE
+// outbox_id) + satu baris error_log '[A31-FAILED-ALERT]' yang masuk
+// log worker cron. TIDAK mengirim WA/email dan TIDAK mengantrikan
+// alert strategis apa pun. Kegagalan pencatatan tidak boleh
+// menggagalkan finalisasi (ditangkap, hanya error_log).
+function qris_effect_record_failed(mysqli $db, int $outboxId, string $kind, int $attempts, string $errShort, int $logId = 0): void {
+    if ($logId <= 0) {
+        try {
+            $q = $db->prepare("SELECT log_id FROM qris_effect_outbox WHERE id = ? LIMIT 1");
+            $q->bind_param('i', $outboxId);
+            $q->execute();
+            $r = $q->get_result()->fetch_assoc();
+            $q->close();
+            if ($r) $logId = (int)$r['log_id'];
+        } catch (Throwable $e) { /* log_id tetap 0; pencatatan jalan terus */ }
+    }
+    try {
+        $ins = $db->prepare("INSERT IGNORE INTO qris_effect_failed_log (outbox_id, log_id, kind, attempts, last_error, failed_at) VALUES (?, ?, ?, ?, ?, NOW())");
+        $ins->bind_param('iisis', $outboxId, $logId, $kind, $attempts, $errShort);
+        $ins->execute();
+        $ins->close();
+    } catch (Throwable $e) {
+        error_log('qris effect failed-log gagal: outbox_id=' . $outboxId . ' ' . $e->getMessage());
+    }
+    error_log('[A31-FAILED-ALERT] outbox_id=' . $outboxId . ' log_id=' . $logId . ' kind=' . $kind . ' attempts=' . $attempts . ' last_error=' . $errShort);
+}
+
+function qris_effect_finalize(mysqli $db, $outboxId, $token, $attempts, $kind, array $payload, $ok, $messageId, $err) {
+    if ($ok) {
+        $upd = $db->prepare("UPDATE qris_effect_outbox SET status = 'sent', message_id = ?, sent_at = NOW(), last_error = NULL, next_attempt_at = NULL, claimed_at = NULL, claim_token = NULL WHERE id = ? AND status = 'sending' AND claim_token = ?");
+        $upd->bind_param('sis', $messageId, $outboxId, $token);
+        $upd->execute();
+        $done = $upd->affected_rows === 1;
+        $upd->close();
+        if (!$done) return false;
+        if ($kind === 'wa') {
+            $phone = (string)($payload['phone'] ?? '');
+            $message = (string)($payload['message'] ?? '');
+            $status = 'sent';
+            // Audit31: jangan tulis baris report duplikat bila kirim ini
+            // berhasil lewat cek-lokal event-scoped (message_id sama
+            // sudah tercatat sent) — report tetap satu baris per pesan
+            // terkirim (paritas dengan warganet, Audit30).
+            // Audit31 WA-basi: kunci cek-duplikat report adalah
+            // (message_id, target) saja. message_id gateway unik per
+            // kirim; teks pesan tidak lagi dipakai karena refresh
+            // segar bisa mengubah tanggal antara kirim pertama dan
+            // re-drive baris yang sama — dengan kunci lama, re-drive
+            // menulis baris report kedua yang palsu.
+            $chk = $db->prepare("SELECT id FROM report WHERE message_id = ? AND target = ? AND status = 'sent' LIMIT 1");
+            $chk->bind_param('ss', $messageId, $phone);
+            $chk->execute();
+            $sudahAda = $chk->get_result()->fetch_assoc();
+            $chk->close();
+            if (!$sudahAda) {
+                $rep = $db->prepare("INSERT INTO report (target, message, status, message_id, timestamp) VALUES (?, ?, ?, ?, NOW())");
+                $rep->bind_param('ssss', $phone, $message, $status, $messageId);
+                try { $rep->execute(); } catch (Throwable $e) { error_log('qris effect report gagal: ' . $e->getMessage()); }
+                $rep->close();
+            }
+        }
+        return true;
+    }
+    $errShort = mb_substr(preg_replace('/\s+/', ' ', trim((string)$err)), 0, 255);
+    // A34-MT: TERMINAL-* = batalkan, bukan requeue: status 'cancelled'.
+    // (OVERRIDE: provisioning sudah 'overridden' oleh executor;
+    // SUPERSEDED: sudah 'superseded'.) Tanpa failed-log.
+    if (strpos((string)$err, 'TERMINAL-CANCEL:') === 0 || strpos((string)$err, 'TERMINAL-OVERRIDE:') === 0) {
+        $upd = $db->prepare("UPDATE qris_effect_outbox SET status = 'cancelled', last_error = ?, next_attempt_at = NULL, claimed_at = NULL, claim_token = NULL WHERE id = ? AND status = 'sending' AND claim_token = ?");
+        $upd->bind_param('sis', $errShort, $outboxId, $token);
+        $upd->execute();
+        $done = $upd->affected_rows === 1;
+        $upd->close();
+        return $done;
+    }
+    if ($attempts >= 5) {
+        $upd = $db->prepare("UPDATE qris_effect_outbox SET status = 'failed', last_error = ?, next_attempt_at = NULL, claimed_at = NULL, claim_token = NULL WHERE id = ? AND status = 'sending' AND claim_token = ?");
+        $upd->bind_param('sis', $errShort, $outboxId, $token);
+        $upd->execute();
+        $done = $upd->affected_rows === 1;
+        $upd->close();
+        if ($done) qris_effect_record_failed($db, $outboxId, (string)$kind, (int)$attempts, $errShort);
+        // A34-MT: gagal permanen mikrotik -> provisioning 'failed'
+        // (pemulihan operator via requeue). Pembayaran tetap PAID:
+        // fungsi ini tidak menyentuh proforma/pelanggan/pemasukan.
+        if ($done && (string)$kind === 'mikrotik' && !empty($payload['provisioning_id'])) {
+            qris_mikrotik_prov_mark_failed($db, (int)$payload['provisioning_id'], $errShort);
+        }
+        return $done;
+    }
+    $delay = qris_effect_backoff_seconds($attempts);
+    $upd = $db->prepare("UPDATE qris_effect_outbox SET status = 'pending', last_error = ?, next_attempt_at = (NOW() + INTERVAL ? SECOND), claimed_at = NULL, claim_token = NULL WHERE id = ? AND status = 'sending' AND claim_token = ?");
+    $upd->bind_param('siis', $errShort, $delay, $outboxId, $token);
+    $upd->execute();
+    $done = $upd->affected_rows === 1;
+    $upd->close();
+    return $done;
+}
+
+function qris_effect_flush(mysqli $db, $limit = 5) {
+    $stats = ['reaped' => 0, 'sent' => 0, 'failed' => 0, 'requeued' => 0, 'skipped' => 0, 'cancelled' => 0, 'by_kind' => ['mikrotik' => 0, 'wa' => 0, 'email' => 0]];
+    // A34-MT: anggaran terpisah per kind. int (legacy) = total lama —
+    // tiap kind dibatasi total itu; array = anggaran per kind.
+    $budgets = ['mikrotik' => 2, 'wa' => 2, 'email' => 1];
+    if (is_int($limit)) {
+        $totalCap = max(1, min(20, $limit));
+        $budgets = ['mikrotik' => $totalCap, 'wa' => $totalCap, 'email' => $totalCap];
+    } elseif (is_array($limit)) {
+        foreach (['mikrotik', 'wa', 'email'] as $k) {
+            if (isset($limit[$k])) $budgets[$k] = max(0, min(20, (int)$limit[$k]));
+        }
+        $totalCap = array_sum($budgets);
+    } else {
+        $totalCap = 5;
+    }
+    $totalCap = max(1, (int)$totalCap);
+    $used = ['mikrotik' => 0, 'wa' => 0, 'email' => 0];
+    $mtRouterCount = [];
+    $db->query("UPDATE qris_effect_outbox SET status = 'pending', claimed_at = NULL, claim_token = NULL WHERE status = 'sending' AND claimed_at < (NOW() - INTERVAL 120 SECOND)");
+    $stats['reaped'] = (int)$db->affected_rows;
+    $selLimit = max($totalCap * 3, 15);
+    if ($selLimit > 60) $selLimit = 60;
+    // Audit30 (butir 3): urutan flush per log_id — mikrotik dulu
+    // (entitlement/profil), baru email, lalu wa. ORDER BY id saja bisa
+    // mendahulukan wa/email bila barisnya ter-insert lebih dulu.
+    $res = $db->query("SELECT id, source, log_id, kind, payload, attempts FROM qris_effect_outbox WHERE status = 'pending' AND (next_attempt_at IS NULL OR next_attempt_at <= NOW()) ORDER BY log_id ASC, FIELD(kind, 'mikrotik', 'email', 'wa'), id ASC LIMIT $selLimit");
+    if (!$res) return $stats;
+    $pending = $res->fetch_all(MYSQLI_ASSOC);
+    foreach ($pending as $row) {
+        $oid = (int)$row['id'];
+        $kind = (string)$row['kind'];
+        $source = (string)($row['source'] ?? 'qris');
+        if (!isset($budgets[$kind]) || $used[$kind] >= $budgets[$kind]) { $stats['skipped']++; continue; }
+        $payload = json_decode((string)$row['payload'], true);
+        if (!is_array($payload)) $payload = [];
+        $routerName = ($kind === 'mikrotik') ? (string)($payload['router'] ?? '') : '';
+        // A34-MT: cap 1 mikrotik per router per putaran (anggaran
+        // concurrency per router; cap antar proses lewat GET_LOCK).
+        if ($kind === 'mikrotik' && $routerName !== '' && ($mtRouterCount[$routerName] ?? 0) >= A34_MT_PER_ROUTER_PER_PASS) { $stats['skipped']++; continue; }
+        if ((int)$row['attempts'] >= 5) {
+            $fx = $db->prepare("UPDATE qris_effect_outbox SET status = 'failed', last_error = 'batas percobaan tercapai; klaim terakhir tidak terfinalisasi', next_attempt_at = NULL WHERE id = ? AND status = 'pending'");
+            $fx->bind_param('i', $oid);
+            $fx->execute();
+            $failedNow = $fx->affected_rows === 1;
+            $fx->close();
+            if ($failedNow) {
+                $stats['failed']++;
+                qris_effect_record_failed($db, $oid, (string)$row['kind'], (int)$row['attempts'], 'batas percobaan tercapai; klaim terakhir tidak terfinalisasi', (int)$row['log_id']);
+                if ($kind === 'mikrotik' && !empty($payload['provisioning_id'])) {
+                    qris_mikrotik_prov_mark_failed($db, (int)$payload['provisioning_id'], 'batas percobaan tercapai');
+                }
+            }
+            continue;
+        }
+        // A34-MT: serialisasi per pelanggan + per router (GET_LOCK
+        // non-blocking, dipegang selama klaim + eksekusi + finalisasi).
+        // Urutan kunci seragam: router dulu, lalu pelanggan.
+        $locks = [];
+        $lockOk = true;
+        if ($kind === 'mikrotik') {
+            if ($routerName !== '') {
+                $lnR = qris_a34_lock_name_router($routerName);
+                if (!qris_a34_get_lock($db, $lnR)) $lockOk = false; else $locks[] = $lnR;
+            }
+            if ($lockOk) {
+                $idPel = (int)($payload['id_pelanggan'] ?? 0);
+                if ($idPel <= 0 && !empty($payload['provisioning_id'])) {
+                    $pv = qris_mikrotik_prov_get($db, (int)$payload['provisioning_id']);
+                    if ($pv) $idPel = (int)$pv['id_pelanggan'];
+                }
+                $lnP = ($idPel > 0) ? qris_a34_lock_name_pelanggan($idPel) : 'a34mt-dev2-u-' . substr(md5((string)($payload['username'] ?? '')), 0, 16);
+                if (!qris_a34_get_lock($db, $lnP)) $lockOk = false; else $locks[] = $lnP;
+            }
+        }
+        if (!$lockOk) {
+            foreach (array_reverse($locks) as $ln) qris_a34_release_lock($db, $ln);
+            $stats['skipped']++;
+            continue;
+        }
+        try {
+            $klaim = qris_effect_claim($db, $oid);
+            if ($klaim === null) { $stats['skipped']++; continue; }
+            [$token, $attempts] = $klaim;
+            $used[$kind]++;
+            $stats['by_kind'][$kind] = $used[$kind];
+            if ($kind === 'mikrotik' && $routerName !== '') $mtRouterCount[$routerName] = ($mtRouterCount[$routerName] ?? 0) + 1;
+            if ($row['kind'] === 'wa') {
+                // Audit31 WA-basi: segarkan payload di sini juga agar baris
+                // report di finalize mencatat TEKS YANG TERKIRIM (bukan
+                // tersimpan yang bisa basi); execute_wa menyegarkan lagi
+                // secara idempoten untuk pemanggil langsung.
+                // Audit31 Fail-open: refresh gagal -> finalize(false) di
+                // sini (requeue/backoff, maks 5 percobaan), TANPA memanggil
+                // gateway — pesan basi tidak boleh terkirim.
+                [$refreshOk, $pesanSegar, $refreshErr] = qris_effect_wa_refresh_message($db, (int)$row['log_id'], (string)($payload['message'] ?? ''), $source, $payload);
+                if (!$refreshOk) {
+                    $done = qris_effect_finalize($db, $oid, $token, $attempts, 'wa', $payload, false, null, 'refresh WA gagal: ' . $refreshErr);
+                    if (!$done) { $stats['skipped']++; continue; }
+                    if ($attempts >= 5) $stats['failed']++;
+                    else $stats['requeued']++;
+                    continue;
+                }
+                $payload['message'] = $pesanSegar;
+                [$ok, $messageId, $err] = qris_effect_execute_wa($db, $payload, (int)$row['log_id'], $source);
+            } elseif ($row['kind'] === 'mikrotik') {
+                [$ok, $messageId, $err] = qris_effect_execute_mikrotik($db, $payload);
+            } elseif ($row['kind'] === 'email') {
+                [$ok, $messageId, $err] = qris_effect_execute_email($db, $payload, (int)$row['log_id'], $source);
+            } else {
+                [$ok, $messageId, $err] = [false, null, 'kind tidak dikenal: ' . $row['kind']];
+            }
+            $done = qris_effect_finalize($db, $oid, $token, $attempts, (string)$row['kind'], $payload, $ok, $messageId, $err);
+            if (!$done) { $stats['skipped']++; continue; }
+            if ($ok) $stats['sent']++;
+            elseif (strpos((string)$err, 'TERMINAL-') === 0) $stats['cancelled']++;
+            elseif ($attempts >= 5) $stats['failed']++;
+            else $stats['requeued']++;
+        } finally {
+            foreach (array_reverse($locks) as $ln) qris_a34_release_lock($db, $ln);
+        }
+    }
+    // A34-MT: heartbeat worker (dipakai watchdog): jejak putaran flush
+    // terakhir; gagal tulis tidak menggagalkan statistik.
+    try {
+        $statsJson = json_encode($stats, JSON_UNESCAPED_UNICODE);
+        $hb = $db->prepare("INSERT INTO qris_effect_worker_heartbeat (kind, last_flush_at, last_stats) VALUES ('effect', NOW(), ?) ON DUPLICATE KEY UPDATE last_flush_at = NOW(), last_stats = ?");
+        $hb->bind_param('ss', $statsJson, $statsJson);
+        $hb->execute();
+        $hb->close();
+    } catch (Throwable $e) { error_log('A34 heartbeat gagal: ' . $e->getMessage()); }
+    return $stats;
+}

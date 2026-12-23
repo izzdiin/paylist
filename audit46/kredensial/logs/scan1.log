@@ -1,0 +1,169 @@
+== deV2 top level ==
+.env file 0o644
+.env.bak-20261207-iso file 0o644
+.env.bak-k1-test-20261119 file 0o644
+.env.bak-router-dinamis-20261112 file 0o644
+.env.test-keys-20261119 file 0o644
+backup-a29alloc-20261210 dir 0o755
+backup-a38d21-20261212 dir 0o755
+backup-a39p1-20261212 dir 0o755
+backup-alertfix-20261210-2220 dir 0o755
+backup-alloc-exc-20261210 dir 0o755
+backup-audit29-20261210 dir 0o755
+backup-audit30-20261211 dir 0o755
+backup-audit31-20261211 dir 0o755
+backup-audit31-failedalert-20261211 dir 0o755
+backup-audit33-20261211 dir 0o755
+backup-audit34-20261211 dir 0o755
+backup-audit34-mt-20261211 dir 0o755
+backup-audit35-20261211 dir 0o755
+backup-audit35x4c-20261211 dir 0o755
+backup-audit36d20-20261211 dir 0o755
+backup-audit36d21-20261211 dir 0o755
+backup-audit37-20261212 dir 0o755
+backup-audit38-20261212 dir 0o755
+backup-audit39-20261212 dir 0o755
+backup-audit40-20261212 dir 0o755
+backup-audit41-20261212 dir 0o755
+backup-audit42a-20261212 dir 0o755
+backup-audit42b-20261212 dir 0o755
+backup-audit44-20261213 dir 0o755
+backup-audit45-20261213 dir 0o700
+backup-auditlog-20261213 dir 0o755
+backup-auditlog-fase2-20261213 dir 0o755
+backup-d16-20261210 dir 0o755
+backup-d16out-20261210 dir 0o755
+backup-guard-update-20261213 dir 0o755
+backup-guard3-20261213 dir 0o755
+backup-legacy-fc-20261210 dir 0o755
+backup-notif2-20261212 dir 0o755
+backup-traffic-logs dir 0o755
+compose.egress.yml file 0o640
+html dir 0o755
+logs dir 0o755
+patch_dev.py file 0o640
+php-dev.ini file 0o644
+quarantine dir 0o755
+test_addcust_sesi.sh file 0o640
+test_crossrouter.sh file 0o640
+test_dev.sh file 0o640
+test_dev_supplement.sh file 0o640
+test_guard_dev2.sh file 0o640
+test_kick.sh file 0o640
+test_lihat_invoice.sh file 0o640
+test_newpay.sh file 0o640
+test_nullmasa.sh file 0o640
+test_regist_session.sh file 0o640
+test_wa_template.sh file 0o640
+== scan deV2 (exclude prod-backup dirs) ==
+/usr/local/app/deV2/compose.egress.yml (1, 1, 0, 0, 0, '0o640', 1466)
+files_with_fonnte 1
+== archives under deV2 ==
+/usr/local/app/deV2/backup-audit40-20261212/a40-backup-dev2.sql 143595
+/usr/local/app/deV2/backup-traffic-logs/traffic_logs_pre_purge_20261119_112625.sql.gz 846460
+== shell history counts only ==
+/root/.bash_history size 73974 fonnte 0 api 0 token_eq_literal 0
+/root/.zsh_history absent
+/root/.mysql_history size 4030 fonnte 0 api 0 token_eq_literal 0
+/home/admin/.bash_history size 136 fonnte 0
+== scattered staging-named files ==
+/root/a46-probe-dev2.sh None
+/root/audit45-staging-incoming/host/sink.py (1, 1, 0, 0, 0, '0o640', 5484)
+/root/audit45-staging-incoming/host/dev2-egress.compose.yml (1, 1, 0, 0, 0, '0o640', 1466)
+/root/audit45-staging-incoming dir_files_with_fonnte 2
+/root/c2-maint-dev2.txt None
+/root/check-dev2-edge.php None
+/root/deV2-inspect-backup-20261209.json None
+/root/deV2-iso-root.txt None
+/root/deV2-iso-setup.log None
+/root/deV2-iso-setup2.log None
+/root/dev2-250.php None
+/root/dev2-251.php None
+/root/dev2-917.php None
+/root/dev2-918.php None
+/root/dev2-919.php None
+/root/dev2-920.php None
+/root/dev2-930.php None
+/root/dev2-amb.php None
+/root/dev2-catat-secret.txt None
+/root/dev2-cols.php None
+/root/dev2-fix-fixture.php None
+/root/dev2-fixture-check.php None
+/root/dev2-fixture-make.php None
+/root/dev2-log.php None
+/root/dev2-paylist-secret-hash.bak-20261208-202811 None
+/root/dev2-paylist-staging-secret.txt None
+/root/excl-dev2-run.out None
+/root/excl-dev2.log None
+/root/excl2-dev2-run.out None
+/root/excl2-dev2.log None
+/root/excl3-admin-poll-dev2.log None
+/root/excl3-dev2.log None
+/root/excl4-admin-poll-dev2.log None
+/root/excl4-dev2.log None
+/root/exclusion_dev2.sh None
+/root/fix-dev2-251.php None
+/root/grants-dev2.bak-excl2 None
+/root/grants-dev2.bak-excl3 None
+/root/grants-dev2.bak-excl4 None
+/root/grants-dev2.raw-excl2 None
+/root/grants-dev2.raw-excl3 None
+/root/grants-dev2.raw-excl4 None
+/root/grants-dev2stg.bak-excl None
+/root/harness-alloc-dev2.php None
+/root/harness-edge-dev2.php None
+/root/harness-exh-dev2.php None
+/root/recreate-dev2.sh None
+/root/rehearsal_v2_dev2.sh None
+/root/set-dev2-secret.sh None
+/root/setup-deV2-iso.sh None
+/root/setup-deV2-iso2.sh None
+/root/staging-pre-excl2-dev2.sql.gz None
+/root/staging-pre-excl3-dev2.sql.gz None
+/root/staging-pre-excl4-dev2.sql.gz None
+/root/staging-sink/sink.py (1, 1, 0, 0, 0, '0o640', 5484)
+/root/staging-sink dir_files_with_fonnte 1
+/root/test_guard_dev2.sh None
+/tmp/a38final-a38drive-dev2 dir_files_with_fonnte 0
+/tmp/a38final-regress-dev2 dir_files_with_fonnte 0
+/tmp/a39-clear-dev2.sh None
+/tmp/a39-dev2-drive.tgz None
+/tmp/a39-dev2.tgz None
+/tmp/a39-fix-dev2.sh None
+/tmp/a39-fix2-dev2.sh None
+/tmp/a39-host-dev2.tgz None
+/tmp/a39-live-dev2.tgz None
+/tmp/a40-dev2.tgz None
+/tmp/a40final-drive-a39-p0-dev2 dir_files_with_fonnte 0
+/tmp/a40final-drive-a39-p1-dev2 dir_files_with_fonnte 0
+/tmp/a40final-drive-a40-p124-dev2 dir_files_with_fonnte 0
+/tmp/a40final-drive-a40-p35-dev2 dir_files_with_fonnte 0
+/tmp/a40final-regress-a34-dev2 dir_files_with_fonnte 0
+/tmp/a40final-regress-d20-dev2 dir_files_with_fonnte 0
+/tmp/a40final-regress-x4c-dev2 dir_files_with_fonnte 0
+/tmp/a42a-deploy-dev2 dir_files_with_fonnte 0
+/tmp/a42a-dev2.tgz None
+/tmp/a42b-dev2 dir_files_with_fonnte 0
+/tmp/a42b-dev2-final.sh None
+/tmp/a42b-dev2.tgz None
+/tmp/a42b-dev2b.tgz None
+/tmp/a42b-probe-dev2.sh None
+/tmp/a42b-probe-dev2b.sh None
+/tmp/a42b-probe-dev2c.sh None
+/tmp/a42b-probe-sink.sh None
+/tmp/a44-inspect-dev2.sh (1, 1, 0, 0, 0, '0o750', 1905)
+/tmp/a46k-scan-staging.py (9, 2, 0, 0, 0, '0o640', 3174)
+/tmp/deploy-wa-dev2.sh (6, 2, 0, 0, 0, '0o640', 2834)
+/tmp/dev2-inspect-a45.json (1, 1, 0, 0, 0, '0o644', 13149)
+/tmp/dev2-inspect.json None
+/tmp/harness-guard-staging.sh None
+/tmp/harness-guard3-staging.sh None
+/tmp/harness-wa-dev2.php (5, 3, 0, 0, 0, '0o640', 2045)
+/tmp/probe-dev2.php None
+/tmp/probe-dev2.sh None
+/tmp/probe2-dev2.php None
+/tmp/update_pelanggan-deV2-new.php None
+/usr/local/sbin/dev2-egress-firewall.sh None
+/etc/systemd/system/dev2-egress-firewall.service None
+/etc/cron.d/dev2-a34-watchdog None
+/etc/cron.d/dev2-effect-worker None

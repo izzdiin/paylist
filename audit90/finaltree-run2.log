@@ -1,0 +1,84 @@
+dev2-schema sha256=6337f236556cb077ca16cc6623c24fd56982251c6a165630b50ec38dd04be98a
+tree final qris_apply sha256=07fcb6d45ed4b49957c24b4d46bc49da0ad9c613bb012d3a205d08e1dcc92285
+tree final release_authority sha256=2b76bac6592792e3e48376b2dc2659e285d5f2d1de7d38796c34c2bdd60ff8e0
+helper poin asli deV2 sha256=5cb9090b0d51e37055246e9d1ce4aa2064933bd292a75a8172f48bd6877d73a2
+helper kontak asli deV2 sha256=0c40a4d256db3ca7d88bf9e1baf5150424229927f89b54487d130a440dc3dbc8
+network iso a90ft-net 172.24.0.0/16 dibuat (staging-net tidak diubah)
+AUDIT90-B finaltree mulai waktu=2026-12-18T14:07:14+07:00 host=laptopgrt2
+TLS wg ca_fp=19:76:EC:FB:13:67:0D:22:3D:B4:17:2E:82:39:AF:58:D1:4B:55:D4:D3:CD:E5:6E:98:CC:AB:C2:F1:AA:7A:37
+TLS wg server_san=IPAddress:172.24.0.98,DNS:a90ft-db-wg
+TLS v2 ca_fp=87:36:E1:AA:94:78:BE:10:15:A6:6D:E6:00:0B:C0:24:C3:E5:E7:19:DE:88:C3:57:C2:46:54:07:F7:B5:A5:51
+TLS v2 server_san=IPAddress:172.24.0.99,DNS:a90ft-db-v2
+PASS DB wg iso hidup 172.24.0.98
+PASS DB v2 iso hidup 172.24.0.99
+user DB scoped dibuat (RO SELECT REQUIRE SSL, writer DML REQUIRE SSL, admin/primary per-skema)
+skema wg (staging schema-only) + v2 (deV2) + DDL tuple qris terimpor waktu=2026-12-18T14:08:58+07:00
+mounts exec=[] nonexec=[]
+PASS setup executor FS terpisah db_config wg REPORT_OFF 0640 grup
+PASS setup non-executor FS terpisah db_config v2 REPORT_OFF tanpa provisi
+lint PHP final bayarQR+paylist+helper asli+harness:
+lint_fail=0
+PASS lint PHP tree gabungan+harness
+PASS non-executor tanpa config/journal/lock/CA/tree paylist
+ok sesi a90ft-exec
+ok sesi a90ft-nonexec
+PASS web SAPI executor hidup uid1000
+PASS web SAPI non-executor hidup uid1000
+init-journal (release_enabled=false): {"ok":true,"applied":false,"note":"genesis journal terprovisi; owner pin identitas ini ke config sebelum release_enabled=true (audit87)","journal_identity":{"device":118,"inode":10618479,"genesis_sha256":"4a40e65ec1edfd2f9c7d1c85388aceb2c5b08fa8bb033a705152639a0243c34c"},"lock_identity":{"device":118,"inode":10618478}}
+PASS genesis journal operator uid1000 config disabled
+stat provisi executor (mode uid gid path):
+750 1000 1005 /srv/a90ft
+750 1000 1005 /srv/a90ft/authority
+640 1000 1005 /srv/a90ft/paylist-release-authority.json
+660 1000 1005 /srv/a90ft/authority/release.lock
+660 1000 1005 /srv/a90ft/authority/cross-audit.jsonl
+644 1000 1005 /srv/a90ft/authority/ca-wg.pem
+644 1000 1005 /srv/a90ft/authority/ca-v2.pem
+640 1000 1005 /srv/a90ft/html/db_config.php
+--- fase setup ---
+AUDIT90-B finaltree fase=setup waktu=2026-12-18T14:09:14+07:00
+PASS setup seed 918/919/920 + poin_status UNPAID10/ISOLIR5/SUSPEND1 kedua DB iso
+PASS setup 2 host DB terpisah server_id/hostname beda [[{"sid":"9001","hn":"a90ft-db-wg"},{"sid":"9002","hn":"a90ft-db-v2"}]]
+AUDIT90-B finaltree fase=setup PASS=2 FAIL=0
+PASS fase setup
+--- fase main ---
+AUDIT90-B finaltree fase=main waktu=2026-12-18T14:09:16+07:00
+PASS 1a apply otomatis sintetis matched: PAID ledger1 base masa5->35 [{"log_id":5930,"applied":true,"steps":["klaim spent nominal Rp 151951 terklaim untuk log ini","klaim per-event terklaim untuk log ini","proforma 8479 -> PAID","pemasukan INV-A90FT-999990801-901 tercatat Rp 150000.00","pelanggan -> PAID, masa_aktif 5 -> 35, jatuhTempo 2027-01-22","poin +5 (status lama ISOLIR)","efek luar diantrikan ke qris_effect_outbox"],"attempts":1,"_containment_b":true,"_poin_helper":"\/srv\/a90ft\/html\/functions\/poin.php"} fin={"status":"PAID","pemasukan":1,"ledger_sum":150000,"poin":12,"masa":35,"pel_status":"PAID"}]
+PASS 1b poin helper asli ISOLIR +5 (7->12, bukan stub +2=9) containment ON [poin=12 helper=/srv/a90ft/html/functions/poin.php]
+PASS 1c outbox kontak asli 2 email + 2 WA pending nol dispatch (attempts0, tanpa mikrotik router absen) [["email:a90ft-999990801@example.invalid:pending","email:a90ft2-999990801@example.invalid:pending","wa:6280000000014:pending","wa:6280000000015:pending"]]
+PASS 1d penanda applied CAS terisi catatan generik jalur otomatis [{"id":5930,"amount":151951,"match_status":"matched","matched_id_pelanggan":999990801,"matched_id":8479,"applied_at":"2026-12-18 14:09:16","apply_note":"ok: proforma 8479 PAID; pemasukan INV-A90FT-999990801-901"}]
+PASS 2 duplikat apply otomatis ditolak nol kredit/poin/masa/outbox kedua [{"log_id":5930,"applied":false,"steps":["dilewati: sudah pernah diterapkan"],"attempts":1,"_containment_b":true,"_poin_helper":"\/srv\/a90ft\/html\/functions\/poin.php"}]
+PASS 3a konkuren 2 apply otomatis tepat satu menang [par1={"log_id":5931,"applied":false,"steps":["GAGAL transaksi, rollback: log sudah tidak matched \/ sudah diterapkan oleh proses lain"],"attempts":1,"_containment_b":true,"_poin_helper":"\/srv\/a90ft\/html\/functions\/poin.php"} par2={"log_id":5931,"applied":true,"steps":["klaim spent nominal Rp 162022 terklaim untuk log ini","klaim per-event terklaim untuk log ini","proforma 8480 -> PAID","pemasukan INV-A90FT-999990801-902 tercatat Rp 160000.00","pelanggan -> PAID, masa_aktif 35 -> 65, jatuhTempo 2027-02-21","efek luar diantrikan ke qris_effect_outbox"],"attempts":1,"_containment_b":true,"_poin_helper":"\/srv\/a90ft\/html\/functions\/poin.php"}]
+PASS 3b status lama PAID poin +0 helper asli, masa35->65, ledger total2, outbox log2=4 [fin={"status":"PAID","pemasukan":2,"ledger_sum":310000,"poin":12,"masa":65,"pel_status":"PAID"}]
+PASS 4a notify kandidat karantina ambiguous nol auto-apply containment ON [{"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"quarantined":true}} fin={"status":"UNPAID","pemasukan":0,"ledger_sum":0,"poin":7,"masa":5,"pel_status":"UNPAID"}]
+PASS 4b direct apply baris karantina ditolak nol kredit [{"log_id":5932,"applied":false,"steps":["dilewati: log belum matched"],"attempts":1,"_containment_b":true,"_poin_helper":"\/srv\/a90ft\/html\/functions\/poin.php"}]
+FAIL 5a operator UNKNOWN applied=null commit_status UNKNOWN (ack hilang + reconcile baca gagal) [{"ok":true,"applied":true,"note":"dilunasi","authority_decision":"ALLOW_OPERATOR_SINGLE","authority_billing":"warganet","destination_billing":"v2new","origin_hash":"22a13479fff7fd8d0e094570c1c62b120713c7c4d985672195a38886ee680d53","original_actor":"Izzudin","acting_actor":"Izzudin","takeover":false,"authority_lock_wait_ms":0,"authority_outcome_audited":true,"_rc":0,"_raw":"{\"ok\":true,\"applied\":true,\"note\":\"dilunasi\",\"authority_decision\":\"ALLOW_OPERATOR_SINGLE\",\"authority_billing\":\"warganet\",\"destination_billing\":\"v2new\",\"origin_hash\":\"22a13479fff7fd8d0e094570c1c62b120713c7c4d985672195a38886ee680d53\",\"original_actor\":\"Izzudin\",\"acting_actor\":\"Izzudin\",\"takeover\":false,\"authority_lock_wait_ms\":0,\"authority_outcome_audited\":true}"} fin={"status":"PAID","pemasukan":1,"ledger_sum":180000,"poin":17,"masa":35,"pel_status":"PAID"}]
+INFO 5a ekonomi sesudah UNKNOWN (commit sebenarnya): {"status":"PAID","pemasukan":1,"ledger_sum":180000,"poin":17,"masa":35,"pel_status":"PAID"}
+INFO 5a tuple DB sesudah UNKNOWN: {"account":"netter-shopeepay","actor":"Izzudin","payment_id":"8482","id_pelanggan":"999990803","state":"settled","result_code":"200","amount":"182164","idtrx":"INV-A90FT-999990803-904"}
+PASS 5b backup Ridwan uid operator (1000) BLOCK_ACTOR nol efek kedua [{"ok":false,"applied":false,"note":"uid CLI aktor tidak di allowlist config \u2014 ditolak nol kredit baru (audit86)","authority_decision":"BLOCK_ACTOR","_rc":1,"_raw":"{\"ok\":false,\"applied\":false,\"note\":\"uid CLI aktor tidak di allowlist config \\u2014 ditolak nol kredit baru (audit86)\",\"authority_decision\":\"BLOCK_ACTOR\"}"}]
+PASS 5c backup takeover tuple identik: ok, takeover, aktor asli Izzudin, acting Ridwan [{"ok":true,"applied":true,"note":"sudah diterapkan dengan tuple pelepasan yang sama \u2014 idempoten, nol kredit kedua","authority_decision":"ALLOW_OPERATOR_SINGLE","authority_billing":"warganet","destination_billing":"v2new","origin_hash":"22a13479fff7fd8d0e094570c1c62b120713c7c4d985672195a38886ee680d53","original_actor":"Izzudin","acting_actor":"Ridwan","takeover":true,"authority_lock_wait_ms":0,"authority_outcome_audited":true,"_rc":0,"_raw":"{\"ok\":true,\"applied\":true,\"note\":\"sudah diterapkan dengan tuple pelepasan yang sama \\u2014 idempoten, nol kredit kedua\",\"authority_decision\":\"ALLOW_OPERATOR_SINGLE\",\"authority_billing\":\"warganet\",\"destination_billing\":\"v2new\",\"origin_hash\":\"22a13479fff7fd8d0e094570c1c62b120713c7c4d985672195a38886ee680d53\",\"original_actor\":\"Izzudin\",\"acting_actor\":\"Ridwan\",\"takeover\":true,\"authority_lock_wait_ms\":0,\"authority_outcome_audited\":true}"}]
+PASS 5d takeover tepat sekali: PAID ledger1 poin UNPAID+10 (7->17) masa35, tuple DB aktor asli settled [fin={"status":"PAID","pemasukan":1,"ledger_sum":180000,"poin":17,"masa":35,"pel_status":"PAID"} op={"account":"netter-shopeepay","actor":"Izzudin","payment_id":"8482","id_pelanggan":"999990803","state":"settled","result_code":"200","amount":"182164","idtrx":"INV-A90FT-999990803-904"}]
+PASS 5e retry backup tuple sama idempoten nol kredit kedua [{"ok":true,"applied":true,"note":"sudah diterapkan dengan tuple pelepasan yang sama \u2014 idempoten, nol kredit kedua","authority_decision":"ALLOW_OPERATOR_SINGLE","authority_billing":"warganet","destination_billing":"v2new","origin_hash":"22a13479fff7fd8d0e094570c1c62b120713c7c4d985672195a38886ee680d53","original_actor":"Izzudin","acting_actor":"Ridwan","takeover":true,"authority_lock_wait_ms":0,"authority_outcome_audited":true,"_rc":0,"_raw":"{\"ok\":true,\"applied\":true,\"note\":\"sudah diterapkan dengan tuple pelepasan yang sama \\u2014 idempoten, nol kredit kedua\",\"authority_decision\":\"ALLOW_OPERATOR_SINGLE\",\"authority_billing\":\"warganet\",\"destination_billing\":\"v2new\",\"origin_hash\":\"22a13479fff7fd8d0e094570c1c62b120713c7c4d985672195a38886ee680d53\",\"original_actor\":\"Izzudin\",\"acting_actor\":\"Ridwan\",\"takeover\":true,\"authority_lock_wait_ms\":0,\"authority_outcome_audited\":true}"}]
+PASS 5f backup evidence berbeda ditolak nol kredit kedua [{"ok":false,"applied":false,"note":"origin hold sudah tereservasi tuple berbeda (evidence\/provider\/paid_at\/amount\/destination immutable) \u2014 BLOCK konflik, nol kredit baru, rekonsiliasi operator SLA <=24 jam (audit86)","authority_decision":"BLOCK_ORIGIN_CONFLICT","origin_hash":"22a13479fff7fd8d0e094570c1c62b120713c7c4d985672195a38886ee680d53","destination_billing":"v2new","authority_lock_wait_ms":0,"_rc":1,"_raw":"{\"ok\":false,\"applied\":false,\"note\":\"origin hold sudah tereservasi tuple berbeda (evidence\/provider\/paid_at\/amount\/destination immutable) \\u2014 BLOCK konflik, nol kredit baru, rekonsiliasi operator SLA <=24 jam (audit86)\",\"authority_decision\":\"BLOCK_ORIGIN_CONFLICT\",\"origin_hash\":\"22a13479fff7fd8d0e094570c1c62b120713c7c4d985672195a38886ee680d53\",\"destination_billing\":\"v2new\",\"authority_lock_wait_ms\":0}"}]
+AUDIT90-B finaltree fase=main PASS=14 FAIL=1
+FAIL fase main helper asli+CAS otomatis+takeover UNKNOWN
+--- fase legacy ---
+AUDIT90-B finaltree fase=legacy waktu=2026-12-18T14:09:19+07:00
+PASS 6a tabel dialek v2 absen di skema legacy iso (ops/manual/evidence) [absent_check_count=0]
+PASS 6b ingress WG kandidat durabel karantina nol kredit (v2 legacy absen) [{"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"quarantined":true}} fin={"status":"UNPAID","pemasukan":0,"ledger_sum":0,"poin":7,"masa":5}]
+PASS 6c duplikat ingress WG tepat 1 baris antrean nol kredit [{"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"durable":true,"rematch":true,"quarantined":true,"payment":9604}}]
+PASS 6d heartbeat WG logged ingress hidup [{"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"logged"}}]
+PASS 6e release manual global OFF: CLI WG BLOCK nol kredit antrean utuh [{"ok":false,"applied":false,"note":"release_enabled\/shared_filesystem config tidak true \u2014 release disabled fail-closed (audit86)","authority_decision":"BLOCK_DISABLED","_rc":1,"_raw":"{\"ok\":false,\"applied\":false,\"note\":\"release_enabled\/shared_filesystem config tidak true \\u2014 release disabled fail-closed (audit86)\",\"authority_decision\":\"BLOCK_DISABLED\"}"}]
+PASS 6f WG-only dest wg on/v2 off + tabel dialek v2 absen: fail-closed BLOCK nol kredit [{"ok":false,"applied":false,"note":"scan divergensi journal-DB billing 'v2new' gagal \u2014 BLOCK fail-closed (audit87)","authority_decision":"BLOCK_UNVERIFIABLE","_rc":1,"_raw":"{\"ok\":false,\"applied\":false,\"note\":\"scan divergensi journal-DB billing 'v2new' gagal \\u2014 BLOCK fail-closed (audit87)\",\"authority_decision\":\"BLOCK_UNVERIFIABLE\"}"}]
+PASS 6g keadaan final release manual global OFF kedua destination OFF
+PASS 6h ingress v2 legacy tanpa tabel dialek: baris antrean durabel nol kredit [http=200 resp={"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"quarantined":true}} row={"id":5934,"amount":202306,"match_status":"ambiguous","matched_id_pelanggan":999990805,"matched_id":8483,"applied_at":null,"apply_note":"audit82 karantina first-delivery: klasifikasi notifikasi QRIS tidak terverifikasi provider \u2014 1 kandidat eligible, klaim tereservasi payment 8483; nol auto-apply; lepas manual bukti provider independen saja; SLA review <=24 jam"}]
+PASS 6i heartbeat v2 legacy logged ingress hidup [{"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"logged"}}]
+PASS 6j invarian 918/919/920 lestari kedua DB iso
+AUDIT90-B finaltree fase=legacy PASS=10 FAIL=0
+PASS fase legacy WG-only fail-closed+global OFF+ingress/queue
+PASS non-executor tetap tanpa provisi akhir
+harness gabungan PASS=26 FAIL=1
+container iso sisa=0 network iso sisa=0 berkas secret/tls sisa=0 (wajib 0)
+PASS cleanup container+secret iso terverifikasi
+AUDIT90-B finaltree PASS=39 FAIL=2 (runner=13/1 harness=26/1) waktu=2026-12-18T14:09:26+07:00
+RUNNER_EXIT=1

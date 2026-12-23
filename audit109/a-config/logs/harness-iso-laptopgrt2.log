@@ -1,0 +1,46 @@
+host=laptopgrt2 date=2026-12-20T09:24:55+07:00 arch=x86_64
+PHP 8.4.28 (cli) (built: Nov 24 2026 04:23:55) (NTS)
+mariadb-image=sha256:db5bdb1c703d42e53c6e6310e961281627d93a94df5e6dd4f72da66bf3480191
+php-image=sha256:faae0a736491f9cb33547d9204632f9b67a903966ceaf3bf2743d7d6c4f3fb96
+PASS php -l env_loader.php
+PASS php -l db_config.php
+disposable-db version=11.4.14-MariaDB-ubu2404
+PASS disposable DB versi persis 11.4.14
+PASS phase1 plaintext-exception connect (rc=0 attempts=1)
+PASS phase1 require-verify connect (rc=0 attempts=1)
+PASS phase2 notify dedicated connect (rc=0 attempts=1)
+PASS phase2 worker dedicated connect (rc=0 attempts=1)
+PASS phase2 cli dedicated connect (rc=0 attempts=1)
+PASS phase2 web dedicated connect (rc=0 attempts=1)
+PASS missing .env nol-connect CLI nonzero (rc=1 attempts=0 generic)
+PASS unreadable 000 nol-connect (rc=1 attempts=0 generic)
+PASS writable group nol-connect (rc=1 attempts=0 generic)
+PASS malformed nol-connect (rc=1 attempts=0 generic)
+PASS duplicate key nol-connect (rc=1 attempts=0 generic)
+PASS wrong-target host produksi nol-connect (rc=1 attempts=0 generic)
+PASS wrong-target skema nol-connect (rc=1 attempts=0 generic)
+PASS legacy user di phase2 nol-connect (rc=1 attempts=0 generic)
+PASS plaintext di phase2 nol-connect (rc=1 attempts=0 generic)
+PASS final user di phase1 nol-connect (rc=1 attempts=0 generic)
+PASS fase asing nol-connect (rc=1 attempts=0 generic)
+PASS peran asing nol-connect (rc=1 attempts=0 generic)
+PASS TLS mode hilang nol-connect (rc=1 attempts=0 generic)
+PASS require-verify CA file hilang nol-connect (rc=1 attempts=0 generic)
+PASS symlink .env nol-connect (rc=1 attempts=0 generic)
+PASS docroot .env bukan fallback nol-connect (rc=1 attempts=0 generic)
+PASS process-env bukan fallback nol-connect (rc=1 attempts=0 generic)
+PASS v2_env non-DB default pemanggil
+PASS v2_env non-DB nilai hadir
+PASS v2_env kunci DB ditolak nol-connect (rc=1 attempts=0 generic)
+PASS TLS bad CA denied 1 attempt (rc=1 attempts=1 generic)
+PASS wrong password generic 1 attempt (rc=1 attempts=1 generic)
+PASS identity CURRENT_USER mismatch denied 1 attempt (rc=1 attempts=1 generic)
+PASS identity pulih sesudah restore fixture (rc=0 attempts=1)
+PASS TLS wrong-SAN cert denied 1 attempt (rc=1 attempts=1 generic)
+PASS TLS expired cert denied 1 attempt (rc=1 attempts=1 generic)
+PASS DB down generic 1 attempt tanpa retry (rc=1 attempts=1 generic)
+PASS web missing .env 503 generik
+RESULT PASS=37 FAIL=0 NOTRUN=0
+ISO_EXIT=0
+0
+0

@@ -1,0 +1,43 @@
+LOCK-OK: /tmp/a46-local-positif-baru.lock dipegang (pid 10110, host htch-runtime, mode deploy)
+PERINGATAN-SIMULASI: php tidak tersedia di VM — gerbang php -l TIDAK DIJALANKAN pada simulasi ini (di staging gerbang ini WAJIB dan gagal tertutup bila php hilang)
+SPEC: 6 berkas (mode deploy)
+[A] paylist/a46rb/f1.php: sha live cocok basis c71cf3341d04…
+[A] paylist/a46rb/f2.php: sha live cocok basis e87daa80dbb6…
+[A] paylist/a46rb/f3.php: sha live cocok basis ab2a4e8d1cf7…
+[A] paylist/a46rb/f4.php: sha live cocok basis 4733b2f7afb1…
+[A] paylist/a46rb/config.php: sha live cocok basis bdb6634a0559…
+[A] paylist/a46rb/sub/config.php: sha live cocok basis 1eef972d9b0a…
+[B] paylist/a46rb/f1.php
+  [B1] backup local-sim/positif-baru/backup/f1.php.bak-20261213-audit46 sha cocok live
+  [B2] stage local-sim/positif-baru/root/paylist/a46rb/.f1.php.a35tmp sha cocok patch 1c39228dfce0… 644 root:root
+  [B3] preflight DILEWATI (simulasi tanpa php — lihat PERINGATAN-SIMULASI di atas)
+  [B5] rename atomik OK: live=1c39228dfce0… 644 root:root
+[B] paylist/a46rb/f2.php
+  [B1] backup local-sim/positif-baru/backup/f2.php.bak-20261213-audit46 sha cocok live
+  [B2] stage local-sim/positif-baru/root/paylist/a46rb/.f2.php.a35tmp sha cocok patch 641a84488249… 644 root:root
+  [B3] preflight DILEWATI (simulasi tanpa php — lihat PERINGATAN-SIMULASI di atas)
+  [B5] rename atomik OK: live=641a84488249… 644 root:root
+[B] paylist/a46rb/f3.php
+  [B1] backup local-sim/positif-baru/backup/f3.php.bak-20261213-audit46 sha cocok live
+  [B2] stage local-sim/positif-baru/root/paylist/a46rb/.f3.php.a35tmp sha cocok patch 10e832b86480… 644 root:root
+  [B3] preflight DILEWATI (simulasi tanpa php — lihat PERINGATAN-SIMULASI di atas)
+  [B5] rename atomik OK: live=10e832b86480… 644 root:root
+[B] paylist/a46rb/f4.php
+  [B1] backup local-sim/positif-baru/backup/f4.php.bak-20261213-audit46 sha cocok live
+  [B2] stage local-sim/positif-baru/root/paylist/a46rb/.f4.php.a35tmp sha cocok patch 0d8552b9b437… 644 root:root
+  [B3] preflight DILEWATI (simulasi tanpa php — lihat PERINGATAN-SIMULASI di atas)
+  [B5] rename atomik OK: live=0d8552b9b437… 644 root:root
+[B] paylist/a46rb/config.php
+  [B1] backup local-sim/positif-baru/backup/config.php.bak-20261213-audit46 sha cocok live
+  [B2] stage local-sim/positif-baru/root/paylist/a46rb/.config.php.a35tmp sha cocok patch f7249701018c… 644 root:root
+  [B3] preflight DILEWATI (simulasi tanpa php — lihat PERINGATAN-SIMULASI di atas)
+  [B5] rename atomik OK: live=f7249701018c… 644 root:root
+[B] paylist/a46rb/sub/config.php
+  [B1] nama .bak sudah ada milik lain — pakai local-sim/positif-baru/backup/config.php.bak-20261213-audit46-10110-5-1
+  [B1] backup local-sim/positif-baru/backup/config.php.bak-20261213-audit46-10110-5-1 sha cocok live
+  [B2] stage local-sim/positif-baru/root/paylist/a46rb/sub/.config.php.a35tmp sha cocok patch fe4f3d1521e7… 644 root:root
+  [B3] preflight DILEWATI (simulasi tanpa php — lihat PERINGATAN-SIMULASI di atas)
+  [B5] rename atomik OK: live=fe4f3d1521e7… 644 root:root
+[C] smoke DILEWATI (--no-smoke, simulasi lokal)
+DEPLOY-OK: 6 berkas diubah, 0 sudah patch (idempotent)
+LOCK-LEPAS: /tmp/a46-local-positif-baru.lock

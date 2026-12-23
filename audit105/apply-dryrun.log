@@ -1,0 +1,16 @@
+e534dca753c8da18f6a6236e0ca758444f1dc335c3568d60bdbcede509c180a4  /root/audit105-backup/apply-permission.sh
+82707f207767ccf78c4af7d08e2cc517f8b8f1c4c071c96a85f2d6e9480ea0dc  /root/audit105-backup/patched/backup-to-drive.sh
+d68a61d8fba07dc0be474cd3eca3afb16ff7260cd27f6d01a2a56de2c20afaff  /root/audit105-backup/patched/sync-from-laptopgrt.sh
+host=laptopgrt2 bin=/usr/local/bin stage=/var/tmp/sync
+755 root:root 2873 /usr/local/bin/sync-from-laptopgrt.sh
+755 root:root 8512 /usr/local/bin/backup-to-drive.sh
+755 root:root 4096 /var/tmp/sync
+644 root:root 3039038 /var/tmp/sync/warganet.sql
+644 root:root 3038464 /var/tmp/sync/warganet.prev.sql
+644 root:root 11 /var/tmp/sync/last-sync-epoch
+644 root:root 0 /var/tmp/sync/sync.lock
+644 root:root 107137 /var/log/laptopgrt-sync.log
+644 root:root 17218 /var/log/backup-to-drive.log
+sync hash=c000b0a8450615daaf168d9a068578268735f009b39c371530df2524c607db2b
+backup hash=6cbe608038b56601afd03b0c4e1bd57ba3a4e5337c9072a9b3ae2f2f09d85170
+DRY-RUN: nol mutasi. Apply butuh --apply + A100_OWNER_APPROVED=permission-only

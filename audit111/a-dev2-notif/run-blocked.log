@@ -1,0 +1,29 @@
+Audit111-A deV2 notif persistence failure/retry — BLOCKED, harness NOT RUN
+2026-12-20 10:54-11:08 WIB laptopgrt2 tidak terjangkau:
+- ssh via cloudflared tunnel laptopgrt2.netter.my.id: berulang
+  "websocket: bad handshake / Connection closed by UNKNOWN port 65535"
+  (percobaan 10:54, 10:55, 10:57x3, 10:58-11:03 loop 10x, 11:02, 11:04, 11:06, 11:08 WIB)
+- jalur jump Windows ts-connect (anake@100.105.119.122 -> 192.168.199.5:22):
+  "proxy menutup koneksi" (10:56 WIB)
+- pembanding: tunnel stbjkt + stbjkt2 OK pada jam yang sama
+  (stbjkt deV2/deV2-db-iso Up; stbjkt2 aml-s9xx-box OK)
+- Beszel laptopgrt2 down sejak 2026-12-03 (agen tidak melapor;
+  bukan bukti box mati — box dipakai audit110 10:08-10:15 WIB hari ini)
+Kesimpulan jujur: box/tunnel laptopgrt2 mati atau tidak terjangkau
+saat leg ini dikerjakan; kandidat final tree hanya ada di
+/root/audit106-work/candidate laptopgrt2, tidak ada salinan lokal
+hash-cocok. Harness D0-D4 NOT RUN, PASS/FAIL tidak diklaim.
+
+Resume 2026-12-20 11:08-11:10 WIB: masih BLOCKED.
+- laptopgrt2 via cloudflared: 9 percobaan SSH (11:08:19, 11:08:21,
+  11:08:24, 11:08:33, 11:08:54, 11:09:14, 11:09:35, 11:09:55,
+  11:10:20 WIB) semuanya "websocket: bad handshake /
+  Connection closed by UNKNOWN port 65535", exit 255.
+- Pembanding 11:08:29-11:08:32 WIB: tunnel stbjkt OK
+  (hostname warganet, deV2 Up 3 days, deV2-db-iso Up 5 days).
+- Karena tunnel mati: refetch schema segar, salin ke
+  /root/audit111a-work, dan bash run-a111a.sh TIDAK dijalankan.
+  Harness D0-D4 tetap NOT RUN; PASS/FAIL tidak diklaim.
+  Produksi tidak dimutasi/diprobe, checkout/release OFF,
+  rotasi WG owner tidak dikerjakan, tidak publish/posting.
+Resume 2026-12-20 13:24-13:26 WIB (owner: Coba lagi): 9 percobaan SSH laptopgrt2 via cloudflared tunnel, semua websocket: bad handshake exit 255. Pembanding stbjkt OK 13:24:33 WIB (up 8d11h). Harness D0-D4 tetap NOT RUN, publish/posting PR tetap ditahan, produksi tidak dimutasi.

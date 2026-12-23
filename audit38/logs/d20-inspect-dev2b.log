@@ -1,0 +1,18 @@
+evidence_account=netter-shopeepay spent_account=qris-pool
+== manual join proforma ==
+{"manual_total":"282","joined":"179","has_kode":"3","paid":"179"}
+== manual tagihan format ==
+{"n":"282","plain_numeric":"282","rp_prefix":"0","comma":"0"}
+== qris pemasukan join ==
+{"n":"75","joined":"67"}
+manual expected stats {"n":3,"exp_eq_tagihan":0,"base_eq_tagihan":2,"exp_gt":2}
+== proforma paid manual recent identity candidates ==
+{"n":"24"}
+== finance other manual writers grep placeholder ==
+{"x":"1"}
+== collision histogram ==
+{"logs_per_amount":"1","amounts":"40"}
+{"logs_per_amount":"2","amounts":"12"}
+{"logs_per_amount":"3","amounts":"2"}
+== claim owner applied? ==
+{"claims":"54","owner_log_exists":"54","owner_applied":"54"}

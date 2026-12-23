@@ -1,0 +1,65 @@
+host=laptopgrt2 date=2026-12-20T09:01:31+07:00 arch=x86_64
+PHP 8.4.28 (cli) (built: Nov 24 2026 04:23:55) (NTS)
+mariadb-image=sha256:db5bdb1c703d42e53c6e6310e961281627d93a94df5e6dd4f72da66bf3480191
+php-image=sha256:faae0a736491f9cb33547d9204632f9b67a903966ceaf3bf2743d7d6c4f3fb96
+PASS php -l env_loader.php
+PASS php -l db_config.php
+ERROR 1045 (28000): Access denied for user 'root'@'localhost' (using password: YES)
+ERROR 2002 (HY000): Can't connect to local server through socket '/run/mysqld/mysqld.sock' (2)
+disposable-db version=
+FAIL disposable DB versi 
+FAIL phase1 plaintext-exception connect (rc=1 attempts=1 out=[] err=[A109 config fail code=A109-DB-CONNECT
+Service unavailable.])
+FAIL phase1 require-verify connect (rc=1 attempts=1 out=[] err=[A109 config fail code=A109-DB-CONNECT
+Service unavailable.])
+FAIL phase2 notify dedicated connect (rc=1 attempts=1 out=[] err=[A109 config fail code=A109-DB-CONNECT
+Service unavailable.])
+FAIL phase2 worker dedicated connect (rc=1 attempts=1 out=[] err=[A109 config fail code=A109-DB-CONNECT
+Service unavailable.])
+FAIL phase2 cli dedicated connect (rc=1 attempts=1 out=[] err=[A109 config fail code=A109-DB-CONNECT
+Service unavailable.])
+FAIL phase2 web dedicated connect (rc=1 attempts=1 out=[] err=[A109 config fail code=A109-DB-CONNECT
+Service unavailable.])
+PASS missing .env nol-connect CLI nonzero (rc=1 attempts=0 generic)
+PASS unreadable 000 nol-connect (rc=1 attempts=0 generic)
+PASS writable group nol-connect (rc=1 attempts=0 generic)
+PASS malformed nol-connect (rc=1 attempts=0 generic)
+PASS duplicate key nol-connect (rc=1 attempts=0 generic)
+PASS wrong-target host produksi nol-connect (rc=1 attempts=0 generic)
+PASS wrong-target skema nol-connect (rc=1 attempts=0 generic)
+PASS legacy user di phase2 nol-connect (rc=1 attempts=0 generic)
+PASS plaintext di phase2 nol-connect (rc=1 attempts=0 generic)
+PASS final user di phase1 nol-connect (rc=1 attempts=0 generic)
+PASS fase asing nol-connect (rc=1 attempts=0 generic)
+PASS peran asing nol-connect (rc=1 attempts=0 generic)
+PASS TLS mode hilang nol-connect (rc=1 attempts=0 generic)
+PASS require-verify CA file hilang nol-connect (rc=1 attempts=0 generic)
+FAIL symlink .env nol-connect (rc=125 attempts=0 out=[] err=[docker: Error response from daemon: failed to create task for container: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: error mounting "/var/tmp/a109-iso.GKCwGb/html" to rootfs at "/var/www/html": create mount destination for /var/www/html mount: mkdirat /var/lib/docker/overlay2/0f62fa98d0849e1958068f81176b55307f25b1c3eceb81dff12b4d8f46dfb0c5/merged/var/www/html: read-only file system: unknown.])
+PASS docroot .env bukan fallback nol-connect (rc=1 attempts=0 generic)
+PASS process-env bukan fallback nol-connect (rc=1 attempts=0 generic)
+PASS v2_env non-DB default pemanggil
+PASS v2_env non-DB nilai hadir
+PASS v2_env kunci DB ditolak nol-connect (rc=1 attempts=0 generic)
+PASS TLS bad CA denied 1 attempt (rc=1 attempts=1 generic)
+PASS wrong password generic 1 attempt (rc=1 attempts=1 generic)
+--------------
+DROP USER 'dev2_stg'@'%'
+--------------
+
+ERROR 1396 (HY000) at line 1: Operation DROP USER failed for 'dev2_stg'@'%'
+PASS identity CURRENT_USER mismatch denied 1 attempt (rc=1 attempts=1 generic)
+--------------
+DROP USER 'dev2_stg'@'172.%'
+--------------
+
+ERROR 1396 (HY000) at line 1: Operation DROP USER failed for 'dev2_stg'@'172.%'
+FAIL identity pulih sesudah restore fixture (rc=1 attempts=1 out=[] err=[A109 config fail code=A109-DB-CONNECT
+Service unavailable.])
+PASS TLS wrong-SAN cert denied 1 attempt (rc=1 attempts=1 generic)
+PASS TLS expired cert denied 1 attempt (rc=1 attempts=1 generic)
+PASS DB down generic 1 attempt tanpa retry (rc=1 attempts=1 generic)
+PASS web missing .env 503 generik
+RESULT PASS=28 FAIL=9 NOTRUN=0
+ISO_EXIT=1
+0
+0

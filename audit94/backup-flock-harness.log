@@ -1,0 +1,18 @@
+iso_root=/tmp/a94c-flock.aoPrgt
+sync-selesai state=sync-baru
+backup-terbit /tmp/a94c-flock.aoPrgt/archives/mariadb-warganet-20261219-043000.sql.gz baseline_state=state=sync-baru
+backup-upload-selesai /tmp/a94c-flock.aoPrgt/archives/mariadb-warganet-20261219-043000.sql.gz
+PASS T1 backup menunggu flock sync, baseline+dump state akhir (bukan torn)
+PASS T1b arsip nol jejak torn
+sync-skip lock terpegang
+PASS T2 sync skip saat backup pegang flock, DB utuh
+backup-no-clobber arsip sudah ada: /tmp/a94c-flock.aoPrgt/archives/mariadb-warganet-20261219-043000.sql.gz
+PASS T3 timestamp sama no-clobber, arsip pertama tidak tertimpa
+backup-gagal dump, .part dibersihkan, nol terbit
+PASS T4 dump gagal fail-closed, nol terbit, nol .part
+sync-selesai state=selama-upload
+backup-terbit /tmp/a94c-flock.aoPrgt/archives/mariadb-warganet-20261219-043200.sql.gz baseline_state=state=sync-baru
+backup-upload-selesai /tmp/a94c-flock.aoPrgt/archives/mariadb-warganet-20261219-043200.sql.gz
+PASS T5 sync jalan selama upload (lock hanya baseline+dump lokal)
+PASS T6 flock -w timeout = gagal keras, bukan dump torn
+TOTAL PASS=7 FAIL=0

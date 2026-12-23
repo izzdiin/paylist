@@ -1,0 +1,108 @@
+No syntax errors detected in /tmp/a38-harness-wg.php
+No syntax errors detected in /tmp/a38-runner-wg.php
+=== state ===
+P997={"status_pembayaran":"ISOLIR","masa_aktif":"0","poin":"0"}
+918=3 outbox=0 prov=0
+fixture payment=0 log=0 pemasukan=0
+klaim=42 rilis=0
+rc=0
+=== setup ===
+PASS setup 918/919/920 logged 3
+PASS setup outbox 0
+HASIL SETUP: 2 PASS, 0 FAIL
+rc=0
+=== inspect ===
+applied=56 distinct_amount=42 klaim=42 uncovered_identitas=0 collision_amounts=10 collision_logs=24
+PASS inspect backfill mencakup semua identitas ter-apply (uncovered=0)
+PASS inspect tabrakan historis ada dan terhitung
+histogram logs_per_amount=1 amounts=32
+histogram logs_per_amount=2 amounts=8
+histogram logs_per_amount=3 amounts=1
+histogram logs_per_amount=5 amounts=1
+PASS inspect skema klaim PK account+amount+identity
+PASS inspect rilis manual unique log+evidence
+HASIL INSPECT: 4 PASS, 0 FAIL
+rc=0
+=== rollback ===
+fixture RB1 pel=999999890 payment=2541 log=4375 amount=413081
+{"applied":false,"note":"gagal: pemasukan untuk idtrx ini sudah ada"}
+PASS rollback apply gagal pemasukan duplikat
+PASS rollback klaim spent ikut rollback 0
+PASS rollback klaim resi ikut rollback 0
+PASS rollback kunci nominal yatim 0 (baris kunci ikut rollback)
+PASS rollback payment UNPAID pelanggan utuh outbox 0
+PASS rollback retry lunas + klaim 1
+HASIL ROLLBACK: 6 PASS, 0 FAIL
+rc=0
+=== ref ===
+fixture RF1 pel=999999889 payment=2542 log=4376 amount=423152
+PASS ref settle noref applied
+fixture RF2 pel=999999888 payment=2543 log=4377 amount=423152
+{"status":"logged","candidates":0,"suspected":true,"via":"a37-spent-claim","suspected_of":4376,"loser_noted":true}
+PASS ref muncul sesudah noref tertahan
+{"ok":true,"log_id":4377,"mode":"manual-release","before":"logged","after":"matched","applied":true,"note":"lepas-manual + dilunasi","id_pelanggan":"999999888","payment":2543,"applied_at":"2026-12-12 14:21:21","apply_note":"lepas-manual-a37: bukti 1021571685502222; provider shopeepay; oleh a38-operator \u2014 lunas via Paylist (payment 2543, idtrx A38-RF2)","rematch_count":1,"last_rematch_at":"2026-12-12 14:21:21","rematched_by":"a38-operator"}
+PASS ref muncul lepas manual berbukti lunas
+fixture RF3 pel=999999887 payment=2544 log=4378 amount=433223
+PASS ref settle bereferensi applied
+fixture RF4 pel=999999886 payment=2545 log=4379 amount=433223
+PASS ref hilang tertahan
+fixture RF5 pel=999999886 payment=2546 log=4380 amount=433223
+PASS ref berbeda nominal sama wg matched (terbukti beda)
+PASS ref berbeda apply lunas
+fixture RF6 pel=999999886 payment=2547 log=4381 amount=443294
+PASS ref sama nominal beda tertahan spent
+HASIL REF: 8 PASS, 0 FAIL
+rc=0
+=== history51 ===
+PASS history51 klaim fixture 52
+PASS history51 konflik replay noref terdeteksi (pemilik klaim pertama)
+PASS history51 konflik ref baru tetap kena klaim noref
+fixture H51 pel=999999885 payment=2548 log=4382 amount=453365
+{"status":"logged","candidates":0,"suspected":true,"via":"a37-spent-claim","suspected_of":880001,"loser_noted":true}
+PASS history51 matcher replay tertahan a37
+HASIL HISTORY51: 4 PASS, 0 FAIL
+rc=0
+fixture RC1 pel=999999884 payment=2549 log=4383 amount=463436
+PASS race-prep settle pertama applied
+fixture RC2 pel=999999883 payment=2550 log=4384 amount=463436
+PASS race-prep legit kedua tertahan dugaan
+RC-PAY=2550 RC-LOG=4384 RC-AMOUNT=463436
+HASIL RACE-PREP: 2 PASS, 0 FAIL
+=== lomba manual-release vs auto rematch epoch=1797060085.562388 ===
+MANUAL {"ok":true,"log_id":4384,"mode":"manual-release","before":"logged","after":"matched","applied":true,"note":"lepas-manual + dilunasi","id_pelanggan":"999999883","payment":2550,"applied_at":"2026-12-12 14:21:25","apply_note":"lepas-manual-a37: bukti A38BUKTIRACE001; provider lainnya; oleh a38-operator \u2014 lunas via Paylist (payment 2550, idtrx A38-RC2)","rematch_count":2,"last_rematch_at":"2026-12-12 14:21:25","rematched_by":"a38-operator"}
+AUTO {"ok":true,"log_id":4384,"before":"logged","after":"matched","applied":false,"note":"tetap logged \u2014 tidak ada kandidat yang cocok","candidates":0,"applied_at":null,"apply_note":"lepas-manual-a37: bukti A38BUKTIRACE001; provider lainnya; oleh a38-operator; payment 2550","rematch_count":2,"last_rematch_at":"2026-12-12 14:21:25","rematched_by":"a38-operator"}
+=== race-check 2550 4384 463436 ===
+race log={"id":"4384","received_at":"2026-12-12 14:21:22","device":"A38","source_pkg":"com.gopay.merchant","amount":"463436","raw_title":"GoPay Merchant","raw_text":"Rp463.436 di Intermedia Network Solution.","notif_time":"2026-12-12 12:10:00","dedupe_key":"A38-LOGRC2","match_status":"matched","matched_id_pelanggan":"999999883","matched_id_payment":"2550","payload_json":"{}","applied_at":"2026-12-12 14:21:25","apply_note":"lepas-manual-a37: bukti A38BUKTIRACE001; provider lainnya; oleh a38-operator \u2014 lunas via Paylist (payment 2550, idtrx A38-RC2)","spent_of_log_id":null,"rematch_count":"2","last_rematch_at":"2026-12-12 14:21:25","rematched_by":"a38-operator","receipt_ref":null}
+PASS race manual vs auto payment PAID tepat sekali
+PASS race pemasukan RC2 tepat 1
+PASS race klaim manual tepat 1
+PASS race rilis terkonsumsi tepat 1
+PASS race masa aktif pelanggan tepat 30
+HASIL RACE-CHECK: 5 PASS, 0 FAIL
+rc=0
+=== authz ===
+fixture AZ1 pel=999999882 payment=2551 log=4385 amount=473507
+PASS authz settle pertama applied
+fixture AZ2 pel=999999881 payment=2552 log=4386 amount=473507
+AZ-PAY=2552 AZ-LOG=4386
+HASIL AUTHZ-PREP: 1 PASS, 0 FAIL
+rc=0
+=== authz HTTP tanpa sesi (harap 401) ===
+{"ok":false,"error":"unauthorized"}
+HTTP=401
+=== cleanup ===
+PASS cleanup fixture payment 0
+PASS cleanup fixture log 0
+PASS cleanup fixture pemasukan 0
+PASS cleanup klaim fixture 0
+PASS cleanup outbox 0
+PASS cleanup 918/919/920 logged 3
+HASIL CLEANUP: 6 PASS, 0 FAIL
+rc=0
+=== state ===
+P997={"status_pembayaran":"ISOLIR","masa_aktif":"0","poin":"0"}
+918=3 outbox=0 prov=0
+fixture payment=0 log=0 pemasukan=0
+klaim=42 rilis=0
+rc=0
+DRIVE-WG-SELESAI

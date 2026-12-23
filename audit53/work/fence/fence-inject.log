@@ -1,0 +1,37 @@
+PASS: A1 snapshot basi gen3872 sembuh via snapshot segar grace -- exit=0 ack=True grace_snap=1 verdict_t=2.604
+PASS: A1b kontrafaktual logika lama: injeksi sama -> pgid-hilang 125 tanpa ack -- exit=125 verdict_t=2.214
+PASS: A2 blokir 10 dtk di loop luar tetap sembuh (grace dari saat bangun) -- exit=0 grace_masuk=10.00
+PASS: A3 setsid telat 2,5 dtk terbaca dalam grace, lanjut normal -- exit=0
+PASS: A4 PGID tak pernah terbaca + leader hidup -> pgid-hilang 125 tanpa ack, host kotor -- exit=125 verdict_t=5.010 grace_snap=301
+PASS: A5 RESIDUAL deschedule di dalam grace lewati graceEnd -> pgid-hilang 125 walau leader sehat (fail-closed, BUKAN accepted) -- exit=125 verdict_t=6.010 snapshot_terakhir_sebelum_vonis<=2.01
+PASS: A5b deschedule di dalam grace, bangun sebelum graceEnd -> sembuh -- exit=0
+PASS: A6 leader exit 0 selama blokir -> jalur exit normal + ack (quiet) -- exit=0
+PASS: A6b leader exit 7 selama blokir -> exit 7 + ack (bukan 124/125/126) -- exit=7
+PASS: A7 scan /proc kosong tanpa incomplete -> pgid-hilang 125 fail-closed -- verdict_t=5.010
+PASS: B1 exit sangat cepat sebelum PGID terbaca -> fallback pgid=leader, ack -- exit=0
+PASS: B2 leader exit 0, descendant hidup -> terminate, 125 tanpa ack -- exit=125 event=descendant-sesudah-leader-exit
+PASS: B3 leader exit di dalam grace, descendant hidup -> 125 tanpa ack -- exit=125
+PASS: B4 leader exit 125 di dalam grace -> tanpa ack, host kotor -- exit=125
+PASS: B5 survivor sesudah KILL (quiet tak pernah) -> 125 fence sendiri kotor -- exit=125 t=5.75
+PASS: B6 leader masih running sesudah terminate pgid-hilang -> quiet gugur, 125 kotor -- exit=125
+PASS: C1 partial scan loop luar t<2 -> proc-visibilitas-parsial 125 tanpa ack -- verdict_t=0.50
+PASS: C2 partial scan di dalam grace -> procPartial (bukan pgidMissing) 125 -- verdict_t=3.01
+PASS: C3 partial scan sesudah PGID terbaca -> tetap 125 fail-closed -- verdict_t=3.01
+PASS: C4 quiescence tak terbukti pasca-exit (model partial di pf_quiescence) -> 125 tanpa ack -- exit=125
+PASS: C5 partial transien satu snapshot -> langsung 125, tanpa retry (fail-closed) -- verdict_t=0.50
+PASS: D1 deadline 3 di dalam grace -> timedOut 124 (bukan pgid-hilang di 5) -- verdict_t=3.010
+PASS: D2 deadline 2 = ambang pgid -> timedOut 124 segera, grace tak memperpanjang -- verdict_t=2.000 grace_masuk=2.0000000000000013
+PASS: D3 batas graceEnd=deadline=5 -> pgid-hilang 125 tanpa ack (label batas, fail-closed) -- verdict_t=5.010
+PASS: D3b deadline 4,9 jelas di dalam grace -> timedOut 124 -- verdict_t=4.910
+PASS: D4 blokir di grace melewati deadline+graceEnd -> pgid-hilang 125 (presedensi vonis, tetap fail-closed tanpa ack) -- verdict_t=6.010
+PASS: D5 PGID terbaca tepat di deadline -> lanjut loop luar -> timedOut 124 -- verdict_t=3.010
+PASS: D6 grace tidak memperpanjang deadline run sehat -> 124 di t=4 -- verdict_t=4.010
+PASS: E1 writer kedua selama grace ditolak semua, maks 1 writer, run sembuh+ack -- attempts=[(2.5, False), (3.5, False), (4.5, False)] max_writers=1
+PASS: E2 backlog 5 tick sesudah 125: semua ditolak 126, nol spawn, tanpa overlap -- spawns=1 refused=5
+PASS: E3 recovery: clear-verify tanpa quiescence ditolak; sesudah terverifikasi run berikut normal ack -- cv_bad=False cv_ok=True exit2=0
+PASS: E4 backlog stale berulang 3 run: semua sembuh+ack, fence tak menumpuk -- exits=[(0, True), (0, True), (0, True)]
+PASS: E5 pgid-hilang tanpa clear-verify: tick berikut tak pernah spawn -- spawns=1
+PASS: F1 sapuan grid 360 kombinasi: ack hanya exit normal+quiet, abnormal tanpa ack+host kotor, tanpa overlap -- ack=196 pgid_hilang=40 violations=[]
+
+HASIL: PASS=34 FAIL=0 TOTAL=34
+{"pass": 34, "fail": 0, "grid_combos": 360, "grid_ack": 196, "grid_pgid_missing": 40}

@@ -1,0 +1,131 @@
+FENCE-ABSENT
+LOCK+FENCE-ABSENT OK
+baru audit49 (rollback=hapus): /usr/local/sbin/dev2-egress-docker-hook.sh
+baru audit49 (rollback=hapus): /usr/local/sbin/dev2-staging-admission.sh
+baru audit49 (rollback=hapus): /etc/systemd/system/dev2-egress-prearm.service
+baru audit49 (rollback=hapus): /etc/systemd/system/dev2-staging-admission.service
+BACKUP-OK /usr/local/app/deV2/backup-audit49-20261213
+SHA sebelum:
+d44bde2618cbed84fcffe143192ba4c70b8bf901ce737906187f4b50dfc8d13c  /usr/local/sbin/dev2-egress-firewall.sh
+fdfe275a09d539e6e42ba04f08b206e36c17f877b8e808afb03751cbe01553ad  /usr/local/sbin/dev2-egress-verify.sh
+72c2493fec2262eb564f69365281462c9d347d5b1d804b7c10625fe3b6346b5c  /usr/local/sbin/dev2-egress-reconcile.sh
+17ad2fb809c5e3fd682e55200e66f935619c7a0193734125f5d2119554939920  /etc/systemd/system/docker.service.d/10-dev2-egress.conf
+restart-sebelum=always status=running
+INSTALL-FILES-OK
+compose restart -> no
+Created symlink /etc/systemd/system/multi-user.target.wants/dev2-egress-prearm.service → /etc/systemd/system/dev2-egress-prearm.service.
+Created symlink /etc/systemd/system/multi-user.target.wants/dev2-staging-admission.service → /etc/systemd/system/dev2-staging-admission.service.
+restart-sesudah=no status=running
+== firewall apply (migrasi a46 -> rantai khusus a49) ==
+dev2-egress: prefix kontigu persis terpasang (mode=apply, rantai: FORWARD DOCKER-USER INPUT)
+dev2-egress: check OK prefix kontigu persis (mode=check, rantai: FORWARD DOCKER-USER INPUT)
+== verify penuh ==
+EGRESS-VERIFIED 2026-12-13T18:56:21+07:00 rules_sha256=3b6777a5cdae851dc22d9b908fa0caad5f7dbabdbb0722c882bf42437d89578a
+== reconcile idempoten ==
+EGRESS-VERIFIED 2026-12-13T18:56:25+07:00 rules_sha256=3b6777a5cdae851dc22d9b908fa0caad5f7dbabdbb0722c882bf42437d89578a
+EGRESS-RECONCILE-OK: terpasang + terverifikasi 2026-12-13T18:56:25+07:00
+== admission (deV2 sudah jalan, verifikasi ulang) ==
+ADMISSION: prearm deny persisten FORWARD+INPUT
+dev2-egress: sudah persis, tidak ada perubahan (mode=prearm)
+ADMISSION: apply+check aturan penuh
+dev2-egress: sudah persis, tidak ada perubahan (mode=apply)
+ADMISSION: deV2 sudah jalan, verifikasi ulang
+EGRESS-VERIFIED 2026-12-13T18:56:31+07:00 rules_sha256=3b6777a5cdae851dc22d9b908fa0caad5f7dbabdbb0722c882bf42437d89578a
+ADMISSION-OK: deV2 diterima sesudah egress terverifikasi 2026-12-13T18:56:31+07:00
+is-enabled:
+enabled
+enabled
+enabled
+enabled
+is-active:
+active
+active
+active
+active
+active
+== systemd-analyze verify ==
+[0;1;38;5;185m/lib/systemd/system/plymouth-start.service:16: Unit configured to use KillMode=none. This is unsafe, as it disables systemd's process lifecycle management for the service. Please update your service to use a safer KillMode=, such as 'mixed' or 'control-group'. Support for KillMode=none is deprecated and will eventually be removed.[0m
+analyze-pipe-exit=0
+== binding ==
+Requires=sysinit.target docker.service dev2-egress-prearm.service system.slice
+PartOf=docker.service
+After=docker.service systemd-journald.socket system.slice sysinit.target dev2-egress-prearm.service dev2-egress-firewall.service basic.target
+Before=docker.service shutdown.target multi-user.target dev2-staging-admission.service
+After=network-pre.target systemd-journald.socket basic.target system.slice sysinit.target
+== dropin docker ==
+# Audit49 — urutan startup egress deV2 staging fail-closed.
+# ExecStartPre memasang deny persisten FORWARD+INPUT (rantai
+# khusus DEV2-EGRESS-*) SEBELUM dockerd jalan. ExecStartPost
+# merekonsiliasi DOCKER-USER sesudah dockerd siap.
+# Tanpa awalan "-" pengabaian audit46: kegagalan hook tercatat
+# di journal + marker, marker verified dihapus, staging
+# di-pause/tidak diterima. Batas fail-closed sebenarnya adalah
+# admisi staging: deV2 restart=no sehingga dockerd tidak pernah
+# menerima container staging sendiri; unit
+# dev2-staging-admission (PartOf docker.service) wajib
+# prearm+apply+check prefix kontigu+verifikasi penuh sebelum
+# start deV2. Kegagalan staging tidak menggagalkan docker host
+# bersama produksi (hook exit 0 sesudah pencatatan+penahanan).
+[Service]
+ExecStartPre=/usr/local/sbin/dev2-egress-docker-hook.sh prearm
+ExecStartPost=/usr/local/sbin/dev2-egress-docker-hook.sh post
+== aturan ==
+-P FORWARD ACCEPT
+-A FORWARD -s 172.20.0.4/32 -m comment --comment dev2-egress-a49 -j DEV2-EGRESS-FWD
+-A FORWARD -j DOCKER-USER
+-N DOCKER-USER
+-A DOCKER-USER -s 172.20.0.4/32 -m comment --comment dev2-egress-a49 -j DEV2-EGRESS-FWD
+-A DOCKER-USER -j RETURN
+-P INPUT ACCEPT
+-A INPUT -s 172.20.0.4/32 -m comment --comment dev2-egress-a49 -j DEV2-EGRESS-IN
+-A INPUT -p tcp -m tcp --dport 22 -j ACCEPT
+-N DEV2-EGRESS-FWD
+-A DEV2-EGRESS-FWD -s 172.20.0.4/32 -d 172.20.0.1/32 -p tcp -m tcp --dport 3307 -m conntrack --ctstate NEW,RELATED,ESTABLISHED -m comment --comment dev2-egress-a49 -j ACCEPT
+-A DEV2-EGRESS-FWD -s 172.20.0.4/32 -d 172.20.0.5/32 -p tcp -m tcp --dport 3306 -m conntrack --ctstate NEW,RELATED,ESTABLISHED -m comment --comment dev2-egress-a49 -j ACCEPT
+-A DEV2-EGRESS-FWD -s 172.20.0.4/32 -d 172.20.0.250/32 -p tcp -m multiport --dports 80,443,465,587,53 -m conntrack --ctstate NEW,RELATED,ESTABLISHED -m comment --comment dev2-egress-a49 -j ACCEPT
+-A DEV2-EGRESS-FWD -s 172.20.0.4/32 -d 172.20.0.250/32 -p udp -m udp --dport 53 -m conntrack --ctstate NEW,RELATED,ESTABLISHED -m comment --comment dev2-egress-a49 -j ACCEPT
+-A DEV2-EGRESS-FWD -s 172.20.0.4/32 -d 172.20.0.0/24 -p tcp -m tcp --sport 80 -m conntrack --ctstate ESTABLISHED -m comment --comment dev2-egress-a49 -j ACCEPT
+-A DEV2-EGRESS-FWD -s 172.20.0.4/32 -d 192.168.11.0/24 -p tcp -m tcp --sport 80 -m conntrack --ctstate ESTABLISHED -m comment --comment dev2-egress-a49 -j ACCEPT
+-A DEV2-EGRESS-FWD -s 172.20.0.4/32 -m limit --limit 5/min --limit-burst 10 -m comment --comment dev2-egress-a49 -j LOG --log-prefix "DEV2-EGRESS-DENY:"
+-A DEV2-EGRESS-FWD -s 172.20.0.4/32 -m comment --comment dev2-egress-a49 -j REJECT --reject-with icmp-port-unreachable
+-N DEV2-EGRESS-IN
+-A DEV2-EGRESS-IN -s 172.20.0.4/32 -d 172.20.0.1/32 -p tcp -m tcp --dport 3307 -m conntrack --ctstate NEW,RELATED,ESTABLISHED -m comment --comment dev2-egress-a49 -j ACCEPT
+-A DEV2-EGRESS-IN -s 172.20.0.4/32 -d 172.20.0.1/32 -p tcp -m tcp --sport 80 -m conntrack --ctstate ESTABLISHED -m comment --comment dev2-egress-a49 -j ACCEPT
+-A DEV2-EGRESS-IN -s 172.20.0.4/32 -m limit --limit 5/min --limit-burst 10 -m comment --comment dev2-egress-a49 -j LOG --log-prefix "DEV2-EGRESS-DENY-IN:"
+-A DEV2-EGRESS-IN -s 172.20.0.4/32 -m comment --comment dev2-egress-a49 -j REJECT --reject-with icmp-port-unreachable
+sisa a45/a46: 0
+750 root:root /usr/local/sbin/dev2-egress-docker-hook.sh
+750 root:root /usr/local/sbin/dev2-egress-firewall.sh
+750 root:root /usr/local/sbin/dev2-egress-reconcile.sh
+750 root:root /usr/local/sbin/dev2-egress-verify.sh
+750 root:root /usr/local/sbin/dev2-staging-admission.sh
+644 root:root /etc/systemd/system/dev2-egress-firewall.service
+644 root:root /etc/systemd/system/dev2-egress-prearm.service
+644 root:root /etc/systemd/system/dev2-egress-reconcile.service
+644 root:root /etc/systemd/system/dev2-staging-admission.service
+644 root:root /etc/systemd/system/docker.service.d/10-dev2-egress.conf
+SHA sesudah:
+3eeeef6b1a1823c277a5397f7fb822edbfce3db269d207b05f29e5f0cb062ad1  /usr/local/sbin/dev2-egress-firewall.sh
+f3cae0aed1c186e02e526d96afb565e6d70461bb2e6d91c438f51908ab6eba3e  /usr/local/sbin/dev2-egress-verify.sh
+ba4312043443862345fe9d8272ecf5cd842c0511f8f16b0868c3143ac3fce75d  /usr/local/sbin/dev2-egress-reconcile.sh
+5c09cf9a9d6ab8d51a48eb0a0a9264103ef742506a7803c5809680546abb085f  /usr/local/sbin/dev2-egress-docker-hook.sh
+8779fd06a8ba47a35418f18abbaefb37c2f7b38fc26d92e624c1c5c7280b12c6  /usr/local/sbin/dev2-staging-admission.sh
+e41f1a701858621e41ca0eae4ec2df241a58b8f9a42fd0d604279eed39eeb520  /etc/systemd/system/dev2-egress-firewall.service
+c4a31fb01b96b6953eb947c3a8a02eb569965331b1e9177e6d1e0bd4231f74e0  /etc/systemd/system/dev2-egress-reconcile.service
+45949c1143bced017e9398ee3458ad35fe7adb3e589b622e787a5c8f97b7a20d  /etc/systemd/system/dev2-egress-reconcile.timer
+efae0342a7fc5e9bd7235e2b5d411d7f9c423c3e2aa18b5a386af9687498fcaf  /etc/systemd/system/dev2-egress-prearm.service
+88c0767c64c52011f5ac41f95058077f94ade7f77174306ae454d5e1cff78782  /etc/systemd/system/dev2-staging-admission.service
+54ccf8490e30ee474093f63560de8f664011ba2fee0d1c70425d4bee1424d774  /etc/systemd/system/docker.service.d/10-dev2-egress.conf
+76dbba1e1c9c17bf2d7f5064fa050a091a7542dd7a8e34337609006b9f5c85b5  /usr/local/app/deV2/compose.egress.yml
+root4600 302
+deV2 Up 7 hours
+portainer.1.uxvtwwtnk842j0rv69dc96ml9 Up 41 hours
+deV2-db-iso Up 41 hours
+staging-sink Up 9 hours
+wa-netter Up 41 hours
+v2New Up 41 hours
+shnetNew Up 41 hours
+rt12 Up 41 hours
+iqra Up 41 hours
+ariang Up 41 hours
+A49-EGRESS-INSTALL-OK

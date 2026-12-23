@@ -1,0 +1,18 @@
+CA fixture dibuat waktu=2026-12-18T09:12:34+07:00
+DB iso hidup 172.21.0.88:3306 waktu=2026-12-18T09:13:11+07:00
+DB iso+RO/writer per-skema dibuat
+skema wg+v2+DDL tuple terimpor waktu=2026-12-18T09:13:51+07:00
+lint PHP tree bayarQR+paylist88+harness:
+lint_fail=0
+AUDIT88-PARITY waktu=2026-12-18T09:13:55+07:00
+iso warganet db=a88p_wg_iso tree=/tmp/a88p-iso/warganet
+iso v2new db=a88p_v2_iso tree=/tmp/a88p-iso/v2new
+iso execqr db=a88p_wg_iso tree=/tmp/a88p-iso/execqr
+
+Fatal error: Uncaught mysqli_sql_exception: Column 'notif_time' cannot be null in /tmp/parity-harness.php:95
+Stack trace:
+#0 /tmp/parity-harness.php(95): mysqli->query('INSERT INTO qri...')
+#1 {main}
+  thrown in /tmp/parity-harness.php on line 95
+harness_rc=255 waktu=2026-12-18T09:13:56+07:00
+cleanup container a88p sisa=0

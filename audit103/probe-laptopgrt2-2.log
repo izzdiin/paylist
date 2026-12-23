@@ -1,0 +1,28 @@
+host=laptopgrt2 date=2026-12-19 18:43:50 WIB
+== SHOW GRANTS sanitized staging principals ==
+-- 'paylist_stg'@'172.17.0.%'
+GRANT USAGE ON *.* TO `paylist_stg`@`172.17.0.%` IDENTIFIED BY PASSWORD '<redacted>'
+GRANT ALL PRIVILEGES ON `paylist_staging`.* TO `paylist_stg`@`172.17.0.%`
+-- 'paylist_deny_ro'@'172.21.0.2'
+GRANT USAGE ON *.* TO `paylist_deny_ro`@`172.21.0.2` IDENTIFIED BY PASSWORD '<redacted>'
+GRANT SELECT ON `warganet_staging`.* TO `paylist_deny_ro`@`172.21.0.2`
+== table/column priv watch+receipt (all grantees) ==
+== db-level priv staging schemas (user/host/db + priv flags summary) ==
+c2_maint_wg	172.%	warganet_staging	Y	Y	Y	Y	Y	Y	Y	Y	Y	N
+paylist_deny_ro	172.21.0.2	warganet_staging	Y	N	N	N	N	N	N	N	N	N
+warganet_stg	172.%	warganet_staging	Y	Y	Y	Y	Y	Y	Y	Y	Y	N
+== watch account/provider aggregate ==
+warganet	gopay	1	0	1
+== receipt claims account aggregate ==
+== log aggregate staging ==
+logged	3047	0	0
+matched	60	59	0
+ambiguous	3	0	0
+== views staging notify ==
+== account_locked column exists? ==
+ssl_type
+max_user_connections
+password_expired
+== roles mapping count ==
+0
+probe2-done

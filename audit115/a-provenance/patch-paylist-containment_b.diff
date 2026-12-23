@@ -1,0 +1,19 @@
+--- audit114/paylist/containment_b.php
++++ audit115/paylist/containment_b.php
+@@ -122,7 +122,7 @@
+ // bertugas, audit JSONL tetap fsync sebelum kredit).
+ // Parameter caller-supplied --cross-db/--cross-audit-log
+ // audit84 DITOLAK; tanpa config otoritas release disabled.
+-function paylist_containment_b_release(mysqli $db, $logId, $paymentId, $actor, $evidenceRef, $paidAt, $targetIdPelanggan, $provider = '', $crossDb = '', $crossAuditLog = '', $merchantAccount = '') {
++function paylist_containment_b_release(mysqli $db, $logId, $paymentId, $actor, $evidenceRef, $paidAt, $targetIdPelanggan, $provider = '', $crossDb = '', $crossAuditLog = '', $merchantAccount = '', $merchantEvidenceRef = '') {
+     $out = array('ok' => false, 'applied' => false, 'note' => '');
+     $logId = (int)$logId;
+     $paymentId = (int)$paymentId;
+@@ -152,6 +152,7 @@
+             // terpin, writer tujuan scoped dibuka otoritas.
+             'destination_billing' => 'warganet',
+             'merchant_account' => trim((string)$merchantAccount),
++            'merchant_evidence_ref' => trim((string)$merchantEvidenceRef),
+             'callback_dialect' => 'paylist',
+             'action' => 'containment', 'result_base' => $out,
+         ], function ($destConn) use ($logId, $paymentId, $actor, $evidenceRef, $paidAt, $targetIdPelanggan, $provider) {

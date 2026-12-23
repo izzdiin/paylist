@@ -1,0 +1,73 @@
+Audit108-A harness disposable — stub saja, nol koneksi/socket DB
+PASS cfg valid exact diterima
+PASS cfg valid stub target persis staging
+PASS cfg reject missing
+PASS cfg reject directory-as-file
+PASS cfg reject empty
+PASS cfg reject unreadable-000
+PASS cfg reject writable-group
+PASS cfg reject malformed-no-equals
+PASS cfg reject malformed-lowercase-key
+PASS cfg reject malformed-leading-space
+PASS cfg reject malformed-unclosed-quote
+PASS cfg reject duplicate-key
+PASS cfg reject bom
+PASS cfg reject required-missing-password
+PASS cfg reject required-empty-password
+PASS cfg reject required-missing-tls-mode
+PASS cfg reject wrong-prod-host
+PASS cfg reject wrong-prod-schema
+PASS cfg reject wrong-prod-user
+PASS cfg reject wrong-port-3306
+PASS cfg reject wrong-no-port
+PASS cfg reject wrong-hostname
+PASS cfg reject wrong-schema-case
+PASS cfg reject wrong-invoice-host
+PASS cfg reject wrong-invoice-schema
+PASS cfg reject wrong-tls-mode
+PASS cfg reject tls-require-without-ca
+PASS cfg reject tls-require-wrong-ca
+PASS cfg reject tls-plaintext-with-ca-ambigu
+PASS cfg reject quoted-target-masih-persis-diterima-atau-tolak-aman
+PASS cfg reject symlink
+PASS cfg no-alternate-docroot-env
+PASS cfg process-env-diabaikan-file-valid
+PASS cfg process-env-bukan-fallback
+PASS cfg tls-require-verify-ca-terpin diterima
+PASS id exact plaintext-exception diterima
+PASS id exact require-verify cipher terisi diterima
+PASS id reject db-produksi
+PASS id reject user-lain
+PASS id reject versi-produksi-10.5
+PASS id reject versi-drift-11.4.15
+PASS id reject port-lain
+PASS id reject cipher-kosong-require
+PASS id reject row-hilang
+PASS id reject mode-asing
+PASS static tanpa literal host produksi
+PASS static tanpa default user/skema produksi
+PASS static tanpa getenv/process-env fallback
+PASS static tanpa v2_env kunci DB
+PASS static satu path env wajib terpin
+PASS static pin host/port/skema/user persis
+PASS static tepat satu call site koneksi
+PASS static validasi sebelum koneksi
+PASS static identitas sebelum charset
+PASS static TLS verify flags ada, tanpa downgrade retry
+PASS static error generik tanpa connect_error/nilai config
+PASS static kurung seimbang kasar
+PASS probe valid field allowlist persis
+PASS probe valid secret sintetis tidak keluar
+PASS probe valid hanya boolean kehadiran password
+PASS probe negative env-secret-keys marker tidak keluar
+PASS probe negative komentar-secret marker tidak keluar
+PASS probe negative json-line-secret marker tidak keluar
+PASS probe negative smuggle-db-host marker tidak keluar
+PASS probe negative smuggle-db-name marker tidak keluar
+PASS probe negative smuggle-tls-mode marker tidak keluar
+PASS probe negative smuggle-checkout marker tidak keluar
+PASS probe negative define-php-wg-like marker tidak keluar
+PASS probe define field nonsecret keluar
+PASS probe missing aman tanpa nilai
+RESULT PASS=70 FAIL=0
+NOT RUN php-runtime-exec (tidak ada php/docker di VM; wajib di iso disposable sebelum cutover)

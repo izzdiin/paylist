@@ -1,0 +1,4 @@
+FENCE-CLEARED clear-verify mode=ack-recovery scan lengkap, tidak ada writer/survivor
+FENCE-CLEARED ack-recovery generation=2870 label=watchdog job isolasi terverifikasi
+rc=0
+ls: cannot access '/var/lock/paylist-staging-fence.host': No such file or directory

@@ -1,0 +1,102 @@
+AUDIT90-A mulai waktu=2026-12-18T14:16:47+07:00 host=laptopgrt2
+network iso a90a-net 172.25.0.0/16 dibuat (staging-net tidak diubah)
+TLS ca_fp=14:25:93:29:B4:5C:C8:FE:0E:B4:38:91:04:4B:0B:7A:95:BE:4F:75:64:06:72:B8:BD:7D:F8:D9:E9:71:E1:8A
+PASS DB iso TLS hidup 172.25.0.90 server_id9001
+PASS skema iso sintetis + user scoped RO/writer REQUIRE SSL + web primer tabel notify saja
+mounts exec=[] db=[{"Type":"bind","Source":"/root/audit90-work/tls","Destination":"/tls","Mode":"ro","RW":false,"Propagation":"rprivate"},{"Type":"volume","Name":"bf051435f9d1a9b76840e2f22d14d544acef61d248811f5374d27f6d3d3fe106","Source":"/var/lib/docker/volumes/bf051435f9d1a9b76840e2f22d14d544acef61d248811f5374d27f6d3d3fe106/_data","Destination":"/var/lib/mysql","Driver":"local","Mode":"","RW":true,"Propagation":""}]
+PASS provisi OS web1002/1006 operator1000 backup1001 grup authority1005 perms strict
+lint PHP tree+harness:
+lint_fail=0
+PASS lint PHP tree audit90+harness
+init-journal operator uid1000 (release_enabled=false): {"ok":true,"applied":false,"note":"genesis journal terprovisi; owner pin identitas ini ke config sebelum release_enabled=true (audit87)","journal_identity":{"device":106,"inode":10749120,"genesis_sha256":"9f6abd04e6e38aae0c90b763e2ae1fc7861bf57ba6ba8e8f3296da8ea2d25834"},"lock_identity":{"device":106,"inode":10749119}}
+PASS genesis journal+anchor operator config disabled web_identity terpin
+stat provisi (mode uid gid path):
+751 1000 1005 /srv/a90
+750 1000 1005 /srv/a90/authority
+640 1000 1005 /srv/a90/paylist-release-authority.json
+660 1000 1005 /srv/a90/authority/release.lock
+660 1000 1005 /srv/a90/authority/cross-audit.jsonl
+660 1000 1005 /srv/a90/authority/cross-audit.jsonl.head-anchor.json
+644 1000 1005 /srv/a90/authority/ca.pem
+640 1000 1006 /srv/a90/html/db_config.php
+PASS web SAPI hidup uid1002 gid1006 NoNewPrivs
+== OS identitas ==
+PASS web uid1002 gid1006 grup hanya 1006 (di luar authority 1005)
+PASS operator uid1000 grup authority 1005
+PASS backup uid1001 grup authority 1005 terpisah operator
+passwd: a90op:x:1000:1005::/home/a90op:/usr/sbin/nologin
+passwd: a90backup:x:1001:1005::/home/a90backup:/usr/sbin/nologin
+passwd: a90web:x:1002:1006::/home/a90web:/usr/sbin/nologin
+PASS web tidak bisa setpriv/run-as operator
+PASS web tidak punya sudo (absen/ditolak)
+PASS tidak ada entri sudoers untuk web
+PASS proses web SAPI aktual uid1002
+web-proc pid=150 gid=1006 groups=NStgid:	150 CapEff=0000000000000000 NoNewPrivs=1
+PASS web proc gid1006 tanpa grup 1005, CapEff nol, NoNewPrivs=1
+stat provisi (mode uid gid path):
+751 1000 1005 /srv/a90
+755 1000 1005 /srv/a90/html
+640 1000 1005 /srv/a90/paylist-release-authority.json
+750 1000 1005 /srv/a90/authority
+660 1000 1005 /srv/a90/authority/cross-audit.jsonl
+660 1000 1005 /srv/a90/authority/release.lock
+660 1000 1005 /srv/a90/authority/cross-audit.jsonl.head-anchor.json
+644 1000 1005 /srv/a90/authority/ca.pem
+640 1000 1006 /srv/a90/html/db_config.php
+644 1000 1005 /srv/a90/html/bayarQR/release_authority.php
+644 1000 1005 /srv/a90/html/bayarQR/containment_release.php
+644 1000 1005 /srv/a90/html/bayarQR/notify.php
+== OS negatif web: path terlindungi ==
+PASS web tidak bisa baca /srv/a90/paylist-release-authority.json
+PASS web php file_get_contents ditolak /srv/a90/paylist-release-authority.json
+PASS web tidak bisa baca /srv/a90/authority/cross-audit.jsonl
+PASS web php file_get_contents ditolak /srv/a90/authority/cross-audit.jsonl
+PASS web tidak bisa baca /srv/a90/authority/release.lock
+PASS web php file_get_contents ditolak /srv/a90/authority/release.lock
+PASS web tidak bisa baca /srv/a90/authority/cross-audit.jsonl.head-anchor.json
+PASS web php file_get_contents ditolak /srv/a90/authority/cross-audit.jsonl.head-anchor.json
+PASS web tidak bisa baca /srv/a90/authority/ca.pem
+PASS web php file_get_contents ditolak /srv/a90/authority/ca.pem
+PASS web tidak bisa list direktori authority
+PASS web tidak bisa buat berkas di authority
+PASS web tidak writable /srv/a90/html/bayarQR/release_authority.php
+PASS web tidak writable /srv/a90/html/paylist/release_authority.php
+PASS web tidak writable /srv/a90/html/bayarQR/containment_release.php
+PASS web tidak writable /srv/a90/html/bayarQR/notify.php
+PASS web tidak writable /srv/a90/html/db_config.php
+PASS web tidak writable /srv/a90/paylist-release-authority.json
+PASS web tidak writable /srv/a90/authority/cross-audit.jsonl
+PASS web tidak bisa buat berkas di webroot tree otoritas
+PASS db_config web tanpa user writer/RO authority
+== Notify karantina web + direct CLI web ditolak ==
+PASS heartbeat terautentikasi web ok logged
+PASS notify payment web dikarantina ambiguous route-hold
+PASS karantina notify durabel di DB nol applied
+PASS duplikat notify idempoten karantina nol kredit kedua
+PASS notify tanpa secret sah 401
+PASS direct CLI release uid web ditolak nol kredit
+PASS direct CLI web ditolak: --list
+PASS direct CLI web ditolak: --journal-identity
+PASS direct CLI web ditolak: --journal-reconcile --actor=Izzudin
+PASS direct CLI web ditolak: --journal-backup=/srv/a90/authority/backups/web.jsonl --actor=Izzudin
+PASS direct CLI web ditolak: --journal-restore=/srv/a90/authority/backups/web.jsonl --actor=Izzudin
+PASS direct CLI web ditolak: --init-journal --actor=Izzudin
+PASS journal tidak bergerak sesudah semua direct CLI web
+PASS operator CLI --list jalan antrean karantina
+FAIL backup CLI --list jalan
+PASS operator journal-reconcile awal PASS
+FAIL backup journal-reconcile PASS :: {"ok":false,"note":"\nWarning: require_once(\/srv\/a90\/html\/db_config.php): Failed to open stream: Permission denied in \/srv\/a90\/html\/bayarQR\/containment_release.php on line 50\n\nFatal error: Uncaught Error: Failed opening required '\/srv\/a90\/html\/bayarQR\/..\/db_config.php' (include_path='.:\/usr\/local\/lib\/php') in \/srv\/a90\/html\/bayarQR\/containment_release.php:50\nStack trace:\n#0 {main}\n  thrown in \/srv\/a90\/html\/bayarQR\/containment_release.php on line 50"}
+PASS koneksi DB primer web (db_config) jalan
+grant web primer: GRANT USAGE ON *.* TO `a90_web_v2`@`172.%` IDENTIFIED BY PASSWORD '<redacted>' | GRANT SELECT ON `a90_v2_iso`.`paylist_config` TO `a90_web_v2`@`172.%` | GRANT SELECT, INSERT, UPDATE ON `a90_v2_iso`.`qris_notif_log` TO `a90_web_v2`@`172.%`
+PASS grant web hanya tabel notify/config, tanpa skema wg/ops/proforma
+
+Fatal error: Uncaught mysqli_sql_exception: INSERT command denied to user 'a90_web_v2'@'172.25.0.100' for table `a90_v2_iso`.`qris_release_operations` in /srv/a90/harness/audit90-harness.php:263
+Stack trace:
+#0 /srv/a90/harness/audit90-harness.php(263): mysqli->query('INSERT INTO a90...')
+#1 {main}
+  thrown in /srv/a90/harness/audit90-harness.php on line 263
+harness_rc=255 waktu=2026-12-18T14:17:45+07:00
+container iso sisa=0 network iso sisa=0 berkas secret/tls sisa=0 (wajib 0)
+PASS cleanup container+network+secret iso terverifikasi
+AUDIT90-A runner PASS=7 FAIL=0 harness_rc=255 waktu=2026-12-18T14:17:48+07:00
+RUNNER_EXIT=1

@@ -1,0 +1,97 @@
+=== drive-a40-p35-dev2 host=stbjkt.netter.my.id sub=a40drive-p35 cmd=./drive-ringkas-dev2.sh 2026-12-12T10:42:39+00:00 ===
+No syntax errors detected in /tmp/a40-backfill-dev2.php
+No syntax errors detected in /tmp/a40-index-dev2.php
+No syntax errors detected in /tmp/a40-harness-dev2.php
+sha qris_match live: 8e432b36c2b56293fc08212b7ff69555839d35fe476aef6e8983b29c23d27248  /var/www/html/bayarQR/qris_match.php
+=== /tmp/a40-harness-dev2.php state ===
+P998={"status_pembayaran":"PAID","masa_aktif":"330","poin":"10","jatuhTempo":"2027-11-06"}
+918logged=3 outbox=0 klaim=54
+rc=0
+=== /tmp/a40-backfill-dev2.php map ===
+PETA deV2 ledger-manual>7hari baris=282 kode-ada=3 kode-NULL=176 tanpa-proforma=103 nominal-turunan-unik=21 nominal-uncovered=19 klaim-total=54 klaim-backfill-manual=0
+MAP-OK
+rc=0
+=== /tmp/a40-backfill-dev2.php verify ===
+PETA deV2 ledger-manual>7hari baris=282 kode-ada=3 kode-NULL=176 tanpa-proforma=103 nominal-turunan-unik=21 nominal-uncovered=19 klaim-total=54 klaim-backfill-manual=0
+VERIFY uncovered=19 FAIL
+rc=1
+=== /tmp/a40-index-dev2.php explain sesudah ===
+EXPLAIN[sesudah] SELECT m.id_pembayaran, m.idtrx, m.id_pelanggan, m.tagihan, m.tanggal_pembayaran, p.id AS proforma_id, p.tagihan AS p_tagihan, p.addon, p.biaya_instalasi, p.pajak, p.diskon, p.total_tagihan, p.kode_unik FROM pemasukan m LEFT JOIN proforma p ON p.idtrx = REPLACE(m.idtrx, 'INV-', 'PRO-') WHERE m.metode = 'Manual' AND m.tanggal_pembayaran BETWEEN DATE_SUB(CURDATE(), INTERVAL 7 DAY) AND DATE_ADD(CURDATE(), INTERVAL 1 DAY) AND (CAST(m.tagihan AS DECIMAL(14,2)) = 614501 OR CAST(m.tagihan AS DECIMAL(14,2)) = 610000 OR m.id_pelanggan = 999999870 OR p.kode_unik IS NOT NULL) ORDER BY m.tanggal_pembayaran DESC, m.id_pembayaran DESC
+EXPLAIN[sesudah] table=m type=range possible_keys=id_pelanggan,idx_a40_ledger_manual key=idx_a40_ledger_manual key_len=205 rows=1 Extra=Using index condition; Using filesort
+EXPLAIN[sesudah] table=p type=ref possible_keys=idx_a40_proforma_idtrx key=idx_a40_proforma_idtrx key_len=1023 rows=1 Extra=Using where
+EXPLAIN[sesudah-idtrx] SELECT COUNT(*) AS n FROM pemasukan WHERE idtrx = 'INV-A40-TIDAK-ADA'
+EXPLAIN[sesudah-idtrx] table=pemasukan type=ref possible_keys=idx_a40_pemasukan_idtrx key=idx_a40_pemasukan_idtrx key_len=1023 rows=1 Extra=Using where; Using index
+index pemasukan PRIMARY(id_pembayaran)
+index pemasukan id_pelanggan(id_pelanggan)
+index pemasukan idx_a40_ledger_manual(metode)
+index pemasukan idx_a40_ledger_manual(tanggal_pembayaran)
+index pemasukan idx_a40_ledger_manual(id_pelanggan)
+index pemasukan idx_a40_pemasukan_idtrx(idtrx)
+index proforma PRIMARY(id)
+index proforma id_pelanggan(id_pelanggan)
+index proforma idx_kode_unik(kode_unik)
+index proforma idx_a40_proforma_idtrx(idtrx)
+rc=0
+=== /tmp/a40-harness-dev2.php setup ===
+PASS setup nominal fixture 916611 belum terklaim
+PASS setup nominal fixture 920000 belum terklaim
+PASS setup nominal fixture 926682 belum terklaim
+PASS setup nominal fixture 930000 belum terklaim
+PASS setup nominal fixture 936753 belum terklaim
+PASS setup nominal fixture 940000 belum terklaim
+PASS setup nominal fixture 946824 belum terklaim
+PASS setup 918/919/920 logged 3
+HASIL SETUP: 8 PASS, 0 FAIL
+rc=0
+=== backfill fixture legacy ===
+=== /tmp/a40-backfill-dev2.php backfill ===
+PETA deV2 ledger-manual>7hari baris=285 kode-ada=4 kode-NULL=176 tanpa-proforma=105 nominal-turunan-unik=25 nominal-uncovered=23 klaim-total=54 klaim-backfill-manual=0
+BACKFILL deV2 klaim-sebelum=54 klaim-baru=23 dilewati-sudah-ada=266 klaim-sesudah=77 uncovered-sebelum=23
+PETA deV2 ledger-manual>7hari baris=285 kode-ada=4 kode-NULL=176 tanpa-proforma=105 nominal-turunan-unik=25 nominal-uncovered=0 klaim-total=77 klaim-backfill-manual=23
+BACKFILL uncovered-sesudah=0 PASS
+rc=0
+=== /tmp/a40-harness-dev2.php replay ===
+PASS replay B klaim backfill tertanam (manual-ledger-backfill)
+log B1 id=3939 amount=916611
+{"status":"logged","candidates":0,"suspected":true,"via":"spent-claim","suspected_of":0,"loser_noted":true}
+PASS replay B legacy>7hari tertahan karantina, kandidat UNPAID
+PASS replay B rematch otomatis tetap tertahan
+PASS replay B bukti tertahan terjaga (logged, belum applied)
+{"ok":true,"log_id":3939,"mode":"forcematch","before":"logged","after":"matched","applied":true,"note":"force-match + dilunasi","id_pelanggan":999999840,"proforma":5352,"candidates":[5352,5353],"applied_at":"2026-12-12 10:43:18","apply_note":"force-match: bukti A40BUKTIB0000001; provider lainnya; oleh a40-operator; kandidat [5352,5353]; lepas-tahan-spent-claim: diduga pembayaran ganda log #0 (klaim spent durable) \u2014 dilepas manual operator dengan bukti \u2014 ok: proforma 5352 PAID; pemasukan INV-A4","rematch_count":2,"last_rematch_at":"2026-12-12 10:43:18","rematched_by":"a40-operator"}
+PASS replay B pembayaran asli berbeda lepas berbukti lunas
+PASS replay B ikatan bukti tercatat
+log B2 id=3940 amount=916611
+{"status":"logged","candidates":0,"spent":true,"spent_of":3939}
+PASS replay B kedua sesudah lepas tetap tertahan, B2 UNPAID (tidak lunas ganda)
+PASS replay K klaim nominal-harapan tertanam
+log K2 id=3941 amount=926682
+{"status":"logged","candidates":0,"suspected":true,"via":"spent-claim","suspected_of":0,"loser_noted":true}
+PASS replay K legacy kode-ada >7hari tertahan, kandidat UNPAID
+PASS replay K lepas berbukti lunas
+PASS residual E klaim tagihan-dasar tertanam
+log E1 id=3942 amount=936753
+{"status":"matched","candidates":1,"id_pelanggan":999999838,"proforma":5356,"transitioned":true}
+RESIDUAL-E hasil match={"status":"matched","candidates":1,"id_pelanggan":999999838,"proforma":5356,"transitioned":true} applied={"log_id":3942,"applied":true,"steps":["klaim spent nominal Rp 936753 terklaim untuk log ini","proforma 5356 -> PAID","pemasukan INV-A40-E1 tercatat Rp 930000.00","pelanggan -> PAID, masa_aktif 0 -> 30, jatuhTempo 2027-01-11","poin +10 (status lama UNPAID)","efek luar diantrikan ke qris_effect_outbox"]} proforma=PAID
+PASS RESIDUAL-E-TERBUKTI kode-NULL dasar>7hari event nominal-harapan lunas (tidak tertahan klaim nominal)
+log W1 id=3943 amount=946824
+{"status":"logged","candidates":1,"suspected":true,"via":"manual-ledger","manual_idtrx":"INV-A40-WX","loser_noted":true}
+PASS jendela7hari W ledger hari ini dasar saja tertahan manual-ledger, kandidat UNPAID
+HASIL REPLAY: 13 PASS, 0 FAIL
+rc=0
+=== /tmp/a40-harness-dev2.php cleanup ===
+PASS cleanup fixture proforma/log/pemasukan/pelanggan 0
+PASS cleanup klaim fixture 0
+PASS cleanup outbox 0
+PASS cleanup 918/919/920 logged 3
+HASIL CLEANUP: 4 PASS, 0 FAIL
+rc=0
+=== /tmp/a40-backfill-dev2.php verify ===
+PETA deV2 ledger-manual>7hari baris=282 kode-ada=3 kode-NULL=176 tanpa-proforma=103 nominal-turunan-unik=21 nominal-uncovered=0 klaim-total=73 klaim-backfill-manual=19
+VERIFY uncovered=0 PASS
+rc=0
+=== /tmp/a40-harness-dev2.php state ===
+P998={"status_pembayaran":"PAID","masa_aktif":"330","poin":"10","jatuhTempo":"2027-11-06"}
+918logged=3 outbox=0 klaim=73
+rc=0
+DRIVE-RINGKAS-DEV2-SELESAI fail=1
+=== drive-a40-p35-dev2 SELESAI rc=1 2026-12-12T10:43:20+00:00 ===

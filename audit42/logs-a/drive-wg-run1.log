@@ -1,0 +1,155 @@
+LOCK-OK singlewriter, fence absen, cron dilewati
+No syntax errors detected in /tmp/a42-harness-wg.php
+No syntax errors detected in /tmp/a42-runner-wg.php
+=== harness state ===
+918logged=3 outbox=0 prov=0 nonfixture={"spent":[61,"115932722886"],"old_amb":[0,"0"],"log918":"c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19"}
+fixture payment=0 log=0 pelanggan=0 quarantine=0
+legacy_nyata >7hari total=19 terjoin-berkode=0 terjoin-kodeNULL=0 tanpa-join=19
+legacy_nyata <=7hari total=0 terjoin-berkode= terjoin-kodeNULL= tanpa-join=
+legacy_nyata semua total=19 terjoin-berkode=0 terjoin-kodeNULL=0 tanpa-join=19
+ops cols=account,operation_key_hash,actor,payment_id,id_pelanggan,state,result_code,result_json,idtrx,amount,created_at,updated_at
+ops pk=operation_key_hash quarantine pk=account,log_id,legacy_pemasukan_id quarantine rows=0 old_amb rows=0
+rc=0
+=== harness setup ===
+PASS setup 918/919/920 logged 3
+PASS setup tabel karantina per-event ada + PK account,log,ledger
+PASS setup operasi hash saja (kolom mentah tidak ada)
+PASS setup nominal fixture belum terklaim nonfixture
+nonfixture awal {"spent":[61,"115932722886"],"old_amb":[0,"0"],"log918":"c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19"}
+HASIL SETUP: 4 PASS, 0 FAIL
+rc=0
+=== harness quarantine ===
+log Q1A id=4999 amount=2326421
+match Q1A {"status":"logged","candidates":1,"suspected":true,"via":"manual-ledger","manual_idtrx":"A42-Q1UNJOINED","loser_noted":true}
+PASS Q1 event1 karantina per-event
+release Q1A {"ok":true,"log_id":4999,"mode":"manual-release","before":"logged","after":"matched","applied":true,"note":"lepas-manual + dilunasi","id_pelanggan":"999999760","payment":3179,"applied_at":"2026-12-12 21:10:14","apply_note":"lepas-manual-a37: bukti bukti a42 88004200000001; provider lainnya; oleh a42-admin \u2014 lunas via Paylist (payment 3179, idtrx A42-Q1CAND1)","rematch_count":1,"last_rematch_at":"2026-12-12 21:10:14","rematched_by":"a42-admin"}
+PASS Q1 lepas event1 berbukti lunas, klaim log1 released terikat invoice+bukti
+log Q1B id=5000 amount=2326422
+log Q1C id=5001 amount=2326423
+match Q1B {"status":"logged","candidates":1,"suspected":true,"via":"manual-ledger","manual_idtrx":"A42-Q1UNJOINED","loser_noted":true} Q1C {"status":"logged","candidates":1,"suspected":true,"via":"manual-ledger","manual_idtrx":"A42-Q1UNJOINED","loser_noted":true}
+PASS Q1 event2+3 tetap karantina sesudah lepas event1 (tanpa bukti independen)
+PASS Q1 lepas event2, event3 tetap tertahan
+release reuse {"ok":false,"log_id":5001,"mode":"manual-release","before":"logged","after":"logged","applied":false,"note":"digit bukti sudah ter-watch oleh pelunasan manual log #5000 \u2014 ditolak"}
+PASS Q1 bukti event2 dipakai ulang untuk event3 ditolak
+PASS Q1 lepas event3 bukti baru lunas tepat sekali
+log Q2A id=5002 amount=2336491
+match Q2A {"status":"logged","candidates":1,"suspected":true,"via":"manual-ledger","manual_idtrx":"A42-Q2UNJOINED2","loser_noted":true} claims=[{"status":"quarantined","payment_id":null,"evidence_key_hash":null,"ambiguity_class":"pelanggan+dasar-tanpa-join","legacy_pemasukan_id":"2769"},{"status":"quarantined","payment_id":null,"evidence_key_hash":null,"ambiguity_class":"pelanggan+dasar-kode-null","legacy_pemasukan_id":"2770"},{"status":"quarantined","payment_id":null,"evidence_key_hash":null,"ambiguity_class":"pelanggan+dasar-tanpa-join","legacy_pemasukan_id":"2771"}]
+PASS Q2 tiga ledger historis: klaim per-event x 3 ledger, release lama global diabaikan
+PASS Q2 klaim lama asli terjaga tidak berubah
+log Q2B id=5003 amount=2336492
+
+Warning: Undefined variable $candB1 in /tmp/a42-harness-wg.php on line 230
+
+Warning: Undefined variable $candB1 in /tmp/a42-harness-wg.php on line 230
+
+Warning: Undefined variable $candB1 in /tmp/a42-harness-wg.php on line 230
+FAIL Q2 sesudah lepas event pertama, event berikut 3 klaim baru tertahan
+log Q3A id=5004 amount=2346563
+known-code diff {"status":"matched","candidates":1,"id_pelanggan":"999999758","payment":3186,"transitioned":true} {"applied":true,"note":"lunas via Paylist (payment 3186, idtrx A42-Q3CAND)","attempts":1}
+PASS Q3 berkode dikenal harapan berbeda: tidak false-hold, lunas, tanpa klaim karantina
+log Q4A id=5005 amount=2356631
+PASS Q4 berkode dikenal harapan sama persis: karantina nominal-harapan permanen
+log Q5A id=5006 amount=2366701
+apply bypass {"applied":false,"note":"gagal: klaim spent: ledger manual A42-Q5UNJOINED (pelanggan+dasar-tanpa-join) \u2014 pelunasan otomatis ditahan, lepas manual berbukti bila memang pembayaran berbeda","attempts":1}
+PASS Q5 apply langsung tertahan karantina + klaim durable sesudah rollback
+PASS Q5 lepas berbukti sesudah apply tertahan lunas
+log Q6A id=5007 amount=2376771
+ambiguous Q6 {"status":"logged","candidates":2,"suspected":true,"via":"manual-ledger","manual_idtrx":"A42-Q6UNJOINED","loser_noted":true}
+PASS Q6 ambigu dua kandidat dikarantina per-log, nol settlement
+force-match Q6G {"ok":true,"log_id":5007,"mode":"forcematch","before":"logged","after":"matched","applied":true,"note":"force-match + dilunasi","id_pelanggan":"999999754","payment":3191,"candidates":[3190,3191],"applied_at":"2026-12-12 21:10:16","apply_note":"force-match: bukti bukti a42 88004200000031; provider lainnya; oleh a42-admin; kandidat [3190,3191] \u2014 lunas via Paylist (payment 3191, idtrx A42-Q6CANDG)","rematch_count":1,"last_rematch_at":"2026-12-12 21:10:16","rematched_by":"a42-admin"}
+PASS Q6 force-match kandidat sah persis lunas, klaim released terikat invoice itu
+log Q7A id=5008 amount=2386841
+log Q7B id=5009 amount=2386842
+conc release {"ok":true,"log_id":5008,"mode":"manual-release","before":"logged","after":"matched","applied":true,"note":"lepas-manual + dilunasi","id_pelanggan":"999999753","payment":3192,"applied_at":"2026-12-12 21:10:16","apply_note":"lepas-manual-a37: bukti bukti a42 88004200000041; provider lainnya; oleh a42-admin \u2014 lunas via Paylist (payment 3192, idtrx A42-Q7CAND1)","rematch_count":1,"last_rematch_at":"2026-12-12 21:10:16","rematched_by":"a42-admin"}
+ conc match {"status":"logged","candidates":1,"suspected":true,"via":"manual-ledger","manual_idtrx":"A42-Q7UNJOINED","loser_noted":true}
+
+PASS Q7 release konkuren vs match baru: pertama lunas sekali, baru tetap tertahan
+HASIL QUARANTINE: 15 PASS, 1 FAIL
+rc=1
+=== harness operation ===
+manual a42-finance pel=999999752 pay=3194 op=a42-op-0001 => {"success":true,"message":"Pembayaran manual berhasil diproses. Struk A42-OP1 tercatat tanggal 2026-12-12 (Asia\/Jakarta); notifikasi + aktivasi layanan diantrikan (outbox manual, provisioning pending).","manual_claim":"planted","tanggal_pembayaran":"2026-12-12","idtrx":"A42-OP1","payment_id":3194,"operation_key":"a42-op-0001","scope":"installation-wide-finance"} CODE=200
+op row {"account":"warganet","operation_key_hash":"184dc6e24df105234960d98ea7dc030291d004e06a8240eeea01f147cccda6d4","actor":"a42-finance","payment_id":"3194","id_pelanggan":"999999752","state":"settled","result_code":"200","result_json":"{\"success\":true,\"message\":\"Pembayaran manual berhasil diproses. Struk A42-OP1 tercatat tanggal 2026-12-12 (Asia\\\/Jakarta); notifikasi + aktivasi layanan diantrikan (outbox manual, provisioning pending).\",\"manual_claim\":\"planted\",\"tanggal_pembayaran\":\"2026-12-12\",\"idtrx\":\"A42-OP1\",\"payment_id\":3194,\"scope\":\"installation-wide-finance\"}","idtrx":"A42-OP1","amount":"2396911","created_at":"2026-12-12 21:10:16","updated_at":"2026-12-12 21:10:16"}
+PASS OP settle + hash tersimpan, kunci mentah tidak ada di baris/result_json
+manual a42-finance pel=999999752 pay=3194 op=a42-op-0001 => {"success":true,"message":"Pembayaran manual berhasil diproses. Struk A42-OP1 tercatat tanggal 2026-12-12 (Asia\/Jakarta); notifikasi + aktivasi layanan diantrikan (outbox manual, provisioning pending).","manual_claim":"planted","tanggal_pembayaran":"2026-12-12","idtrx":"A42-OP1","payment_id":3194,"scope":"installation-wide-finance","replay":true,"operation_key":"a42-op-0001"} CODE=200
+PASS OP replay sah hasil lama, invoice berikut utuh
+manual a42-finance pel=999999751 pay=3194 op=a42-op-0001 => {"success":false,"message":"operation_key sudah terikat ke akun\/invoice\/aktor\/pelanggan lain \u2014 ditolak, tidak ada retarget."} CODE=409
+PASS OP replay sesudah invoice reassignment ditolak 409 (bukan hasil lama)
+manual a42-finance pel=999999752 pay=3195 op=a42-op-0001 => {"success":false,"message":"operation_key sudah terikat ke akun\/invoice\/aktor\/pelanggan lain \u2014 ditolak, tidak ada retarget."} CODE=409
+PASS OP kunci sama invoice lain 409
+manual a42-finance pel=999999751 pay=3196 op=a42-op-bound1 => {"success":false,"message":"operation_key sudah terikat ke akun\/invoice\/aktor\/pelanggan lain \u2014 ditolak, tidak ada retarget."} CODE=409
+PASS OP bound reassignment sebelum settle 409, invoice utuh, binding utuh
+manual a42-finance pel=999999750 pay=3196 op=a42-op-bound1 => {"success":true,"message":"Pembayaran manual berhasil diproses. Struk A42-OP3 tercatat tanggal 2026-12-12 (Asia\/Jakarta); notifikasi + aktivasi layanan diantrikan (outbox manual, provisioning pending).","manual_claim":"planted","tanggal_pembayaran":"2026-12-12","idtrx":"A42-OP3","payment_id":3196,"operation_key":"a42-op-bound1","scope":"installation-wide-finance"} CODE=200
+PASS OP bound pelanggan asal kembali: settle invoice terikat
+manual a42-finance pel=999999749 pay=3197 op=a42-op-acct1 => {"success":false,"message":"operation_key sudah terikat ke akun\/invoice\/aktor\/pelanggan lain \u2014 ditolak, tidak ada retarget."} CODE=409
+PASS OP bound akun lain 409, tidak ada binding kedua, invoice utuh
+manual a42-finance pel=999999749 pay=3198 op=a42-op-acct2 => {"success":false,"message":"operation_key sudah terikat ke akun\/invoice\/aktor\/pelanggan lain \u2014 ditolak, tidak ada retarget."} CODE=409
+PASS OP settled akun lain replay ditolak 409 (bukan sukses lama)
+HASIL OPERATION: 8 PASS, 0 FAIL
+rc=0
+=== harness nulllock ===
+manual a42-finance pel=999999748 pay=3199 op=a42-nl-0001 => {"success":true,"message":"Pembayaran manual berhasil diproses. Struk A42-NL1NULL tercatat tanggal 2026-12-12 (Asia\/Jakarta); notifikasi + aktivasi layanan diantrikan (outbox manual, provisioning pending).","manual_claim":"kode-unik-null","tanggal_pembayaran":"2026-12-12","idtrx":"A42-NL1NULL","payment_id":3199,"operation_key":"a42-nl-0001","scope":"installation-wide-finance"} CODE=200
+log NL1 id=5010 amount=2427121
+PASS NL manual-first NULL: event nominal berbeda tertahan, invoice auto utuh
+log NL1B id=5011 amount=2427121
+PASS NL manual-first apply langsung nominal berbeda tertahan
+log NL2 id=5012 amount=2437191
+manual a42-finance pel=999999747 pay=3202 op=a42-nl-0002 => {"success":false,"message":"Pelanggan+dasar ini baru saja dilunasi jalur lain (klaim Rp 2437191, umur 0 dtk, kode unik NULL) \u2014 diduga pencatatan ganda pembayaran yang sama lintas nominal; tidak ada override. Periksa ledger\/log sebelum mencatat manual lagi."} CODE=409
+manual a42-finance pel=999999747 pay=3202 op=a42-nl-0002 => {"success":false,"message":"Pelanggan+dasar ini baru saja dilunasi jalur lain (klaim Rp 2437191, umur 0 dtk, kode unik NULL) \u2014 diduga pencatatan ganda pembayaran yang sama lintas nominal; tidak ada override. Periksa ledger\/log sebelum mencatat manual lagi.","replay":true,"operation_key":"a42-nl-0002","payment_id":3202} CODE=409
+PASS NL auto-first: manual NULL nominal berbeda 409 + replay tolak, satu ledger
+log NL3 id=5013 amount=2447262
+NL3 match {"status":"matched","candidates":1,"id_pelanggan":"999999746","payment":3204,"transitioned":true}
+NL3 manual {"success":false,"message":"Pelanggan+dasar ini baru saja dilunasi jalur lain (klaim Rp 2447262, umur 0 dtk, kode unik NULL) \u2014 diduga pencatatan ganda pembayaran yang sama lintas nominal; tidak ada override. Periksa ledger\/log sebelum mencatat manual lagi."}
+CODE=409
+ auto {"applied":true,"note":"lunas via Paylist (payment 3204, idtrx A42-NL3AUTO)","attempts":1}
+
+PASS NL konkuren lintas nominal: tepat satu settlement, kalah tercatat durable
+log NL4 id=5014 amount=2457331
+holder HOLDER-MANUAL-LOCKED
+HOLDER-MANUAL-COMMIT
+ apply {"applied":false,"note":"gagal: klaim spent: ledger manual A42-NL4NULL (pelanggan+dasar-kode-null) \u2014 pelunasan otomatis ditahan, lepas manual berbukti bila memang pembayaran berbeda","attempts":2} dt=1.6505329608917
+PASS NL holder manual-first: apply menunggu kunci pelanggan lalu baca segar menahan
+holder auto HOLDER-AUTO-LOCKED
+HOLDER-AUTO-COMMIT
+ manual {"success":false,"message":"Pelanggan+dasar ini baru saja dilunasi jalur lain (klaim Rp 2467401, umur 2 dtk, kode unik NULL) \u2014 diduga pencatatan ganda pembayaran yang sama lintas nominal; tidak ada override. Periksa ledger\/log sebelum mencatat manual lagi."}
+CODE=409
+
+PASS NL holder auto-first: manual menunggu kunci pelanggan lalu cek segar 409
+manual a42-finance pel=999999743 pay=3209 op=a42-nl-0006 => {"success":true,"message":"Pembayaran manual berhasil diproses. Struk A42-NL6MAN tercatat tanggal 2026-12-12 (Asia\/Jakarta); notifikasi + aktivasi layanan diantrikan (outbox manual, provisioning pending).","manual_claim":"planted","tanggal_pembayaran":"2026-12-12","idtrx":"A42-NL6MAN","payment_id":3209,"operation_key":"a42-nl-0006","scope":"installation-wide-finance"} CODE=200
+log NL6 id=5015 amount=2477471
+PASS NL nominal sama manual-first event tetap tertahan
+HASIL NULLLOCK: 7 PASS, 0 FAIL
+rc=0
+=== HTTP smoke ===
+GET /finance/manual_in.php => 405 (harap 405) {"success":false,"message":"Method not allowed: pembayaran manual hanya via POST."}
+GET / => 302 (harap 200)
+=== grep semantik lama ===
+tidak ada UPDATE global paylist_legacy_ambiguity
+tidak ada lookup/simpan operation_key mentah
+/var/www/html/paylist/paylist_match.php:296://    (paylist_legacy_quarantine_release): menandai klaim LOG ITU
+/var/www/html/paylist/paylist_match.php:342:function paylist_legacy_quarantine_release(mysqli $db, $logId, $paymentId, $evidenceKey) {
+/var/www/html/paylist/paylist_match.php:455:function paylist_legacy_fresh_hold(mysqli $db, $amount, $candidatePelanggan, $candidateBase, $excludeIdtrx = null, $logId = null) {
+/var/www/html/paylist/paylist_apply.php:183:            paylist_legacy_quarantine_release($db, (int)$logId, $payId, (string)$relA40['evidence_key']);
+/var/www/html/paylist/paylist_apply.php:236:            $freshHoldA = paylist_legacy_fresh_hold($db, (int)($log['amount'] ?? 0), (int)$idPelanggan, paylist_base_from_payment_row($payLocked), (string)$idtrx, (int)$logId);
+=== harness cleanup ===
+PASS cleanup fixture payment 0
+PASS cleanup fixture log 0
+PASS cleanup fixture pelanggan 0
+PASS cleanup karantina/operasi fixture 0
+PASS cleanup outbox fixture 0
+PASS 918/919/920 tetap logged
+nonfixture awal={"spent":[61,"115932722886"],"old_amb":[0,"0"],"log918":"c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19"} akhir={"spent":[61,"115932722886"],"old_amb":[0,"0"],"log918":"c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19"}
+PASS klaim nonfixture + klaim lama + 918 tidak berubah (hash)
+HASIL CLEANUP: 7 PASS, 0 FAIL
+rc=0
+=== harness state ===
+918logged=3 outbox=0 prov=0 nonfixture={"spent":[61,"115932722886"],"old_amb":[0,"0"],"log918":"c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19"}
+fixture payment=0 log=0 pelanggan=0 quarantine=0
+legacy_nyata >7hari total=19 terjoin-berkode=0 terjoin-kodeNULL=0 tanpa-join=19
+legacy_nyata <=7hari total=0 terjoin-berkode= terjoin-kodeNULL= tanpa-join=
+legacy_nyata semua total=19 terjoin-berkode=0 terjoin-kodeNULL=0 tanpa-join=19
+ops cols=account,operation_key_hash,actor,payment_id,id_pelanggan,state,result_code,result_json,idtrx,amount,created_at,updated_at
+ops pk=operation_key_hash quarantine pk=account,log_id,legacy_pemasukan_id quarantine rows=0 old_amb rows=0
+rc=0
+LOCK-LEPAS
+DRIVE-WG-SELESAI fail=1
+drive_rc=1

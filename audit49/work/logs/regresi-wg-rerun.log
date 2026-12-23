@@ -1,0 +1,8 @@
+=== wg-d20 rerun 2026-12-13T19:09:06+07:00 ===
+wg-d20 rc=0 PASS=179 FAIL=0
+=== wg-cross rerun 2026-12-13T19:09:23+07:00 ===
+wg-cross rc=0 PASS=97 FAIL=0
+=== wg-x4c rerun 2026-12-13T19:09:58+07:00 ===
+wg-x4c rc=0 PASS=132 FAIL=0
+28b3b36fc98e75dff252caf3ae4bccc7d1044b5cfb7187537cb8f71b643d17eb  /usr/local/app/app-warganet-staging/html/paylist/effect_outbox.php
+4684eca420cb667cd175dadd28c9e9605712438e5da12b03947e52983ddaf885  /usr/local/bin/paylist-run-lib.sh

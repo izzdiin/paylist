@@ -1,0 +1,26 @@
+PASS url tetap persis rc
+PASS url tetap persis out
+PASS absen rc
+PASS absen out
+PASS loopback port lain rc
+PASS loopback port lain out
+PASS loopback path lain rc
+PASS loopback path lain out
+PASS gateway nyata https rc
+PASS gateway nyata https out
+PASS ip lan rc
+PASS ip lan out
+PASS query rc
+PASS query out
+PASS localhost nama rc
+PASS localhost nama out
+PASS nama bukan ID ditolak rc
+PASS ID 63 hex ditolak rc
+PASS inspect gagal rc
+PASS identitas penanda persis
+PASS exec memakai ID immutable
+PASS identitas listener salah ditolak
+PASS identitas stub hilang ditolak
+PASS identitas exec gagal ditolak
+PASS identitas nama bukan ID ditolak
+HASIL HELPER A49: 25 PASS, 0 FAIL

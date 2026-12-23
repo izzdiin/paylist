@@ -1,0 +1,34 @@
+== sha256 berkas tersentuh audit45 ==
+c21a62b9fec3161823226dd1ac3a845caf46d84b83cd6409089dba053d9da7c4  regist/send_grup.php
+c21a62b9fec3161823226dd1ac3a845caf46d84b83cd6409089dba053d9da7c4  regist/grup_list.php
+c21a62b9fec3161823226dd1ac3a845caf46d84b83cd6409089dba053d9da7c4  regist/grup.php
+aa37c2dafc064dfc1d118384eeffbf91d60042458326212032d02342cb4b769b  task/servicechange.php
+e23de59284036414e7311c6100f4d7e74f9165b434a43de466dcc27ef049c0d9  member/index_promonotif.php
+1f5bf20497a60042e1956e8b44977d1546a065c26cdab35e56391da0e7d8f6f0  member/index_trafik.php
+9c56c07995d02d18cf4285244b2d053f5bbadf9730f768508152cb7d1fc154f9  member/login.php
+f160e45e2c1596ef37489199d661d5816a057f0c86917a9efa3c563b010b2993  wa/import_session.php
+== php -l servicechange + stub ==
+No syntax errors detected in /var/www/html/task/servicechange.php
+No syntax errors detected in /var/www/html/regist/send_grup.php
+No syntax errors detected in /var/www/html/member/index_promonotif.php
+No syntax errors detected in /var/www/html/member/index_trafik.php
+== grep counts servicechange ==
+fonnte=0
+tokenwa=0
+curl_=0
+audit_event=2
+begin_transaction=1
+commit=3
+rollback=2
+== HTTP unauth staging :4600 ==
+/ -> 302 redirect=http://127.0.0.1:4600/login.php
+/login.php -> 200 redirect=
+/member/login.php -> 200 redirect=
+/member/index_promonotif.php -> 302 redirect=http://127.0.0.1:4600/member/login.php
+/member/index_trafik.php -> 302 redirect=http://127.0.0.1:4600/member/login.php
+/task/servicechange.php -> 302 redirect=http://127.0.0.1:4600/login.php
+/regist/send_grup.php -> 410 redirect=
+/regist/grup_list.php -> 410 redirect=
+/regist/grup.php -> 410 redirect=
+== stub body regist ==
+{"status":false,"error":"layanan WA eksternal lama sudah dihapus di staging"}

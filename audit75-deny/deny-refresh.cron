@@ -1,0 +1,67 @@
+# Audit74 — cron refresh deny ujung ke ujung (menggantikan template
+# audit72 yang hanya mengimpor berkas snapshot tetap; berkas tetap
+# akan basi >24 jam dan kedua alokator fail-closed walau cron impor
+# sukses/noop). Setiap run cron di bawah menjalankan SELURUH rantai:
+# ekspor segar di sumber -> HMAC -> transport SSH ketat forced-command
+# -> snapshot atomik 600 di /run/paylist-deny -> impor atomik CAS
+# -> status. Kegagalan tahap mana pun exit nonzero + log, tanpa impor
+# dan tanpa bump synced_at. TTL umur sumber 24 jam, refresh 6 jam.
+#
+# Penempatan (kedua host, di luar webroot): /opt/paylist/ mode 700
+# berisi deny_bootstrap.php + deny_cli.php + deny-refresh.sh +
+# deny-export-serve.sh (700), config *.env + deny-hmac.key +
+# ro-config + kunci pull + known_hosts terpin (600). Snapshot +
+# lock di /run/paylist-deny (700, dibuat ulang tmpfiles + tiap run).
+# CLI menolak eksekusi web (guard SAPI 403) walau tersalin.
+#
+# Urutan pemasangan jendela per billing (wajib berurutan, sesudah
+# DDL + bootstrap + reader-gate PASS): akun RO sumber scope host
+# persis (deny-ro-grant.sql.template, bukan @%) -> kunci HMAC bersama
+# -> kunci pull tujuan terikat forced-command di sumber -> known_hosts
+# terpin di tujuan -> config tujuan/sumber -> tmpfiles -> uji manual
+# dua generasi segar berurutan + kegagalan sumber -> pasang cron.
+#
+# Pasang HANYA blok profile host ini ke /etc/cron.d/paylist-deny-refresh
+# (root mode 644; backup .bak di luar webroot sebelum mengubah berkas
+# cron yang sudah ada). Menit digeser antar-billing agar ekspor
+# resiprokal tidak bertabrakan.
+#
+# --- Host tujuan warganet (sumber v2new) ---
+# 7  */6 * * * root /opt/paylist/deny-refresh.sh /opt/paylist/deny-refresh-warganet.env >> /var/log/paylist-deny.log 2>&1
+# 17 * * * * root /opt/paylist/deny-refresh.sh /opt/paylist/deny-refresh-warganet.env status-only >> /var/log/paylist-deny.log 2>&1
+#
+# --- Host tujuan v2new (sumber warganet) ---
+# 37 */6 * * * root /opt/paylist/deny-refresh.sh /opt/paylist/deny-refresh-v2new.env >> /var/log/paylist-deny.log 2>&1
+# 47 * * * * root /opt/paylist/deny-refresh.sh /opt/paylist/deny-refresh-v2new.env status-only >> /var/log/paylist-deny.log 2>&1
+#
+# Exit refresh: 0 FRESH | 1 WARN umur >12 jam | 2 gagal/STALE/INVALID/
+# job-timeout | 3 SKIP overlap (flock). Status operator tanpa WA
+# (D35 mati): exit 0 FRESH / 1 WARN / 2 STALE|INVALID. Batas waktu
+# total JOB_TIMEOUT di config (refresh default 300 dtk, ekspor
+# sumber 120 dtk) membungkus seluruh run, bukan hanya ConnectTimeout.
+# Log /var/log/paylist-deny.log dirotasi paylist-deny.logrotate
+# (pasang ke /etc/logrotate.d/paylist-deny root 644); kegagalan
+# berulang terlihat di log dan status jam-an, set deny menua
+# fail-closed sesudah 24 jam. Status gagal sesudah impor sukses
+# bukan rollback: log menyebut generation committed.
+#
+# Pemisahan staging/produksi (host bersama, mis. stbjkt): config,
+# kunci HMAC, kunci pull, ro-config, profile, dan cron staging
+# TIDAK boleh dipakai ulang/ditimpa diam-diam untuk produksi.
+# Saat port: parkir cron staging eksplisit lebih dulu (pindah
+# /etc/cron.d/paylist-deny-refresh staging ke backup di luar
+# cron.d, cabut baris forced-command staging, arsipkan direktori
+# staging), verifikasi tidak ada proses/cron staging tersisa,
+# lalu pasang produksi di direktori terpisah (mis.
+# /opt/paylist-prod) dengan kunci HMAC + kunci pull + akun RO
+# BARU yang dibuat di dalam jendela dan identitas sumber persis
+# (--expect-db/--expect-user/--expect-hostname/--expect-server-id
+# dari state produksi live hari-H, label *-prod, tanpa
+# A72_ALLOW_STAGING_SOURCE). Jangan buat kunci produksi sebelum
+# jendela; jangan impor lintas lingkungan.
+# Audit75: tick pertama pasca-jendela dilacak terpisah (warganet
+# 06:07, v2new 06:37 pada hari jendela masing-masing bila cron
+# dipasang di dalam jendela 02:00-03:xx): verifikasi meta DB
+# generation naik tepat 1 + source_epoch lebih baru + FRESH.
+# Dua generasi segar manual di dalam jendela adalah bukti jalur;
+# tick 6 jam tidak dituntut di dalam jendela 60/90 menit.

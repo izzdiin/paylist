@@ -1,0 +1,181 @@
+lock singlewriter+worker+watchdog dipegang; cron dilewati selama uji
+=== setup ===
+setup pelanggan err=
+outbox=0 (harap 0)
+log918/919/920 logged=3 (harap 3)
+HASIL SETUP: 0 PASS, 0 FAIL
+=== t1 ===
+fixture F1: proforma=4964 log=3617 amount=302350 layanan=A34-Profile
+PASS pra: UNPAID + applied_at NULL
+PASS rename tabel berhasil
+rename-kembali err= jendela=0.119 dtk
+apply result={"log_id":3617,"applied":false,"steps":["klaim spent nominal Rp 302350 terklaim untuk log ini","proforma 4964 -> PAID","pemasukan INV-A34MT-1 tercatat Rp 300000.00","pelanggan -> PAID, masa_aktif 0 -> 30, jatuhTempo 2027-01-11","poin +10 (status lama UNPAID)","GAGAL transaksi, rollback: Table 'deV2.qris_effect_outbox' doesn't exist"]}
+PASS apply gagal (applied=false)
+PASS proforma tetap UNPAID
+PASS applied_at tetap NULL
+PASS pemasukan tetap 0
+PASS provisioning 0 (rollback ikut)
+PASS outbox kembali 0
+HASIL T1: 8 PASS, 0 FAIL
+FAKE-DOWN ok
+=== t2 ===
+fixture F1: proforma=4965 log=3618 amount=302350 layanan=A34-Profile
+apply={"log_id":3618,"applied":true,"steps":["klaim spent nominal Rp 302350 terklaim untuk log ini","proforma 4965 -> PAID","pemasukan INV-A34MT-1 tercatat Rp 300000.00","pelanggan -> PAID, masa_aktif 0 -> 30, jatuhTempo 2027-01-11","poin +10 (status lama UNPAID)","efek luar diantrikan ke qris_effect_outbox"]}
+PASS apply sukses
+PASS payment PAID sesudah apply
+PASS struk pemasukan 1 sesudah apply (sebelum flush)
+PASS pelanggan PAID masa 30
+PASS outbox mikrotik pending
+PASS outbox wa pending
+PASS outbox email pending
+PASS provisioning 1 pending gen1
+PASS payload mikrotik bawa provisioning_id
+flush={"reaped":0,"sent":0,"failed":0,"requeued":3,"skipped":0,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":1,"email":1}}
+PASS MT gagal connect -> pending attempts=1
+backoff1 delta=59 dtk (harap ~60)
+PASS MT backoff pertama ~60 dtk
+PASS WA tetap dicoba walau MT gagal (attempts=1)
+PASS email tetap dicoba walau MT gagal (attempts=1)
+PASS provisioning masih pending (belum failed/active)
+PASS struk tetap 1 + payment tetap PAID sesudah MT gagal
+HASIL T2: 15 PASS, 0 FAIL
+=== t3 ===
+flush={"reaped":0,"sent":0,"failed":0,"requeued":3,"skipped":0,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":1,"email":1}}
+PASS MT attempts=2
+backoff2 delta=300 dtk (harap ~300)
+PASS MT backoff kedua ~300 dtk
+HASIL T3: 2 PASS, 0 FAIL
+=== t4 ===
+[A31-FAILED-ALERT] outbox_id=1484 log_id=3618 kind=mikrotik attempts=5 last_error=mikrotik connect gagal
+flush={"reaped":0,"sent":0,"failed":1,"requeued":0,"skipped":0,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}}
+PASS MT status failed attempts=5
+PASS provisioning FAILED
+PASS failed-log tercatat
+PASS payment tetap PAID
+PASS pelanggan tetap PAID masa 30 (tidak berubah)
+PASS pemasukan tetap 1
+requeue cli rc=0: [A35-REQUEUE] prov=554 pelanggan=999999997 status_awal=failed force=tidak actor=cli reason=- outbox_reset=1
+{"ok":true,"prov":554,"force":false,"actor":"","reason":"","message":"provisioning 554 kembali pending (requeue ke-1, force=tidak, actor=cli), outbox mikrotik direset: 1"}
+PASS requeue CLI sukses
+PASS provisioning kembali pending requeue=1
+PASS outbox MT kembali pending attempts=0
+PASS payment MASIH PAID sesudah requeue
+HASIL T4: 10 PASS, 0 FAIL
+=== t4clean ===
+PASS P0 kembali UNPAID/0/0
+PASS prov P0 0
+HASIL T4CLEAN: 2 PASS, 0 FAIL
+FAKE-UP
+=== t5 ===
+fixture F2: proforma=4966 log=3619 amount=303358 layanan=A34-Profile
+PASS apply F2 sukses
+fixture F3: proforma=4967 log=3620 amount=304366 layanan=A34-Profile
+PASS apply F3 sukses
+PASS prov gen1+gen2 pending
+[A34-SUPERSEDED] prov=555 pelanggan=999999997 gen=1 < max=2; tidak diterapkan
+flush1={"reaped":0,"sent":0,"failed":0,"requeued":3,"skipped":2,"cancelled":1,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":2,"email":1}}
+PASS gen1 MT cancelled (superseded)
+PASS gen2 MT ter-skip cap router (pending attempts=0)
+PASS prov gen1 superseded
+PASS belum ada set profil sampai sini (gen1 tanpa set)
+flush2={"reaped":0,"sent":1,"failed":0,"requeued":1,"skipped":0,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":0,"email":1}}
+PASS gen2 MT sent
+PASS prov gen2 active + verified
+PASS profil live fake = A34-Profile
+PASS tepat 1 set profil A34-Profile (hanya gen2)
+HASIL T5: 11 PASS, 0 FAIL
+=== t6 ===
+fixture F4: proforma=4968 log=3621 amount=305374 layanan=A34-Profile2
+PASS apply F4 sukses
+PASS prov gen3 pending + last_known diwariskan
+[A34-OVERRIDE] prov=557 pelanggan=999999997 live="A34-MANUAL" desired="A34-Profile2" baseline="A34-Profile"; tidak ditimpa
+flush1={"reaped":0,"sent":0,"failed":0,"requeued":2,"skipped":0,"cancelled":1,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":1,"email":1}}
+PASS gen3 MT cancelled (override)
+PASS prov gen3 overridden + catatan operator
+PASS TIDAK ada set profil saat override (tidak ditimpa)
+PASS profil live fake tetap A34-Profile
+requeue --force rc=0: [A35-REQUEUE] prov=557 pelanggan=999999997 status_awal=overridden force=ya actor=a34-t6 reason=A34 t6: override diakui operator (uji regresi) outbox_reset=1
+{"ok":true,"prov":557,"force":true,"actor":"a34-t6","reason":"A34 t6: override diakui operator (uji regresi)","message":"provisioning 557 kembali pending (requeue ke-1, force=ya, actor=a34-t6), outbox mikrotik direset: 1"}
+PASS requeue --force sukses
+PASS prov gen3 pending force_next=1
+flush2={"reaped":0,"sent":1,"failed":0,"requeued":0,"skipped":0,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}}
+PASS gen3 MT sent sesudah force
+PASS prov gen3 active live=A34-Profile2
+PASS tepat 1 set A34-Profile2 sesudah force
+HASIL T6: 11 PASS, 0 FAIL
+=== t7 ===
+watchdog sehat: 2026-12-12T04:55:41+00:00 a34_watchdog {"reaped":0,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-12 04:55:40","heartbeat_stale":false,"anomaly":[]}
+PASS watchdog sehat exit 0
+watchdog basi: [A34-WATCHDOG] worker effect tidak jalan: heartbeat terakhir 2026-12-12 04:45:41
+2026-12-12T04:55:41+00:00 a34_watchdog {"reaped":0,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-12 04:45:41","heartbeat_stale":true,"anomaly":["worker effect tidak jalan: heartbeat terakhir 2026-12-12 04:45:41"]}
+PASS watchdog heartbeat basi exit 2
+watchdog macet: [A34-WATCHDOG] pending mikrotik macet: 1 (tertua 2026-12-12 04:35:41)
+2026-12-12T04:55:41+00:00 a34_watchdog {"reaped":0,"stuck_pending_mikrotik":1,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-12 04:55:41","heartbeat_stale":false,"anomaly":["pending mikrotik macet: 1 (tertua 2026-12-12 04:35:41)"]}
+PASS watchdog pending macet exit 2
+PASS watchdog kembali sehat exit 0
+HASIL T7: 4 PASS, 0 FAIL
+=== t8 ===
+PASS apply B1 sukses
+PASS apply B2 sukses
+PASS apply B3 sukses
+flush={"reaped":0,"sent":2,"failed":0,"requeued":3,"skipped":4,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":2,"wa":2,"email":1}}
+MT attempted=2 untouched=1 | WA attempted=2 untouched=1 | email attempted=1 untouched=2
+PASS anggaran MT: tepat 2 dicoba, 1 utuh
+PASS anggaran WA: tepat 2 dicoba, 1 utuh
+PASS anggaran email: tepat 1 dicoba, 2 utuh
+PASS by_kind flush cocok anggaran
+HASIL T8: 7 PASS, 0 FAIL
+=== t9 ===
+flush1={"reaped":0,"sent":2,"failed":0,"requeued":0,"skipped":4,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":2,"wa":0,"email":0}}
+PASS cap router: putaran 1 tepat 1 dicoba, 1 utuh
+flush2={"reaped":0,"sent":1,"failed":0,"requeued":0,"skipped":3,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}}
+PASS cap router: putaran 2 baris kedua ikut terkirim
+HASIL T9: 2 PASS, 0 FAIL
+=== t10 ===
+PASS kunci pelanggan B3 dipegang koneksi lain
+flush-terkunci={"reaped":0,"sent":0,"failed":0,"requeued":0,"skipped":4,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":0,"wa":0,"email":0}}
+PASS baris B3 di-skip (attempts tetap 0, pending)
+PASS stats skipped >= 1
+flush-lepas={"reaped":0,"sent":1,"failed":0,"requeued":0,"skipped":3,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}}
+PASS baris B3 terkirim sesudah kunci lepas
+HASIL T10: 4 PASS, 0 FAIL
+=== t11 driver manual ===
+proforma manual id=4975
+RESPON in.php: {"success":true,"message":"Pembayaran manual berhasil diproses dan dikonfirmasi! Struk INV-A34MT-MAN tercatat; notifikasi + aktivasi layanan diantrikan (outbox, provisioning pending)."}
+PASS respons sukses
+PASS respons menyebut diantrikan (bukan klaim aktif)
+PASS respons TIDAK klaim layanan aktif
+PASS respons TIDAK ada PERHATIAN MikroTik
+PASS proforma manual PAID
+PASS pemasukan INV-A34MT-MAN 1
+PASS outbox manual mikrotik pending
+PASS outbox manual wa pending
+PASS outbox manual email pending
+PASS provisioning manual pending
+PASS payload MT manual bawa provisioning_id
+PASS TIDAK ada baris report baru (WA tidak dikirim langsung)
+PASS TIDAK ada baris email_report baru (email tidak dikirim langsung)
+PASS profil fake TIDAK berubah (MikroTik tidak disentuh in.php)
+HASIL T11-DRIVER: 14 PASS, 0 FAIL
+=== t11 flush manual ===
+flush={"reaped":0,"sent":1,"failed":0,"requeued":3,"skipped":2,"cancelled":0,"deadline_hit":0,"by_kind":{"mikrotik":1,"wa":2,"email":1}}
+PASS outbox manual MT sent sesudah flush
+PASS provisioning manual active
+PASS profil fake kembali A34-Profile
+HASIL T11-FLUSH: 3 PASS, 0 FAIL
+=== cleanup ===
+PASS outbox 0
+PASS prov 0
+PASS proforma A34MT 0
+PASS log A34MT 0
+PASS pemasukan A34MT 0
+PASS P998 utuh PAID/330/10/2027-11-06
+PASS log918/919/920 tetap logged
+HASIL CLEANUP: 7 PASS, 0 FAIL
+=== STATE AKHIR ===
+P0=null
+P998={"id_pelanggan":"999999998","status_pembayaran":"PAID","masa_aktif":"330","poin":"10","jatuhTempo":"2027-11-06","router":"BANGKA"} (harus PAID/330/10/2027-11-06)
+outbox total=0 prov total=0
+log918/919/920 logged=3
+fake=null
+DRIVE-DEV2: SEMUA LULUS

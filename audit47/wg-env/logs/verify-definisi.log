@@ -1,0 +1,17 @@
+== inspect ringkas ==
+Id=042a49af4abfe4de2b6a2f926d5b52f3ec745881ce1f8bd4c84e555f4198c050 Image=sha256:faae0a736491f9cb33547d9204632f9b67a903966ceaf3bf2743d7d6c4f3fb96 Restart=unless-stopped NetMode=staging-net Dns=["172.21.0.1"] ExtraHosts=["wa.netter.my.id:127.0.0.1","wawarga.netter.my.id:127.0.0.1"] Binds=["/usr/local/app/app-warganet-staging/html:/var/www/html"] Ports={"80/tcp":[{"HostIp":"","HostPort":"3110"}]}
+staging-net ip=172.21.0.2 gateway=172.21.0.1
+
+env PAYLIST_WA_GATEWAY_URL:
+PAYLIST_WA_GATEWAY_URL=http://127.0.0.1:18099/send
+getenv container: http://127.0.0.1:18099/send
+== resolusi gateway nyata (harap loopback) ==
+127.0.0.1       wa.netter.my.id
+127.0.0.1       wawarga.netter.my.id
+== probe TCP tanpa payload ke nama gateway + stub port (stub mati, harap refused) ==
+wa.netter.my.id:443 ditolak errno=111
+wawarga.netter.my.id:443 ditolak errno=111
+127.0.0.1:18099 ditolak errno=111
+fence:
+FENCE-ABSENT
+fence_rc=0

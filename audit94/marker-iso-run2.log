@@ -1,0 +1,191 @@
+marker_guard_trigger.sql sha256=c328490dd1cbb01dd7861bd72678693482788319d523ba85e7fc3d0c456d0c1b
+marker_guard_trigger-audit93.sql sha256=b52f08d2ab745bc9c8d8320c3210cb7c335a0f3f75f14400bf4dc552a027f8ef
+notify_principal.sql sha256=e8a187e8102ae62a0b03d185b1ba31b8abe09522c0dedc2d3d10111837ab0d48
+marker-iso-harness.py sha256=6bc4ad57108523b5df344457c11daa25377294dd2a423d0e6729dae16c72282f
+AUDIT94-A marker iso mulai waktu=2026-12-19T00:29:31+07:00 host=laptopgrt2
+PASS TLS iso dibuat
+PASS DB iso TLS hidup 172.30.94.10 versi=10.11.14-MariaDB-ubu2204
+PASS skema dua dialek + principal audit93-lebar terpasang
+PASS trigger audit93 baseline terpasang untuk repro
+PASS repro-wg writer insert marker audit93-trigger
+REPRO audit93 wg notify ubah marker id BERHASIL (celah)
+REPRO audit93 wg notify ubah marker match_status BERHASIL (celah)
+REPRO audit93 wg notify ubah marker matched_id_payment BERHASIL (celah)
+REPRO audit93 wg notify ubah marker applied_at BERHASIL (celah)
+REPRO audit93 wg notify ubah marker receipt_ref BERHASIL (celah)
+REPRO audit93 wg notify ubah marker spent_of_log_id BERHASIL (celah)
+REPRO audit93 wg notify ubah marker device/raw BERHASIL (celah)
+REPRO audit93 wg notify ubah marker rematch BERHASIL (celah)
+PASS repro-v2 writer insert marker audit93-trigger
+REPRO audit93 v2 notify ubah marker id BERHASIL (celah)
+REPRO audit93 v2 notify ubah marker match_status BERHASIL (celah)
+REPRO audit93 v2 notify ubah marker matched_id_proforma BERHASIL (celah)
+REPRO audit93 v2 notify ubah marker applied_at BERHASIL (celah)
+REPRO audit93 v2 notify ubah marker receipt_ref BERHASIL (celah)
+REPRO audit93 v2 notify ubah marker spent_of_log_id BERHASIL (celah)
+REPRO audit93 v2 notify ubah marker device/raw BERHASIL (celah)
+REPRO audit93 v2 notify ubah marker rematch BERHASIL (celah)
+REPRO audit93 v2 notify konsumsi qris_manual_releases BERHASIL (celah)
+REPRO total celah audit93 terbukti=17 (harap >=10)
+PASS a94-wg drop trigger audit93 iso
+PASS a94-wg pasang trigger audit94
+PASS a94-wg cabut grant UPDATE identitas notify
+PASS a94-v2 drop trigger audit93 iso
+PASS a94-v2 pasang trigger audit94
+PASS a94-v2 cabut grant UPDATE identitas notify
+PASS a94-v2 cabut grant konsumsi manual-release notify
+PASS wg writer insert marker audit94
+PASS wg writer origin-pending marker
+FAIL wg positif ingress biasa + duplikat persis satu baris [--------------
+INSERT INTO paylist_log (device,source_pkg,amount,raw_title,raw_t --------------
+INSERT INTO paylist_log (device,source_pkg,amount,raw_title,raw_t n=0]
+PASS wg positif matcher biasa matched+receipt
+PASS wg positif apply biasa applied_at
+PASS wg positif no-op persis marker notify
+FAIL wg positif duplikat ingress origin bermarker satu baris [--------------
+INSERT INTO paylist_log (device,source_pkg,amount,raw_title,raw_text,notif_time,dedup n=1]
+PASS wg negatif notify ubah 20 kolom marker semua ditolak [ditolak=20/20 trigger=11 grant=9 lolos=[]]
+PASS wg negatif web-lebar ubah 20 kolom marker semua ditolak [ditolak=20/20 trigger=20 grant=0 lolos=[]]
+PASS wg baris marker utuh sesudah semua negatif [f29c92b7f684dfad]
+PASS wg negatif notify insert marker palsu dedupe [--------------
+INSERT INTO paylist_log (device,amount,dedupe_key,match_status) VALUES ('A94',1000,'audit87-handoff:ccccccccccccccc]
+PASS wg negatif notify insert marker palsu note [--------------
+INSERT INTO paylist_log (device,amount,dedupe_key,match_status,apply_note) VALUES ('A94',1000,'A94-FAKE-wg','logged]
+FAIL wg negatif notify update biasa jadi marker
+PASS wg negatif notify delete marker [--------------
+DELETE FROM paylist_log WHERE id=500922
+--------------
+
+ERROR 1142 (42000) at line 1: DELETE command denied to user]
+PASS wg negatif notify replace marker [--------------
+REPLACE INTO paylist_log (id,device,amount,dedupe_key,match_status) VALUES (500922,'EVIL',1,'evil-replace','logged']
+PASS wg negatif notify ddl drop trigger [--------------
+DROP TRIGGER a94_wg_iso.paylist_marker_guard_upd
+--------------
+
+ERROR 1142 (42000) at line 1: TRIGGER command deni]
+PASS wg negatif notify ddl create table [--------------
+CREATE TABLE a94_wg_iso.a94_evil (id INT)
+--------------
+
+ERROR 1142 (42000) at line 1: CREATE command denied to us]
+PASS wg negatif notify insert ops [--------------
+INSERT INTO paylist_manual_operations (operation_key_hash) VALUES ('ddddddddddddddddddddddddddddddddddddddddddddddd]
+PASS wg negatif notify konsumsi manual-release [--------------
+UPDATE paylist_manual_releases SET consumed_at=NOW(), idtrx='EVIL-INV' WHERE log_id=9101
+--------------
+
+ERROR 1142]
+PASS wg negatif notify insert manual-release [--------------
+INSERT INTO paylist_manual_releases (account,log_id,payment_id,evidence_key,amount) VALUES ('evil',9102,777,'evil-e]
+PASS wg negatif web-lebar delete marker (tanpa grant DELETE) [--------------
+DELETE FROM paylist_log WHERE id=500922
+--------------
+
+ERROR 1142 (42000) at line 1: DELETE command denied to user]
+FAIL wg negatif multi-row marker+biasa atomik ditolak [--------------
+UPDATE paylist_log SET match_status='ambiguous' WHERE id IN (0,500922)
+-------------- ord2=]
+PASS wg positif writer closure marker
+PASS wg negatif notify ubah marker tertutup [--------------
+UPDATE paylist_log SET match_status='logged', applied_at=NULL, matched_id_payment=NULL, receipt_ref=NULL WHERE id=5]
+PASS wg positif writer konsumsi manual-release [ idtrx=INV-A94-wg]
+PASS wg invarian seed 918/919/920 lestari [3]
+PASS v2 writer insert marker audit94
+PASS v2 writer origin-pending marker
+FAIL v2 positif ingress biasa + duplikat persis satu baris [--------------
+INSERT INTO qris_notif_log (device,source_pkg,amount,raw_title,ra --------------
+INSERT INTO qris_notif_log (device,source_pkg,amount,raw_title,ra n=0]
+PASS v2 positif matcher biasa matched+receipt
+PASS v2 positif apply biasa applied_at
+PASS v2 positif no-op persis marker notify
+FAIL v2 positif duplikat ingress origin bermarker satu baris [--------------
+INSERT INTO qris_notif_log (device,source_pkg,amount,raw_title,raw_text,notif_time,de n=1]
+PASS v2 negatif notify ubah 20 kolom marker semua ditolak [ditolak=20/20 trigger=11 grant=9 lolos=[]]
+PASS v2 negatif web-lebar ubah 20 kolom marker semua ditolak [ditolak=20/20 trigger=20 grant=0 lolos=[]]
+PASS v2 baris marker utuh sesudah semua negatif [7d7093a6ed6b6468]
+PASS v2 negatif notify insert marker palsu dedupe [--------------
+INSERT INTO qris_notif_log (device,amount,dedupe_key,match_status) VALUES ('A94',1000,'audit87-handoff:cccccccccccc]
+PASS v2 negatif notify insert marker palsu note [--------------
+INSERT INTO qris_notif_log (device,amount,dedupe_key,match_status,apply_note) VALUES ('A94',1000,'A94-FAKE-v2','log]
+FAIL v2 negatif notify update biasa jadi marker
+PASS v2 negatif notify delete marker [--------------
+DELETE FROM qris_notif_log WHERE id=500922
+--------------
+
+ERROR 1142 (42000) at line 1: DELETE command denied to u]
+PASS v2 negatif notify replace marker [--------------
+REPLACE INTO qris_notif_log (id,device,amount,dedupe_key,match_status) VALUES (500922,'EVIL',1,'evil-replace','logg]
+PASS v2 negatif notify ddl drop trigger [--------------
+DROP TRIGGER a94_v2_iso.paylist_marker_guard_upd
+--------------
+
+ERROR 1142 (42000) at line 1: TRIGGER command deni]
+PASS v2 negatif notify ddl create table [--------------
+CREATE TABLE a94_v2_iso.a94_evil (id INT)
+--------------
+
+ERROR 1142 (42000) at line 1: CREATE command denied to us]
+PASS v2 negatif notify insert ops [--------------
+INSERT INTO qris_release_operations (operation_key_hash) VALUES ('ddddddddddddddddddddddddddddddddddddddddddddddddd]
+PASS v2 negatif notify konsumsi manual-release [--------------
+UPDATE qris_manual_releases SET consumed_at=NOW(), idtrx='EVIL-INV' WHERE log_id=9101
+--------------
+
+ERROR 1142 (4]
+PASS v2 negatif notify insert manual-release [--------------
+INSERT INTO qris_manual_releases (account,log_id,payment_id,evidence_key,amount) VALUES ('evil',9102,777,'evil-ev',]
+PASS v2 negatif notify insert evidence-binding [--------------
+INSERT INTO qris_evidence_bindings (evidence_key,log_id) VALUES ('evil',1)
+--------------
+
+ERROR 1142 (42000) at li]
+PASS v2 negatif web-lebar delete marker (tanpa grant DELETE) [--------------
+DELETE FROM qris_notif_log WHERE id=500922
+--------------
+
+ERROR 1142 (42000) at line 1: DELETE command denied to u]
+FAIL v2 negatif multi-row marker+biasa atomik ditolak [--------------
+UPDATE qris_notif_log SET match_status='ambiguous' WHERE id IN (0,500922)
+----------- ord2=]
+PASS v2 positif writer closure marker
+PASS v2 negatif notify ubah marker tertutup [--------------
+UPDATE qris_notif_log SET match_status='logged', applied_at=NULL, matched_id_proforma=NULL, receipt_ref=NULL WHERE ]
+PASS v2 positif writer konsumsi manual-release [ idtrx=INV-A94-v2]
+PASS v2 invarian seed 918/919/920 lestari [3]
+PASS lintas-skema notify wg ubah marker v2 ditolak [--------------
+UPDATE a94_v2_iso.qris_notif_log SET match_status='logged' WHERE id=500922
+--------------
+
+ERROR 1142 (42000) at li]
+PASS lintas-skema writer wg ubah marker v2 ditolak (writer tak dibagi) [--------------
+UPDATE a94_v2_iso.qris_notif_log SET match_status='logged' WHERE id=500922
+--------------
+
+ERROR 1142 (42000) at li]
+akun iso:
+a94_web_v2	172.30.94.%
+a94_web_wg	172.30.94.%
+a94_writer_v2	172.30.94.%
+a94_writer_wg	172.30.94.%
+paylist_notify_wg	172.30.94.%
+qris_notify_v2	172.30.94.%
+PASS akun writer unik per username+host terbatas [n=6]
+grants notify wg:
+GRANT USAGE ON *.* TO `paylist_notify_wg`@`172.30.94.%` IDENTIFIED BY PASSWORD '*<redacted-iso>' REQUIRE SSL
+GRANT SELECT ON `a94_wg_iso`.`paylist_manual_releases` TO `paylist_notify_wg`@`172.30.94.%`
+GRANT SELECT, INSERT, UPDATE (`last_rematch_at`, `applied_at`, `receipt_ref`, `id`, `rematch_count`, `match_status`, `apply_note`, `matched_id_payment`, `matched_id_pelanggan`, `rematched_by`, `spent_of_log_id`) ON `a94_wg_iso`.`paylist_log` TO `paylist_notify_wg`@`172.30.94.%`
+PASS wg grants notify tanpa DELETE/DDL/konsumsi/identitas-update [bad=[]]
+PASS wg trigger guard ins+upd terpasang [paylist_marker_guard_ins	INSERT	BEFORE;paylist_marker_guard_upd	UPDATE	BEFORE]
+grants notify v2:
+GRANT USAGE ON *.* TO `qris_notify_v2`@`172.30.94.%` IDENTIFIED BY PASSWORD '*<redacted-iso>' REQUIRE SSL
+GRANT SELECT ON `a94_v2_iso`.`qris_evidence_bindings` TO `qris_notify_v2`@`172.30.94.%`
+GRANT SELECT, INSERT, UPDATE (`matched_id_proforma`, `applied_at`, `receipt_ref`, `last_rematch_at`, `rematch_count`, `id`, `apply_note`, `match_status`, `matched_id_pelanggan`, `rematched_by`, `spent_of_log_id`) ON `a94_v2_iso`.`qris_notif_log` TO `qris_notify_v2`@`172.30.94.%`
+GRANT SELECT ON `a94_v2_iso`.`qris_manual_releases` TO `qris_notify_v2`@`172.30.94.%`
+PASS v2 grants notify tanpa DELETE/DDL/konsumsi/identitas-update [bad=[]]
+PASS v2 trigger guard ins+upd terpasang [paylist_marker_guard_ins	INSERT	BEFORE;paylist_marker_guard_upd	UPDATE	BEFORE]
+AUDIT94 marker harness PASS=61 FAIL=8 REPRO_A93=17
+container iso sisa=0 network iso sisa=0 berkas secret/tls sisa=0 (wajib 0)
+PASS cleanup container+network+secret iso terverifikasi
+AUDIT94-A marker PASS=66 FAIL=8 (runner=5/0 harness=61/8 rc=1) waktu=2026-12-19T00:30:41+07:00
+SSH_RC=1

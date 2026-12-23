@@ -1,0 +1,28 @@
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 288448, host warganet, mode deploy)
+FENCE-ACQUIRED label=deploy generation=172 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=172
+SPEC: 2 berkas (mode deploy)
+[A] finance/in.php: sha live cocok basis 6fd7f511e10f…
+[A] bayarQR/qris_match.php: sha live cocok basis 2aa1d8028c3d…
+[B] finance/in.php
+  [B1] backup /usr/local/app/deV2/backup-audit40-20261212/in.php.bak-20261212-audit40 sha cocok live
+  [B2] stage /var/www/html/finance/.in.php.a35tmp sha cocok patch 33e1ffb05f26… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=33e1ffb05f26… 644 www-data:www-data
+[B] bayarQR/qris_match.php
+  [B1] backup /usr/local/app/deV2/backup-audit40-20261212/qris_match.php.bak-20261212-audit40 sha cocok live
+  [B2] stage /var/www/html/bayarQR/.qris_match.php.a35tmp sha cocok patch 8e432b36c2b5… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=8e432b36c2b5… 644 www-data:www-data
+[C] smoke http://127.0.0.1:4600/bayar.php -> 200 OK
+[C] auth probe http://127.0.0.1:4600/bayarQR/notify.php POST {} -> 401 OK
+DEPLOY-OK: 2 berkas diubah, 0 sudah patch (idempotent)
+FENCE-CLEARED clear-host ack terverifikasi generation=172
+FENCE-CLEARED deploy ack terverifikasi generation=172 exit=0
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+DEPLOY-RC=0
+total 296
+-rw-r--r-- 1 root root 143595 Dec 12 17:16 a40-backup-dev2.sql
+-rw-r--r-- 1 root root  15336 Dec 12 15:58 in.php.bak-20261212-audit40
+-rw-r--r-- 1 root root 137618 Dec 12 14:22 qris_match.php.bak-20261212-audit40

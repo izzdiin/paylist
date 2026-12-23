@@ -1,0 +1,321 @@
+{
+ "passed": 60,
+ "total": 60,
+ "results": [
+  {
+   "name": "install hold atomik + idempoten",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "hold 503 host billing-utama.iso",
+   "ok": true,
+   "detail": "st=503 retry=60"
+  },
+  {
+   "name": "hold 503 host fallback.iso",
+   "ok": true,
+   "detail": "st=503 retry=60"
+  },
+  {
+   "name": "hold 503 host unknown-host.iso",
+   "ok": true,
+   "detail": "st=503 retry=60"
+  },
+  {
+   "name": "hold 503 host 127.0.0.1",
+   "ok": true,
+   "detail": "st=503 retry=60"
+  },
+  {
+   "name": "hold 503 host BILLING-UTAMA.ISO",
+   "ok": true,
+   "detail": "st=503 retry=60"
+  },
+  {
+   "name": "hold 503 host billing-utama.iso.",
+   "ok": true,
+   "detail": "st=503 retry=60"
+  },
+  {
+   "name": "hold 503 host fallback.iso:8443",
+   "ok": true,
+   "detail": "st=503 retry=60"
+  },
+  {
+   "name": "hold 503 path /notify.php",
+   "ok": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "hold 503 path //notify.php",
+   "ok": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "hold 503 path /./notify.php",
+   "ok": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "hold 503 path /x/../notify.php",
+   "ok": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "hold 503 path /%6eotify.php",
+   "ok": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "hold 503 path /notify.php/",
+   "ok": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "hold 503 path /NOTIFY.PHP",
+   "ok": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "hold 503 path /notify.php?src=retry",
+   "ok": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "hold 503 path /index.php?route=notify",
+   "ok": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "hold 503 path /notify.php;jsessionid=abc",
+   "ok": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "hold 503 path /callback.php",
+   "ok": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "hold 503 path /webhook.php",
+   "ok": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "hold 503 metode PUT",
+   "ok": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "hold 503 metode PATCH",
+   "ok": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "hold 503 metode DELETE",
+   "ok": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "hold 503 metode GET",
+   "ok": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "health GET tetap 200 selama hold",
+   "ok": true,
+   "detail": "st=200"
+  },
+  {
+   "name": "path tak dikenal 404 tidak diteruskan",
+   "ok": true,
+   "detail": "st=404"
+  },
+  {
+   "name": "direct origin failclosed tanpa token proxy 403",
+   "ok": true,
+   "detail": "st=403"
+  },
+  {
+   "name": "direct origin legacy tanpa token proxy 403",
+   "ok": true,
+   "detail": "st=403"
+  },
+  {
+   "name": "direct origin token salah 403",
+   "ok": true,
+   "detail": "st=403"
+  },
+  {
+   "name": "fail-closed origin tanpa authority 403 nol efek",
+   "ok": true,
+   "detail": "st=403 effects=0"
+  },
+  {
+   "name": "request langsung selama hold 503",
+   "ok": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "nol efek origin selama hold",
+   "ok": true,
+   "detail": "fc=0 legacy=0"
+  },
+  {
+   "name": "nol forward selama hold",
+   "ok": true,
+   "detail": "forwarded=0 held=24"
+  },
+  {
+   "name": "nol capture: canary payload absen di state hold",
+   "ok": true,
+   "detail": "hits=[]"
+  },
+  {
+   "name": "nol jurnal: state hold hanya config.json",
+   "ok": true,
+   "detail": "files=['config.json']"
+  },
+  {
+   "name": "sender enqueue 6 durabel (subproses terpisah)",
+   "ok": true,
+   "detail": "rc=0 rows=[('evt-0', 'pending'), ('evt-1', 'pending'), ('evt-2', 'pending'), ('evt-3', 'pending'), ('evt-4', 'pending'), ('evt-5', 'pending')]"
+  },
+  {
+   "name": "deliver selama hold: 6 tetap pending, nol acked, nol efek",
+   "ok": true,
+   "detail": "attempts=[1, 1, 1, 1, 1, 1]"
+  },
+  {
+   "name": "kill -9 sender selama hold: antrean utuh 6 pending payload utuh",
+   "ok": true,
+   "detail": "rows=[('evt-0', 'pending', 2), ('evt-1', 'pending', 2), ('evt-2', 'pending', 2), ('evt-3', 'pending', 2), ('evt-4', 'pending', 2), ('evt-5', 'pending', 2)]"
+  },
+  {
+   "name": "attempts terbatas selama hold (< cap)",
+   "ok": true,
+   "detail": "attempts=[2, 2, 2, 2, 2, 2] cap=50"
+  },
+  {
+   "name": "resume ke legacy DITOLAK, config utuh, tetap 503",
+   "ok": true,
+   "detail": "target 'legacy' ditolak: resume hanya ke pohon fail-closed"
+  },
+  {
+   "name": "resume authority salah DITOLAK, tetap 503",
+   "ok": true,
+   "detail": "authority tidak sah: resume ditolak, hold berlanjut"
+  },
+  {
+   "name": "config tamper target=legacy: proxy tetap 503, legacy nol efek",
+   "ok": true,
+   "detail": "st=503 legacy=0"
+  },
+  {
+   "name": "config korup fail-closed 503 nol efek",
+   "ok": true,
+   "detail": "st=503"
+  },
+  {
+   "name": "resume ke fail-closed + authority sah diterima",
+   "ok": true,
+   "detail": "resumed ke fail-closed"
+  },
+  {
+   "name": "sesudah resume: 6 acked, efek fail-closed tepat 6 unik",
+   "ok": true,
+   "detail": "effects=['CANARY95-queued-0', 'CANARY95-queued-1', 'CANARY95-queued-2', 'CANARY95-queued-3', 'CANARY95-queued-4', 'CANARY95-queued-5']"
+  },
+  {
+   "name": "nol replay: request langsung tertahan tidak muncul di origin",
+   "ok": true,
+   "detail": "effects=6"
+  },
+  {
+   "name": "legacy tetap nol efek sesudah resume",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "pass deliver kedua no-op (tetap 6 efek)",
+   "ok": true,
+   "detail": "effects=6"
+  },
+  {
+   "name": "item baru pasca-resume terkirim tepat sekali",
+   "ok": true,
+   "detail": "effects=7"
+  },
+  {
+   "name": "crash sender sesudah respons sebelum ack (rc=42), efek 1x",
+   "ok": true,
+   "detail": "rc=42 effects=8"
+  },
+  {
+   "name": "ambigu -> manual_review, TIDAK dikirim ulang (tetap tepat 1 efek)",
+   "ok": true,
+   "detail": "status=manual_review attempts=1"
+  },
+  {
+   "name": "ambigu tidak di-retry pada pass berikut (attempts beku)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "crash sebelum POST: manual_review, nol efek, nol resend otomatis",
+   "ok": true,
+   "detail": "rc=43 status=manual_review"
+  },
+  {
+   "name": "hold kedua: item baru bertahan pending, nol efek baru",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "resume kedua ke fail-closed: 2 item tepat sekali (total 10)",
+   "ok": true,
+   "detail": "effects=10"
+  },
+  {
+   "name": "attempt cap tercapai: karantina manual_review, tidak dikirim",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "forwarded hanya request live pasca-resume (10), nol replay",
+   "ok": true,
+   "detail": "forwarded=10 held=42"
+  },
+  {
+   "name": "nol capture akhir: canary absen di state hold",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "nol jurnal akhir: state hold hanya config.json",
+   "ok": true,
+   "detail": "files=['config.json']"
+  },
+  {
+   "name": "legacy nol efek di seluruh run",
+   "ok": true,
+   "detail": ""
+  }
+ ],
+ "fc_effects": [
+  "CANARY95-queued-0",
+  "CANARY95-queued-1",
+  "CANARY95-queued-2",
+  "CANARY95-queued-3",
+  "CANARY95-queued-4",
+  "CANARY95-queued-5",
+  "CANARY95-queued-baru",
+  "CANARY95-queued-amb",
+  "CANARY95-queued-c2a",
+  "CANARY95-queued-c2b"
+ ],
+ "legacy_effects": [],
+ "held": 42,
+ "forwarded": 10
+}

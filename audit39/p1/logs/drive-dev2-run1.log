@@ -1,0 +1,136 @@
+drive-a39 ctr=deV2 id=7a38509fb05346a7f91811367ea4ab5a72939f72592fdb3d85b63d32d0deb635 style=dev2 2026-12-12T16:12:38+07:00
+PASS awal fence host+container absen
+generasi awal=0
+FENCE-ACQUIRED label=test-a39 generation=1 (hash token host)
+Error response from daemon: conflicting options: hostname and the network mode
+FENCING-GAGAL label=test-a39 generation=1 docker create job gagal — fence ditinggalkan kotor
+FAIL stub normal rc0 (dapat=125 harap=0)
+FAIL stub normal fence dibersihkan sesudah ack
+PASS generasi monotonik naik 0->1
+FENCE-REFUSED label=test-a39 fence host ok — clear-verify operator diperlukan
+FAIL stub exit7 rc diteruskan (dapat=126 harap=7)
+FAIL stub exit7 fence dibersihkan sesudah ack
+FENCE-REFUSED label=test-a39 fence host ok — clear-verify operator diperlukan
+FAIL orphan cepat rc125 (dapat=126 harap=125)
+PASS orphan fence host kotor (tanpa clear ketiadaan)
+PASS orphan marker tidak tertulis sesudah 9dtk
+PASS orphan tanpa ack positif
+FENCE-REFUSED requeue: fence host ok generation=1 label=test-a39 — clear-verify dulu
+PASS bypass requeue wrapper saat kotor rc126 (dapat=126 harap=126)
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 228806, host warganet, mode deploy)
+FENCE-REFUSED deploy: fence host ok generation=1 label=test-a39 — tidak ada yang ditulis; clear-verify dulu
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS bypass deploy saat kotor rc6 (dapat=6 harap=6)
+PASS deploy ditolak tanpa tulis SHA tetap (dapat=0f817d2d1c39babad9622e09a9ba7397131d755d31cb2f5b8be0a22449aefbb9 harap=0f817d2d1c39babad9622e09a9ba7397131d755d31cb2f5b8be0a22449aefbb9)
+PASS requeue langsung container rc126 (dapat=126 harap=126)
+PASS worker langsung rc126 (dapat=126 harap=126)
+PASS supervisor langsung tanpa konteks host rc126 (dapat=126 harap=126)
+2026-12-12T16:12:55+07:00 worker dilewati: FENCE-ACTIVE host state=ok generation=1 label=test-a39 — clear-verify operator diperlukan
+PASS cron tick saat kotor dilewati rc0 (dapat=0 harap=0)
+PASS cron tick FENCE-ACTIVE
+FENCING-GAGAL --expect-container-id tidak cocok fence/container kini (target salah?) — TIDAK dibersihkan
+PASS clear-verify target salah rc125 (dapat=125 harap=125)
+PASS target salah fence tetap kotor
+FENCING-GAGAL ack absen/tidak cocok/abnormal generation=1 — wajib --reconcile-uncertain-effects=... sesudah rekonsiliasi efek tak pasti; TIDAK dibersihkan dari ketiadaan
+PASS clear-verify tanpa ack/rekonsiliasi rc125 (dapat=125 harap=125)
+PASS tanpa rekonsiliasi fence tetap kotor
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=9bf07953c362
+FENCE-CLEARED generation=1 label=test-a39 isolasi/restart+rekonsiliasi terverifikasi
+PASS clear-verify isolasi+rekonsiliasi rc0 (dapat=0 harap=0)
+PASS pemulihan fence bersih
+FENCE-ACQUIRED label=test-a39 generation=2 (hash token host)
+Error response from daemon: conflicting options: hostname and the network mode
+FENCING-GAGAL label=test-a39 generation=2 docker create job gagal — fence ditinggalkan kotor
+PASS stub exit125 rc125 (dapat=125 harap=125)
+PASS exit abnormal fence kotor
+PASS exit abnormal tanpa ack
+FENCING-GAGAL ack absen/tidak cocok/abnormal generation=2 — wajib --reconcile-uncertain-effects=... sesudah rekonsiliasi efek tak pasti; TIDAK dibersihkan dari ketiadaan
+PASS ack token/generasi salah recovery rc125 (dapat=125 harap=125)
+PASS ack salah fence tetap kotor
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=d4653ee1d999
+FENCE-CLEARED generation=2 label=test-a39 isolasi/restart+rekonsiliasi terverifikasi
+PASS exit abnormal isolasi+rekonsiliasi rc0 (dapat=0 harap=0)
+PASS pemulihan sesudah exit abnormal
+PASS unit ack cocok diterima
+PASS unit ack token_hash salah ditolak
+PASS unit ack generation salah ditolak
+PASS unit ack label salah ditolak
+PASS unit ack exit salah ditolak
+PASS unit ack container_id salah ditolak
+PASS unit ack job_name salah ditolak
+PASS unit ack verified_quiescence salah ditolak
+FENCE-ACQUIRED label=test-a39 generation=3 (hash token host)
+Error response from daemon: conflicting options: hostname and the network mode
+FENCING-GAGAL label=test-a39 generation=3 docker create job gagal — fence ditinggalkan kotor
+PASS start terlambat rc125 (dapat=125 harap=125)
+FAIL start terlambat log LATE-START-REFUSED
+PASS start terlambat fence kotor tanpa ack
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=641c6fe8dbc9
+FENCE-CLEARED generation=3 label=test-a39 isolasi/restart+rekonsiliasi terverifikasi
+PASS start terlambat pemulihan rc0 (dapat=0 harap=0)
+FENCE-ACQUIRED label=test-a39 generation=4 (hash token host)
+Error response from daemon: conflicting options: hostname and the network mode
+FENCING-GAGAL label=test-a39 generation=4 docker create job gagal — fence ditinggalkan kotor
+PASS proc parsial rc125 anak tidak dimulai (dapat=125 harap=125)
+PASS proc parsial fence kotor
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=e99401522f6c
+FENCE-CLEARED generation=4 label=test-a39 isolasi/restart+rekonsiliasi terverifikasi
+PASS proc parsial pemulihan rc0 (dapat=0 harap=0)
+PASS fence ENOENT status rc0 (dapat=0 harap=0)
+PASS fence rusak status rc125 bukan absen (dapat=125 harap=125)
+PASS fence tak terbaca status rc125 bukan absen (dapat=125 harap=125)
+client wrapper dibunuh; log:
+FENCE-ACQUIRED label=test-a39 generation=5 (hash token host)
+Error response from daemon: conflicting options: hostname and the network mode
+FENCING-GAGAL label=test-a39 generation=5 docker create job gagal — fence ditinggalkan kotor
+PASS client mati fence tetap kotor sesudah job selesai
+FAIL client mati ack positif tertulis job
+FAIL client mati stub selesai di job
+FENCING-GAGAL ack absen/tidak cocok/abnormal generation=5 — wajib --reconcile-uncertain-effects=... sesudah rekonsiliasi efek tak pasti; TIDAK dibersihkan dari ketiadaan
+FAIL pemulihan ack-recovery rc0 tanpa rekonsiliasi (dapat=125 harap=0)
+FAIL ack-recovery fence bersih
+FENCE-REFUSED label=test-a39 fence host ok — clear-verify operator diperlukan
+FAIL timeout host rc125 (dapat=126 harap=125)
+PASS timeout fence kotor tanpa clear ketiadaan
+PASS timeout marker tidak tertulis
+FAIL timeout job persis ID exited (dapat=absent harap=exited)
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=5aa2c9650644
+FENCE-CLEARED generation=5 label=test-a39 isolasi/restart+rekonsiliasi terverifikasi
+PASS timeout pemulihan isolasi+rekonsiliasi rc0 (dapat=0 harap=0)
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 230143, host warganet, mode deploy)
+FENCE-ACQUIRED label=deploy generation=6 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=6
+SPEC: 1 berkas (mode deploy)
+[A] bayarQR/paylist_fence.php: live SUDAH patch 0f817d2d1c39… (idempotent, dilewati)
+[C] smoke DILEWATI (--no-smoke, simulasi lokal)
+DEPLOY-OK: 0 berkas diubah, 1 sudah patch (idempotent)
+FENCE-CLEARED clear-host ack terverifikasi generation=6
+FENCE-CLEARED deploy ack terverifikasi generation=6 exit=0
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS deploy idempotent rc0 (dapat=0 harap=0)
+PASS deploy idempotent fence dibersihkan ack
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 230336, host warganet, mode deploy)
+FENCE-ACQUIRED label=deploy generation=7 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=7
+SPEC: 1 berkas (mode deploy)
+[A] bayarQR/paylist_fence.php: live SUDAH patch 0f817d2d1c39… (idempotent, dilewati)
+[C] smoke DILEWATI (--no-smoke, simulasi lokal)
+DEPLOY-OK: 0 berkas diubah, 1 sudah patch (idempotent)
+FENCE-CLEARED clear-host ack terverifikasi generation=7
+FENCE-CLEARED deploy ack terverifikasi generation=7 exit=0
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+FAIL deploy SHA mismatch rc4 (dapat=0 harap=4)
+PASS deploy mismatch tanpa tulis fence dibersihkan ack
+PASS generasi rusak rc125 (dapat=125 harap=125)
+PASS generasi rusak tidak di-reset (dapat=rusak harap=rusak)
+FENCE-ACQUIRED label=test-a39 generation=8 (hash token host)
+Error response from daemon: conflicting options: hostname and the network mode
+FENCING-GAGAL label=test-a39 generation=8 docker create job gagal — fence ditinggalkan kotor
+FAIL pemulihan akhir stub normal rc0 (dapat=125 harap=0)
+FAIL keadaan akhir fence absen
+PASS generasi akhir monotonik 1->8
+PASS tidak ada sisa job container
+HASIL drive-a39 deV2 PASS=54 FAIL=15 generasi=0->8

@@ -1,0 +1,143 @@
+AUDIT102-R1 mulai waktu=2026-12-19T17:38:37+07:00 host=laptopgrt2
+sha256 berkas kandidat:
+c24e9408b9eb306775c921fbe5981693b4acd59d48581ede16076cfd0ff841d6  candidate/paylist/paylist_match.php
+854e9937344e5d72a1a6af432400506cfa81258cdac8bbff303fad02e7e0e38b  old/paylist/paylist_match.php
+78385aa1e9d5dace3e089dfd6e06d651ca565041086962ee94ff1abad9d60d5d  candidate/principal-delta.sql
+6322cb9c020490d93bcf4aaaacedf59202a79dc0a334ec8f314c5d533da38797  old/principal-delta.sql
+c957b842d0b1a4a8425d48448cefa33b81f21e24955a9a4703375ffe300f5b03  harness.php
+67a7bbafb1bd625697365330941b2dc2d7f3f7abe431fa1eb742a27b76970ecc  schema-iso.sql
+bf686ae9f7e848c8960da95fa2bd7fe34d9791b237efc3f46fe5282af62504e1  candidate/paylist/notify.php
+813033a97b98ef2cbf3aeb81935ea10bdd8e3c348228085cadde58b2585a0c3d  candidate/paylist/first_delivery_guard.php
+bfadac31b6efbab697b1762a91a26bf785b2d38ff3422f71d06f5daf0339ecd7  candidate/paylist/c2_fence.php
+d57da56755a498898745d36a700ad724b293261e885d42a38f48bd374d13bdd5  candidate/paylist/disburse_guard.php
+298a2a60011ee36586e998cc32af58d62d79180fc246086fea0c1e2b00d35f63  candidate/kode_unik_alloc.php
+network iso audit102r1-net 172.35.0.0/16 dibuat
+10.11.14-MariaDB-ubu2204
+PASS DB iso MariaDB 10.11 hidup
+PHP 8.4.28 (cli) (built: Nov 24 2026 04:23:55) (NTS)
+PASS web iso hidup port 18729 db_config principal notify
+=== FASE REPRO audit101 lama ===
+PASS setup iso repro delta audit101 WG
+PASS lint PHP repro
+PASS REPRO baseline settled sah ACK200 [http=200 match='matched' old=ok notify=ok efekSama=ya]
+PASS REPRO R1 candidates saja dimutasi hash utuh: lama reject, notify lama false-ACK200 reserved [http=200 match='ambiguous' old=reject notify=ok efekSama=ya]
+PASS REPRO R1 ledger_snapshot_ids saja dimutasi hash utuh: lama reject, notify lama false-ACK200 settled [http=200 match='matched' old=reject notify=ok efekSama=ya]
+harness PASS=3 FAIL=0 mode=repro
+PASS harness repro rc=0 (false-ACK lama tereproduksi)
+=== FASE FINAL audit102-R1 ===
+PASS setup iso final delta R1 WG (fungsi DEFINER+view)
+PASS delta R1 diterapkan ulang idempoten
+PASS lint PHP final
+grant principal notify final:
+GRANT USAGE ON *.* TO `paylist_notify_wg`@`172.%` IDENTIFIED BY PASSWORD '[redacted-iso]'
+GRANT SELECT (`secret_hash`, `id`) ON `a102r1_iso`.`paylist_config` TO `paylist_notify_wg`@`172.%`
+GRANT SELECT ON `a102r1_iso`.`paylist_notify_binding_status` TO `paylist_notify_wg`@`172.%`
+GRANT SELECT ON `a102r1_iso`.`paylist_notify_watch_status` TO `paylist_notify_wg`@`172.%`
+GRANT SELECT ON `a102r1_iso`.`paylist_notify_receipt_claim_status` TO `paylist_notify_wg`@`172.%`
+GRANT SELECT ON `a102r1_iso`.`paylist_notify_tuple_status` TO `paylist_notify_wg`@`172.%`
+GRANT SELECT (`total`) ON `a102r1_iso`.`paylist_legacy_tombstone_total` TO `paylist_notify_wg`@`172.%`
+GRANT SELECT (`kode_unik`, `allocated_at`, `kind`, `expected_nominal`, `payment_id`, `id`) ON `a102r1_iso`.`paylist_allocation_generations` TO `paylist_notify_wg`@`172.%`
+GRANT SELECT, INSERT, UPDATE (`payload_json`, `amount`, `receipt_ref`, `device`, `raw_title`, `rematched_by`, `source_pkg`, `last_rematch_at`, `match_status`, `id`, `spent_of_log_id`, `dedupe_key`, `rematch_count`, `matched_id_pelanggan`, `apply_note`, `applied_at`, `matched_id_payment`, `raw_text`, `notif_time`) ON `a102r1_iso`.`paylist_log` TO `paylist_notify_wg`@`172.%`
+GRANT SELECT ON `a102r1_iso`.`pemasukan_hotspot` TO `paylist_notify_wg`@`172.%`
+GRANT INSERT (`account`, `digits`, `target_id`, `log_id`, `provider`) ON `a102r1_iso`.`paylist_evidence_watch` TO `paylist_notify_wg`@`172.%`
+GRANT SELECT ON `a102r1_iso`.`pemasukan` TO `paylist_notify_wg`@`172.%`
+GRANT SELECT ON `a102r1_iso`.`paylist_notify_release_status` TO `paylist_notify_wg`@`172.%`
+GRANT SELECT ON `a102r1_iso`.`payment` TO `paylist_notify_wg`@`172.%`
+GRANT SELECT (`invoice_id`, `expected_nominal`) ON `a102r1_iso`.`paylist_code_tombstone` TO `paylist_notify_wg`@`172.%`
+PASS P1 reserved sah HTTP200 ambiguous candidates terverifikasi penuh [http=200 match='ambiguous' old=ok notify=ok efekSama=ya]
+PASS P2 settled sah HTTP200 matched tepat satu ledger nol efek kedua [http=200 match='matched' old=ok notify=ok efekSama=ya]
+PASS P2b duplikat settled kedua tetap ACK200 [http=200]
+PASS P3a catatan aktor/target panjang terpotong 255 tanpa prefix tuple utuh [noteLen=255]
+PASS P3 settled aktor64 target40 HTTP200 (hash penuh, bukan catatan) [http=200 match='matched' old=ok notify=ok efekSama=ya]
+PASS P4 settled unicode/escape aktor+bukti HTTP200 byte-equivalence [http=200 match='matched' old=ok notify=ok efekSama=ya]
+PASS P5 candidates/snapshot tak terurut duplikat tersimpan HTTP500 (notify lebih ketat bentuk kanonis) [http=500 match=NULL old=ok notify=reject efekSama=ya notifyNote=field/hash kanonis penuh proyeksi tuple tidak lengkap/invalid/tidak cocok — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS M1 reserved candidates saja dimutasi hash utuh HTTP500 park [http=500 match=NULL old=reject notify=reject efekSama=ya notifyNote=field/hash kanonis penuh proyeksi tuple tidak lengkap/invalid/tidak cocok — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS M2 reserved ledger_snapshot_ids saja dimutasi hash utuh HTTP500 park [http=500 match=NULL old=reject notify=reject efekSama=ya notifyNote=field/hash kanonis penuh proyeksi tuple tidak lengkap/invalid/tidak cocok — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS M3 reserved mutasi 500 lalu pulih persis ACK200 [mutasi=500 pulih=200]
+PASS M1 settled candidates saja dimutasi hash utuh HTTP500 park [http=500 match=NULL old=reject notify=reject efekSama=ya notifyNote=field/hash kanonis penuh proyeksi tuple tidak lengkap/invalid/tidak cocok — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS M2 settled ledger_snapshot_ids saja dimutasi hash utuh HTTP500 park [http=500 match=NULL old=reject notify=reject efekSama=ya notifyNote=field/hash kanonis penuh proyeksi tuple tidak lengkap/invalid/tidak cocok — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS M3 settled mutasi 500 lalu pulih persis ACK200 [mutasi=500 pulih=200]
+PASS I settled candidates hilang HTTP500 [http=500 match=NULL old=reject notify=reject efekSama=ya notifyNote=field/hash kanonis penuh proyeksi tuple tidak lengkap/invalid/tidak cocok — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS I settled snapshot hilang HTTP500 [http=500 match=NULL old=reject notify=reject efekSama=ya notifyNote=field/hash kanonis penuh proyeksi tuple tidak lengkap/invalid/tidak cocok — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS I settled candidates string HTTP500 [http=500 match=NULL old=reject notify=reject efekSama=ya notifyNote=field/hash kanonis penuh proyeksi tuple tidak lengkap/invalid/tidak cocok — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS I settled candidates elemen string numerik sama (notify lebih ketat) HTTP500 [http=500 match=NULL old=ok notify=reject efekSama=ya notifyNote=field/hash kanonis penuh proyeksi tuple tidak lengkap/invalid/tidak cocok — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS I settled candidates elemen 0 HTTP500 [http=500 match=NULL old=reject notify=reject efekSama=ya notifyNote=field/hash kanonis penuh proyeksi tuple tidak lengkap/invalid/tidak cocok — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS I settled snapshot elemen negatif HTTP500 [http=500 match=NULL old=reject notify=reject efekSama=ya notifyNote=field/hash kanonis penuh proyeksi tuple tidak lengkap/invalid/tidak cocok — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS I settled snapshot elemen float HTTP500 [http=500 match=NULL old=reject notify=reject efekSama=ya notifyNote=field/hash kanonis penuh proyeksi tuple tidak lengkap/invalid/tidak cocok — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS I settled tuple kunci ekstra HTTP500 [http=500 match=NULL old=ok notify=reject efekSama=ya notifyNote=field/hash kanonis penuh proyeksi tuple tidak lengkap/invalid/tidak cocok — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS I settled dokumen kunci ekstra HTTP500 [http=500 match=NULL old=ok notify=reject efekSama=ya notifyNote=field/hash kanonis penuh proyeksi tuple tidak lengkap/invalid/tidak cocok — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS I settled v=85 HTTP500 [http=500 match=NULL old=ok notify=reject efekSama=ya notifyNote=field/hash kanonis penuh proyeksi tuple tidak lengkap/invalid/tidak cocok — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS I settled paid_at_tz salah HTTP500 [http=500 match=NULL old=ok notify=reject efekSama=ya notifyNote=field/hash kanonis penuh proyeksi tuple tidak lengkap/invalid/tidak cocok — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS I settled evidence_sha256 field salah (notify lebih ketat) HTTP500 [http=500 match=NULL old=ok notify=reject efekSama=ya notifyNote=field/hash kanonis penuh proyeksi tuple tidak lengkap/invalid/tidak cocok — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS I settled kind salah HTTP500 [http=500 match=NULL old=reject notify=reject efekSama=ya notifyNote=field/hash kanonis penuh proyeksi tuple tidak lengkap/invalid/tidak cocok — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS I settled tuple_sha256 huruf besar HTTP500 [http=500 match=NULL old=reject notify=reject efekSama=ya notifyNote=field/hash kanonis penuh proyeksi tuple tidak lengkap/invalid/tidak cocok — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS I settled tuple_sha256 salah HTTP500 [http=500 match=NULL old=reject notify=reject efekSama=ya notifyNote=field/hash kanonis penuh proyeksi tuple tidak lengkap/invalid/tidak cocok — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS I settled actor 65 char HTTP500 [http=500 match=NULL old=reject notify=reject efekSama=ya notifyNote=field/hash kanonis penuh proyeksi tuple tidak lengkap/invalid/tidak cocok — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS I settled paid_at spasi tepi HTTP500 [http=500 match=NULL old=ok notify=reject efekSama=ya notifyNote=field/hash kanonis penuh proyeksi tuple tidak lengkap/invalid/tidak cocok — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS I settled target tipe angka HTTP500 (notify lebih ketat) [http=500 match=NULL old=ok notify=reject efekSama=ya notifyNote=field/hash kanonis penuh proyeksi tuple tidak lengkap/invalid/tidak cocok — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS I settled kunci candidates duplikat mentah HTTP500 [http=500 match=NULL old=reject notify=reject efekSama=ya notifyNote=field/hash kanonis penuh proyeksi tuple tidak lengkap/invalid/tidak cocok — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS I settled lone surrogate aktor mentah HTTP500 [http=500 match=NULL old=reject notify=reject efekSama=ya notifyNote=field/hash kanonis penuh proyeksi tuple tidak lengkap/invalid/tidak cocok — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS I settled result_json bukan JSON HTTP500 [http=500 match=NULL old=reject notify=reject efekSama=ya notifyNote=field/hash kanonis penuh proyeksi tuple tidak lengkap/invalid/tidak cocok — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS S settled settlement hilang HTTP500 [http=500 match=NULL old=reject notify=reject efekSama=ya notifyNote=field/hash kanonis penuh proyeksi tuple tidak lengkap/invalid/tidak cocok — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS S settled settlement null saat settled HTTP500 [http=500 match=NULL old=reject notify=reject efekSama=ya notifyNote=keadaan settlement tuple proyeksi tidak persis — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS S settled settlement objek kosong HTTP500 [http=500 match=NULL old=reject notify=reject efekSama=ya notifyNote=field/hash kanonis penuh proyeksi tuple tidak lengkap/invalid/tidak cocok — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS S settled settlement idtrx salah HTTP500 [http=500 match=NULL old=reject notify=reject efekSama=ya notifyNote=keadaan settlement tuple proyeksi tidak persis — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS S settled settlement kunci ekstra HTTP500 [http=500 match=NULL old=ok notify=reject efekSama=ya notifyNote=field/hash kanonis penuh proyeksi tuple tidak lengkap/invalid/tidak cocok — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS S settled settlement string HTTP500 [http=500 match=NULL old=reject notify=reject efekSama=ya notifyNote=field/hash kanonis penuh proyeksi tuple tidak lengkap/invalid/tidak cocok — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS S settled settlement idtrx angka HTTP500 (notify lebih ketat) [http=500 match=NULL old=ok notify=reject efekSama=ya notifyNote=field/hash kanonis penuh proyeksi tuple tidak lengkap/invalid/tidak cocok — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS S reserved settlement objek saat reserved HTTP500 [http=500 match=NULL old=reject notify=reject efekSama=ya notifyNote=keadaan reservasi tuple proyeksi tidak persis — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS S reserved settlement objek kosong saat reserved HTTP500 [http=500 match=NULL old=reject notify=reject efekSama=ya notifyNote=field/hash kanonis penuh proyeksi tuple tidak lengkap/invalid/tidak cocok — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS S reserved settlement string saat reserved (notify lebih ketat) HTTP500 [http=500 match=NULL old=ok notify=reject efekSama=ya notifyNote=field/hash kanonis penuh proyeksi tuple tidak lengkap/invalid/tidak cocok — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS S reserved settlement hilang saat reserved HTTP500 [http=500 match=NULL old=ok notify=reject efekSama=ya notifyNote=field/hash kanonis penuh proyeksi tuple tidak lengkap/invalid/tidak cocok — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS B settled binding hilang HTTP500 [http=500 match=NULL old=reject notify=reject efekSama=ya notifyNote=ikatan bukti proyeksi tidak persis tuple — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS B reserved binding target salah HTTP500 [http=500 match=NULL old=reject notify=reject efekSama=ya notifyNote=ikatan bukti proyeksi tidak persis tuple — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS B settled binding ekstra log sama HTTP500 [http=500 match=NULL old=ok notify=reject efekSama=ya notifyNote=ikatan bukti proyeksi tidak persis tuple — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS B settled release hilang HTTP500 [http=500 match=NULL old=reject notify=reject efekSama=ya notifyNote=ikatan pelepasan proyeksi tidak persis tuple — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS B settled release belum terkonsumsi HTTP500 [http=500 match=NULL old=reject notify=reject efekSama=ya notifyNote=keadaan settlement tuple proyeksi tidak persis — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS B reserved release sudah terkonsumsi HTTP500 [http=500 match=NULL old=reject notify=reject efekSama=ya notifyNote=keadaan reservasi tuple proyeksi tidak persis — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS O settled ops hilang HTTP500 [http=500 match=NULL old=reject notify=reject efekSama=ya notifyNote=tuple pelepasan durabel tidak ada untuk log ini — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS O reserved ops aktor beda HTTP500 [http=500 match=NULL old=reject notify=reject efekSama=ya notifyNote=baris operasi proyeksi tidak persis tuple — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS O settled ops nominal beda HTTP500 [http=500 match=NULL old=reject notify=reject efekSama=ya notifyNote=baris operasi proyeksi tidak persis tuple — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS O reserved ops result_code terisi HTTP500 [http=500 match=NULL old=ok notify=reject efekSama=ya notifyNote=keadaan reservasi tuple proyeksi tidak persis — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS E1 byte-equivalence hash SQL=PHP aktor edge [php=7ccdd9b54f09 sql=7ccdd9b54f09]
+PASS E2 byte-equivalence hash SQL=PHP aktor edge [php=04dc69dfd135 sql=04dc69dfd135]
+PASS E3 byte-equivalence hash SQL=PHP aktor edge [php=64180e5e02ec sql=64180e5e02ec]
+PASS E4 byte-equivalence hash SQL=PHP aktor edge [php=08a7d48a2aac sql=08a7d48a2aac]
+PASS E5 byte-equivalence hash SQL=PHP aktor edge [php=0237957c9da9 sql=0237957c9da9]
+PASS E6 byte-equivalence hash SQL=PHP aktor edge [php=28109b90aa94 sql=28109b90aa94]
+PASS E7 byte-equivalence hash SQL=PHP aktor edge [php=bbfbbd4f4d96 sql=bbfbbd4f4d96]
+PASS E8 byte-equivalence hash SQL=PHP aktor edge [php=33ef8d57c708 sql=33ef8d57c708]
+PASS E9 byte-equivalence hash SQL=PHP aktor edge [php=e6f9380f5608 sql=e6f9380f5608]
+PASS E10 byte-equivalence hash SQL=PHP aktor edge [php=8f4778716bb9 sql=8f4778716bb9]
+PASS E11 array 200 elemen hash SQL=PHP [ms=82]
+PASS N1 SELECT result_json ops ditolak [errno=1142]
+PASS N2 SELECT evidence_key bindings ditolak [errno=1142]
+PASS N3 SELECT releases mentah ditolak [errno=1142]
+PASS N4 EXECUTE fungsi recomputed langsung ditolak [errno=1370]
+PASS N5 SELECT candidates dari view ditolak [errno=1054]
+PASS N6 UPDATE ops ditolak [errno=1142]
+PASS N7 INSERT ops ditolak [errno=1142]
+PASS N8 SELECT watch mentah ditolak [errno=1142]
+PASS N9 ops_state principal=denied 1142 [state=denied errno=1142]
+PASS N10 ops_state admin=readable (validator lama utuh)
+PASS D1 DB mati ops_state=error bukan denied [state=error errno=2002]
+PASS D2 DB mati validate fail-closed tanpa fallback [ops mentah tidak terbaca bukan penolakan izin (errno 2002) — tanpa fallback view — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS D3 view ditolak izin validate+HTTP500 errno1142 nol efek [http=500 note=proyeksi tuple tidak dapat disiapkan (errno 1142) — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS D3b grant view pulih ACK200 lagi [http=200]
+PASS D4 view absen validate+HTTP500 errno1146 nol efek [http=500 note=proyeksi tuple tidak dapat disiapkan (errno 1146) — ditolak fail-closed, nol kredit kedua (audit102-R1)]
+PASS D4b view dibuat ulang ACK200 lagi [http=200]
+harness PASS=82 FAIL=0 mode=final
+PASS harness final rc=0
+=== FASE MariaDB 10.5.28 ekuivalensi fungsi (aktor BMP; emoji di luar BMP jadi ? di JSON 10.5 = fail-closed, bukan ACK) ===
+10.5.28-MariaDB-ubu2004
+PASS DB iso MariaDB 10.5.28 hidup
+PASS delta R1 terpasang MariaDB 10.5.28
+equiv105 expected=4c1ed435b83ba735ba7da84b0791ad83c129ac35797beddf16f54457a1216896 key=acec235dd44e9f53c3c3d81816895bdfabf79ac500e61a848c9c0bb6f20b91c5 mutkey=7fde9b7b969ed88426696b192030a389d64d2a5a9cdaa6a8d8ad83bcb0ba338a
+PASS seed ekuivalensi 10.5
+equiv105 hasil principal (sah=1, mutasi beda=1): 1 1 
+Siti é "x" \\ /	5369746920C3A920227822205C202F	4c1ed435b83ba735ba7da84b0791ad83c129ac35797beddf16f54457a1216896	c404a274ffc62f4ad7f46c1312deccadb95c19b9c753cee997edf32f141a6c9c
+Siti é "x" \\ /	5369746920C3A920227822205C202F	4c1ed435b83ba735ba7da84b0791ad83c129ac35797beddf16f54457a1216896	4c1ed435b83ba735ba7da84b0791ad83c129ac35797beddf16f54457a1216896
+PASS MariaDB 10.5.28 hash sah sama + mutasi candidates beda via view principal
+container iso sisa=0 network iso sisa=0 berkas gen/secret sisa=0 (wajib 0)
+PASS cleanup container+network+secret iso terverifikasi
+AUDIT102-R1 PASS=99 FAIL=0 waktu=2026-12-19T17:40:39+07:00

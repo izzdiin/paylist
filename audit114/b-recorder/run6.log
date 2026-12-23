@@ -1,0 +1,45 @@
+MODE=audit114b-recorder mulai=2026-12-23T08:55:59+07:00 host=laptopgrt2
+catat.php sha256=531fedda765c3b72af930e2ee27524d5abd8b58aabbcda734da0107ad300feae
+catat-patched.php sha256=060530d955f9548a99b194c678d4d4e1872393e9890cb031be1bd20f53946846
+PASS catat.php lama persis staging pin audit113 + terpatch INSERT IGNORE audit114-B
+recorder-grant-delta.sql sha256=5b443ea4879ec27b693167ee2a4ccca62c4677c0b841111d26edae7b76bc5bbb
+recorder-grant-rollback.sql sha256=2446afc67adfc6593ac6996615c9715562a2aae46bbab6c886d0241c0b79e084
+recorder-state-check.sql sha256=da7908f5d31ee3e505ce6aae83f262664225903e1b57cda655b7dcf0ae67760a
+harness-a114b.php sha256=bb1250061ab0807726855cbfe0f6efd55be5525787a8c3035e4536b3e9c0ece4
+rendered recorder-grant-delta sha256=ba7d93f6b28f78daf061ede82f7b24e7a3accbb05fb825d0aaa316cc28b96ae0
+rendered recorder-grant-rollback sha256=c4e7eddb8eec7a18a5cbd6fc82b859f43adc9acc3581b7933257f08934d6840b
+rendered recorder-state-check sha256=cd1a370dd9de87f5c207ebf202e1e831ae6033f90dbbec2486fc87432b08e85f
+2
+PASS delta 2 GRANT kolom saja append-only (nol grant tabel-utuh/UPDATE), rollback 2 REVOKE cermin
+11.8.9-MariaDB-ubu2404	a114b-db	11401
+PASS DB iso mariadb 11.8.9 hidup
+PASS skema iso + fixture collision + principal kandidat restricted tanpa recorder
+No syntax errors detected in /srv/a114/html/paylist/catat.php
+No syntax errors detected in /srv/a114/html/paylist/catat-orig.php
+No syntax errors detected in /srv/a114/harness-a114b.php
+PASS web iso lint catat.php+harness
+PASS web executor recorder hidup uid1002 db_config notify restricted TLS-verify
+state pra-delta=absent grant_fp=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 schema_fp=4547a57373ee0e27b4eed3a38b083fc9ca959d133a8c8afe76819aae3d3e48a8
+PASS S0 state pra-delta absent (nol grant catat_* principal kandidat)
+PASS S1 pra-delta recorder fail-closed 401 nol catatan nol settlement (reproduksi grant-gap audit113 C1) [http=401 resp={"ok":false,"error":"unauthorized"} raw="HTTP\/1.1 401 Unauthorized\r\nHost: 127.0.0.1\r\nDate: Wed, 23 Dec 2026 01:56:45 GMT\r\nConnection: close\r\nX-Powered-By: PHP\/8.4.28\r\nContent-Type: application\/json; charset=utf-8\r\n\r\n{\"ok\":false,\"error\":\"unauthorized\"}"]
+state sesudah delta=exact grant_fp=4e9e63b4eecfacd5e86366acc318b2dcf6e0fef16d36cbed4e4b710e416c6a0b rows=10
+PASS S2 apply delta v1: state exact 10 grant kolom append-only, nol tabel-utuh, fingerprint berubah, skema utuh
+PASS S2b kopling negatif: catat.php lama (ON DUPLICATE) di bawah grant sempit v1 prepare_failed 500 nol catatan nol settlement (kode wajib dulu) [http=500 resp={"ok":false,"error":"prepare_failed"}]
+PASS S3 recorder sah sesudah delta: 200 recorded=true direction=in tepat1 baris persis, nol settlement walau collision payment [http=200 resp={"ok":true,"recorded":true,"direction":"in","match":{"status":"logged"}}]
+PASS S4 duplikat persis: 200 recorded=false tetap tepat1 nol settlement [resp={"ok":true,"recorded":false,"direction":"in","match":{"status":"logged"}}]
+PASS S5 duplikat dedupe sama nominal/teks beda: recorded=false baris asli utuh (amount/teks tidak tertimpa) [resp={"ok":true,"recorded":false,"direction":"in","match":{"status":"logged"}}]
+PASS S6 secret salah 401 nol baris; heartbeat 200 recorded=false nol baris arus uang
+PASS S7 arah keluar tercatat direction=out baris kedua, settlement tetap nol
+PASS S8 principal notify ditolak settlement+baca-balik+tulis config/isi catatan (14/14 errno 1142/1143, termasuk blind mass-UPDATE + SELECT id) [errno=1142,1142,1142,1143,1142,1142,1142,1142,1143,1142,1142,1142,1142,1142]
+PASS S9 kontrol positif: SELECT (id,secret_hash) catat_config principal jalan (grant kolom persis query catat.php)
+PASS S10 re-apply delta idempoten: state exact fingerprint sama
+PASS S11 grant lebar sisa test (SELECT tabel-utuh catat_uang) terdeteksi drift=BLOCK [rows=11]
+PASS S12 drift dibersihkan: kembali exact fingerprint delta persis
+PASS S13 rollback: state absent fingerprint==pra-delta, rute kembali 401, 2 baris lama utuh, nol settlement [ http=401]
+PASS S14 re-apply sesudah rollback: exact fingerprint sama, recorder simpan lagi tepat1 baris baru (total3)
+grant_fp absent=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 exact=4e9e63b4eecfacd5e86366acc318b2dcf6e0fef16d36cbed4e4b710e416c6a0b schema_fp=4547a57373ee0e27b4eed3a38b083fc9ca959d133a8c8afe76819aae3d3e48a8
+RESULT harness-a114b PASS=16 FAIL=0
+PASS harness recorder delta/state/rollback rc=0
+cleanup container sisa=0 network sisa=0 berkas secret/tls sisa=0
+PASS cleanup disposable terverifikasi
+RESULT audit114b-recorder PASS=24 FAIL=0 (runner=8/0 harness=16/0) selesai=2026-12-23T08:56:52+07:00

@@ -1,0 +1,46 @@
+No syntax errors detected in /tmp/a38final-p2.php
+No syntax errors detected in /tmp/a38final-race.php
+counts paylist_log=3088 paylist_spent_claims=42 locks=53 manual_releases=0
+log918_919_920=[{"id":"918","match_status":"logged"},{"id":"919","match_status":"logged"},{"id":"920","match_status":"logged"}]
+sampel klaim account=warganet amount=101080
+EXPLAIN klaim-konflik-ref
+{"id":"1","select_type":"SIMPLE","table":"paylist_spent_claims","type":"ref","possible_keys":"PRIMARY,idx_spent_claim_log","key":"PRIMARY","key_len":"266","ref":"const,const","rows":"1","Extra":"Using where; Using filesort"}
+EXPLAIN klaim-konflik-noref
+{"id":"1","select_type":"SIMPLE","table":"paylist_spent_claims","type":"ref","possible_keys":"PRIMARY,idx_spent_claim_log","key":"PRIMARY","key_len":"266","ref":"const,const","rows":"1","Extra":"Using where; Using filesort"}
+EXPLAIN klaim-identitas-PK
+{"id":"1","select_type":"SIMPLE","table":"paylist_spent_claims","type":"const","possible_keys":"PRIMARY","key":"PRIMARY","key_len":"1032","ref":"const,const,const","rows":"1","Extra":""}
+EXPLAIN amount-lock-PK
+{"id":"1","select_type":"SIMPLE","table":null,"type":null,"possible_keys":null,"key":null,"key_len":null,"ref":null,"rows":null,"Extra":"Impossible WHERE noticed after reading const tables"}
+EXPLAIN matcher-log-amount-status
+{"id":"1","select_type":"SIMPLE","table":"paylist_log","type":"range","possible_keys":"idx_a37_amount_status_applied","key":"idx_a37_amount_status_applied","key_len":"16","ref":null,"rows":"1","Extra":"Using where; Using index"}
+SHOW INDEX paylist_spent_claims
+PRIMARY seq=1 col=account card=1
+PRIMARY seq=2 col=amount card=42
+PRIMARY seq=3 col=identity_key card=42
+idx_spent_claim_log seq=1 col=log_id card=42
+idx_spent_claim_idtrx seq=1 col=idtrx card=42
+SHOW INDEX paylist_spent_amount_locks
+PRIMARY seq=1 col=account card=1
+PRIMARY seq=2 col=amount card=53
+SHOW INDEX paylist_log
+PRIMARY seq=1 col=id card=2984
+dedupe_key seq=1 col=dedupe_key card=2984
+idx_receipt_ref seq=1 col=receipt_ref card=1
+idx_a37_amount_status_applied seq=1 col=amount card=76
+idx_a37_amount_status_applied seq=2 col=match_status card=85
+idx_a37_amount_status_applied seq=3 col=applied_at card=99
+timing klaim_konflik iters=200 per_call_ms=0.671 hasil=true
+=== lomba klaim sintetis 8 proses amount-lock sama ===
+KALAH 1213 Deadlock found when trying to get lock; try restarting transaction
+KALAH konflik-terlihat
+KALAH konflik-terlihat
+MENANG
+KALAH 1213 Deadlock found when trying to get lock; try restarting transaction
+KALAH konflik-terlihat
+KALAH 1213 Deadlock found when trying to get lock; try restarting transaction
+KALAH konflik-terlihat
+MENANG=1 KALAH=7
+klaim_fixture=1
+klaim_fixture_sesudah_cleanup=0
+918=logged 919=logged 920=logged 
+P2-WG-SELESAI

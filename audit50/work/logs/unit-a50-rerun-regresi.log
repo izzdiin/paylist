@@ -1,0 +1,42 @@
+PASS admisi stopped identitas persis start by ID
+PASS admisi IP terkonfigurasi salah ditolak sebelum start + deny IP aktual
+PASS admisi network tak dikenal ditolak sebelum start
+PASS admisi IPv6 terkonfigurasi ditolak sebelum start
+PASS admisi IPv6 sysctl aktif saat jalan: pause+deny, tanpa unpause
+PASS admisi penggantian container (ID beda pin) ditolak, marker ID aktual
+PASS admisi penggantian di tengah admisi ditolak sebelum start
+PASS admisi pause manual tidak di-unpause
+PASS admisi --resume-manual eksplisit unpause sesudah validasi
+PASS admisi pause egress marker ID cocok di-unpause
+PASS admisi marker pause ID lain tidak memberi hak unpause
+PASS admisi pause gagal: deny independen, tanpa apply/unpause
+PASS admisi konkuren terserialisasi, start tepat sekali, keduanya OK
+PASS admisi lock timeout: deny independen + marker ID-bound, tanpa start
+PASS admisi restart=always ditolak sebelum start
+PASS admisi sink IP terkonfigurasi salah: deV2 tidak di-start
+PASS admisi sink pause manual tidak di-unpause, deV2 tidak di-start
+PASS pin-current stopped pengganti sah: pin berubah, admisi lalu OK, pin tidak men-start
+PASS pin-current saat jalan ditolak, pin utuh
+PASS admisi network IPv6 aktif ditolak sebelum start
+PASS admisi penggantian network (ID beda pin) ditolak sebelum start
+PASS reconcile jalan persis OK
+PASS reconcile aturan menyimpang: pause->apply->unpause->verify OK
+PASS reconcile pause gagal: deny independen, tanpa apply/unpause
+PASS reconcile pause manual tidak di-unpause
+PASS reconcile pause egress marker ID cocok di-unpause+verify
+PASS reconcile marker ID lain tidak memberi hak unpause
+PASS reconcile IP salah saat jalan: pause+deny IP aktual, tanpa apply/unpause
+PASS reconcile lock timeout: deny independen + marker ID-bound
+PASS reconcile stopped persis: apply, OK, tanpa start
+PASS reconcile stopped IP salah: deny, tanpa apply/start
+PASS reconcile verify gagal: pause + marker ours ID-bound
+PASS reconcile verify gagal + pause gagal: deny independen
+PASS reconcile+admisi konkuren terserialisasi lifecycle lock, keduanya OK
+PASS verify persis OK, marker terikat ID
+PASS verify penggantian container gagal, marker lama dihapus
+PASS verify deny aktif gagal fail-closed
+PASS verify shared lock sibuk gagal fail-closed
+PASS hook prearm gagal: exit0 docker aman, deny independen + marker deny_rc=0
+PASS hook post reconcile gagal: exit0, marker hook terikat ID
+PASS valid_deny_ip: docker privat OK, LAN host/loopback/publik ditolak
+UNIT-PASS=41 UNIT-FAIL=0

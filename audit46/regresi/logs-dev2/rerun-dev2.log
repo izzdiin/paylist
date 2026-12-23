@@ -1,0 +1,14 @@
+RERUN DEV2 MT+CONTAINMENT 2026-12-13T11:44:09+07:00
+dev2-mt-run2 rc=1 PASS=95 FAIL=5
+FAIL cap router: putaran 2 baris kedua ikut terkirim
+FAIL baris B3 terkirim sesudah kunci lepas
+FAIL outbox manual MT sent sesudah flush
+FAIL provisioning manual active
+FAIL profil fake kembali A34-Profile
+dev2-containment-run2 rc=0 PASS=44 FAIL=0
+billing=deV2 log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+spent_total=73
+effect_outbox=0 alert_outbox=42 alert_pending=0 prov=0 alert_enabled=1
+ls: cannot access '/var/lock/paylist-staging-fence.host': No such file or directory
+ls: cannot access '/var/lock/paylist-staging-deploy-intent': No such file or directory
+RERUN SELESAI 2026-12-13T11:50:26+07:00

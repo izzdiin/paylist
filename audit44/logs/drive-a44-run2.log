@@ -1,0 +1,241 @@
+=== A44 migv3 fail-closed 2026-12-13T08:57:08+07:00 ===
+No syntax errors detected in /tmp/a44-migrate-outbox-source-v3.php
+PASS: php -l migrasi bersih
+No syntax errors detected in /tmp/a44-harness-migv3.php
+PASS: php -l harness bersih
+FAIL: fake probe server hidup 503
+{"log918_hash":"c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19","log918_logged":3,"spent_nonfixture":[61,"115932722886"],"outbox_rows":0,"fixture_table":0}
+--- 1 happy path tabel uji lama -> akhir, probe tiap titik ---
+setup:old rows=3
+PASS(must): fence maintenance dibuat eksklusif (tidak ada fence pihak lain)
+probe HTTP [pra-lock]: code=0 body= curl_err=Failed to connect to 127.0.0.1 port 8899 after 0 ms: Could not connect to server
+FAIL(must): probe HTTP pra-lock status 503
+ABORT: invarian wajib gagal: probe HTTP pra-lock status 503
+fence dicabut (abort pra-mutasi, belum ada DDL)
+HASIL MIGV3 table=a44_outbox_mig_test mode=migrate: MUST 1 PASS/1 FAIL, INFO 0 ok/0 tidak
+FAIL: migrasi rc0
+FAIL: marker sukses tercetak
+PASS: fence dicabut sesudah sukses
+FAIL: namespace manual hidup, duplikat qris ditolak
+FAIL: rerun idempotent ddl=0 rc0
+FAIL: verify tabel uji rc0
+--- 2 negatif indeks malformed: abort pra-mutasi, skema utuh ---
+PASS: malformed-new-order abort rc1 pra-mutasi
+PASS: malformed-new-order tanpa marker sukses
+PASS: malformed-new-order skema+data utuh (tidak ada DDL/DROP)
+PASS: malformed-new-order fence bersih sesudah abort pra-mutasi
+FAIL(must): probe HTTP pra-lock status 503
+ABORT: invarian wajib gagal: probe HTTP pra-lock status 503
+PASS: malformed-new-nonunique abort rc1 pra-mutasi
+PASS: malformed-new-nonunique tanpa marker sukses
+PASS: malformed-new-nonunique skema+data utuh (tidak ada DDL/DROP)
+PASS: malformed-new-nonunique fence bersih sesudah abort pra-mutasi
+FAIL(must): probe HTTP pra-lock status 503
+ABORT: invarian wajib gagal: probe HTTP pra-lock status 503
+PASS: malformed-new-cols abort rc1 pra-mutasi
+PASS: malformed-new-cols tanpa marker sukses
+PASS: malformed-new-cols skema+data utuh (tidak ada DDL/DROP)
+PASS: malformed-new-cols fence bersih sesudah abort pra-mutasi
+FAIL(must): probe HTTP pra-lock status 503
+ABORT: invarian wajib gagal: probe HTTP pra-lock status 503
+PASS: malformed-new-prefix abort rc1 pra-mutasi
+PASS: malformed-new-prefix tanpa marker sukses
+PASS: malformed-new-prefix skema+data utuh (tidak ada DDL/DROP)
+PASS: malformed-new-prefix fence bersih sesudah abort pra-mutasi
+FAIL(must): probe HTTP pra-lock status 503
+ABORT: invarian wajib gagal: probe HTTP pra-lock status 503
+PASS: malformed-old abort rc1 pra-mutasi
+PASS: malformed-old tanpa marker sukses
+PASS: malformed-old skema+data utuh (tidak ada DDL/DROP)
+PASS: malformed-old fence bersih sesudah abort pra-mutasi
+FAIL(must): probe HTTP pra-lock status 503
+ABORT: invarian wajib gagal: probe HTTP pra-lock status 503
+PASS: malformed-source-enum abort rc1 pra-mutasi
+PASS: malformed-source-enum tanpa marker sukses
+PASS: malformed-source-enum skema+data utuh (tidak ada DDL/DROP)
+PASS: malformed-source-enum fence bersih sesudah abort pra-mutasi
+FAIL(must): probe HTTP pra-lock status 503
+ABORT: invarian wajib gagal: probe HTTP pra-lock status 503
+PASS: unknown-unique abort rc1 pra-mutasi
+PASS: unknown-unique tanpa marker sukses
+PASS: unknown-unique skema+data utuh (tidak ada DDL/DROP)
+PASS: unknown-unique fence bersih sesudah abort pra-mutasi
+FAIL(must): probe HTTP pra-lock status 503
+ABORT: invarian wajib gagal: probe HTTP pra-lock status 503
+PASS: dup abort rc1 pra-mutasi
+PASS: dup tanpa marker sukses
+PASS: dup skema+data utuh (tidak ada DDL/DROP)
+PASS: dup fence bersih sesudah abort pra-mutasi
+FAIL(must): probe HTTP pra-lock status 503
+ABORT: invarian wajib gagal: probe HTTP pra-lock status 503
+--- 3 negatif probe HTTP body/kode salah: abort pra-mutasi ---
+PASS: probe wrong-body abort rc1
+PASS: probe wrong-body tanpa marker
+PASS: probe wrong-body skema utuh
+PASS: probe wrong-body fence bersih
+probe HTTP [pra-lock]: code=0 body= curl_err=Failed to connect to 127.0.0.1 port 8899 after 0 ms: Could not connect to server
+FAIL(must): probe HTTP pra-lock status 503
+ABORT: invarian wajib gagal: probe HTTP pra-lock status 503
+PASS: probe wrong-code abort rc1
+PASS: probe wrong-code tanpa marker
+PASS: probe wrong-code skema utuh
+PASS: probe wrong-code fence bersih
+probe HTTP [pra-lock]: code=0 body= curl_err=Failed to connect to 127.0.0.1 port 8899 after 0 ms: Could not connect to server
+FAIL(must): probe HTTP pra-lock status 503
+ABORT: invarian wajib gagal: probe HTTP pra-lock status 503
+--- 4 gagal sesudah tiap DDL: fence kotor persisten + recover ---
+FAIL: fail-after-ddl1 rc3 fence kotor
+PASS: fail-after-ddl1 tanpa marker
+grep: /tmp/a44-fence/C2_FENCE: No such file or directory
+FAIL: fail-after-ddl1 fence state=dirty persisten
+sed: can't read /tmp/a44-fence/C2_FENCE: No such file or directory
+PASS: fail-after-ddl1 migrate biasa ditolak fence kotor
+grep: /tmp/a44-fence/C2_FENCE: No such file or directory
+FAIL: fail-after-ddl1 recover token salah ditolak, fence tetap kotor
+DITOLAK: recover wajib --fence-token 32 hex dari fence kotor
+FAIL: fail-after-ddl1 recover token benar rc0+marker
+PASS: fail-after-ddl1 fence dicabut sesudah pemulihan terverifikasi
+FAIL: fail-after-ddl2 rc3 fence kotor
+PASS: fail-after-ddl2 tanpa marker
+grep: /tmp/a44-fence/C2_FENCE: No such file or directory
+FAIL: fail-after-ddl2 fence state=dirty persisten
+sed: can't read /tmp/a44-fence/C2_FENCE: No such file or directory
+PASS: fail-after-ddl2 migrate biasa ditolak fence kotor
+grep: /tmp/a44-fence/C2_FENCE: No such file or directory
+FAIL: fail-after-ddl2 recover token salah ditolak, fence tetap kotor
+DITOLAK: recover wajib --fence-token 32 hex dari fence kotor
+FAIL: fail-after-ddl2 recover token benar rc0+marker
+PASS: fail-after-ddl2 fence dicabut sesudah pemulihan terverifikasi
+FAIL: fail-after-ddl3 rc3 fence kotor
+PASS: fail-after-ddl3 tanpa marker
+grep: /tmp/a44-fence/C2_FENCE: No such file or directory
+FAIL: fail-after-ddl3 fence state=dirty persisten
+sed: can't read /tmp/a44-fence/C2_FENCE: No such file or directory
+PASS: fail-after-ddl3 migrate biasa ditolak fence kotor
+grep: /tmp/a44-fence/C2_FENCE: No such file or directory
+FAIL: fail-after-ddl3 recover token salah ditolak, fence tetap kotor
+DITOLAK: recover wajib --fence-token 32 hex dari fence kotor
+FAIL: fail-after-ddl3 recover token benar rc0+marker
+PASS: fail-after-ddl3 fence dicabut sesudah pemulihan terverifikasi
+--- 5 mutasi payload saja terdeteksi digest, recover menolak ---
+FAIL(must): probe HTTP pra-lock status 503
+ABORT: invarian wajib gagal: probe HTTP pra-lock status 503
+HASIL MIGV3 table=a44_outbox_mig_test mode=migrate: MUST 1 PASS/1 FAIL, INFO 0 ok/0 tidak
+FAIL: mutasi payload abort rc3
+PASS: mutasi payload tanpa marker
+grep: /tmp/a44-fence/C2_FENCE: No such file or directory
+FAIL: mutasi payload fence kotor
+sed: can't read /tmp/a44-fence/C2_FENCE: No such file or directory
+grep: /tmp/a44-fence/C2_FENCE: No such file or directory
+FAIL: recover menolak digest != baseline, fence tetap kotor
+payload dipulihkan affected=0
+FAIL: recover sesudah payload dipulihkan rc0, fence dicabut
+--- 6 probe berubah salah di tengah migrasi (sesudah DDL1) ---
+PASS(must): fence maintenance dibuat eksklusif (tidak ada fence pihak lain)
+probe HTTP [pra-lock]: code=0 body= curl_err=Failed to connect to 127.0.0.1 port 8899 after 0 ms: Could not connect to server
+FAIL(must): probe HTTP pra-lock status 503
+ABORT: invarian wajib gagal: probe HTTP pra-lock status 503
+fence dicabut (abort pra-mutasi, belum ada DDL)
+HASIL MIGV3 table=a44_outbox_mig_test mode=migrate: MUST 1 PASS/1 FAIL, INFO 0 ok/0 tidak
+FAIL: probe salah tengah migrasi abort rc3
+PASS: probe tengah tanpa marker
+FAIL: probe tengah fence kotor persisten
+grep: /tmp/a44-fence/C2_FENCE: No such file or directory
+sed: can't read /tmp/a44-fence/C2_FENCE: No such file or directory
+FAIL: recover sesudah probe pulih rc0
+--- 7 eksklusi writer DB tiap fase lock/DDL ---
+PASS(must): fence maintenance dibuat eksklusif (tidak ada fence pihak lain)
+probe HTTP [pra-lock]: code=0 body= curl_err=Failed to connect to 127.0.0.1 port 8899 after 0 ms: Could not connect to server
+FAIL(must): probe HTTP pra-lock status 503
+ABORT: invarian wajib gagal: probe HTTP pra-lock status 503
+fence dicabut (abort pra-mutasi, belum ada DDL)
+HASIL MIGV3 table=a44_outbox_mig_test mode=migrate: MUST 1 PASS/1 FAIL, INFO 0 ok/0 tidak
+08:58:08 writer insert attempt=1 ok=1 errno=0
+08:58:09 writer update-payload attempt=2 ok=1 errno=0
+08:58:09 writer insert attempt=3 ok=1 errno=0
+08:58:10 writer update-payload attempt=4 ok=1 errno=0
+08:58:10 writer insert attempt=5 ok=1 errno=0
+08:58:11 writer update-payload attempt=6 ok=1 errno=0
+08:58:11 writer insert attempt=7 ok=1 errno=0
+08:58:12 writer update-payload attempt=8 ok=1 errno=0
+08:58:12 writer insert attempt=9 ok=1 errno=0
+08:58:13 writer update-payload attempt=10 ok=1 errno=0
+08:58:13 writer insert attempt=11 ok=1 errno=0
+08:58:14 writer update-payload attempt=12 ok=1 errno=0
+08:58:15 writer insert attempt=13 ok=1 errno=0
+08:58:15 writer update-payload attempt=14 ok=1 errno=0
+08:58:16 writer insert attempt=15 ok=1 errno=0
+08:58:16 writer update-payload attempt=16 ok=1 errno=0
+08:58:17 writer insert attempt=17 ok=1 errno=0
+08:58:17 writer update-payload attempt=18 ok=1 errno=0
+08:58:18 writer insert attempt=19 ok=1 errno=0
+08:58:18 writer update-payload attempt=20 ok=1 errno=0
+08:58:19 writer insert attempt=21 ok=1 errno=0
+08:58:19 writer update-payload attempt=22 ok=1 errno=0
+08:58:20 writer insert attempt=23 ok=1 errno=0
+08:58:20 writer update-payload attempt=24 ok=1 errno=0
+WRITER-LOOP attempts=24 ok=24
+FAIL: migrasi pause rc0+marker
+FAIL: writer insert/update-payload semua terblokir selama lock+DDL (ok=0)
+PASS: kontrol writer lolos sesudah lock dilepas
+--- 8 fence pihak lain + GET_LOCK + drain writer aktif ---
+PASS: fence pihak lain ditolak
+PASS: fence pihak lain utuh tidak ditimpa
+PASS: migrasi kedua ditolak GET_LOCK rc4
+PASS: drain timeout writer aktif abort rc1 pra-mutasi
+PASS: fence bersih sesudah abort drain
+FAIL: migrasi konvergen sesudah writer rollback
+--- 9 verify live: fence+probe 503+C2_FENCE+drain+lock, tanpa DDL ---
+PASS: fence job awal absen
+PASS: fence host awal absen
+PASS: C2_FENCE live awal absen
+PASS(must): fence maintenance dibuat eksklusif (tidak ada fence pihak lain)
+probe HTTP [pra-lock]: code=503 body={"ok":false,"error":"C2_FENCE","message":"jalur tulis C2 ditutup sementara (cutover\/rollback)"}
+PASS(must): probe HTTP pra-lock status 503
+PASS(must): probe HTTP pra-lock marker C2_FENCE di body
+PASS(must): drain+eksklusi: LOCK TABLES WRITE diperoleh
+LOCK TABLES WRITE dipegang sesudah menunggu 0dtk
+PHASE baseline-locked
+PASS(must): engine InnoDB
+INFO-ok: auto_increment tercatat (2178)
+PASS(must): kolom wajib id ada
+PASS(must): kolom wajib log_id ada
+PASS(must): kolom wajib kind ada
+PASS(must): kolom wajib payload ada
+PASS(must): kolom wajib status ada
+PASS(must): id bigint unsigned auto_increment
+PASS(must): log_id bigint unsigned NOT NULL
+PASS(must): kind enum persis
+PASS(must): status enum persis
+PASS(must): payload longtext NOT NULL
+PASS(must): source enum('qris','manual') NOT NULL default 'qris' persis
+PASS(must): PRIMARY KEY persis (id) unik
+PASS(must): unique baru definisi persis (source,log_id,kind) unik BTREE tanpa prefix
+INFO-ok: indeks bantu idx_effect_due ada
+PASS(must): keadaan skema dikenal (S0..S3), bukan malformed
+keadaan awal: S3-akhir idx={"idx_effect_due":{"non_unique":1,"index_type":"BTREE","cols":["status","next_attempt_at","id"],"sub_part":[null,null,null]},"PRIMARY":{"non_unique":0,"index_type":"BTREE","cols":["id"],"sub_part":[null]},"uq_effect_source_log_kind":{"non_unique":0,"index_type":"BTREE","cols":["source","log_id","kind"],"sub_part":[null,null,null]}}
+PASS(must): mode verify: skema akhir S3 sudah terpasang
+PASS(must): validasi duplikat (source,log_id,kind) bersih
+baseline digest=f1ecae25fed438f65846e171f8f83be5ff57f9a0830306f6105c854268186195 baris=0 field=id,log_id,source,kind,payload,status,attempts,next_attempt_at,last_error,message_id,created_at,sent_at,claimed_at,claim_token
+PASS(must): akhir: source enum('qris','manual') NOT NULL default 'qris'
+PASS(must): akhir: unique (source,log_id,kind) definisi persis
+PASS(must): akhir: unique lama absen
+PASS(must): digest antrean utuh [verifikasi akhir] (semua field incl payload)
+PASS(must): fence masih milik run ini [verifikasi akhir]
+probe HTTP [sebelum unlock akhir]: code=503 body={"ok":false,"error":"C2_FENCE","message":"jalur tulis C2 ditutup sementara (cutover\/rollback)"}
+PASS(must): probe HTTP sebelum unlock akhir status 503
+PASS(must): probe HTTP sebelum unlock akhir marker C2_FENCE di body
+sesudah idx={"idx_effect_due":{"non_unique":1,"index_type":"BTREE","cols":["status","next_attempt_at","id"],"sub_part":[null,null,null]},"PRIMARY":{"non_unique":0,"index_type":"BTREE","cols":["id"],"sub_part":[null]},"uq_effect_source_log_kind":{"non_unique":0,"index_type":"BTREE","cols":["source","log_id","kind"],"sub_part":[null,null,null]}}
+PASS(must): fence token cocok sebelum dicabut
+PASS(must): fence dicabut sesudah verifikasi penuh
+MIGRATE-OUTBOX-V3-OK table=paylist_effect_outbox mode=verify digest=f1ecae25fed438f65846e171f8f83be5ff57f9a0830306f6105c854268186195 baris=0 ddl=0
+HASIL MIGV3 table=paylist_effect_outbox mode=verify: MUST 30 PASS/0 FAIL, INFO 2 ok/0 tidak
+PASS: verify live rc0 marker ddl=0
+PASS: C2_FENCE live dicabut sesudah verify
+notify GET sesudah verify: 405
+PASS: notify kembali normal 405
+--- 10 cleanup + state akhir ---
+cleanup dropped
+{"log918_hash":"c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19","log918_logged":3,"spent_nonfixture":[61,"115932722886"],"outbox_rows":0,"fixture_table":0}
+PASS: state nonfixture awal==akhir (918/919/920, klaim, outbox, fixture 0)
+HASIL A44-MIGV3: PASS=67 FAIL=28

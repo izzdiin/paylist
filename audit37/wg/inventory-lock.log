@@ -1,0 +1,39 @@
+=== INVENTARIS LOCK/WRITER A37 2026-12-12T04:27:11+00:00 ===
+--- cron host (read-only) ---
+-rw-r--r-- 1 root root 268 Dec 12 11:08 wg-staging-a34-watchdog
+-rw-r--r-- 1 root root 260 Dec 12 11:08 wg-staging-alert-worker
+-rw-r--r-- 1 root root 253 Dec 12 11:08 wg-staging-effect-worker
+---
+/etc/cron.d/wg-staging-a34-watchdog:*/1 * * * * root sleep 30; flock -n /var/lock/paylist-staging-singlewriter.lock timeout 55 docker exec warganet-staging php /var/www/html/paylist/worker_supervisor.php --timeout=50 --label=watchdog -- mikrotik_watchdog.php >> /var/log/wg-staging-a34-watchdog.log 2>&1
+/etc/cron.d/wg-staging-alert-worker:*/5 * * * * root sleep 45; flock -n /var/lock/paylist-staging-singlewriter.lock timeout 55 docker exec warganet-staging php /var/www/html/paylist/worker_supervisor.php --timeout=50 --label=alert -- alert_worker.php >> /var/log/wg-staging-alert-worker.log 2>&1
+/etc/cron.d/wg-staging-effect-worker:*/1 * * * * root flock -n /var/lock/paylist-staging-singlewriter.lock timeout 55 docker exec warganet-staging php /var/www/html/paylist/worker_supervisor.php --timeout=50 --label=effect -- effect_worker.php >> /var/log/wg-staging-effect-worker.log 2>&1
+---lock-files---
+4 -rw-r--r-- 1 root root 0 Dec 11 17:19 /var/lock/audit33-deploy-wg.lock
+4 -rw-r--r-- 1 root root 0 Dec 11 17:19 /var/lock/audit33-deploy-wg.lock
+6 -rw-r--r-- 1 root root 0 Dec 12 11:25 /var/lock/paylist-staging-singlewriter.lock
+5 -rw-r--r-- 1 root root 0 Dec 11 21:31 /var/lock/wg-staging-a34-watchdog.lock
+3 -rw-r--r-- 1 root root 0 Dec 11 21:45 /var/lock/wg-staging-effect-worker.lock
+---cron-logs---
+-rw-r--r-- 1 root root 271852 Dec 12 11:24 /var/log/wg-staging-a34-watchdog.log
+-rw-r--r-- 1 root root 248256 Dec 12 11:20 /var/log/wg-staging-alert-worker.log
+-rw-r--r-- 1 root root 397929 Dec 12 11:25 /var/log/wg-staging-effect-worker.log
+--- drive/harness lokal merujuk lock ---
+      2 ./regress/recheck-a36d21.sh /var/lock/paylist-staging-singlewriter.lock
+      2 ./regress/r3-only.sh /var/lock/paylist-staging-singlewriter.lock
+      2 ./drive-a37-p0-wg.sh /var/lock/paylist-staging-singlewriter.lock
+      2 ./audit35-singlewriter.sh /var/lock/paylist-staging-singlewriter.lock
+      1 ./regress/drive-a36d20-wg.sh /var/lock/paylist-staging-singlewriter.lock
+      1 ./regress/drive-a36d20-regress-x4c-wg.sh /var/lock/paylist-staging-singlewriter.lock
+      1 ./regress/drive-a35x-wg.sh /var/lock/paylist-staging-singlewriter.lock
+      1 ./drive-a37-p1-wg.sh /var/lock/paylist-staging-singlewriter.lock
+      1 ./drive-a37-backlog-wg.sh /var/lock/paylist-staging-singlewriter.lock
+      1 ./deploy-a37-wg.sh /var/lock/paylist-staging-singlewriter.lock
+      1 ./deploy-a37-supervisor.sh /var/lock/paylist-staging-singlewriter.lock
+      1 ./audit35-singlewriter.sh /var/lock/dev2-effect-worker.lock
+      1 ./audit35-singlewriter.sh /var/lock/dev2-a34-watchdog.lock
+      1 ./audit35-singlewriter.sh /var/lock/audit34-deploy-dev2.lock
+      1 ./audit35-singlewriter.sh /var/lock/audit33-deploy-wg.lock
+      1 ./audit35-singlewriter.sh /var/lock/audit33-deploy-dev2.lock
+      1 ./a37-migrate-cron.sh /var/lock/paylist-staging-singlewriter.lock
+--- berkas drive lama di a37-wg/regress ---
+audit35-singlewriter.sh

@@ -1,0 +1,23 @@
+LOCK-OK intent terpasang
+FENCE-ABSENT
+FENCE-ABSENT terverifikasi
+belum ada (baru audit46): /usr/local/sbin/dev2-egress-verify.sh
+belum ada (baru audit46): /usr/local/sbin/dev2-egress-reconcile.sh
+belum ada (baru audit46): /etc/systemd/system/dev2-egress-reconcile.service
+belum ada (baru audit46): /etc/systemd/system/dev2-egress-reconcile.timer
+belum ada (baru audit46): /etc/systemd/system/docker.service.d/10-dev2-egress.conf
+BACKUP-OK /usr/local/app/deV2/backup-audit46-20261213
+SHA sebelum:
+a26453daa148e4caebf16a209cddd35fb7e54dc182cb71d7c1095db819fff812  /usr/local/sbin/dev2-egress-firewall.sh
+d63b864b0417db097440c8d4bedfb1d345202add00c39ede14b8e130343c3294  /etc/systemd/system/dev2-egress-firewall.service
+9bf36eab9e9ded50ca8f97859d4243b14ade7efebddb3e7c034c610aa91726f9  /usr/local/bin/paylist-dev2-cron.sh
+INSTALL-FILES-OK
+gerbang egress terpasang di wrapper
+755 root:root /usr/local/bin/paylist-dev2-cron.sh
+750 root:root /usr/local/sbin/dev2-egress-firewall.sh
+750 root:root /usr/local/sbin/dev2-egress-verify.sh
+750 root:root /usr/local/sbin/dev2-egress-reconcile.sh
+Created symlink /etc/systemd/system/timers.target.wants/dev2-egress-reconcile.timer → /etc/systemd/system/dev2-egress-reconcile.timer.
+A46-FAIL: restart unit firewall
+Job for dev2-egress-firewall.service failed because the control process exited with error code.
+See "systemctl status dev2-egress-firewall.service" and "journalctl -xe" for details.

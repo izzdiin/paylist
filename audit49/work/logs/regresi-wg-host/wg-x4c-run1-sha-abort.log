@@ -1,0 +1,8 @@
+lock singlewriter+worker+watchdog dipegang; cron dilewati selama uji
+=== SHA LIVE PERBAIKAN P1 (harus cocok) ===
+28b3b36fc98e75dff252caf3ae4bccc7d1044b5cfb7187537cb8f71b643d17eb  /var/www/html/paylist/effect_outbox.php
+286b8d4a65b208850c54088d4e9924da86f2451527cbb8e7705b81d327ab5168  /var/www/html/paylist/paylist_apply.php
+69c7a42ec0af7b4bd1c973e2e7e28c0b39ed15c8bd24014d81ab4fba7818fb7a  /var/www/html/paylist/paylist_match.php
+6f4b696ca9e5c2191a5dac4cf456b2b22965d30bed4601b0a04c7f2097e36f49  /var/www/html/paylist/mikrotik_requeue.php
+bdee908e8ee576f80aaad24573da09306fdafb991c931b1fc956c92999e5634b  /var/www/html/paylist/mikrotik_watchdog.php
+SHA-P1-TIDAK-COCOK — BERHENTI

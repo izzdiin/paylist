@@ -1,0 +1,23 @@
+laptopgrt2, user warganet, direktori terisolasi /home/warganet/paylist-a53-test
+(skeleton proyek dari paylist-a29-test, berkas D34 dioverlay, hash di box
+sama persis dengan lokal sebelum build; proses gradle lain dicek: tidak ada;
+direktori shared tidak di-clean)
+
+Run 1: BUILD FAILED compileDebugKotlin — Sender.kt:107 Function 'public'
+exposes its 'internal' parameter type 'Outcome'. Diperbaiki (Outcome jadi
+kelas nested publik) + dedupe riwayat untuk status hold + urutan KDoc Store.
+
+Run 2: gradle cleanTestDebugUnitTest testDebugUnitTest --no-daemon
+BUILD SUCCESSFUL in 5m 11s
+tests=43 skipped=0 failures=0 errors=0
+(38 tes lama + 5 tes baru D34, tercantum di XML hasil)
+Tes baru: evidenceHoldLabelAndRedactedExportAllowlist,
+staleSnapshotWriteCannotOverwriteOrDeleteEvidenceHold,
+holdMarkedDuringRetryFlushSurvivesRestartWithoutReplay,
+holdMarkedDuringAckFlushIsNotDeletedOrReplayed,
+nonHeldItemBehindHoldStillProgressesToDone
+
+assembleDebug: BUILD SUCCESSFUL in 1m 53s
+app-debug.apk 2685784 byte
+sha256 bec746a56fd804f117ed075ce0ec6faf9e35b56cf082dc982abaa9449d3ac91d
+(APK build uji di box saja; TIDAK dipasang ke perangkat, TIDAK dikirim live)

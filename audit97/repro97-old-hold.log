@@ -1,0 +1,4 @@
+resume ok=True resumed ke fail-closed
+pass1 status=pending reason=hold_verified attempts=1 effects=1 forwarded=1
+pass2 status=acked reason=ack_durable_verified attempts=2 effects=2 forwarded=2
+GAP TER-REPRODUKSI: efek 2x

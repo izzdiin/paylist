@@ -1,0 +1,426 @@
+--- audit114/bayarQR/release_authority.php
++++ audit115/bayarQR/release_authority.php
+@@ -538,6 +538,40 @@
+             || count($providers114) !== count(array_unique($providers114))) {
+             return [null, "providers billing '$name' config wajib daftar tak kosong subset shopeepay|gopay|lainnya — release disabled fail-closed (audit114)"];
+         }
++        // Audit115: identifier paket provider wajib exact
++        // terpin config per billing (bukan substring): peta
++        // provider -> daftar package id persis. Hilang/
++        // invalid/overlap antar provider = fail-closed.
++        // shopeepay/gopay yang terdaftar di providers wajib
++        // punya >=1 package; lainnya boleh daftar kosong
++        // eksplisit (jalur nonaktif sampai package disetujui).
++        $pkgs115 = $b['provider_packages'] ?? null;
++        if (!is_array($pkgs115) || $pkgs115 === []
++            || array_diff(array_keys($pkgs115), $providers114) !== []) {
++            return [null, "provider_packages billing '$name' config wajib peta provider->daftar package exact subset providers — release disabled fail-closed (audit115)"];
++        }
++        $seen115 = [];
++        foreach ($pkgs115 as $prov115 => $list115) {
++            if (!is_array($list115)
++                || ($prov115 !== 'lainnya' && $list115 === [])
++                || array_filter($list115, 'is_string') !== $list115
++                || count($list115) !== count(array_unique($list115))) {
++                return [null, "provider_packages['$prov115'] billing '$name' wajib daftar package exact tak kosong (lainnya boleh kosong eksplisit) — release disabled fail-closed (audit115)"];
++            }
++            foreach ($list115 as $pkg115) {
++                if (!is_string($pkg115)
++                    || preg_match('/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/', $pkg115) !== 1
++                    || isset($seen115[$pkg115])) {
++                    return [null, "provider_packages billing '$name' memuat package id tidak exact/overlap antar provider — release disabled fail-closed (audit115)"];
++                }
++                $seen115[$pkg115] = $prov115;
++            }
++        }
++        foreach ($providers114 as $prov115) {
++            if ($prov115 !== 'lainnya' && !isset($pkgs115[$prov115])) {
++                return [null, "provider_packages billing '$name' wajib memuat provider '$prov115' — release disabled fail-closed (audit115)"];
++            }
++        }
+         $ro = $b['ro'] ?? null;
+         if (!is_array($ro)) {
+             return [null, "blok ro billing '$name' wajib (tanpa fallback primer) — release disabled fail-closed (audit86)"];
+@@ -607,6 +641,19 @@
+             return [null, "writer billing '$name' require_tls=false tidak boleh membawa ssl_ca/ssl_verify_host setengah — release disabled fail-closed (audit87)"];
+         }
+     }
++    // Audit115: satu package exact tidak boleh menunjuk
++    // provider berbeda di billing berbeda (konflik config).
++    $pkgMap115 = [];
++    foreach ($billings as $b115) {
++        foreach ((array)($b115['provider_packages'] ?? []) as $prov115 => $list115) {
++            foreach ((array)$list115 as $pkg115) {
++                if (isset($pkgMap115[$pkg115]) && $pkgMap115[$pkg115] !== $prov115) {
++                    return [null, 'provider_packages konflik antar billing untuk package yang sama — release disabled fail-closed (audit115)'];
++                }
++                $pkgMap115[$pkg115] = $prov115;
++            }
++        }
++    }
+     if (isset($cfg['allow_fault_injection'])
+         && !is_bool($cfg['allow_fault_injection'])) {
+         return [null, 'allow_fault_injection config wajib bool — release disabled fail-closed (audit86)'];
+@@ -2960,61 +3007,140 @@
+ }
+ 
+ 
+-// Audit114 provenance gate (re-audit audit113 poin1,
+-// reverse-order): cek lintas DB lama hanya menolak kredit
+-// KEDUA; billing salah yang dilepas DULU lolos karena bukti
+-// belum terikat di mana pun. Gerbang ini berjalan SEBELUM
+-// reservasi origin (percobaan salah tidak meracuni tuple;
+-// retry terkoreksi atas log sama tetap bisa):
+-// - provider bukti wajib persis provenance paket/receipt log
+-//   (shopeepay/gopaymerchant); mismatch = held nol kredit.
+-// - provider wajib termasuk daftar providers account tujuan
+-//   di config otoritas (custody rute: WG gopay, v2
+-//   shopeepay+gopay); di luar daftar = held nol kredit
+-//   walau operator mengklaim account tujuan.
+-// - provenance ambigu (shared app gopay dua billing, paket
+-//   tak dikenal, atau tanpa receipt_ref kanonis) wajib
+-//   atestasi merchant_account eksplisit dari bukti
+-//   merchant/account otoritatif independen operator, persis
+-//   account pin tujuan; kosong/mismatch = held nol kredit.
+-//   Atestasi yang disertakan selalu wajib persis pin tujuan.
+-// Kode tidak mengklaim verifikasi API provider: atestasi
+-// operator terstruktur + provenance log + pin config adalah
+-// diskriminatornya; atestasi bohong sengaja = residual.
++// Audit115 provenance gate (re-audit audit114
++// review-7977886126): argumen --merchant-account adalah
++// atestasi operator, BUKAN bukti, dan string tujuan yang
++// cocok saja bukan bukti. Verifikasi otoritatif eksternal
++// (API merchant) tidak tersedia di kandidat/iso, jadi
++// gerbang ini TIDAK mengklaim otoritatif: tiap release
++// manual wajib evidence reference nonsecret terstruktur
++//   v1:<source>:<provider>:<account>:<amount>:<order>:<txn>
++// source merchant-app|merchant-dashboard (lainnya boleh
++// bank-statement) yang diverifikasi format/sumbernya dan
++// dicocokkan persis ke transaksi/akun/nominal/order:
++// provider hasil klasifikasi exact, account pin tujuan,
++// nominal log, idtrx invoice tujuan, dan txn = evidence
++// key kanonis (Shopee: digit receipt_ref kanonis persis).
++// Reference sah tercatat di journal existing (reservasi/
++// decision/outcome). Hilang/malformed/ambigu/konflik =
++// held nol kredit. Residual human-review (operator bisa
++// saja mengarang reference yang cocok) butuh penerimaan
++// eksplisit owner untuk MVP manual; jangan klaim bukti
++// otoritatif. Gerbang berjalan sebelum reservasi origin
++// (percobaan salah tidak meracuni tuple).
++// Klasifikasi provider/package exact dari provider_packages
++// config terpin, bukan substring: package tak dikenal =
++// unknown held; receipt_ref non-kanonis atau bertentangan
++// dengan package exact = conflicting held.
++
++// Klasifikasi exact: [provider|null, conflict, canonicalReceipt|null, package]
++// Union provider_packages semua billing menentukan provider
++// package; kecocokan account tujuan dicek terpisah.
++function paylist_release_authority_classify_provenance(array $cfg, $pkgRaw, $receiptRaw) {
++    $pkg = trim((string)$pkgRaw);
++    $receipt = trim((string)$receiptRaw);
++    $provider = null;
++    $conflict = false;
++    foreach ((array)($cfg['billings'] ?? []) as $b) {
++        foreach ((array)($b['provider_packages'] ?? []) as $prov => $list) {
++            if (is_array($list) && in_array($pkg, $list, true)) {
++                if ($provider !== null && $provider !== $prov) $conflict = true;
++                $provider = $prov;
++            }
++        }
++    }
++    $canonical = null;
++    if ($receipt !== '') {
++        if (preg_match('/^shopee:([0-9]{12,})$/', $receipt) === 1) {
++            $canonical = $receipt;
++            // Receipt kanonis Shopee hanya konsisten dengan
++            // package merchant exact terdaftar; package lain
++            // (konsumen/spoof substring parser hulu) konflik.
++            if ($provider !== 'shopeepay') $conflict = true;
++        } else {
++            $conflict = true;
++        }
++    }
++    return [$provider, $conflict, $canonical, $pkg];
++}
++
+ // [ok, decision, note, fields]
+-function paylist_release_authority_provenance_gate(array $cfg, array $ctx, $destination, $provider, $provRow) {
++function paylist_release_authority_provenance_gate(array $cfg, array $ctx, $destination, $provider, $provRow, $amount, $orderIdtrx) {
+     $account = trim((string)($cfg['billings'][$destination]['account'] ?? ''));
+     $attested = trim((string)($ctx['merchant_account'] ?? ''));
+-    $pkg = strtolower(trim((string)($provRow['source_pkg'] ?? '')));
+-    $receiptRef = trim((string)($provRow['receipt_ref'] ?? ''));
+-    $pkgProvider = null;
+-    if (strpos($pkg, 'shopeepay') !== false || strpos($receiptRef, 'shopee:') === 0) {
+-        $pkgProvider = 'shopeepay';
+-    } elseif (strpos($pkg, 'gopaymerchant') !== false || strpos($pkg, 'gojek') !== false) {
+-        $pkgProvider = 'gopay';
+-    }
++    $evidenceRef = trim((string)($ctx['merchant_evidence_ref'] ?? ''));
++    [$pkgProvider, $conflict, $canonical, $pkg] =
++        paylist_release_authority_classify_provenance($cfg,
++            $provRow['source_pkg'] ?? '', $provRow['receipt_ref'] ?? '');
+     $fields = ['provenance_provider' => $pkgProvider,
++        'provenance_package' => $pkg !== '' ? $pkg : null,
++        'canonical_receipt_ref' => $canonical,
+         'merchant_account_attested' => $attested !== '' ? $attested : null,
+-        'destination_account' => $account];
+-    if ($pkgProvider !== null && $provider !== $pkgProvider) {
++        'destination_account' => $account,
++        'merchant_evidence_ref' => null,
++        'evidence_source' => null,
++        'evidence_txn' => null];
++    if (isset($provRow['amount']) && (int)$provRow['amount'] !== (int)$amount) {
++        return [false, 'BLOCK_PROVENANCE_CONFLICT',
++            'nominal baris provenance tidak persis nominal release — held nol kredit (audit115)', $fields];
++    }
++    if ($conflict) {
++        return [false, 'BLOCK_PROVENANCE_CONFLICT',
++            'provenance package/receipt_ref konflik atau receipt non-kanonis — held nol kredit, rekonsiliasi operator (audit115)', $fields];
++    }
++    if ($pkgProvider === null) {
++        return [false, 'BLOCK_PROVENANCE_UNKNOWN',
++            'package provenance tidak termasuk identifier exact terdaftar provider_packages — unknown held nol kredit (audit115)', $fields];
++    }
++    if ($provider !== $pkgProvider) {
+         return [false, 'BLOCK_PROVENANCE_MISMATCH',
+-            "provider bukti '$provider' tidak persis provenance paket/receipt log '$pkgProvider' — held nol kredit, rekonsiliasi operator (audit114)", $fields];
++            "provider bukti '$provider' tidak persis provenance package exact log '$pkgProvider' — held nol kredit, rekonsiliasi operator (audit115)", $fields];
+     }
+     $providers = $cfg['billings'][$destination]['providers'] ?? null;
+-    if (!is_array($providers) || !in_array($provider, $providers, true)) {
++    $destPkgs = $cfg['billings'][$destination]['provider_packages'][$provider] ?? null;
++    if (!is_array($providers) || !in_array($provider, $providers, true)
++        || !is_array($destPkgs) || !in_array($pkg, $destPkgs, true)) {
+         return [false, 'BLOCK_PROVENANCE_ACCOUNT',
+-            "provider '$provider' bukan provider account tujuan '$account' menurut config otoritas — held nol kredit, event milik account lain (audit114)", $fields];
++            "provider/package exact bukan milik account tujuan '$account' menurut config otoritas — held nol kredit, event milik account lain (audit115)", $fields];
+     }
+-    $ambiguous = $pkgProvider === null || $provider === 'gopay'
+-        || $receiptRef === '';
+     if ($attested !== '' && $attested !== $account) {
+         return [false, 'BLOCK_PROVENANCE_ACCOUNT',
+-            "bukti merchant/account otoritatif menunjuk account '$attested' bukan account tujuan '$account' — held nol kredit (audit114)", $fields];
+-    }
+-    if ($ambiguous && $attested === '') {
+-        return [false, 'BLOCK_PROVENANCE_AMBIGUOUS',
+-            'provenance ambigu (shared app/tanpa receipt kanonis): bukti merchant/account otoritatif independen wajib dinyatakan --merchant-account persis account tujuan sebelum release — held nol kredit (audit114)', $fields];
++            "atestasi merchant-account menunjuk account '$attested' bukan account tujuan '$account' — held nol kredit (audit115)", $fields];
+     }
++    // Evidence reference wajib tiap release manual;
++    // --merchant-account saja tidak pernah cukup.
++    $parts = $evidenceRef === '' ? [] : explode(':', $evidenceRef);
++    if (count($parts) !== 7 || $parts[0] !== 'v1') {
++        return [false, 'BLOCK_PROVENANCE_EVIDENCE',
++            'merchant evidence reference wajib format v1:<source>:<provider>:<account>:<amount>:<order>:<txn> dari pemeriksaan merchant-app/dashboard — atestasi --merchant-account saja bukan bukti, held nol kredit (audit115)', $fields];
++    }
++    [, $source, $refProvider, $refAccount, $refAmount, $refOrder, $refTxn] = $parts;
++    $sources = $provider === 'lainnya'
++        ? ['merchant-app', 'merchant-dashboard', 'bank-statement']
++        : ['merchant-app', 'merchant-dashboard'];
++    [, $evidenceKey, $verr] = paylist_release_authority_validate_input_any(
++        (string)($ctx['actor'] ?? ''), trim((string)($ctx['evidence'] ?? '')),
++        $provider, (string)($ctx['paid_at'] ?? ''));
++    $order = trim((string)$orderIdtrx);
++    $txnOk = $verr === null && ($provider === 'shopeepay'
++        ? (preg_match('/^[0-9]{12,}$/', $refTxn) === 1
++            && $evidenceKey === 'shopee:' . $refTxn
++            && ($canonical === null || $canonical === $evidenceKey))
++        : (preg_match('/^[a-z0-9]{6,191}$/', $refTxn) === 1
++            && $refTxn === $evidenceKey));
++    if (!in_array($source, $sources, true)
++        || $refProvider !== $provider
++        || $refAccount !== $account
++        || preg_match('/^[0-9]+$/', $refAmount) !== 1
++        || (int)$refAmount !== (int)$amount
++        || $order === '' || $refOrder !== $order
++        || !$txnOk) {
++        return [false, 'BLOCK_PROVENANCE_EVIDENCE',
++            'merchant evidence reference tidak persis source/provider/account/nominal/order/transaksi release ini — ambigu/konflik held nol kredit (audit115)', $fields];
++    }
++    $fields['merchant_evidence_ref'] = $evidenceRef;
++    $fields['evidence_source'] = $source;
++    $fields['evidence_txn'] = $refTxn;
+     return [true, null, null, $fields];
+ }
+ 
+@@ -3045,15 +3171,16 @@
+             return ['BLOCK_UNVERIFIABLE', null,
+                 "tabel receipt billing '$billing' tidak terbaca — BLOCK fail-closed (audit87)", $closeAll];
+         }
+-        // Audit114 reverse-order: jangkar watch 'auto' dari
+-        // notify salah rute (receipt provider asing bagi
+-        // account billing pemilik watch, log belum applied,
+-        // target 0) bukan ikatan kredit — mengabaikannya
+-        // mencegah event salah rute meracuni release benar
+-        // billing pemilik provider. Watch manual/settled,
+-        // watch provider sah account itu, binding, manual
+-        // release, dan receipt claim tetap memblokir persis
+-        // seperti sebelumnya. Gagal baca = fail-closed.
++        // Audit114/115 reverse-order: pengecualian foreign-
++        // watch sempit HANYA untuk watch auto target 0 atas
++        // log pemilik yang terbukti unbound+unapplied:
++        // klasifikasi package exact provider asing bagi
++        // account pemilik, belum applied, dan nol ikatan
++        // evidence/manual-release/receipt-claim serta nol
++        // entri cross-check lain atas log yang sama. Watch
++        // manual/settled, provider sah account itu, binding,
++        // manual release, receipt claim tetap memblokir
++        // persis seperti sebelumnya. Gagal baca fail-closed.
+         $ignoredForeignWatch = [];
+         if ($digits !== null && $digits !== '') {
+             $tb114 = paylist_release_authority_tables($cfg, $billing);
+@@ -3064,6 +3191,13 @@
+                     $kept114[] = $entry114;
+                     continue;
+                 }
++                $otherEntries115 = 0;
++                foreach ($f as $other115) {
++                    if ($other115 !== $entry114
++                        && (int)($other115['log_id'] ?? 0) === (int)$entry114['log_id']) {
++                        $otherEntries115++;
++                    }
++                }
+                 try {
+                     $st114 = $conn->prepare("SELECT provider, target_id FROM `$schema`.`$watchTable114` WHERE digits = ? AND log_id = ? LIMIT 1");
+                     $st114->bind_param('si', $digits, $entry114['log_id']);
+@@ -3075,23 +3209,30 @@
+                     $st114->execute();
+                     $ownerLog114 = $st114->get_result()->fetch_assoc();
+                     $st114->close();
++                    $bound115 = 0;
++                    foreach ([$tb114['bindings'], $tb114['releases'],
++                              $tb114['prefix'] . 'receipt_claims'] as $bindTable115) {
++                        $st114 = $conn->prepare("SELECT COUNT(*) AS n FROM `$schema`.`$bindTable115` WHERE log_id = ?");
++                        $st114->bind_param('i', $entry114['log_id']);
++                        $st114->execute();
++                        $bound115 += (int)($st114->get_result()->fetch_assoc()['n'] ?? 0);
++                        $st114->close();
++                    }
+                 } catch (Throwable $e114) {
+                     return ['BLOCK_UNVERIFIABLE', null,
+-                        "jangkar watch billing '$billing' tidak terbaca — BLOCK fail-closed (audit114)", $closeAll];
+-                }
+-                $ownerPkg114 = strtolower(trim((string)($ownerLog114['source_pkg'] ?? '')));
+-                $ownerRef114 = trim((string)($ownerLog114['receipt_ref'] ?? ''));
+-                $ownerProvider114 = null;
+-                if (strpos($ownerPkg114, 'shopeepay') !== false || strpos($ownerRef114, 'shopee:') === 0) {
+-                    $ownerProvider114 = 'shopeepay';
+-                } elseif (strpos($ownerPkg114, 'gopaymerchant') !== false || strpos($ownerPkg114, 'gojek') !== false) {
+-                    $ownerProvider114 = 'gopay';
++                        "jangkar watch billing '$billing' tidak terbaca — BLOCK fail-closed (audit115)", $closeAll];
+                 }
++                [$ownerProvider114, $ownerConflict115] =
++                    paylist_release_authority_classify_provenance($cfg,
++                        $ownerLog114['source_pkg'] ?? '',
++                        $ownerLog114['receipt_ref'] ?? '');
+                 $ownerProviders114 = $cfg['billings'][$billing]['providers'] ?? [];
+                 if (is_array($watch114) && is_array($ownerLog114)
+                     && (string)($watch114['provider'] ?? '') === 'auto'
+                     && (int)($watch114['target_id'] ?? -1) === 0
+                     && empty($ownerLog114['applied_at'])
++                    && $otherEntries115 === 0 && $bound115 === 0
++                    && !$ownerConflict115
+                     && $ownerProvider114 !== null
+                     && !in_array($ownerProvider114, $ownerProviders114, true)) {
+                     $ignoredForeignWatch[] = $entry114 + [
+@@ -3854,7 +3995,7 @@
+         $paymentId = (int)($ctx['payment_id'] ?? 0);
+         $pay = null;
+         if ($paymentId > 0) {
+-            $st = $destConn->prepare("SELECT id, id_pelanggan FROM {$tbDest['invoice']} WHERE id = ?");
++            $st = $destConn->prepare("SELECT id, id_pelanggan, idtrx FROM {$tbDest['invoice']} WHERE id = ?");
+             $st->bind_param('i', $paymentId);
+             $st->execute();
+             $pay = $st->get_result()->fetch_assoc();
+@@ -3913,7 +4054,7 @@
+             }
+             try {
+                 $provTb114 = paylist_release_authority_tables($cfg, $origin['billing']);
+-                $st114 = $provConn114->prepare("SELECT source_pkg, receipt_ref FROM `$provSchema114`.`{$provTb114['log']}` WHERE id = ? LIMIT 1");
++                $st114 = $provConn114->prepare("SELECT source_pkg, receipt_ref, amount FROM `$provSchema114`.`{$provTb114['log']}` WHERE id = ? LIMIT 1");
+                 $st114->bind_param('i', $origin['log_id']);
+                 $st114->execute();
+                 $provRow114 = $st114->get_result()->fetch_assoc();
+@@ -3926,7 +4067,8 @@
+             }
+         }
+         [$provOk114, $provDec114, $provNote114, $provFields114] =
+-            paylist_release_authority_provenance_gate($cfg, $ctx, $destination, $provider, $provRow114);
++            paylist_release_authority_provenance_gate($cfg, $ctx, $destination, $provider, $provRow114,
++                (int)$log['amount'], (string)($pay['idtrx'] ?? ''));
+         if (!$provOk114) {
+             $out = paylist_release_authority_fail($ctx, $provDec114, $provNote114);
+             $out['origin_hash'] = $originHash;
+@@ -3949,9 +4091,37 @@
+             'action' => (string)($ctx['action'] ?? ''),
+             'log_id' => $logId, 'payment_id' => $paymentId,
+             'provenance_provider' => $provFields114['provenance_provider'],
++            'provenance_package' => $provFields114['provenance_package'],
++            'canonical_receipt_ref' => $provFields114['canonical_receipt_ref'],
+             'merchant_account_attested' => $provFields114['merchant_account_attested'],
+             'destination_account' => $provFields114['destination_account'],
++            'merchant_evidence_ref' => $provFields114['merchant_evidence_ref'],
++            'evidence_source' => $provFields114['evidence_source'],
++            'evidence_txn' => $provFields114['evidence_txn'],
+         ]);
++        // Audit115 retry tuple pra-ada: reservasi origin
++        // tuple identik wajib evidence reference persis yang
++        // tercatat saat reservasi; reference berbeda (walau
++        // field cocok) = konflik held nol kredit baru.
++        [$existRes115, $existErr115] = paylist_release_authority_find_records(
++            $cfg, 'origin_reservation', $originHash);
++        if ($existErr115 !== null) {
++            return paylist_release_authority_fail($ctx, 'BLOCK_JOURNAL', $existErr115);
++        }
++        foreach ((array)$existRes115 as $rec115) {
++            if ((string)($rec115['tuple_sha256'] ?? '')
++                    === paylist_release_tuple_immutable_hash($tuple)
++                && (string)($rec115['merchant_evidence_ref'] ?? '')
++                    !== (string)$provFields114['merchant_evidence_ref']) {
++                $out = paylist_release_authority_fail($ctx,
++                    'BLOCK_PROVENANCE_EVIDENCE_CONFLICT',
++                    'retry tuple pra-ada dengan merchant evidence reference berbeda dari reservasi tercatat — held nol kredit baru, rekonsiliasi operator (audit115)');
++                $out['origin_hash'] = $originHash;
++                $out['destination_billing'] = $destination;
++                $out['authority_lock_wait_ms'] = $waitMs;
++                return $out;
++            }
++        }
+         paylist_release_authority_crash_inject($cfg, 'before_reservation');
+         [$resOk, $resDecision, $resNote, $reservation] =
+             paylist_release_origin_reserve($cfg, $origin, $tuple, $meta);
+@@ -4826,7 +4996,7 @@
+ // Handoff: origin hold billing asal, settlement billing
+ // tujuan, dijalankan host eksekutor tetap. Dedupe lokal
+ // audit87-handoff:<origin_hash> stabil.
+-function paylist_release_handoff_reconcile(mysqli $db, $holdDedupe, $paymentId, $actor, $evidenceRef, $paidAt, $target, $provider, callable $releaseFn, $destinationBilling = '', $originBilling = '', $merchantAccount = '') {
++function paylist_release_handoff_reconcile(mysqli $db, $holdDedupe, $paymentId, $actor, $evidenceRef, $paidAt, $target, $provider, callable $releaseFn, $destinationBilling = '', $originBilling = '', $merchantAccount = '', $merchantEvidenceRef = '') {
+     $out = ['ok' => false, 'applied' => false, 'note' => ''];
+     $actor = mb_substr(trim((string)$actor), 0, 64);
+     $holdDedupe = trim((string)$holdDedupe);
+@@ -4934,6 +5104,7 @@
+         'log_id' => 0, 'payment_id' => (int)$paymentId,
+         'target' => (string)$target,
+         'merchant_account' => trim((string)$merchantAccount),
++        'merchant_evidence_ref' => trim((string)$merchantEvidenceRef),
+         'action' => 'handoff-reconcile', 'prepare_resolve' => $prepareResolve,
+         'callback_dialect' => paylist_release_authority_callback_dialect($releaseFn),
+         'result_base' => $out,
+@@ -4956,7 +5127,7 @@
+ // Direct destination: log+invoice sah di billing tujuan
+ // (mis. v2New) diproses host eksekutor tetap (warganet)
+ // lewat writer tujuan, origin = tujuan.
+-function paylist_release_destination_direct(mysqli $db, $destinationBilling, $logId, $paymentId, $actor, $evidenceRef, $paidAt, $target, $provider, callable $releaseFn, $merchantAccount = '') {
++function paylist_release_destination_direct(mysqli $db, $destinationBilling, $logId, $paymentId, $actor, $evidenceRef, $paidAt, $target, $provider, callable $releaseFn, $merchantAccount = '', $merchantEvidenceRef = '') {
+     $out = ['ok' => false, 'applied' => false, 'note' => ''];
+     return paylist_release_authority_run($db, [
+         'actor' => $actor, 'evidence' => $evidenceRef,
+@@ -4966,6 +5137,7 @@
+         'destination_billing' => trim((string)$destinationBilling),
+         'callback_dialect' => paylist_release_authority_callback_dialect($releaseFn),
+         'merchant_account' => trim((string)$merchantAccount),
++        'merchant_evidence_ref' => trim((string)$merchantEvidenceRef),
+         'action' => 'destination-direct', 'result_base' => $out,
+     ], function ($destConn) use ($logId, $paymentId, $actor, $evidenceRef, $paidAt, $target, $provider, $releaseFn) {
+         return $releaseFn($destConn, (int)$logId, (int)$paymentId, $actor,

@@ -1,0 +1,17 @@
+PASS index_promonotif.php tanpa fonnte/token
+PASS index_promonotif.php blok script promo ditemukan
+PASS index_promonotif.php node --check
+PASS index_promonotif.php promo render teks
+PASS index_promonotif.php href promo lokal # (bukan eksternal)
+PASS index_promonotif.php klik promo tidak keluar halaman
+PASS index_promonotif.php nol request eksternal
+PASS index_promonotif.php nol pageerror
+PASS index_trafik.php tanpa fonnte/token
+PASS index_trafik.php blok script promo ditemukan
+PASS index_trafik.php node --check
+PASS index_trafik.php promo render teks
+PASS index_trafik.php href promo lokal # (bukan eksternal)
+PASS index_trafik.php klik promo tidak keluar halaman
+PASS index_trafik.php nol request eksternal
+PASS index_trafik.php nol pageerror
+UI-SIM PASS=16 FAIL=0

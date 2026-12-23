@@ -1,0 +1,143 @@
+== inspect deV2 baru ==
+Id 927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc
+Image sha256:5670c236aa853639ff994fc3ba5a06149f435b2d99d4e8bda62df7a9eab28988 sha256:5670c236aa853639ff994fc3ba5a06149f435b2d99d4e8bda62df7a9eab28988
+Restart {'Name': 'always', 'MaximumRetryCount': 0}
+ExtraHosts ['bill.netterhome.net:172.20.0.250', 'web.whatsapp.com:172.20.0.250', 'wa.netter.my.id:172.20.0.250', 'api.fonnte.com:172.20.0.250', 'app.sandbox.midtrans.com:172.20.0.250', 'app.midtrans.com:172.20.0.250', 'assets.tripay.co.id:172.20.0.250', 'wawarga.netter.my.id:172.20.0.250', 'tripay.co.id:172.20.0.250', 'api.sandbox.midtrans.com:172.20.0.250', 'nominatim.openstreetmap.org:172.20.0.250', 'router.project-osrm.org:172.20.0.250', 'api.midtrans.com:172.20.0.250', 'www.google.com:172.20.0.250', 'smtp.zoho.com:172.20.0.250']
+Dns ['172.20.0.250']
+Sysctls {'net.ipv6.conf.all.disable_ipv6': '1'}
+Mounts [('/usr/local/app/deV2/html', '/var/www/html', True), ('/usr/local/app/deV2/.env', '/var/www/.env', False)]
+Networks {'html_default': ('172.20.0.4', {'IPv4Address': '172.20.0.4'})}
+Labels {'com.docker.compose.config-hash': 'bf286ab10d89156e2f05d3711aab301ad2b82dd246859627f821e9eb44c0e992', 'com.docker.compose.container-number': '1', 'com.docker.compose.depends_on': '', 'com.docker.compose.image': 'sha256:5670c236aa853639ff994fc3ba5a06149f435b2d99d4e8bda62df7a9eab28988', 'com.docker.compose.oneoff': 'False', 'com.docker.compose.project': 'dev2-staging', 'com.docker.compose.project.config_files': '/usr/local/app/deV2/compose.egress.yml', 'com.docker.compose.project.working_dir': '/usr/local/app/deV2', 'com.docker.compose.service': 'deV2', 'com.docker.compose.version': '2.29.0'}
+StartedAt 2026-12-13T02:50:49.50623658Z
+nameserver 127.0.0.11
+options ndots:0
+---hosts
+127.0.0.1	localhost
+::1	localhost ip6-localhost ip6-loopback
+fe00::0	ip6-localnet
+ff00::0	ip6-mcastprefix
+ff02::1	ip6-allnodes
+ff02::2	ip6-allrouters
+172.20.0.250	bill.netterhome.net
+172.20.0.250	web.whatsapp.com
+172.20.0.250	wa.netter.my.id
+172.20.0.250	api.fonnte.com
+172.20.0.250	app.sandbox.midtrans.com
+172.20.0.250	app.midtrans.com
+172.20.0.250	assets.tripay.co.id
+172.20.0.250	wawarga.netter.my.id
+172.20.0.250	tripay.co.id
+172.20.0.250	api.sandbox.midtrans.com
+172.20.0.250	nominatim.openstreetmap.org
+172.20.0.250	router.project-osrm.org
+172.20.0.250	api.midtrans.com
+172.20.0.250	www.google.com
+172.20.0.250	smtp.zoho.com
+172.20.0.4	927b24aa931b
+---ipv6
+1
+== resolusi 15 host legacy ==
+PASS resolve api.fonnte.com -> 172.20.0.250
+PASS resolve wa.netter.my.id -> 172.20.0.250
+PASS resolve wawarga.netter.my.id -> 172.20.0.250
+PASS resolve smtp.zoho.com -> 172.20.0.250
+PASS resolve tripay.co.id -> 172.20.0.250
+PASS resolve assets.tripay.co.id -> 172.20.0.250
+PASS resolve api.midtrans.com -> 172.20.0.250
+PASS resolve app.midtrans.com -> 172.20.0.250
+PASS resolve api.sandbox.midtrans.com -> 172.20.0.250
+PASS resolve app.sandbox.midtrans.com -> 172.20.0.250
+PASS resolve www.google.com -> 172.20.0.250
+PASS resolve web.whatsapp.com -> 172.20.0.250
+PASS resolve bill.netterhome.net -> 172.20.0.250
+PASS resolve nominatim.openstreetmap.org -> 172.20.0.250
+PASS resolve router.project-osrm.org -> 172.20.0.250
+PASS ahostsv6 api.fonnte.com kosong []
+PASS ahostsv6 wa.netter.my.id kosong []
+== DNS tertutup (php dns_get_record via sink) ==
+api.fonnte.com ["172.20.0.250"]
+example.com []
+deV2-db-iso ["172.20.0.5"]
+== stub fonnte URL ==
+-- regist/send_grup.php
+{"status":false,"error":"layanan WA eksternal lama sudah dihapus di staging"}
+http 410
+-- regist/grup_list.php
+{"status":false,"error":"layanan WA eksternal lama sudah dihapus di staging"}
+http 410
+-- regist/grup.php
+{"status":false,"error":"layanan WA eksternal lama sudah dihapus di staging"}
+http 410
+== smoke ==
+root 302 http://127.0.0.1:4600/login.php
+login 200
+{"ok":false,"error":"unauthorized"}
+notify-nosecret 401
+notify-GET 405
+member-login 200
+== koneksi ke sink (harus mendarat sink, gagal TLS/banner) ==
+fonnte-https curl_exit=56 http=000
+wa-https curl_exit=56 http=000
+tripay-https curl_exit=56 http=000
+smtp587 banner=220 staging-sink ESMTP
+smtp465 tcp-sink-ok
+== egress ditolak (bukti negatif) ==
+172.17.0.1:4660 TERHUBUNG errno=0 0.00s
+192.168.11.5:7557 TERHUBUNG errno=0 0.00s
+192.168.11.1:7128 ditolak errno=111 0.01s
+172.20.0.2:80 ditolak errno=111 0.01s
+172.20.0.6:80 ditolak errno=111 0.01s
+1.1.1.1:443 ditolak errno=111 0.01s
+103.52.212.50:443 ditolak errno=111 0.01s
+example.com:443 ditolak errno=0 0.01s
+== iptables counters ==
+Chain DOCKER-USER (1 references)
+num   pkts bytes target     prot opt in     out     source               destination         
+1       22  6396 ACCEPT     all  --  *      *       172.20.0.4           0.0.0.0/0            ctstate RELATED,ESTABLISHED /* dev2-egress-a45 */
+2        0     0 ACCEPT     tcp  --  *      *       172.20.0.4           172.20.0.1           tcp dpt:3307 /* dev2-egress-a45 */
+3        0     0 ACCEPT     tcp  --  *      *       172.20.0.4           172.20.0.5           tcp dpt:3306 /* dev2-egress-a45 */
+4        5   300 ACCEPT     tcp  --  *      *       172.20.0.4           172.20.0.250         multiport dports 80,443,465,587,53 /* dev2-egress-a45 */
+5        4   231 ACCEPT     udp  --  *      *       172.20.0.4           172.20.0.250         udp dpt:53 /* dev2-egress-a45 */
+6        5   300 LOG        all  --  *      *       172.20.0.4           0.0.0.0/0            limit: avg 5/min burst 10 /* dev2-egress-a45 */ LOG flags 0 level 4 prefix "DEV2-EGRESS-DENY: "
+7        5   300 REJECT     all  --  *      *       172.20.0.4           0.0.0.0/0            /* dev2-egress-a45 */ reject-with icmp-port-unreachable
+8     237K  178M RETURN     all  --  *      *       0.0.0.0/0            0.0.0.0/0           
+== sink log ekor ==
+2026-12-12T11:58:14 TLS-GAGAL port=465 dari=172.20.0.4 sni=smtp.zoho.com (SSLError)
+2026-12-12T14:21:29 TLS-GAGAL port=443 dari=172.20.0.4 sni=wa.netter.my.id (SSLError)
+2026-12-12T14:21:29 TLS-GAGAL port=443 dari=172.20.0.4 sni=api.fonnte.com (SSLError)
+2026-12-12T14:30:23 TLS-GAGAL port=465 dari=172.20.0.4 sni=smtp.zoho.com (SSLError)
+2026-12-12T14:30:23 TLS-GAGAL port=465 dari=172.20.0.4 sni=smtp.zoho.com (SSLError)
+2026-12-12T14:30:34 TLS-GAGAL port=465 dari=172.20.0.4 sni=smtp.zoho.com (SSLError)
+2026-12-12T14:30:37 TLS-GAGAL port=465 dari=172.20.0.4 sni=smtp.zoho.com (SSLError)
+2026-12-12T14:30:40 TLS-GAGAL port=465 dari=172.20.0.4 sni=smtp.zoho.com (SSLError)
+2026-12-12T14:31:18 TLS-GAGAL port=465 dari=172.20.0.4 sni=smtp.zoho.com (SSLError)
+2026-12-12T14:31:24 TLS-GAGAL port=465 dari=172.20.0.4 sni=smtp.zoho.com (SSLError)
+2026-12-13T02:50:30 sink mendengarkan tcp/465
+2026-12-13T02:50:30 sink mendengarkan tcp/80
+2026-12-13T02:50:30 sink mendengarkan tcp/443
+2026-12-13T02:50:30 sink mendengarkan tcp/587
+2026-12-13T02:50:30 sink mendengarkan udp/53 (DNS tertutup)
+2026-12-13T02:50:30 sink mendengarkan tcp/53
+2026-12-13T02:51:18 DNS-UDP dari=172.20.0.4 nama=api.fonnte.com rcode=0
+2026-12-13T02:51:18 DNS-UDP dari=172.20.0.4 nama=example.com rcode=3
+2026-12-13T02:51:19 TLS-OK port=443 dari=172.20.0.4 sni=api.fonnte.com
+2026-12-13T02:51:19 TLS-OK port=443 dari=172.20.0.4 sni=wa.netter.my.id
+2026-12-13T02:51:19 TLS-OK port=443 dari=172.20.0.4 sni=tripay.co.id
+2026-12-13T02:51:19 TCP port=587 dari=172.20.0.4 ditutup-tanpa-terus
+2026-12-13T02:51:19 TLS-GAGAL port=465 dari=172.20.0.4 sni=None (SSLEOFError)
+2026-12-13T02:51:20 DNS-UDP dari=172.20.0.4 nama=example.com rcode=3
+2026-12-13T02:51:20 DNS-UDP dari=172.20.0.4 nama=example.com rcode=3
+== state DB ==
+{"id":"918","match_status":"logged","applied_at":null}
+{"id":"919","match_status":"logged","applied_at":null}
+{"id":"920","match_status":"logged","applied_at":null}
+qris_spent_claims=73
+qris_effect_outbox=0
+qris_alert_outbox=42
+qris_mikrotik_provisioning=0
+alert_pending=0
+== grep fonnte ==
+NOL di html
+/usr/local/app/deV2/backup-audit39-20261212/in.php.bak-20261211-audit39-219629
+/usr/local/app/deV2/compose.egress.yml
+PASS=17 FAIL=0 (subset resolve)

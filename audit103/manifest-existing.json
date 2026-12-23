@@ -1,0 +1,96 @@
+{
+ "v2": {
+  "definer_account_locked": true,
+  "definitions": {
+   "qris_notify_binding_status": "f349b7939a8f6ea5720814554c9ef6d70f284b6c61480908c03cf42f3b98486f",
+   "qris_notify_receipt_claim_status": "0f5a94b07444b6cd2fa9d85010a99f0e76f5a6e1b4f307e2d8792c8c58107b9a",
+   "qris_notify_release_status": "c2b4d8c99ad08bc4a8935e34a70652c44c80f3abaabdf777f0cb67aba7b1c427",
+   "qris_notify_tuple_recomputed_sha256": "baadd7b96ba48bccdea5540cc17d16435bc7317b0560210ad6050eb250e76c57",
+   "qris_notify_tuple_status": "d291528d9dc50a710ddd16b40412af96475ca2e24687f721a71c8e07072f7248",
+   "qris_notify_watch_anchor": "7449a8cd704f3c687d746d4066906aaa0f2a60674aea59a660e0c6bce727df28",
+   "qris_notify_watch_status": "024993b5740f93024ae2b867fd8a2d20037e027ab74a1bfdfe22ad6c9dfb5011",
+   "qris_php_json_string": "b9a201f7936d77bac58ffa067814dc20c76e1e30dc71066ff95cfaf2dea7f5ed",
+   "qris_tuple_id_array_canonical": "b9acc4e89156c212c72df59797ee255c83286271b14ea6d57fe1945feb170a7f"
+  },
+  "grants": {
+   "definer": [
+    "GRANT EXECUTE ON FUNCTION `a103_v2_iso`.`qris_notify_tuple_recomputed_sha256` TO `a103_definer_v2`@`172.%`",
+    "GRANT EXECUTE ON FUNCTION `a103_v2_iso`.`qris_php_json_string` TO `a103_definer_v2`@`172.%`",
+    "GRANT EXECUTE ON FUNCTION `a103_v2_iso`.`qris_tuple_id_array_canonical` TO `a103_definer_v2`@`172.%`",
+    "GRANT EXECUTE ON PROCEDURE `a103_v2_iso`.`qris_notify_watch_anchor` TO `a103_definer_v2`@`172.%`",
+    "GRANT SELECT (`applied_at`, `id`, `receipt_ref`) ON `a103_v2_iso`.`qris_notif_log` TO `a103_definer_v2`@`172.%`",
+    "GRANT SELECT ON `a103_v2_iso`.`qris_evidence_bindings` TO `a103_definer_v2`@`172.%`",
+    "GRANT SELECT ON `a103_v2_iso`.`qris_manual_releases` TO `a103_definer_v2`@`172.%`",
+    "GRANT SELECT ON `a103_v2_iso`.`qris_receipt_claims` TO `a103_definer_v2`@`172.%`",
+    "GRANT SELECT ON `a103_v2_iso`.`qris_release_operations` TO `a103_definer_v2`@`172.%`",
+    "GRANT SELECT, INSERT (`account`, `digits`, `target_id`, `provider`, `log_id`) ON `a103_v2_iso`.`qris_evidence_watch` TO `a103_definer_v2`@`172.%`",
+    "GRANT USAGE ON *.* TO `a103_definer_v2`@`172.%` IDENTIFIED BY PASSWORD '<redacted>' REQUIRE SSL"
+   ],
+   "notify": [
+    "GRANT EXECUTE ON PROCEDURE `a103_v2_iso`.`qris_notify_watch_anchor` TO `qris_notify_v2`@`172.%`",
+    "GRANT SELECT (`allocated_at`, `proforma_id`, `kind`, `kode_unik`, `id`, `expected_nominal`) ON `a103_v2_iso`.`qris_allocation_generations` TO `qris_notify_v2`@`172.%`",
+    "GRANT SELECT (`invoice_id`, `expected_nominal`) ON `a103_v2_iso`.`paylist_code_tombstone` TO `qris_notify_v2`@`172.%`",
+    "GRANT SELECT (`total`) ON `a103_v2_iso`.`paylist_legacy_tombstone_total` TO `qris_notify_v2`@`172.%`",
+    "GRANT SELECT ON `a103_v2_iso`.`qris_notify_binding_status` TO `qris_notify_v2`@`172.%`",
+    "GRANT SELECT ON `a103_v2_iso`.`qris_notify_receipt_claim_status` TO `qris_notify_v2`@`172.%`",
+    "GRANT SELECT ON `a103_v2_iso`.`qris_notify_release_status` TO `qris_notify_v2`@`172.%`",
+    "GRANT SELECT ON `a103_v2_iso`.`qris_notify_tuple_status` TO `qris_notify_v2`@`172.%`",
+    "GRANT SELECT ON `a103_v2_iso`.`qris_notify_watch_status` TO `qris_notify_v2`@`172.%`",
+    "GRANT SELECT, INSERT ON `a103_v2_iso`.`qris_notif_log` TO `qris_notify_v2`@`172.%`",
+    "GRANT USAGE ON *.* TO `qris_notify_v2`@`172.%` IDENTIFIED BY PASSWORD '<redacted>' REQUIRE SSL"
+   ],
+   "writer": [
+    "GRANT SELECT, INSERT, UPDATE, DELETE ON `a103_v2_iso`.* TO `writer_v2`@`172.%`",
+    "GRANT USAGE ON *.* TO `writer_v2`@`172.%` IDENTIFIED BY PASSWORD '<redacted>' REQUIRE SSL"
+   ]
+  },
+  "version": "10.5.28-MariaDB-ubu2004"
+ },
+ "wg": {
+  "definer_account_locked": true,
+  "definitions": {
+   "paylist_notify_binding_status": "5fbe664120b39683a988bad334038902429c87d014b849295aedda3d328f7e43",
+   "paylist_notify_receipt_claim_status": "06da032de824af6e8af56e5ea39a3730576469a0a2c99d3b6e3126aaf53b011b",
+   "paylist_notify_release_status": "f90583850c8c6a51e8c4030e0765c6153aaf89b6af9c51f08baa5ed8440bc6f9",
+   "paylist_notify_tuple_recomputed_sha256": "555c972038281b7dec36dbd8e35d4527f8b28379387748270dd326fa193ea8c6",
+   "paylist_notify_tuple_status": "a38f5a5fbb15d6b355d46a768aa191d675c584775975279ec2f944bf2cf07a65",
+   "paylist_notify_watch_anchor": "59bf82988d12dee00401a8defbb87f45eecd3f0a758d1cf2504ea1aa68545c8f",
+   "paylist_notify_watch_status": "3d7182c17d17de5e387d7bedffa0b28d0b62f0437ab2164dd40f72934c54f914",
+   "paylist_php_json_string": "1c06444fe8218f80743e0cd64c6c3681aea741f72a96920a786a5eeaab78e347",
+   "paylist_tuple_id_array_canonical": "75146cad995d2701519982610a852a02b9f98d05ddc8dcec97720bbd06147f59"
+  },
+  "grants": {
+   "definer": [
+    "GRANT EXECUTE ON FUNCTION `a103_wg_iso`.`paylist_notify_tuple_recomputed_sha256` TO `a103_definer_wg`@`172.%`",
+    "GRANT EXECUTE ON FUNCTION `a103_wg_iso`.`paylist_php_json_string` TO `a103_definer_wg`@`172.%`",
+    "GRANT EXECUTE ON FUNCTION `a103_wg_iso`.`paylist_tuple_id_array_canonical` TO `a103_definer_wg`@`172.%`",
+    "GRANT EXECUTE ON PROCEDURE `a103_wg_iso`.`paylist_notify_watch_anchor` TO `a103_definer_wg`@`172.%`",
+    "GRANT SELECT (`applied_at`, `id`, `receipt_ref`) ON `a103_wg_iso`.`paylist_log` TO `a103_definer_wg`@`172.%`",
+    "GRANT SELECT ON `a103_wg_iso`.`paylist_evidence_bindings` TO `a103_definer_wg`@`172.%`",
+    "GRANT SELECT ON `a103_wg_iso`.`paylist_manual_operations` TO `a103_definer_wg`@`172.%`",
+    "GRANT SELECT ON `a103_wg_iso`.`paylist_manual_releases` TO `a103_definer_wg`@`172.%`",
+    "GRANT SELECT ON `a103_wg_iso`.`paylist_receipt_claims` TO `a103_definer_wg`@`172.%`",
+    "GRANT SELECT, INSERT (`account`, `digits`, `target_id`, `provider`, `log_id`) ON `a103_wg_iso`.`paylist_evidence_watch` TO `a103_definer_wg`@`172.%`",
+    "GRANT USAGE ON *.* TO `a103_definer_wg`@`172.%` IDENTIFIED BY PASSWORD '<redacted>' REQUIRE SSL"
+   ],
+   "notify": [
+    "GRANT EXECUTE ON PROCEDURE `a103_wg_iso`.`paylist_notify_watch_anchor` TO `paylist_notify_wg`@`172.%`",
+    "GRANT SELECT (`allocated_at`, `id`, `kind`, `kode_unik`, `payment_id`, `expected_nominal`) ON `a103_wg_iso`.`paylist_allocation_generations` TO `paylist_notify_wg`@`172.%`",
+    "GRANT SELECT (`invoice_id`, `expected_nominal`) ON `a103_wg_iso`.`paylist_code_tombstone` TO `paylist_notify_wg`@`172.%`",
+    "GRANT SELECT (`total`) ON `a103_wg_iso`.`paylist_legacy_tombstone_total` TO `paylist_notify_wg`@`172.%`",
+    "GRANT SELECT ON `a103_wg_iso`.`paylist_notify_binding_status` TO `paylist_notify_wg`@`172.%`",
+    "GRANT SELECT ON `a103_wg_iso`.`paylist_notify_receipt_claim_status` TO `paylist_notify_wg`@`172.%`",
+    "GRANT SELECT ON `a103_wg_iso`.`paylist_notify_release_status` TO `paylist_notify_wg`@`172.%`",
+    "GRANT SELECT ON `a103_wg_iso`.`paylist_notify_tuple_status` TO `paylist_notify_wg`@`172.%`",
+    "GRANT SELECT ON `a103_wg_iso`.`paylist_notify_watch_status` TO `paylist_notify_wg`@`172.%`",
+    "GRANT SELECT, INSERT ON `a103_wg_iso`.`paylist_log` TO `paylist_notify_wg`@`172.%`",
+    "GRANT USAGE ON *.* TO `paylist_notify_wg`@`172.%` IDENTIFIED BY PASSWORD '<redacted>' REQUIRE SSL"
+   ],
+   "writer": [
+    "GRANT SELECT, INSERT, UPDATE, DELETE ON `a103_wg_iso`.* TO `writer_wg`@`172.%`",
+    "GRANT USAGE ON *.* TO `writer_wg`@`172.%` IDENTIFIED BY PASSWORD '<redacted>' REQUIRE SSL"
+   ]
+  },
+  "version": "10.11.14-MariaDB-ubu2204"
+ }
+}

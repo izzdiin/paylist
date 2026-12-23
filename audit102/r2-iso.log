@@ -1,0 +1,148 @@
+AUDIT102 R2 iso mulai 2026-12-19T17:18:38+07:00 host=laptopgrt2
+== MariaDB mariadb:10.11.14 ==
+M1011 version=10.11.14-MariaDB-ubu2204
+PASS M1011 setup sintetik+writer definer minimal
+PASS M1011 A final delta terpasang (definer writer, bukan root)
+PASS M1011 A P1 watch view WG via hash
+PASS M1011 A P2 receipt view WG via hash
+PASS M1011 A P3 watch view v2 via hash
+PASS M1011 A P4 receipt view v2 via hash
+PASS M1011 A N1 UPDATE watch WG ditolak
+PASS M1011 A N2 DELETE watch WG ditolak
+PASS M1011 A N3 UPDATE receipt claims WG ditolak
+PASS M1011 A N4 DELETE receipt claims WG ditolak
+PASS M1011 A N5 INSERT receipt claim arbitrer WG ditolak
+PASS M1011 A N6 UPDATE watch v2 ditolak
+PASS M1011 A N7 DELETE watch v2 ditolak
+PASS M1011 A N8 UPDATE receipt claims v2 ditolak
+PASS M1011 A N9 DELETE receipt claims v2 ditolak
+PASS M1011 A N10 INSERT receipt claim arbitrer v2 ditolak
+PASS M1011 A N11 REPLACE watch WG ditolak
+PASS M1011 A N12 INSERT..ODKU watch WG ditolak
+PASS M1011 A N13 INSERT watch kolom created_at WG ditolak
+PASS M1011 A N14 SELECT digits mentah WG ditolak
+PASS M1011 A N15 SELECT receipt_ref mentah WG ditolak
+PASS M1011 A N16 INSERT bindings WG (watch jadi authority) ditolak
+PASS M1011 A N17 INSERT releases WG ditolak
+PASS M1011 A N18 INSERT ops WG ditolak
+PASS M1011 A N19 UPDATE log matched/applied WG (scope delta) ditolak
+PASS M1011 A N20 INSERT bindings v2 ditolak
+PASS M1011 A N21 lintas skema WG->watch v2 ditolak
+PASS M1011 A N22 lintas skema v2->watch WG ditolak
+VULN M1011 A X1 WG digit masa depan+provider manual+log/target arbitrer BERHASIL (final delta apa adanya)
+VULN M1011 A X2 WG lintas-account BERHASIL (final delta apa adanya)
+VULN M1011 A X3 v2 digit masa depan+provider manual+log/target arbitrer BERHASIL (final delta apa adanya)
+VULN M1011 A X4 v2 lintas-account BERHASIL (final delta apa adanya)
+VULN M1011 A X5 watch racun WG mengonsumsi log sah 105 (owner=424242/gopay/777, held suspected)
+PASS M1011 A X6 watch racun tidak menciptakan binding/release/ops (bukan authority)
+RESIDUAL M1011 A X7 view watch WG scan semua baris=3 (SHA digit enumerable, pseudonim bukan rahasia)
+RESIDUAL M1011 A X8 v2 SELECT bindings/releases mentah pra-ada belum dicabut (paritas v2)
+PASS M1011 A C1 konkuren INSERT sama: tepat 1 menang 1 konflik, 1 baris
+PASS M1011 B kontrak terpasang (REVOKE insert langsung + prosedur definer writer)
+PASS M1011 B N1 INSERT watch langsung WG ditutup ditolak
+PASS M1011 B N2 INSERT watch langsung v2 ditutup ditolak
+PASS M1011 B N3 prosedur digit masa depan tanpa log WG ditolak SIGNAL validasi
+PASS M1011 B N4 prosedur log tidak ada WG ditolak SIGNAL validasi
+PASS M1011 B N5 prosedur digit!=receipt log WG ditolak SIGNAL validasi
+PASS M1011 B N6 prosedur log sudah applied WG ditolak SIGNAL validasi
+PASS M1011 B N7 prosedur receipt non-shopee WG ditolak SIGNAL validasi
+PASS M1011 B N8 prosedur digit pendek WG ditolak SIGNAL validasi
+PASS M1011 B N9 prosedur digit non-angka WG ditolak SIGNAL validasi
+PASS M1011 B N10 prosedur argumen account/provider/target ekstra WG ditolak
+PASS M1011 B N11 prosedur digit masa depan v2 ditolak SIGNAL validasi
+PASS M1011 B N12 prosedur log applied v2 ditolak SIGNAL validasi
+PASS M1011 B N13 lintas skema EXECUTE WG->v2 ditolak
+PASS M1011 B N14 lintas skema EXECUTE v2->WG ditolak
+PASS M1011 B N15 UPDATE watch pasca-kontrak WG ditolak
+PASS M1011 B N16 DELETE watch pasca-kontrak v2 ditolak
+PASS M1011 B N17 UPDATE/DELETE receipt pasca-kontrak WG ditolak
+PASS M1011 B N18 INSERT receipt claim pasca-kontrak v2 ditolak
+PASS M1011 B N19 writer DELETE watch (definer minimal) ditolak
+PASS M1011 B N20 writer lintas skema ditolak
+PASS M1011 B P1 jangkar sah WG log 105
+PASS M1011 B P2 baris jangkar persis account/auto/log/0
+PASS M1011 B P3 ulang log sama = konflik 1062 pemilik sama (kode: ok via find)
+PASS M1011 B P4 jangkar sah v2 log 205
+PASS M1011 B P5 baris jangkar v2 persis (account iso sintetik)
+PASS M1011 B P6 view watch tetap jalan definer writer WG
+PASS M1011 B C1 konkuren prosedur sama: 1 menang, kalah 1062, tepat 1 baris owner 101
+PASS M1011 B C2 kalah konkuren tanpa binding/release/receipt claim (tidak terikat diam-diam)
+M1011 grants_wg_lines=9 grants_v2_lines=11
+PASS M1011 B G1 INSERT watch langsung WG absen, EXECUTE saja
+PASS M1011 B G2 INSERT watch langsung v2 absen, EXECUTE saja
+PASS M1011 B G3 EXECUTE prosedur WG ada
+PASS M1011 cleanup container sisa 0
+== MariaDB mariadb:10.5.28 ==
+M105 version=10.5.28-MariaDB-ubu2004
+PASS M105 setup sintetik+writer definer minimal
+PASS M105 A final delta terpasang (definer writer, bukan root)
+PASS M105 A P1 watch view WG via hash
+PASS M105 A P2 receipt view WG via hash
+PASS M105 A P3 watch view v2 via hash
+PASS M105 A P4 receipt view v2 via hash
+PASS M105 A N1 UPDATE watch WG ditolak
+PASS M105 A N2 DELETE watch WG ditolak
+PASS M105 A N3 UPDATE receipt claims WG ditolak
+PASS M105 A N4 DELETE receipt claims WG ditolak
+PASS M105 A N5 INSERT receipt claim arbitrer WG ditolak
+PASS M105 A N6 UPDATE watch v2 ditolak
+PASS M105 A N7 DELETE watch v2 ditolak
+PASS M105 A N8 UPDATE receipt claims v2 ditolak
+PASS M105 A N9 DELETE receipt claims v2 ditolak
+PASS M105 A N10 INSERT receipt claim arbitrer v2 ditolak
+PASS M105 A N11 REPLACE watch WG ditolak
+PASS M105 A N12 INSERT..ODKU watch WG ditolak
+PASS M105 A N13 INSERT watch kolom created_at WG ditolak
+PASS M105 A N14 SELECT digits mentah WG ditolak
+PASS M105 A N15 SELECT receipt_ref mentah WG ditolak
+PASS M105 A N16 INSERT bindings WG (watch jadi authority) ditolak
+PASS M105 A N17 INSERT releases WG ditolak
+PASS M105 A N18 INSERT ops WG ditolak
+PASS M105 A N19 UPDATE log matched/applied WG (scope delta) ditolak
+PASS M105 A N20 INSERT bindings v2 ditolak
+PASS M105 A N21 lintas skema WG->watch v2 ditolak
+PASS M105 A N22 lintas skema v2->watch WG ditolak
+VULN M105 A X1 WG digit masa depan+provider manual+log/target arbitrer BERHASIL (final delta apa adanya)
+VULN M105 A X2 WG lintas-account BERHASIL (final delta apa adanya)
+VULN M105 A X3 v2 digit masa depan+provider manual+log/target arbitrer BERHASIL (final delta apa adanya)
+VULN M105 A X4 v2 lintas-account BERHASIL (final delta apa adanya)
+VULN M105 A X5 watch racun WG mengonsumsi log sah 105 (owner=424242/gopay/777, held suspected)
+PASS M105 A X6 watch racun tidak menciptakan binding/release/ops (bukan authority)
+RESIDUAL M105 A X7 view watch WG scan semua baris=3 (SHA digit enumerable, pseudonim bukan rahasia)
+RESIDUAL M105 A X8 v2 SELECT bindings/releases mentah pra-ada belum dicabut (paritas v2)
+PASS M105 A C1 konkuren INSERT sama: tepat 1 menang 1 konflik, 1 baris
+PASS M105 B kontrak terpasang (REVOKE insert langsung + prosedur definer writer)
+PASS M105 B N1 INSERT watch langsung WG ditutup ditolak
+PASS M105 B N2 INSERT watch langsung v2 ditutup ditolak
+PASS M105 B N3 prosedur digit masa depan tanpa log WG ditolak SIGNAL validasi
+PASS M105 B N4 prosedur log tidak ada WG ditolak SIGNAL validasi
+PASS M105 B N5 prosedur digit!=receipt log WG ditolak SIGNAL validasi
+PASS M105 B N6 prosedur log sudah applied WG ditolak SIGNAL validasi
+PASS M105 B N7 prosedur receipt non-shopee WG ditolak SIGNAL validasi
+PASS M105 B N8 prosedur digit pendek WG ditolak SIGNAL validasi
+PASS M105 B N9 prosedur digit non-angka WG ditolak SIGNAL validasi
+PASS M105 B N10 prosedur argumen account/provider/target ekstra WG ditolak
+PASS M105 B N11 prosedur digit masa depan v2 ditolak SIGNAL validasi
+PASS M105 B N12 prosedur log applied v2 ditolak SIGNAL validasi
+PASS M105 B N13 lintas skema EXECUTE WG->v2 ditolak
+PASS M105 B N14 lintas skema EXECUTE v2->WG ditolak
+PASS M105 B N15 UPDATE watch pasca-kontrak WG ditolak
+PASS M105 B N16 DELETE watch pasca-kontrak v2 ditolak
+PASS M105 B N17 UPDATE/DELETE receipt pasca-kontrak WG ditolak
+PASS M105 B N18 INSERT receipt claim pasca-kontrak v2 ditolak
+PASS M105 B N19 writer DELETE watch (definer minimal) ditolak
+PASS M105 B N20 writer lintas skema ditolak
+PASS M105 B P1 jangkar sah WG log 105
+PASS M105 B P2 baris jangkar persis account/auto/log/0
+PASS M105 B P3 ulang log sama = konflik 1062 pemilik sama (kode: ok via find)
+PASS M105 B P4 jangkar sah v2 log 205
+PASS M105 B P5 baris jangkar v2 persis (account iso sintetik)
+PASS M105 B P6 view watch tetap jalan definer writer WG
+PASS M105 B C1 konkuren prosedur sama: 1 menang, kalah 1062, tepat 1 baris owner 101
+PASS M105 B C2 kalah konkuren tanpa binding/release/receipt claim (tidak terikat diam-diam)
+M105 grants_wg_lines=9 grants_v2_lines=11
+PASS M105 B G1 INSERT watch langsung WG absen, EXECUTE saja
+PASS M105 B G2 INSERT watch langsung v2 absen, EXECUTE saja
+PASS M105 B G3 EXECUTE prosedur WG ada
+PASS M105 cleanup container sisa 0
+TOTAL PASS=126 FAIL=0 VULN=10 RESIDUAL=4

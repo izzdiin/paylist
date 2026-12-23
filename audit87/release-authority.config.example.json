@@ -1,0 +1,96 @@
+{
+  "version": 3,
+  "environment": "production",
+  "authority_id": "PIN_AUTHORITY_ID_UNIK",
+  "release_enabled": false,
+  "shared_filesystem": false,
+  "allow_fault_injection": false,
+  "trusted_owner_uid": 0,
+  "executor_billing": "warganet",
+  "destination_release_enabled": {
+    "warganet": true,
+    "v2new": false
+  },
+  "lock_path": "/pin/luar-webroot/release.lock",
+  "audit_log_path": "/pin/luar-webroot/cross-audit.jsonl",
+  "journal_identity": {
+    "device": 0,
+    "inode": 0,
+    "genesis_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "lock_identity": {
+    "device": 0,
+    "inode": 0
+  },
+  "lock_timeout_seconds": 10,
+  "actors": {
+    "operator": "Izzudin",
+    "backup": "Ridwan"
+  },
+  "cli_actor_uids": {
+    "Izzudin": [
+      1000
+    ],
+    "Ridwan": [
+      1001
+    ]
+  },
+  "active_role": "operator",
+  "billings": {
+    "warganet": {
+      "schema": "PIN_SCHEMA_WARGANET",
+      "server_id": 0,
+      "hostname": "PIN_HOSTNAME_DB",
+      "other": "v2new",
+      "ro": {
+        "host": "PIN_HOST_DB",
+        "port": 3306,
+        "user": "PIN_RO_SELECT_ONLY",
+        "password": "PLACEHOLDER_SECRET_STORE",
+        "connect_timeout_seconds": 3,
+        "require_tls": true,
+        "ssl_ca": "/pin/ca.pem",
+        "ssl_verify_host": "PIN_HOST_DB"
+      },
+      "writer": {
+        "host": "PIN_HOST_DB",
+        "port": 3306,
+        "user": "PIN_WRITER_WARGANET",
+        "password": "PLACEHOLDER_SECRET_STORE",
+        "connect_timeout_seconds": 3,
+        "require_tls": true,
+        "ssl_ca": "/pin/ca.pem",
+        "ssl_verify_host": "PIN_HOST_DB"
+      },
+      "account": "PIN_ACCOUNT_WARGANET"
+    },
+    "v2new": {
+      "schema": "PIN_SCHEMA_V2NEW",
+      "server_id": 0,
+      "hostname": "PIN_HOSTNAME_DB",
+      "other": "warganet",
+      "ro": {
+        "host": "PIN_HOST_DB",
+        "port": 3306,
+        "user": "PIN_RO_SELECT_ONLY",
+        "password": "PLACEHOLDER_SECRET_STORE",
+        "connect_timeout_seconds": 3,
+        "require_tls": true,
+        "ssl_ca": "/pin/ca.pem",
+        "ssl_verify_host": "PIN_HOST_DB"
+      },
+      "writer": {
+        "host": "PIN_HOST_DB",
+        "port": 3306,
+        "user": "PIN_WRITER_V2NEW",
+        "password": "PLACEHOLDER_SECRET_STORE",
+        "connect_timeout_seconds": 3,
+        "require_tls": true,
+        "ssl_ca": "/pin/ca.pem",
+        "ssl_verify_host": "PIN_HOST_DB"
+      },
+      "account": "PIN_ACCOUNT_V2NEW"
+    }
+  },
+  "trusted_group_gid": 1001
+}

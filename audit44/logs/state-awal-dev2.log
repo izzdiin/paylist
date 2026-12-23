@@ -1,0 +1,11 @@
+billing=deV2 log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+spent_total=73
+effect_outbox=0 alert_outbox=42 alert_pending=0 prov=0 alert_enabled=1
+qris_spent_claims TOTAL n=73 root_sha256=8bbd15717aa54b5ad29541e6bf1b615392ce69e6ddf66f0bd7c96cf32f5b49b6
+qris_legacy_quarantine_claims TOTAL n=0 root_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+legacy_dev2_claims_agregat=6794358ca64ac3547fa0aeeb7228587080e55046c8c008f0bd171885e5701dee:73 (catatan audit42: 6794358ca64ac3547fa0aeeb7228587080e55046c8c008f0bd171885e5701dee:73)
+qris_notif_log id=918 match_status=logged applied_at=NULL sha256_semua_kolom=01ad22c701940c2f11bb1c749bd62cd02fac11daa8c90fe2bf53b1cfd7172798 sha256_subset_lama=a04977cf710268f328211e7d60b1d94b5bef762321a02ff10b1a13ac593a6d9d
+qris_notif_log id=919 match_status=logged applied_at=NULL sha256_semua_kolom=92669c96f0bad4f9f7affc09216348bb628149967d590dbd29387dfe4d7b70ec sha256_subset_lama=19832050d35b2c80c8ed82efb88ce86bf73a53eccdb5e1b03d16bf127f90a153
+qris_notif_log id=920 match_status=logged applied_at=NULL sha256_semua_kolom=d6f40e882aea7ece3b86513255398303ecb983bf29c7f387785acbdc3de79366 sha256_subset_lama=5de385d6cb8296235a03373157e96cb1ff85710673c4094fd59cf08fda5e1e45
+qris_notif_log legacy_agregat918=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19 (catatan: c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19)
+qris_notif_log 918-920 logged+applied_null=3/3

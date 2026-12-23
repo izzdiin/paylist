@@ -1,0 +1,25 @@
+LOCK-OK fence absen, cron dilewati
+No syntax errors detected in /tmp/a43-ui-sim.php
+pelanggan err=
+users err=
+proforma err=Field 'nama_pelanggan' doesn't have a default value
+payment err=
+
+Warning: session_id(): Session ID cannot be changed after headers have already been sent in /tmp/a43-ui-sim.php on line 29
+
+Warning: session_start(): Session cannot be started after headers have already been sent in /tmp/a43-ui-sim.php on line 30
+
+Warning: session_start(): Session cannot be started after headers have already been sent in /var/www/html/finance/history_proforma.php on line 2
+FAIL form Bayar manual kanonis manual_in.php ada
+FAIL payment_id immutable tertanam
+FAIL operation_key 32 hex
+FAIL csrf field ada
+PASS tabel riwayat render
+FAIL tetangga Lihat ada
+PASS tetangga dropdown+cancel-btn ada
+FAIL finance tanpa edit-btn (khusus super)
+PASS blok script tetangga utuh
+PASS fixture dibersihkan
+HASIL UI-SIM-WG: 4 PASS, 6 FAIL
+ui-sim rc=1
+LOCK-LEPAS

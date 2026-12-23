@@ -1,0 +1,54 @@
+FENCE-ABSENT
+FENCE-ABSENT
+=== SHA sebelum ===
+d71cad928921a1e1805d44f5bfca4d9fd6012854254e67cde7bd213d128e3b32  /var/www/html/paylist/paylist_fence.php
+23be3c7e32f93c9847d9001046610e4a4b59d78406b82637630954b09fb70e30  /var/www/html/paylist/worker_supervisor.php
+0be730fd1114394b10fc9791d84cafa74d235c39d3988bdefd0f092da6723bf3  /usr/local/bin/paylist-wg-cron.sh
+e1b3de7e7def2572a890c01d3b2166ab653813c0ce03614094d32a528096eaa8  /usr/local/bin/paylist-staging-fence.sh
+5d351b6b9c03d8b2d12d4139de7e2ad28193496baa5277317b8f7edd1f665a2a  /usr/local/bin/paylist-staging-requeue.sh
+2c3bb26d1bfae0fb1df613ab9bccca340618d9840570ec14e808c7fab8366a03  /usr/local/bin/paylist-staging-deploy.sh
+paylist-run-lib.sh belum ada (install-new)
+=== backup .bak luar webroot: /usr/local/app/app-warganet-staging/backup-a39p1-20261212 ===
+total 72
+drwxr-xr-x  2 root root  4096 Dec 12 16:20 .
+drwxr-xr-x 31 root root  4096 Dec 12 16:20 ..
+-rw-r--r--  1 root root 14681 Dec 12 14:25 paylist_fence.php.bak-a39p1-pre
+-rwxr-xr-x  1 root root 20309 Dec 12 14:20 paylist-staging-deploy.sh.bak-a39p1-pre
+-rwxr-xr-x  1 root root  2230 Dec 12 14:20 paylist-staging-fence.sh.bak-a39p1-pre
+-rwxr-xr-x  1 root root  2157 Dec 12 14:20 paylist-staging-requeue.sh.bak-a39p1-pre
+-rwxr-xr-x  1 root root  4302 Dec 12 14:20 paylist-wg-cron.sh.bak-a39p1-pre
+-rw-r--r--  1 root root 11443 Dec 12 14:23 worker_supervisor.php.bak-a39p1-pre
+=== php -l + bash -n patch ===
+No syntax errors detected in /tmp/a39-lint/paylist_fence.php
+No syntax errors detected in /tmp/a39-lint/worker_supervisor.php
+No syntax errors detected in /tmp/a39-lint/a39-stub-exit125.php
+No syntax errors detected in /tmp/a39-lint/a39-stub-exit7.php
+No syntax errors detected in /tmp/a39-lint/a39-stub-ok.php
+No syntax errors detected in /tmp/a39-lint/a39-stub-orphan.php
+No syntax errors detected in /tmp/a39-lint/a39-stub-sleep.php
+bash -n OK host/paylist-dev2-cron.sh
+bash -n OK host/paylist-run-lib.sh
+bash -n OK host/paylist-staging-deploy.sh
+bash -n OK host/paylist-staging-fence.sh
+bash -n OK host/paylist-staging-requeue.sh
+bash -n OK host/paylist-wg-cron.sh
+bash -n OK drive-a39.sh
+bash -n OK install-a39.sh
+=== install container (tmp+rename, www-data 644) ===
+=== install host wrapper + lib ===
+=== SHA sesudah + verifikasi ===
+0f817d2d1c39babad9622e09a9ba7397131d755d31cb2f5b8be0a22449aefbb9  /var/www/html/paylist/paylist_fence.php
+3a9ad89281eb750c68dfae9e012da484304c3c611ff0db88e5a1e3c6a4b91ece  /var/www/html/paylist/worker_supervisor.php
+84a916fc5f22fa1bae1e44e118730aa55db0b26dfc3ad37e844106afb44354d5  /usr/local/bin/paylist-wg-cron.sh
+d71fe7f1bd5833077413090248a21f7a3f3d479d877916556d410809c96af445  /usr/local/bin/paylist-run-lib.sh
+6532918561f88e38105d6c284e91734afbfe4712513802d3d73841422c898bdc  /usr/local/bin/paylist-staging-fence.sh
+3edfa9b1f4224fe5c468f9c8efbd0bad65b2383b963f6ac90cfdf817899eae5c  /usr/local/bin/paylist-staging-requeue.sh
+c41966a73cedcb10dd2ed895c8b9829a72118cc18b05d2a02b2d193b6c6bc578  /usr/local/bin/paylist-staging-deploy.sh
+No syntax errors detected in /var/www/html/paylist/paylist_fence.php
+No syntax errors detected in /var/www/html/paylist/worker_supervisor.php
+FENCE-ABSENT
+FENCE-ABSENT host
+fence via web (harus 403): 403
+supervisor via web (harus 403): 403
+notify POST kosong (harus 401): 401
+INSTALL-OK warganet-staging

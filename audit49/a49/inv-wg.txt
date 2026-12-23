@@ -1,0 +1,162 @@
+-- mounts wg-staging
+/usr/local/app/app-warganet-staging/html -> /var/www/html
+
+-- extra_hosts
+[wa.netter.my.id:127.0.0.1 wawarga.netter.my.id:127.0.0.1]
+== wg cust/in.php
+-rw-r--r-- 1 www-data www-data 648 Dec 12 08:59 /var/www/html/cust/in.php
+4f3a2d2a75cff5341fcbbf3a6d6410c231801992c0e25e98d89372d62a6de6ae  /var/www/html/cust/in.php
+0
+== wg finance/in.php
+-rw-r--r-- 1 www-data www-data 816 Dec 12 08:59 /var/www/html/finance/in.php
+28cee1285fd1600eb69c424ae4b110fbe4b5b732228b725171122a111ef6683a  /var/www/html/finance/in.php
+0
+== wg task/servicechange.php
+-rwxrwxr-x 1 1000 www-data 5973 Nov 26  2024 /var/www/html/task/servicechange.php
+d3e2de531e67fed121b59b4f25c218c2637658e59c9cd8a68e203e77cd4428dd  /var/www/html/task/servicechange.php
+4
+75:                $curl = curl_init();
+77:                curl_setopt_array($curl, array(
+97:                curl_setopt($curl, CURLOPT_POSTFIELDS, $postData);
+99:                $response = curl_exec($curl);
+102:                if(curl_errno($curl)) {
+103:                    throw new Exception('Error sending message: ' . curl_error($curl));
+114:                    mysqli_query($conn, "INSERT INTO report (id,target,message,status, timestamp) VALUES ('$v','$target','$message','$status', '$currentTimestamp')");
+117:                curl_close($curl);
+== wg member/login_otp.php
+-rwxrwxr-x 1 1000 www-data 6872 Dec 22  2023 /var/www/html/member/login_otp.php
+19c971e06456e5274f1dfc06731cd086ac0f998b41bc6e97456836293a665fbb  /var/www/html/member/login_otp.php
+1
+22:if (isset($_POST['submit-otp'])) {
+42:        mysqli_query($conn, "DELETE FROM otp WHERE nomor = '$nomor'");
+44:        $otp = rand(10000, 99999);
+47:        if (mysqli_query($conn, "INSERT INTO otp (nomor, otp, waktu) VALUES ('$nomor', '$otp', '$waktu')")) {
+54:        $curl = curl_init();
+57:            'message' => "Your OTP: " . $otp
+60:        curl_setopt($curl, CURLOPT_HTTPHEADER, array(
+63:        curl_setopt($curl, CURLOPT_CUSTOMREQUEST, "POST");
+64:        curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
+65:        curl_setopt($curl, CURLOPT_POSTFIELDS, http_build_query($data));
+66:        curl_setopt($curl, CURLOPT_URL, "https://api.fonnte.com/send");
+67:        curl_setopt($curl, CURLOPT_SSL_VERIFYHOST, 0);
+68:        curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, 0);
+69:        $result = curl_exec($curl);
+70:        curl_close($curl);
+82:    $otp = mysqli_real_escape_string($conn, $_POST['otp']);
+87:    $query = "SELECT * FROM otp WHERE nomor = '$nomor' AND otp = '$otp'";
+199:            <button type="submit" name="submit-otp" style="margin-left: 10px;">Request OTP</button>
+201:        <label for="otp"></label>
+202:        <input type="text" name="otp" id="otp" placeholder="Kode OTP">
+== wg payment/Tripay.php
+-rwxrwxr-x 1 1000 1000 27621 Oct 22 02:03 /var/www/html/payment/Tripay.php
+633bccf1a1263cbdd926fce42269e8cb888733bf607d2b413341529a9216f4d3  /var/www/html/payment/Tripay.php
+1
+12:    public $URL_channelMs = 'https://tripay.co.id/api-sandbox/merchant/payment-channel';
+13:    public $URL_channelMp = 'https://tripay.co.id/api/merchant/payment-channel';
+14:    public $URL_calcMs = 'https://tripay.co.id/api-sandbox/merchant/fee-calculator';
+15:    public $URL_calcMp = 'https://tripay.co.id/api/merchant/fee-calculator';
+51:    private function dQuery($merchantH = null, $statusH = null) {
+53:        if ($merchantH === null || $merchantH === '' || $statusH === null || $statusH === '' || $this->field_status === null || $this->field_status === '' || $this->field_kodetrans === null || $this->field_kodetrans === '' || $this->tabel_trans === null || $this->tabel_trans === '') {
+57:                return "UPDATE " . addslashes($this->tabel_trans) . " SET " . addslashes($this->field_status) . " = 'UNPAID' WHERE " . addslashes($this->field_kodetrans) . " = '" . addslashes($merchantH) . "'";
+59:                return "UPDATE " . addslashes($this->tabel_trans) . " SET " . addslashes($this->field_status) . " = 'PAID' WHERE " . addslashes($this->field_kodetrans) . " = '" . addslashes($merchantH) . "'";
+61:                return "UPDATE " . addslashes($this->tabel_trans) . " SET " . addslashes($this->field_status) . " = 'EXPIRED' WHERE " . addslashes($this->field_kodetrans) . " = '" . addslashes($merchantH) . "'";
+63:                return "UPDATE " . addslashes($this->tabel_trans) . " SET " . addslashes($this->field_status) . " = 'FAILED' WHERE " . addslashes($this->field_kodetrans) . " = '" . addslashes($merchantH) . "'";
+65:                return "UPDATE " . addslashes($this->tabel_trans) . " SET " . addslashes($this->field_status) . " = 'REFUND' WHERE " . addslashes($this->field_kodetrans) . " = '" . addslashes($merchantH) . "'";
+76:        $signature = hash_hmac('sha256', $json, $this->api_PKey);
+77:        if ($callbackSignature != $signature) {
+84:                    $merchantRef = $this->dbH->escape_string(addslashes($data->merchant_ref));
+85:                    $queryUNPAID = $this->dQuery($merchantRef, $data->status);
+94:                    $merchantRef = $this->dbH->escape_string(addslashes($data->merchant_ref));
+95:                    $queryPAID = $this->dQuery($merchantRef, $data->status);
+99:                        $queryPayment = "SELECT id_pelanggan, nama_pelanggan, layanan, tagihan, waktu, nama_mitra FROM " . addslashes($this->tabel_trans) . " WHERE " . addslashes($this->field_kodetrans) . " = '" . addslashes($merchantRef) . "'";
+232:                            $queryInsertPemasukan = "INSERT INTO pemasukan (idtrx, id_pelanggan, nama_pelanggan, layanan, tagihan, tanggal_pembayaran, tipe_payment) VALUES ('" . addslashes($merchantRef) . "', '" . addslashes($idPelanggan) . "', '" . addslashes($namaPelanggan) . "', '" . addslashes($layanan) . "', '" . addslashes($tagihan) . "', '" . addslashes($waktu) . "', " . $tipePayment . ")";
+256:                                    $curl = curl_init();
+257:                                    curl_setopt_array($curl, array(
+258:                                        CURLOPT_URL => 'https://wa.netter.my.id/send/message',
+276:                                    $response = curl_exec($curl);
+277:                                    curl_close($curl);
+288:                                        // Prepare the insert query for the report table
+== wg cron/status-fonnte.php
+-rwxrwxr-x 1 1000 www-data 10526 Oct  6  2024 /var/www/html/cron/status-fonnte.php
+3180974d5372d9e4c4e0cb45707d90af8310b909964711cbb86e9e89193e12fe  /var/www/html/cron/status-fonnte.php
+2
+41:$curl = curl_init();
+42:curl_setopt_array($curl, array(
+83:        curl_setopt($curl, CURLOPT_POSTFIELDS, json_encode($postData));
+86:        $response = curl_exec($curl);
+90:            echo "Error sending WhatsApp message: " . curl_error($curl) . "\n";
+102:                mysqli_query($conn, "INSERT INTO report (id,target,message,status, timestamp) VALUES ('$v','$target','$message','$status', '$currentTimestamp')");
+136:        curl_setopt($curl, CURLOPT_POSTFIELDS, json_encode($postData));
+139:        $response = curl_exec($curl);
+143:            echo "Error sending WhatsApp message: " . curl_error($curl) . "\n";
+155:                mysqli_query($conn, "INSERT INTO report (id,target,message,status, timestamp) VALUES ('$v','$target','$message','$status', '$currentTimestamp')");
+164:curl_close($curl);
+== wg cron/wa_isolir.php
+-rwxrwxr-x 1 1000 www-data 3146 Mar 27  2024 /var/www/html/cron/wa_isolir.php
+bb2c78a483b336eca9a4fbefffa54f973dbde7f0313085eb04a15a6815e5adad  /var/www/html/cron/wa_isolir.php
+2
+9:$curl = curl_init();
+11:curl_setopt_array($curl, array(
+49:        curl_setopt($curl, CURLOPT_POSTFIELDS, $postData);
+51:        $response = curl_exec($curl);
+62:            mysqli_query($conn, "INSERT INTO report (id,target,message,status, timestamp) VALUES ('$v','$target','$message','$status', '$currentTimestamp')");
+79:curl_close($curl);
+== wg cron/wa-paid.php
+-rwxrwxr-x 1 1000 www-data 3205 Apr  9  2024 /var/www/html/cron/wa-paid.php
+08fde42f430a044b3a0c600059bec7c2d5a61f2e1cef332613d0a68a139dfca3  /var/www/html/cron/wa-paid.php
+2
+9:$curl = curl_init();
+11:curl_setopt_array($curl, array(
+53:        curl_setopt($curl, CURLOPT_POSTFIELDS, $postData);
+55:        $response = curl_exec($curl);
+66:            mysqli_query($conn, "INSERT INTO report (id,target,message,status, timestamp) VALUES ('$v','$target','$message','$status', '$currentTimestamp')");
+83:curl_close($curl);
+== wg cron/wa-unpaid.php
+-rwxrwxr-x 1 1000 www-data 3168 Mar 25  2024 /var/www/html/cron/wa-unpaid.php
+8f26584cb7ae3efd4ed8208e56187a6f05960443a21ae7395e08dafe8e5b2222  /var/www/html/cron/wa-unpaid.php
+2
+11:$curl = curl_init();
+13:curl_setopt_array($curl, array(
+51:        curl_setopt($curl, CURLOPT_POSTFIELDS, $postData);
+53:        $response = curl_exec($curl);
+64:            mysqli_query($conn, "INSERT INTO report (id,target,message,status, timestamp) VALUES ('$v','$target','$message','$status', '$currentTimestamp')");
+82:curl_close($curl);
+== wg cust/save.php
+-rwxrwxr-x 1 1000 www-data 2059 May  7  2024 /var/www/html/cust/save.php
+8814dca346e8ea7b1481ef7f03477f29173f23622a618a0111e4339541361ccb  /var/www/html/cust/save.php
+2
+20:    $curl = curl_init();
+22:    curl_setopt_array($curl, array(
+41:    $response = curl_exec($curl);
+43:    curl_close($curl);
+56:            mysqli_query($conn, "INSERT INTO report (id, target, message, status, state, timestamp) VALUES ('$v', '$target', '$messageToSave', '$status', '$state', '$currentTimestamp')");
+== wg finance/bill_wa.php
+-rwxrwxr-x 1 1000 www-data 3360 Dec 22  2023 /var/www/html/finance/bill_wa.php
+a495ed719c036b7c00fb0e1fc813360869bde5eadb4c19cd78545cd5bf840e5a  /var/www/html/finance/bill_wa.php
+1
+26:$curl = curl_init();
+48:            curl_setopt_array($curl, array(
+67:            $response = curl_exec($curl);
+73:                echo "Error mengirim pesan WhatsApp: " . curl_error($curl);
+79:curl_close($curl);
+== wg hotspot-review.rsc
+-rw-r--r-- 1 www-data www-data 103572 Sep 18 23:37 /var/www/html/hotspot-review.rsc
+d13bed0a4b2eb73956f789daa95e29f3e3265f4d7d88754ab3bf78b7ff4be6e5  /var/www/html/hotspot-review.rsc
+4
+-- grep fonnte wg staging
+/var/www/html/cron/wa-paid.php
+/var/www/html/cron/wa_isolir.php
+/var/www/html/cron/wa-unpaid.php
+/var/www/html/cron/status-fonnte.php
+/var/www/html/cust/save.php
+/var/www/html/member/index_promonotif.php
+/var/www/html/member/index.php
+/var/www/html/member/login_otp.php
+/var/www/html/member/index_trafik.php
+/var/www/html/paylist/effect_outbox.php
+/var/www/html/task/servicechange.php
+/var/www/html/finance/bill_wa.php
+/var/www/html/finance/bill_addproforma+wa.php
+/var/www/html/payment/Tripay.php
+/var/www/html/hotspot-review.rsc
+total=15

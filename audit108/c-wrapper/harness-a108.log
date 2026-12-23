@@ -1,0 +1,37 @@
+PASS S0 activate tanpa external-hold ditolak
+PASS S0 nol UNLOCK + semua tetap terkunci
+PASS S0 run_provision --activate tanpa external-hold rc=2 sebelum mutasi
+PASS S1 aktivasi sukses kedua target
+PASS S1 non-definer unlock, definer tetap terkunci, tanpa park
+PASS S2 verification-loss -> Block aktivasi gagal
+PASS S2 attempted wg/notify tercatat walau verifikasi hilang
+PASS S2 laporan recover-park kedua target terverifikasi + external hold tetap
+PASS S2 attempted principal akhirnya terkunci terverifikasi
+PASS S2 semua principal kedua target terkunci (termasuk belum attempted v2)
+PASS S2 notify kedua target parked + sesi kandidat 0
+PASS S2 tepat 1 UNLOCK (wg notify), nol UNLOCK pada pemulihan
+PASS S3 second-target verification-loss -> Block
+PASS S3 previously_active wg + attempted v2 notify/writer dilaporkan
+PASS S3 previously active wg tidak dilewati: semua principal wg terkunci
+PASS S3 wg parked + sesi lama terdrain; v2 terkunci/parked
+PASS S3 nol UNLOCK wg, pemulihan tidak unlock
+PASS S4 KeyboardInterrupt diubah Block sesudah containment
+PASS S4 semua terkunci/parked/sesi 0 sesudah interupsi
+PASS S5 unknown -> Block PARTIAL/UNKNOWN
+PASS S5 tidak mengklaim kedua target held/terverifikasi
+PASS S5 wg contained, v2 jujur masih mungkin aktif (non-definer unlock)
+PASS S5 external hold wajib tetap pada partial
+PASS S6 lock writer gagal -> Block PARTIAL/UNKNOWN
+PASS S6 principal lain tetap terkunci, writer jujur belum terkunci
+PASS S6 park + drain tetap jalan walau lock gagal, nol UNLOCK
+PASS S7 park gagal -> Block PARTIAL/UNKNOWN, bukan contained
+PASS S7 semua principal terkunci + sesi terdrain walau park gagal
+PASS S7 REVOKE sisanya tetap dicoba (view lain + proc tercabut)
+PASS S8 enumerasi writer unknown -> Block PARTIAL/UNKNOWN
+PASS S8 principal terjangkau terkunci, park+drain jalan, nol UNLOCK
+PASS S9 KILL gagal -> Block PARTIAL/UNKNOWN sesi belum terdrain
+PASS S9 sesi lain tetap dimatikan, semua terkunci/parked, nol UNLOCK
+PASS S10 recover_park sukses = contained terverifikasi lock+sesi
+PASS S11 attempted.append mendahului set_account_lock unlock
+PASS S11 recover_park/park tidak memuat UNLOCK
+HASIL harness-a108 disposable in-memory: 36/36 PASS, 0 FAIL

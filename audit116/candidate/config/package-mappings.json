@@ -1,0 +1,57 @@
+{
+  "_note": "Exact package saja, substring ditolak. Consumer com.shopeepay.id BUKAN merchant: receipt kanonis tidak lahir darinya (parser audit116 + provenance audit115).",
+  "provider_packages": {
+    "warganet": {
+      "gopay": [
+        "com.gojek.gopaymerchant"
+      ],
+      "lainnya": []
+    },
+    "v2new": {
+      "shopeepay": [
+        "com.shopeepay.merchant.id"
+      ],
+      "gopay": [
+        "com.gojek.gopaymerchant"
+      ],
+      "lainnya": []
+    }
+  },
+  "routes_g57": [
+    {
+      "name": "Netter shopeepay",
+      "packages": [
+        "com.shopeepay.merchant.id",
+        "com.shopeepay.id"
+      ],
+      "target": "v2new",
+      "endpoint": "bayarQR/notify.php",
+      "receipt_enabled_mvp": true
+    },
+    {
+      "name": "warganet",
+      "packages": [
+        "com.gojek.gopaymerchant"
+      ],
+      "target": "warganet",
+      "endpoint": "paylist/notify.php"
+    },
+    {
+      "name": "v2New (Netter)",
+      "packages": [
+        "com.gojek.gopaymerchant"
+      ],
+      "target": "v2new",
+      "endpoint": "bayarQR/notify.php"
+    },
+    {
+      "name": "mybca",
+      "packages": [
+        "com.bca.mybca.omni.android"
+      ],
+      "target": "recorder-only",
+      "endpoint": "paylist/catat.php"
+    }
+  ],
+  "parser_receipt_ref_exact_package": "com.shopeepay.merchant.id"
+}

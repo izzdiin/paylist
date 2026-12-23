@@ -1,0 +1,46 @@
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 992229, host warganet, mode deploy)
+FENCE-ACQUIRED label=deploy generation=2288 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=2288
+SPEC: 6 berkas (mode deploy)
+[A] bayarQR/run_bounded.php: sha live cocok basis e80cd157265c…
+[A] bayarQR/paylist_fence.php: sha live cocok basis 0f817d2d1c39…
+[A] bayarQR/effect_outbox.php: sha live cocok basis 7df38d92af18…
+[A] bayarQR/qris_match.php: sha live cocok basis b8fb949383ee…
+[A] bayarQR/notify.php: sha live cocok basis f6cfd34eb161…
+[A] bayarQR/qris_rematch.php: sha live cocok basis 642b284cda47…
+[B] bayarQR/run_bounded.php
+  [B1] backup /usr/local/app/deV2/backup-audit44-20261213/run_bounded.php.bak-20261213-audit44 sha cocok live
+  [B2] stage /var/www/html/bayarQR/.run_bounded.php.a35tmp sha cocok patch a992300f95aa… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=a992300f95aa… 644 www-data:www-data
+[B] bayarQR/paylist_fence.php
+  [B1] backup /usr/local/app/deV2/backup-audit44-20261213/paylist_fence.php.bak-20261213-audit44 sha cocok live
+  [B2] stage /var/www/html/bayarQR/.paylist_fence.php.a35tmp sha cocok patch e69627028820… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=e69627028820… 644 www-data:www-data
+[B] bayarQR/effect_outbox.php
+  [B1] backup /usr/local/app/deV2/backup-audit44-20261213/effect_outbox.php.bak-20261213-audit44 sha cocok live
+  [B2] stage /var/www/html/bayarQR/.effect_outbox.php.a35tmp sha cocok patch 2b0c69785b56… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=2b0c69785b56… 644 www-data:www-data
+[B] bayarQR/qris_match.php
+  [B1] backup /usr/local/app/deV2/backup-audit44-20261213/qris_match.php.bak-20261213-audit44 sha cocok live
+  [B2] stage /var/www/html/bayarQR/.qris_match.php.a35tmp sha cocok patch 1064c2b292bf… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=1064c2b292bf… 644 www-data:www-data
+[B] bayarQR/notify.php
+  [B1] backup /usr/local/app/deV2/backup-audit44-20261213/notify.php.bak-20261213-audit44 sha cocok live
+  [B2] stage /var/www/html/bayarQR/.notify.php.a35tmp sha cocok patch 6f6fc0063204… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=6f6fc0063204… 644 www-data:www-data
+[B] bayarQR/qris_rematch.php
+  [B1] backup /usr/local/app/deV2/backup-audit44-20261213/qris_rematch.php.bak-20261213-audit44 sha cocok live
+  [B2] stage /var/www/html/bayarQR/.qris_rematch.php.a35tmp sha cocok patch 140aca7c2799… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=140aca7c2799… 644 www-data:www-data
+[C] smoke http://127.0.0.1:4600/ -> 200 OK
+DEPLOY-OK: 6 berkas diubah, 0 sudah patch (idempotent)
+FENCE-CLEARED clear-host ack terverifikasi generation=2288
+FENCE-CLEARED deploy ack terverifikasi generation=2288 exit=0
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock

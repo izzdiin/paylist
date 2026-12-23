@@ -1,0 +1,145 @@
+--- audit117-work/a-guard/assemble.py.orig-ref	2026-12-23 05:52:02.801999586 +0000
++++ audit117-work/a-guard/assemble-guarded.py	2026-12-23 05:52:23.812587303 +0000
+@@ -1,5 +1,19 @@
+ #!/usr/bin/env python3
+-"""Audit116: rakit SATU kandidat composed immutable dari basis diterima.
++"""Audit117 leg A: salinan assemble.py audit116 yang fail-closed.
++
++Perubahan dari audit116 (review-7980873771 poin 2), kandidat beku
++audit116 tidak diubah:
++  - Kedua input parser WAJIB ada dan hash-nya persis pin sebelum
++    mutasi apa pun (sebelum rmtree OUT); absen/salah hash = exit
++    nonzero, tidak ada overlay diam-diam, tidak ada manifest.
++  - Manifest final diverifikasi di memori (digest pin + tepat 71
++    berkas + pin parser) SEBELUM ditulis; tidak cocok = manifest
++    tidak diterbitkan, exit nonzero.
++  - Override harness disposable via env AUDIT117_PARSER_DIR,
++    AUDIT117_OUT_DIR, AUDIT117_MANIFEST_PATH (default = perilaku
++    audit116). Baseline provision 28 entri bukan pengganti 71.
++
++Audit116: rakit SATU kandidat composed immutable dari basis diterima.
+ 
+ Urutan overlay (persis runner iso audit110/113/115):
+   1. A89 final tree (paylist/ + bayarQR/, 47 berkas)
+@@ -21,9 +35,52 @@
+ HERE = Path(__file__).resolve().parent
+ MVP = HERE.parent.parent
+ BASE = HERE / "base"
+-OUT = HERE / "candidate"
++OUT = Path(os.environ.get("AUDIT117_OUT_DIR", HERE / "candidate"))
+ A115 = MVP / "audit115-work"
+-PARSER = MVP / "audit116-work" / "a-parser"
++PARSER = Path(os.environ.get(
++    "AUDIT117_PARSER_DIR", MVP / "audit116-work" / "a-parser"))
++MANIFEST_PATH = Path(os.environ.get(
++    "AUDIT117_MANIFEST_PATH", HERE / "composed-manifest.txt"))
++
++# Pin beku audit116 (persis composed-manifest.txt audit116).
++EXPECTED_MANIFEST_SHA256 = (
++    "be0ad5f2faea23bd0ca22641b4646f1a24ad20cf69df73b1d95e26c9bdc05843")
++EXPECTED_FILE_COUNT = 71
++PARSER_INPUTS = {
++    "paylist/paylist_match.php": (
++        PARSER / "final" / "paylist" / "paylist_match.php",
++        "61e93009eaaf6f3803c987437e0646bf364f0d2e236e30c1871501737a2d83d4"),
++    "bayarQR/qris_match.php": (
++        PARSER / "final" / "bayarQR" / "qris_match.php",
++        "f3a5239d91c420a92815b0de0bf6c81f7a36720daecab94036216db79880fd58"),
++}
++
++
++def _sha256_file(path):
++    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
++
++
++def require_parser_inputs():
++    """Fail-closed: kedua input parser wajib ada + hash persis pin.
++
++    Dipanggil sebelum mutasi apa pun. Audit116 lama memakai
++    `parser_applied = all(p.exists() ...)` lalu diam-diam lanjut
++    tanpa overlay bila absen; perilaku itu dihapus.
++    """
++    problems = []
++    for rel, (src, pin) in PARSER_INPUTS.items():
++        if not src.is_file() or src.is_symlink():
++            problems.append(f"parser input absen: {rel} ({src})")
++        elif _sha256_file(src) != pin:
++            problems.append(
++                f"parser input hash salah: {rel} "
++                f"{_sha256_file(src)} != pin {pin}")
++    if problems:
++        for problem in problems:
++            print(f"FAIL assemble-guarded: {problem}", file=sys.stderr)
++        print("FAIL assemble-guarded: berhenti sebelum mutasi/manifest",
++              file=sys.stderr)
++        raise SystemExit(1)
+ 
+ def cp(src, dst):
+     dst.parent.mkdir(parents=True, exist_ok=True)
+@@ -32,6 +89,8 @@
+ def sha(p):
+     return hashlib.sha256(Path(p).read_bytes()).hexdigest()
+ 
++require_parser_inputs()
++
+ if OUT.exists():
+     shutil.rmtree(OUT)
+ (OUT / "source").mkdir(parents=True)
+@@ -46,14 +105,11 @@
+                  "release_authority.php"):
+         cp(A115 / "a-provenance" / "patch" / "final" / tree / name,
+            OUT / "source" / tree / name)
+-parser_src = {
+-    "paylist/paylist_match.php": PARSER / "final" / "paylist" / "paylist_match.php",
+-    "bayarQR/qris_match.php": PARSER / "final" / "bayarQR" / "qris_match.php",
+-}
+-parser_applied = all(p.exists() for p in parser_src.values())
+-if parser_applied:
+-    for rel, src in parser_src.items():
+-        cp(src, OUT / "source" / rel)
++# Preflight require_parser_inputs() sudah membuktikan kedua input
++# ada + hash persis; overlay wajib, tanpa cabang skip.
++parser_applied = True
++for rel, (src, _pin) in PARSER_INPUTS.items():
++    cp(src, OUT / "source" / rel)
+ cp(BASE / "candidate" / "finaltree-poin.php", OUT / "source/functions/poin.php")
+ cp(BASE / "candidate" / "finaltree-kontak.php", OUT / "source/functions/kontak.php")
+ cp(BASE / "candidate" / "support/kode_unik_alloc.php",
+@@ -172,10 +228,34 @@
+     json.dumps(mappings, indent=2) + "\n")
+ 
+ # Manifest composed immutable (semua berkas kandidat kecuali manifest)
+-files = sorted(p for p in OUT.rglob("*") if p.is_file()
+-               and "__pycache__" not in p.parts)
++# Tanpa pengecualian __pycache__: berkas liar apa pun menggagalkan
++# exact-71/digest di bawah (fail-closed, selaras verify-composed.py).
++files = sorted(p for p in OUT.rglob("*") if p.is_file())
+ manifest = "".join(f"{sha(p)}  ./{p.relative_to(OUT)}\n" for p in files)
+-(HERE / "composed-manifest.txt").write_text(manifest)
++# Fail sebelum manifest final diterbitkan: exact 71 + digest pin +
++# pin parser pada hasil rakitan. Baseline provision 28 bukan
++# pengganti pemeriksaan 71 ini.
++_manifest_digest = hashlib.sha256(manifest.encode()).hexdigest()
++_problems = []
++if len(files) != EXPECTED_FILE_COUNT:
++    _problems.append(
++        f"candidate_files={len(files)} != {EXPECTED_FILE_COUNT}")
++if _manifest_digest != EXPECTED_MANIFEST_SHA256:
++    _problems.append(
++        f"composed digest {_manifest_digest} "
++        f"!= pin {EXPECTED_MANIFEST_SHA256}")
++for _rel, (_src, _pin) in PARSER_INPUTS.items():
++    _got = sha(OUT / "source" / _rel)
++    if _got != _pin:
++        _problems.append(f"parser hasil rakitan {_rel} {_got} != pin {_pin}")
++if _problems:
++    for _problem in _problems:
++        print(f"FAIL assemble-guarded: {_problem}", file=sys.stderr)
++    print("FAIL assemble-guarded: manifest final TIDAK diterbitkan",
++          file=sys.stderr)
++    raise SystemExit(1)
++MANIFEST_PATH.parent.mkdir(parents=True, exist_ok=True)
++MANIFEST_PATH.write_text(manifest)
+ print(f"parser_applied={parser_applied}")
+ print(f"candidate_files={len(files)}")
+ print(f"composed_manifest_sha256={hashlib.sha256(manifest.encode()).hexdigest()}")

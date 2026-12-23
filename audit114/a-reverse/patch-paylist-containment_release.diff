@@ -1,0 +1,52 @@
+--- candidate-src/final_paylist_containment_release.php	2026-12-23 01:44:46.080350204 +0000
++++ patch/final/paylist/containment_release.php	2026-12-23 01:50:21.240353575 +0000
+@@ -9,7 +9,9 @@
+ // Lepas:    php containment_release.php --log=ID --payment=ID \
+ //             --actor=NAMA_TERDAFTAR_BERTUGAS --evidence=REF \
+ //             --paid-at="Y-m-d H:i:s" --target=ID_PELANGGAN \
+-//             --provider=shopeepay|gopay|lainnya
++//             --provider=shopeepay|gopay|lainnya \
++//             --merchant-account=ACCOUNT_PIN_TUJUAN (wajib bila
++//             provenance ambigu/shared; audit114)
+ // Handoff:  php containment_release.php \
+ //             --handoff-hold-dedupe=DEDUPE_HOLD_ASAL --payment=ID \
+ //             --actor=... --evidence=... --paid-at=... \
+@@ -86,7 +88,7 @@
+         }
+     }
+ }
+-$opts = getopt('', array('list', 'limit:', 'offset:', 'log:', 'payment:', 'actor:', 'evidence:', 'paid-at:', 'target:', 'provider:', 'handoff-hold-dedupe:', 'close-hold', 'destination-billing:', 'origin-billing:', 'init-journal', 'journal-identity', 'journal-backup:', 'journal-restore:', 'journal-reconcile', 'journal-anchor-provision', 'journal-anchor-recover', 'checkpoint-recover', 'trusted-recorded-seq:', 'trusted-recorded-head:'));
++$opts = getopt('', array('list', 'limit:', 'offset:', 'log:', 'payment:', 'actor:', 'evidence:', 'paid-at:', 'target:', 'provider:', 'merchant-account:', 'handoff-hold-dedupe:', 'close-hold', 'destination-billing:', 'origin-billing:', 'init-journal', 'journal-identity', 'journal-backup:', 'journal-restore:', 'journal-reconcile', 'journal-anchor-provision', 'journal-anchor-recover', 'checkpoint-recover', 'trusted-recorded-seq:', 'trusted-recorded-head:'));
+ if (isset($opts['list'])) {
+     [$db, $connErr90] = paylist_release_authority_cli_conn($treeBilling91, 'ro');
+     if (!($db instanceof mysqli)) {
+@@ -177,7 +179,8 @@
+         (string)($opts['target'] ?? ''), (string)($opts['provider'] ?? ''),
+         $treeCallback91,
+         (string)($opts['destination-billing'] ?? $treeBilling91),
+-        (string)($opts['origin-billing'] ?? ''));
++        (string)($opts['origin-billing'] ?? ''),
++        (string)($opts['merchant-account'] ?? ''));
+ } elseif (trim((string)($opts['destination-billing'] ?? '')) !== '') {
+     // Audit87: invoice sah billing tujuan diproses host
+     // eksekutor tetap lewat writer tujuan terpin.
+@@ -186,7 +189,8 @@
+         (int)($opts['log'] ?? 0), (int)($opts['payment'] ?? 0),
+         (string)($opts['actor'] ?? ''), (string)($opts['evidence'] ?? ''),
+         (string)($opts['paid-at'] ?? ''), (string)($opts['target'] ?? ''),
+-        (string)($opts['provider'] ?? ''), 'paylist_containment_b_release');
++        (string)($opts['provider'] ?? ''), 'paylist_containment_b_release',
++        (string)($opts['merchant-account'] ?? ''));
+ } else {
+     $res = paylist_containment_b_release(
+         $db,
+@@ -196,7 +200,8 @@
+         (string)($opts['evidence'] ?? ''),
+         (string)($opts['paid-at'] ?? ''),
+         (string)($opts['target'] ?? ''),
+-        (string)($opts['provider'] ?? '')
++        (string)($opts['provider'] ?? ''), '', '',
++        (string)($opts['merchant-account'] ?? '')
+     );
+ }
+ echo json_encode($res, JSON_UNESCAPED_SLASHES) . "\n";

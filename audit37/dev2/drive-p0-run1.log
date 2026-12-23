@@ -1,0 +1,185 @@
+lock singlewriter dipegang (inode 4); cron dilewati selama uji
+=== SHA LIVE A37 ===
+9bb82b38aed3fee2c7cf1fb5789ad0375ed6a3e57d7313eedb54a5cc81b17b7a  /var/www/html/bayarQR/qris_match.php
+97c3a764792d6e277c1a985e59da1d43b3d0af2f9fc4eb590a3ce5c9dd1fe105  /var/www/html/bayarQR/qris_apply.php
+3f79324d621a64fc30f54c0c41f5ec5bb706911f39d0085468c51947516efab3  /var/www/html/bayarQR/effect_outbox.php
+af62d95b011bb7c6b8781bda52c0f769d0db12232ce11920fc3028fae02a0655  /var/www/html/bayarQR/effect_worker.php
+6dbdc656500bb583644162e123eaa001ee00d7382cd86a6afbce65eac4eb6a35  /var/www/html/bayarQR/alert_worker.php
+21cdb12a76d567531212e662138b42deaa87667828a8a74af88c76f1e6f42cd1  /var/www/html/bayarQR/run_bounded.php
+No syntax errors detected in /tmp/a37-harness-dev2.php
+No syntax errors detected in /tmp/a37-runner-dev2.php
+=== setup ===
+outbox=0 (harap 0)
+log918/919/920 logged=3 (harap 3)
+klaim backfill=54
+HASIL SETUP: 0 PASS, 0 FAIL
+=== p0-mutate ===
+fixture T1: pel=999999910 proforma=4738 log=3387 amount=213697
+PASS p0-mutate apply pemenang berhasil
+PASS p0-mutate klaim spent tertanam milik pemenang
+fixture T2: pel=999999909 proforma=4739 log=0 amount=213697
+log-only T3: log=3388 amount=213697 status=logged
+p0-mutate-T3 match: {"status":"logged","candidates":0,"suspected":true,"via":"spent-claim","suspected_of":3387,"loser_noted":true}
+PASS p0-mutate-T3 tertahan dugaan (spent-claim/d20/notif-time)
+PASS p0-mutate-T3 apply ditolak
+log-only T4: log=3389 amount=213697 status=logged
+p0-mutate-T4 match: {"status":"logged","candidates":0,"suspected":true,"via":"spent-claim","suspected_of":3387,"loser_noted":true}
+PASS p0-mutate-T4 tertahan dugaan (spent-claim/d20/notif-time)
+PASS p0-mutate-T4 apply ditolak
+log-only T5: log=3390 amount=213697 status=logged
+p0-mutate-T5 match: {"status":"logged","candidates":0,"suspected":true,"via":"spent-claim","suspected_of":3387,"loser_noted":true}
+PASS p0-mutate-T5 tertahan dugaan (spent-claim/d20/notif-time)
+PASS p0-mutate-T5 apply ditolak
+log-only T6: log=3391 amount=213697 status=logged
+p0-mutate-T6 match: {"status":"logged","candidates":0,"suspected":true,"via":"spent-claim","suspected_of":3387,"loser_noted":true}
+PASS p0-mutate-T6 tertahan dugaan (spent-claim/d20/notif-time)
+PASS p0-mutate-T6 apply ditolak
+PASS p0-mutate invoice baru tetap UNPAID
+PASS p0-mutate pemasukan tetap 1
+HASIL P0-MUTATE: 12 PASS, 0 FAIL
+=== p0-ref ===
+fixture R1: pel=999999910 proforma=4740 log=3392 amount=214705
+PASS p0-ref-a apply pemenang ShopeePay berhasil
+fixture R2: pel=999999909 proforma=4741 log=0 amount=214705
+log-only R3: log=3393 amount=214705 status=logged
+p0-ref-a match replay tanpa ref: {"status":"logged","candidates":0,"suspected":true,"via":"spent-claim","suspected_of":3392,"loser_noted":true}
+PASS p0-ref-a replay tanpa ref tertahan spent-claim
+log-only R4: log=3394 amount=215705 status=logged
+p0-ref-b match replay ref sama nominal beda: {"status":"logged","candidates":0,"spent":true,"spent_of":3392,"via":"receipt_ref"}
+PASS p0-ref-b replay ref sama tertahan spent receipt_ref
+fixture R5: pel=999999908 proforma=4742 log=3395 amount=215713
+PASS p0-ref-c apply pemenang GoPay berhasil
+fixture R6: pel=999999907 proforma=4743 log=0 amount=215713
+log-only R7: log=3396 amount=215713 status=logged
+p0-ref-c match replay ref muncul: {"status":"logged","candidates":0,"suspected":true,"via":"spent-claim","suspected_of":3395,"loser_noted":true}
+PASS p0-ref-c replay ref muncul tertahan spent-claim
+PASS p0-ref-c invoice baru tetap UNPAID + pemasukan 1
+p0-ref-c force-match pemulihan: {"ok":true,"log_id":3396,"mode":"forcematch","before":"logged","after":"matched","applied":true,"note":"force-match + dilunasi","id_pelanggan":999999907,"proforma":4743,"candidates":[4743],"applied_at":"2026-12-12 04:12:15","apply_note":"force-match: bukti transaksi 1021571685503702; provider shopeepay; oleh a37-operator; kandidat [4743]; lepas-tahan-spent-claim: diduga pembayaran ganda log #3395 (klaim spent durable) \u2014 dilepas manual operator dengan bukti \u2014 ok: proforma 4743 PAID; pemasu","rematch_count":1,"last_rematch_at":"2026-12-12 04:12:15","rematched_by":"a37-operator"}
+PASS p0-ref-c pemulihan operator berbukti lunas
+PASS p0-ref-c klaim pelepasan tertanam
+fixture R8: pel=999999906 proforma=4744 log=0 amount=215713
+log-only R9: log=3397 amount=215713 status=logged
+PASS p0-ref-c replay ketiga tetap tertahan
+HASIL P0-REF: 9 PASS, 0 FAIL
+=== p0-deleted ===
+fixture D1: pel=999999910 proforma=4745 log=3398 amount=216721
+PASS p0-deleted apply pemenang berhasil
+fixture D2: pel=999999909 proforma=4746 log=0 amount=216721
+PASS p0-deleted log pemenang terhapus
+PASS p0-deleted klaim spent tetap ada sesudah log terhapus
+log-only D3: log=3399 amount=216721 status=logged
+p0-deleted match replay: {"status":"logged","candidates":0,"suspected":true,"via":"spent-claim","suspected_of":3398,"loser_noted":true}
+PASS p0-deleted replay tertahan spent-claim (bukan d20: log pemenang sudah tidak ada)
+PASS p0-deleted invoice baru UNPAID
+fixture D4: pel=999999908 proforma=4747 log=3400 amount=217729
+PASS p0-reversed apply pemenang berhasil
+fixture D5: pel=999999907 proforma=4748 log=0 amount=217729
+log-only D6: log=3401 amount=217729 status=logged
+p0-reversed match replay: {"status":"logged","candidates":0,"suspected":true,"via":"spent-claim","suspected_of":3400,"loser_noted":true}
+PASS p0-reversed replay tertahan spent-claim walau log dibalik
+PASS p0-reversed pemulihan operator lunas invoice baru
+HASIL P0-DELETED: 8 PASS, 0 FAIL
+=== p0-namespace ===
+PASS p0-namespace klaim account A berhasil
+PASS p0-namespace klaim account B nominal sama berhasil (namespace terpisah)
+PASS p0-namespace klaim kedua account A ditolak pemilik pertama
+PASS p0-namespace claim_key berbeda antar-account
+PASS p0-namespace rollback melepas klaim uji
+HASIL P0-NAMESPACE: 5 PASS, 0 FAIL
+=== p0-genuine-inside ===
+fixture G1: pel=999999910 proforma=4749 log=3402 amount=219745
+PASS p0-genuine-in apply pertama berhasil
+fixture G2: pel=999999909 proforma=4750 log=0 amount=219745
+log-only G3: log=3403 amount=219745 status=logged
+p0-genuine-in match kedua: {"status":"logged","candidates":0,"spent":true,"spent_of":3402}
+PASS p0-genuine-in pembayaran kedua tertahan spent <72jam
+PASS p0-genuine-in bukti terjaga: baris + catatan pemenang
+PASS p0-genuine-in resolve tanpa bukti ditolak
+p0-genuine-in resolve berbukti: {"ok":true,"log_id":3403,"mode":"resolve","before":"logged","after":"matched","applied":true,"note":"resolve + dilunasi","id_pelanggan":999999909,"proforma":4750,"applied_at":"2026-12-12 04:12:18","apply_note":"resolve: bukti bukti-merchant-a37-g3; provider gopay; oleh a37-operator \u2014 ok: proforma 4750 PAID; pemasukan INV-A37-G2","rematch_count":1,"last_rematch_at":"2026-12-12 04:12:18","rematched_by":"a37-operator"}
+PASS p0-genuine-in resolve berbukti lunas invoice kedua
+PASS p0-genuine-in dua pemasukan (dua pembayaran asli)
+PASS p0-genuine-in klaim dasar + pelepasan tercatat
+PASS p0-genuine-in catatan akhir memuat bukti
+fixture G4: pel=999999908 proforma=4751 log=0 amount=219745
+log-only G5: log=3404 amount=219745 status=logged
+PASS p0-genuine-in log ketiga tertahan
+PASS p0-genuine-in bukti sama untuk log ketiga ditolak
+PASS p0-genuine-in invoice ketiga tetap UNPAID
+HASIL P0-GENUINE-INSIDE: 11 PASS, 0 FAIL
+=== p0-genuine-outside ===
+fixture H1: pel=999999910 proforma=4752 log=3405 amount=220753
+PASS p0-genuine-out apply pertama berhasil
+fixture H2: pel=999999909 proforma=4753 log=0 amount=220753
+log-only H3: log=3406 amount=220753 status=logged
+p0-genuine-out match kedua: {"status":"logged","candidates":0,"suspected":true,"via":"d20-durable","suspected_of":3405,"loser_noted":true}
+PASS p0-genuine-out tertahan dugaan d20-durable
+PASS p0-genuine-out force-match tanpa bukti ditolak
+p0-genuine-out force-match berbukti: {"ok":true,"log_id":3406,"mode":"forcematch","before":"logged","after":"matched","applied":true,"note":"force-match + dilunasi","id_pelanggan":999999909,"proforma":4753,"candidates":[4753],"applied_at":"2026-12-12 04:12:19","apply_note":"force-match: bukti bukti-merchant-a37-h3; provider gopay; oleh a37-operator; kandidat [4753]; lepas-tahan-d20: diduga pembayaran ganda log #3405 (sidik sama, di luar jendela 72 jam) \u2014 dilepas manual operator dengan bukti \u2014 ok: proforma 4753 PAID; pemasuka","rematch_count":1,"last_rematch_at":"2026-12-12 04:12:19","rematched_by":"a37-operator"}
+PASS p0-genuine-out force-match berbukti lunas
+PASS p0-genuine-out jejak lepas-tahan tercatat
+PASS p0-genuine-out klaim dasar + pelepasan tercatat
+HASIL P0-GENUINE-OUTSIDE: 6 PASS, 0 FAIL
+=== p0-rollback ===
+fixture K1: pel=999999910 proforma=4754 log=3407 amount=221761
+p0-rollback apply pertama: {"log_id":3407,"applied":false,"steps":["klaim spent nominal Rp 221761 terklaim untuk log ini","proforma 4754 -> PAID","GAGAL transaksi, rollback: pemasukan INV-A37-K1 sudah ada, batalkan untuk mencegah ganda"]}
+PASS p0-rollback apply gagal karena pemasukan ganda
+PASS p0-rollback klaim spent ikut rollback (0 baris)
+PASS p0-rollback proforma tetap UNPAID
+PASS p0-rollback retry berhasil + klaim tertanam
+HASIL P0-ROLLBACK: 4 PASS, 0 FAIL
+=== p0-race (apply bersamaan, barrier) ===
+fixture C1: pel=999999910 proforma=4755 log=3408 amount=211681
+fixture C2: pel=999999909 proforma=4756 log=3409 amount=211681
+PASS p0-race nominal kedua invoice sama
+PASS p0-race dedupe_key berbeda
+PASS p0-race belum ada klaim spent nominal ini
+RACE-LOG-A=3408 RACE-PROF-A=4755 RACE-LOG-B=3409 RACE-PROF-B=4756 RACE-AMOUNT=211681
+HASIL P0-RACE-PREP: 3 PASS, 0 FAIL
+apply log=3408 ms=125 {"log_id":3408,"applied":true,"steps":["klaim spent nominal Rp 211681 terklaim untuk log ini","proforma 4755 -> PAID","pemasukan INV-A37-C1 tercatat Rp 210000.00","pelanggan -> PAID, masa_aktif 0 -> 30, jatuhTempo 2027-01-11","poin +10 (status lama UNPAID)","efek luar diantrikan ke qris_effect_outbox"]}
+apply log=3409 ms=145 {"log_id":3409,"applied":false,"steps":["ditolak tanpa efek (klaim spent): klaim spent nominal Rp 211681 sudah dimiliki log #3408 \u2014 pelunasan ditahan sebagai dugaan pembayaran ganda; periksa manual \/ lepas dengan bukti independen; baris dikarantina"],"quarantined":true,"spent_owner":3408}
+=== p0-race-check ===
+PASS p0-race tepat satu proforma PAID
+PASS p0-race tepat satu pemasukan
+PASS p0-race klaim spent tepat satu milik pemenang
+p0-race log kalah: status=logged note=diduga pembayaran ganda (klaim spent durable): klaim spent nominal Rp 211681 sudah dimiliki log #3408 — pelunasan ditahan sebagai dugaan pembayaran ganda; periksa manual / lepas dengan bukti independen — ditahan untuk tinjauan operator; lepas hanya dengan
+PASS p0-race log kalah dikarantina logged+belum diterapkan+bukan spent
+PASS p0-race catatan kalah menyebut klaim spent + pemilik
+PASS p0-race log pemenang applied
+log-only C3: log=3410 amount=211681 status=logged
+p0-race match replay ketiga: {"status":"logged","candidates":0,"suspected":true,"via":"spent-claim","suspected_of":3408,"loser_noted":true}
+PASS p0-race replay ketiga tertahan spent-claim
+PASS p0-race klaim fixture bersih sesudah cleanup
+HASIL P0-RACE-CHECK: 8 PASS, 0 FAIL
+=== p0-matchrace (match+apply bersamaan, barrier) ===
+fixture M1: pel=999999910 proforma=4757 log=0 amount=212689
+fixture M2: pel=999999909 proforma=4758 log=0 amount=212689
+log-only M3: log=3411 amount=212689 status=logged
+log-only M4: log=3412 amount=212689 status=logged
+MRACE-LOG-A=3411 MRACE-PROF-A=4757 MRACE-LOG-B=3412 MRACE-PROF-B=4758 MRACE-AMOUNT=212689
+HASIL P0-MATCHRACE-PREP: 0 PASS, 0 FAIL
+match log=3411 {"status":"ambiguous","candidates":2}
+apply dilewati (tidak matched)
+match log=3412 {"status":"ambiguous","candidates":2}
+apply dilewati (tidak matched)
+=== p0-matchrace-check ===
+PASS p0-matchrace maksimal satu settlement
+PASS p0-matchrace pemasukan == proforma PAID
+p0-matchrace A: ambiguous note=ambiguous: 2 kandidat — perlu keputusan operator | B: ambiguous note=ambiguous: 2 kandidat — perlu keputusan operator
+PASS p0-matchrace kedua log terlihat operator (logged/ambiguous/matched, tidak hilang)
+PASS p0-matchrace klaim spent <= 1
+HASIL P0-MATCHRACE-CHECK: 4 PASS, 0 FAIL (paid=0)
+=== cleanup ===
+PASS cleanup fixture proforma 0
+PASS cleanup fixture log 0
+PASS cleanup fixture pelanggan 0
+PASS cleanup P998 utuh PAID/330/10
+PASS cleanup log 918/919/920 logged 3
+PASS cleanup outbox 0
+HASIL CLEANUP: 6 PASS, 0 FAIL
+=== STATE AKHIR ===
+P998={"id_pelanggan":"999999998","status_pembayaran":"PAID","masa_aktif":"330","poin":"10","jatuhTempo":"2027-11-06","router":"BANGKA","layanan":"E2E 10Mbps","username":null} (harus PAID/330/10/2027-11-06)
+outbox total=0 prov total=0
+log918/919/920 logged=3
+fixture A37 proforma=0 log=0 pelanggan=0
+klaim spent total=54 backfill=54
+DRIVE-A37-P0-DEV2: SEMUA LULUS

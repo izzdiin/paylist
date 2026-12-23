@@ -1,0 +1,135 @@
+MODE=principal-audit101a
+dev2-schema sha256=6337f236556cb077ca16cc6623c24fd56982251c6a165630b50ec38dd04be98a
+candidate/final/bayarQR/release_authority.php sha256=959f4705d48e092d52a8a55613b1e0156934076cc7314672e4cda9468b7a66e9
+candidate/final/paylist/release_authority.php sha256=959f4705d48e092d52a8a55613b1e0156934076cc7314672e4cda9468b7a66e9
+candidate/final/bayarQR/qris_apply.php sha256=2ba49937a2d340f878fec9347378eea3035553f08a82d2a22a423e6115a3b8e7
+candidate/finaltree-poin.php sha256=5cb9090b0d51e37055246e9d1ce4aa2064933bd292a75a8172f48bd6877d73a2
+candidate/finaltree-kontak.php sha256=0c40a4d256db3ca7d88bf9e1baf5150424229927f89b54487d130a440dc3dbc8
+./checkpoint_sink.py: OK
+./final/bayarQR/containment_b.php: OK
+./final/bayarQR/containment_release.php: OK
+./final/bayarQR/first_delivery_guard.php: OK
+./final/bayarQR/notify.php: OK
+./final/bayarQR/qris_apply.php: OK
+./final/bayarQR/qris_match.php: OK
+./final/bayarQR/release_authority.php: OK
+./final/paylist/c2_fence.php: OK
+./final/paylist/containment_b.php: OK
+./final/paylist/containment_release.php: OK
+./final/paylist/disburse_guard.php: OK
+./final/paylist/first_delivery_guard.php: OK
+./final/paylist/notify.php: OK
+./final/paylist/paylist_apply.php: OK
+./final/paylist/paylist_match.php: OK
+./final/paylist/release_authority.php: OK
+./finaltree-kontak.php: OK
+./finaltree-poin.php: OK
+./grant-delta.sql: OK
+./marker_guard_trigger.sql: OK
+./notify_principal.sql: OK
+./principal-delta.sql: OK
+./qris-release-ddl.sql: OK
+./revoke-rawkey-v2.sql: OK
+./support/kode_unik_alloc.php: OK
+./topup-ddl.sql: OK
+./validated-watch-contract.sql: OK
+network iso a101a-net 172.33.0.0/16 dibuat (staging-net tidak diubah)
+AUDIT101-A principal mulai waktu=2026-12-19T17:44:26+07:00 host=laptopgrt2
+PASS DB wg iso TLS hidup 172.33.0.98
+PASS DB v2 iso TLS hidup 172.33.0.99
+DDL topup audit101-principal terpasang wg iso saja
+skema wg staging + v2 deV2 + DDL tuple terimpor waktu=2026-12-19T17:46:11+07:00
+PASS principal notify wg audit94 literal (tanpa ops/DELETE/DDL)
+PASS principal notify v2 audit94 literal (konsumsi release dicabut)
+PASS trigger marker audit101-principal-C wg terpasang
+PASS trigger marker audit101-principal-C v2 terpasang
+PASS delta principal wg audit101-A (grant sempit+view+revoke releases)
+PASS delta principal v2 audit101-A (legacy tombstone+view, revoke ditahan)
+mounts exec=[] nonexec=[]
+PASS setup executor web1002 db_config principal notify wg saja
+PASS setup non-executor web1002 db_config principal notify v2 saja tanpa provisi
+sha256 overlay gabungan:
+959f4705d48e092d52a8a55613b1e0156934076cc7314672e4cda9468b7a66e9  /root/audit102-integrated-work/candidate/final/paylist/release_authority.php
+959f4705d48e092d52a8a55613b1e0156934076cc7314672e4cda9468b7a66e9  /root/audit102-integrated-work/candidate/final/bayarQR/release_authority.php
+d05805441801b0a8dc23551d6dd8a07e1bb6d7645a3e78831977a00f9260cc69  /root/audit102-integrated-work/candidate/final/paylist/paylist_apply.php
+24e6bd5def6753049fa4ef2a517cb28594ba6950935393e445340c60640302c3  /root/audit102-integrated-work/principal-harness.php
+lint PHP tree gabungan+harness:
+lint_fail=0
+PASS lint PHP tree audit101-principal+harness
+PASS non-executor tanpa config/journal/lock/CA/tree paylist
+PASS web SAPI executor hidup uid1002 gid1006
+PASS web SAPI non-executor hidup uid1002 gid1006
+init-journal operator uid1000 (release_enabled=false): {"ok":true,"applied":false,"note":"genesis journal+anchor terprovisi; owner pin journal_identity+lock_identity+journal_anchor_provisioned=true ke config + reconcile read-only lulus sebelum keputusan enable terpisah (audit91)","journal_identity":{"device":118,"inode":13501104,"genesis_sha256":"187b157f91081ea2a28aa5bae5a822b1a69f7eef14f81306c4f620f763d02b01"},"lock_identity":{"device":118,"inode":13501103}}
+PASS genesis journal+anchor operator config disabled
+PASS sink checkpoint CAS hidup host iso 172.33.0.1:18996
+PASS sink writer kedua store sama BLOCK flock
+checkpoint-recover genesis disabled: {"ok":true,"applied":false,"note":"suffix checkpoint tertunda pulih berurutan CAS 1 record, anchor+latest sink persis tail journal; reconcile read-only lulus + keputusan enable owner terpisah wajib, release tetap disabled (audit93)","read_only":false,"anchor_status_before":"exact","seq":0,"head_sha256":"187b157f91081ea2a28aa5bae5a822b1a69f7eef14f81306c4f620f763d02b01","release_enabled":false,"journal_scan":{"reservations":0,"scanned_log":0,"scanned_ops":0,"page_size":200},"checkpoint_seq_before":-1,"checkpoint_pushed":1,"checkpoint_seq":0,"checkpoint_head_sha256":"187b157f91081ea2a28aa5bae5a822b1a69f7eef14f81306c4f620f763d02b01","checkpoint_sha256":"84afcdb5f464692a9abc1daa165f7c7f014171a9213061ddc9ebcb30ea49fdf9","anchor_status":"exact"}
+PASS genesis tercheckpoint via recovery disabled pushed1
+PASS marker established sink audit94 persisten 0600 sesudah ack genesis
+stat provisi executor (mode uid gid path):
+751 1000 1005 /srv/a101a
+770 1000 1005 /srv/a101a/authority
+640 1000 1005 /srv/a101a/paylist-release-authority.json
+660 1000 1005 /srv/a101a/authority/release.lock
+660 1000 1005 /srv/a101a/authority/cross-audit.jsonl
+640 1000 1005 /srv/a101a/authority/checkpoint.key
+640 1000 1006 /srv/a101a/html/db_config.php
+AUDIT101-A principal harness mulai waktu=2026-12-19T17:46:41+07:00
+PASS P1 principal WG SELECT kolom matcher + view hash terbaca
+PASS P2 principal WG ditolak: mentah ops/bindings/releases/watch/receipt, tulis ops/bindings/releases/generasi/tombstone, DELETE log, retention, DDL
+PASS T0 ingress tanpa secret 401 nol baris nol kredit [http=401]
+PASS T1 notify HTTP principal topup tunggal: 200 ambiguous candidates=1 karantina TERIKAT 089900000101/payment persis, nol kredit [http=200 resp={"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"quarantined":true}} row={"id":10035,"amount":50461,"match_status":"ambiguous","matched_id_pelanggan":"089900000101","matched_id_payment":9604,"applied_at":null,"apply_note":"audit82 karantina first-delivery: klasifikasi notifikasi QRIS tidak terverifikasi provider \u2014 1 kandidat eligible, klaim tereservasi payment 9604; nol auto-apply; lepas manual bukti provider independen saja; SLA review <=24 jam"}]
+PASS T2 duplikat sebelum release: 200 ambiguous ikatan lestari tepat 1 baris nol kredit [http=200 resp={"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"durable":true,"rematch":true,"quarantined":true,"payment":9604}}]
+PASS T3 duplikat payload beda sebelum release: 500 park nol kredit ikatan utuh [http=500 resp={"ok":false,"error":"quarantine_failed_retry"}]
+PASS T4 release target tanpa nol depan ditolak nol efek [{"ok":false,"applied":false,"note":"grant writer billing 'warganet' bukan DML scoped least-privilege \u2014 BLOCK (audit87)","authority_decision":"BLOCK_PIN_MISMATCH","_rc":1,"_raw":"{\"ok\":false,\"applied\":false,\"note\":\"grant writer billing 'warganet' bukan DML scoped least-privilege \\u2014 BLOCK (audit87)\",\"authority_decision\":\"BLOCK_PIN_MISMATCH\"}"}]
+FAIL T5 release operator topup tepat sekali: PAID saldo 7000->57000 ledger tepat 1+1 [{"ok":false,"applied":false,"note":"grant writer billing 'warganet' bukan DML scoped least-privilege \u2014 BLOCK (audit87)","authority_decision":"BLOCK_PIN_MISMATCH","_rc":1,"_raw":"{\"ok\":false,\"applied\":false,\"note\":\"grant writer billing 'warganet' bukan DML scoped least-privilege \\u2014 BLOCK (audit87)\",\"authority_decision\":\"BLOCK_PIN_MISMATCH\"}"} saldo=7000]
+FAIL T6 retry release tuple identik idempoten nol efek kedua [{"ok":false,"applied":false,"note":"grant writer billing 'warganet' bukan DML scoped least-privilege \u2014 BLOCK (audit87)","authority_decision":"BLOCK_PIN_MISMATCH","_rc":1,"_raw":"{\"ok\":false,\"applied\":false,\"note\":\"grant writer billing 'warganet' bukan DML scoped least-privilege \\u2014 BLOCK (audit87)\",\"authority_decision\":\"BLOCK_PIN_MISMATCH\"}"}]
+FAIL R8 duplikat notify sesudah settlement topup: ACK 200 matched id_pelanggan STRING persis, 1 baris, nol kredit kedua [http=200 resp={"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"durable":true,"rematch":true,"quarantined":true,"payment":9604}}]
+FAIL R8b duplikat kedua sesudah settlement tetap ACK 200 idempoten durabel [http=200 resp={"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"durable":true,"rematch":true,"quarantined":true,"payment":9604}}]
+FAIL R8c duplikat payload tamper sesudah settlement: 500 park nol efek (bukan ACK palsu) [http=500 resp={"ok":false,"error":"quarantine_failed_retry"}]
+FAIL R8d 4 duplikat konkuren sesudah settlement: semua ACK 200, 1 baris, nol kredit kedua [codes=200,200,200,200]
+
+Warning: Trying to access array offset on null in /srv/a101a/harness/principal-harness.php on line 354
+FAIL R8e tuple target ditamper admin iso: duplikat 500 park nol efek (proyeksi silang-periksa, bukan ACK palsu) [http=200 resp={"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"durable":true,"rematch":true,"quarantined":true,"payment":9604}}]
+
+Warning: Trying to access array offset on null in /srv/a101a/harness/principal-harness.php on line 362
+FAIL R8f tuple dipulihkan persis: duplikat ACK 200 lagi idempoten [http=200 resp={"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"durable":true,"rematch":true,"quarantined":true,"payment":9604}}]
+
+Warning: Trying to access array offset on null in /srv/a101a/harness/principal-harness.php on line 372
+FAIL R8g mutasi candidates saja hash tersimpan utuh: duplikat 500 park nol efek (hash kanonis penuh R1) [http=200 resp={"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"durable":true,"rematch":true,"quarantined":true,"payment":9604}}]
+
+Warning: Trying to access array offset on null in /srv/a101a/harness/principal-harness.php on line 382
+FAIL R8h mutasi ledger_snapshot_ids saja hash tersimpan utuh: duplikat 500 park nol efek [http=200 resp={"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"durable":true,"rematch":true,"quarantined":true,"payment":9604}}]
+FAIL R8i tuple dipulihkan sesudah mutasi candidates/snapshot: ACK 200 lagi [http=200 resp={"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"durable":true,"rematch":true,"quarantined":true,"payment":9604}}]
+PASS C1 notify HTTP principal pelanggan tunggal: 200 ambiguous candidates=1 karantina terikat, UNPAID poin/masa/ledger utuh [http=200 resp={"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"quarantined":true}} row={"id":10050,"amount":100812,"match_status":"ambiguous","matched_id_pelanggan":"999910101","matched_id_payment":9605,"applied_at":null,"apply_note":"audit82 karantina first-delivery: klasifikasi notifikasi QRIS tidak terverifikasi provider \u2014 1 kandidat eligible, klaim tereservasi payment 9605; nol auto-apply; lepas manual bukti provider independen saja; SLA review <=24 jam"}]
+PASS C2 duplikat pelanggan sebelum release: 200 ambiguous ikatan lestari nol kredit [http=200 resp={"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"durable":true,"rematch":true,"quarantined":true,"payment":9605}}]
+FAIL C3 release pelanggan tepat sekali: PAID ledger 1 poin 7->17 masa 5->35 [{"ok":false,"applied":false,"note":"grant writer billing 'warganet' bukan DML scoped least-privilege \u2014 BLOCK (audit87)","authority_decision":"BLOCK_PIN_MISMATCH","_rc":1,"_raw":"{\"ok\":false,\"applied\":false,\"note\":\"grant writer billing 'warganet' bukan DML scoped least-privilege \\u2014 BLOCK (audit87)\",\"authority_decision\":\"BLOCK_PIN_MISMATCH\"}"} pel={"poin":"7","masa_aktif":"5"}]
+FAIL C4 duplikat notify sesudah settlement pelanggan: ACK 200 matched, ledger/poin/masa nol efek kedua [http=200 resp={"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"durable":true,"rematch":true,"quarantined":true,"payment":9605}}]
+FAIL C5 duplikat tamper sesudah settlement pelanggan: 500 park nol efek [http=500 resp={"ok":false,"error":"quarantine_failed_retry"}]
+PASS K1 tabrakan nominal: 200 ambiguous candidates=2 tak terikat, keduanya UNPAID nol kredit [http=200 resp={"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":2,"quarantined":true}} row={"id":10054,"amount":75638,"match_status":"ambiguous","matched_id_pelanggan":null,"matched_id_payment":null,"applied_at":null,"apply_note":"audit82 karantina first-delivery: klasifikasi notifikasi QRIS tidak terverifikasi provider \u2014 2 kandidat eligible; nol auto-apply; lepas manual bukti provider independen saja; SLA review <=24 jam"}]
+PASS K2 duplikat tabrakan: 200 ambiguous tetap tak terikat nol kredit [http=200 resp={"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"ambiguous","rematch":true,"candidates":2,"durable":true,"quarantined":true}}]
+PASS D1 08... vs 8... karantina terikat STRING masing-masing persis, nol kredit [http=200/200]
+FAIL D2 release 08... saja + duplikat ACK 200: D1 terkredit tepat sekali, D2 utuh UNPAID [{"ok":false,"applied":false,"note":"grant writer billing 'warganet' bukan DML scoped least-privilege \u2014 BLOCK (audit87)","authority_decision":"BLOCK_PIN_MISMATCH","_rc":1,"_raw":"{\"ok\":false,\"applied\":false,\"note\":\"grant writer billing 'warganet' bukan DML scoped least-privilege \\u2014 BLOCK (audit87)\",\"authority_decision\":\"BLOCK_PIN_MISMATCH\"}"} dup={"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"durable":true,"rematch":true,"quarantined":true,"payment":9608}}]
+PASS U1 karantina terikat topup UNKNOWN-fixture via HTTP principal [http=200 row={"id":10059,"amount":55501,"match_status":"ambiguous","matched_id_pelanggan":"089900000104","matched_id_payment":9610,"applied_at":null,"apply_note":"audit82 karantina first-delivery: klasifikasi notifikasi QRIS tidak terverifikasi provider \u2014 1 kandidat eligible, klaim tereservasi payment 9610; nol auto-apply; lepas manual bukti provider independen saja; SLA review <=24 jam"}]
+FAIL U2 UNKNOWN sesudah commit ekonomi: applied=null, ekonomi tepat sekali [{"ok":false,"applied":false,"note":"grant writer billing 'warganet' bukan DML scoped least-privilege \u2014 BLOCK (audit87)","authority_decision":"BLOCK_PIN_MISMATCH","_rc":1,"_raw":"{\"ok\":false,\"applied\":false,\"note\":\"grant writer billing 'warganet' bukan DML scoped least-privilege \\u2014 BLOCK (audit87)\",\"authority_decision\":\"BLOCK_PIN_MISMATCH\"}"} saldo=4000]
+FAIL U3 duplikat notify sesudah UNKNOWN settlement: ACK 200 matched nol kredit kedua [http=200 resp={"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"durable":true,"rematch":true,"quarantined":true,"payment":9610}}]
+FAIL U4 retry release sesudah UNKNOWN tuple identik nol efek kedua [{"ok":false,"applied":false,"note":"grant writer billing 'warganet' bukan DML scoped least-privilege \u2014 BLOCK (audit87)","authority_decision":"BLOCK_PIN_MISMATCH","_rc":1,"_raw":"{\"ok\":false,\"applied\":false,\"note\":\"grant writer billing 'warganet' bukan DML scoped least-privilege \\u2014 BLOCK (audit87)\",\"authority_decision\":\"BLOCK_PIN_MISMATCH\"}"}]
+PASS S1 notify Shopee principal: karantina terikat candidates=1 + watch anchor auto tertanam, nol kredit [http=200 resp={"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"quarantined":true}} watch={"provider":"auto","log_id":"10061"}]
+PASS S2 duplikat Shopee sebelum release: 200 ambiguous ikatan lestari [http=200 resp={"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"durable":true,"rematch":true,"quarantined":true,"payment":9611}}]
+FAIL S3 release Shopee berbukti digit sama + duplikat ACK 200 matched ledger tepat 1 [{"ok":false,"applied":false,"note":"grant writer billing 'warganet' bukan DML scoped least-privilege \u2014 BLOCK (audit87)","authority_decision":"BLOCK_PIN_MISMATCH","_rc":1,"_raw":"{\"ok\":false,\"applied\":false,\"note\":\"grant writer billing 'warganet' bukan DML scoped least-privilege \\u2014 BLOCK (audit87)\",\"authority_decision\":\"BLOCK_PIN_MISMATCH\"}"} dup={"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"durable":true,"rematch":true,"quarantined":true,"payment":9611}}]
+PASS E1 EXPIRED dalam retensi (snapshot deadline): karantina terikat candidates=1 tanpa grant retention_config [http=200 resp={"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"quarantined":true}}]
+PASS E2 EXPIRED lewat deadline: route-hold candidates=0 tak terikat nol kredit [http=200 resp={"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":0,"quarantined":true,"route_hold":true}}]
+PASS G1 nominal legacy-tombstone: route-hold candidates=0 tak terikat (tombstone SELECT principal bekerja) [http=200 resp={"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":0,"quarantined":true,"route_hold":true}}]
+PASS G2 nominal code-tombstone milik invoice lain: route-hold candidates=0 tak terikat [http=200 resp={"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":0,"quarantined":true,"route_hold":true}}]
+PASS G3 kandidat tanpa generasi alokasi: tahan temporal ambiguous tak terikat nol kredit (generasi SELECT bekerja) [http=200 resp={"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":0,"quarantined":true}} row={"id":10068,"amount":68598,"match_status":"logged","matched_id_pelanggan":null,"matched_id_payment":null,"applied_at":null,"apply_note":"karantina temporal: urutan temporal tak pasti: generasi alokasi kandidat tidak terbukti (ledger kosong) (payment 9616) \u2014 uang tidak otomatis melunasi kandidat ini; ditahan untuk tinjauan operator; lepas hanya force-match berbukti independen"}]
+PASS V1 notify HTTP principal v2 pelanggan tunggal: 200 ambiguous karantina terikat proforma persis, nol kredit [http=200 resp={"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"quarantined":true}} row={"id":"5930","match_status":"ambiguous","matched_id_pelanggan":"999910201","matched_id_proforma":"8479","applied_at":null}]
+PASS V2 duplikat v2 sebelum release: 200 ambiguous ikatan lestari 1 baris nol kredit [http=200 resp={"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"durable":true,"rematch":true,"quarantined":true,"payment":8479,"proforma":8479}}]
+PASS V3 principal v2: legacy tombstone+view terbaca; ops mentah/tulis releases/DELETE log ditolak
+PASS M1 trigger marker: no-op principal lolos; mutasi spasi-ekor/nol-depan ditolak byte-exact [ins=true noop=true row={"id":10069,"amount":50461,"match_status":"ambiguous","matched_id_pelanggan":"089900000101","matched_id_payment":9604,"applied_at":null,"apply_note":null}]
+PASS J1 journal-reconcile scan PASS sesudah settlement principal [{"ok":true,"applied":false,"note":"journal rantai+identitas terpin+anchor exact+divergensi DB lulus reconcile read-only; enable hanya keputusan owner terpisah (audit91)","read_only":true,"anchor_status":"exact","anchor_seq":0,"anchor_head_sha256":"187b157f91081ea2a28aa5bae5a822b1a69f7eef14f81306c4f620f763d02b01","seq":0,"head_sha256":"187b157f91081ea2a28aa5bae5a822b1a69f7eef14f81306c4f620f763d02b01","release_enabled":true,"anchor_provisioned":true,"journal_scan":{"reservations":0,"scanned_log":0,"scanned_ops":0,"page_size":200},"checkpoint_configured":true,"checkpoint_seq":0,"checkpoint_sha256":"84afcdb5f464692a9abc1daa165f7c7f014171a9213061ddc9ebcb30ea49fdf9","_rc":0,"_raw":"{\"ok\":true,\"applied\":false,\"note\":\"journal rantai+identitas terpin+anchor exact+divergensi DB lulus reconcile read-only; enable hanya keputusan owner terpisah (audit91)\",\"read_only\":true,\"anchor_status\":\"exact\",\"anchor_seq\":0,\"anchor_head_sha256\":\"187b157f91081ea2a28aa5bae5a822b1a69f7eef14f81306c4f620f763d02b01\",\"seq\":0,\"head_sha256\":\"187b157f91081ea2a28aa5bae5a822b1a69f7eef14f81306c4f620f763d02b01\",\"release_enabled\":true,\"anchor_provisioned\":true,\"journal_scan\":{\"reservations\":0,\"scanned_log\":0,\"scanned_ops\":0,\"page_size\":200},\"checkpoint_configured\":true,\"checkpoint_seq\":0,\"checkpoint_sha256\":\"84afcdb5f464692a9abc1daa165f7c7f014171a9213061ddc9ebcb30ea49fdf9\"}"}]
+PASS J2 invarian 918/919/920 lestari + outbox attempts 0 nol dispatch
+AUDIT101-A principal harness PASS=26 FAIL=19 waktu=2026-12-19T17:46:47+07:00
+PASS non-executor tetap tanpa provisi akhir
+container iso sisa=0 network iso sisa=0 berkas secret/tls sisa=0 (wajib 0)
+PASS cleanup container+network+secret iso terverifikasi
+AUDIT101-A principal PASS=47 FAIL=19 (runner=21/0 harness=26/19 rc=1) waktu=2026-12-19T17:46:52+07:00

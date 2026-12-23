@@ -1,0 +1,13 @@
+b2232e510383c75f5b84db0fb1e274c7526579735a487699d938bd45a8ceee52  /usr/local/sbin/dev2-egress-firewall.sh
+d954075ebffca63b86813bc474ce014fc6fe3011ea38fef4fb021514f33164c4  /usr/local/sbin/dev2-egress-reconcile.sh
+85b307005dab228788f23def77879dd8f97975087868d08faddc0fb149374938  /usr/local/sbin/dev2-staging-admission.sh
+== admission pulihkan deV2 ==
+ADMISSION: prearm deny persisten FORWARD+INPUT
+dev2-egress: sudah persis, tidak ada perubahan (mode=prearm)
+ADMISSION: apply+check aturan penuh
+dev2-egress: sudah persis, tidak ada perubahan (mode=apply)
+EGRESS-VERIFIED 2026-12-13T18:59:08+07:00 rules_sha256=3b6777a5cdae851dc22d9b908fa0caad5f7dbabdbb0722c882bf42437d89578a
+ADMISSION-OK: deV2 diterima sesudah egress terverifikasi 2026-12-13T18:59:08+07:00
+admission-rc=0
+status=running paused=false restart=no
+root4600 302

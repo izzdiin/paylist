@@ -1,0 +1,192 @@
+diff -ru final-baseline/bayarQR/release_authority.php final-patched/bayarQR/release_authority.php
+--- final-baseline/bayarQR/release_authority.php	2026-12-19 06:06:02.567398646 +0000
++++ final-patched/bayarQR/release_authority.php	2026-12-19 06:07:00.647862842 +0000
+@@ -3398,7 +3398,7 @@
+         $upd = $originConn->prepare(
+             "UPDATE {$tb['log']} SET apply_note = ? WHERE id = ? AND applied_at IS NULL "
+             . "AND match_status = ? AND amount <=> ? AND {$tb['matched_col']} <=> ? "
+-            . "AND matched_id_pelanggan <=> ? AND spent_of_log_id <=> ? AND apply_note <=> ?");
++            . "AND BINARY matched_id_pelanggan <=> BINARY ? AND spent_of_log_id <=> ? AND apply_note <=> ?");
+         $status = (string)$log['match_status'];
+         $amt = (int)$log['amount'];
+         $mpf = $log['matched_id_payment'] !== null ? (int)$log['matched_id_payment'] : null;
+diff -ru final-baseline/paylist/containment_b.php final-patched/paylist/containment_b.php
+--- final-baseline/paylist/containment_b.php	2026-12-19 06:06:02.527136549 +0000
++++ final-patched/paylist/containment_b.php	2026-12-19 06:07:00.627208373 +0000
+@@ -64,7 +64,7 @@
+         $stmt = $db->prepare(
+             "UPDATE paylist_log SET apply_note = ? WHERE id = ? "
+             . "AND applied_at IS NULL AND match_status = ? "
+-            . "AND matched_id_payment <=> ? AND matched_id_pelanggan <=> ? "
++            . "AND matched_id_payment <=> ? AND BINARY matched_id_pelanggan <=> BINARY ? "
+             . "AND spent_of_log_id <=> ? AND apply_note <=> ? "
+             . "AND " . paylist_fd_protected_note_sql()
+         );
+diff -ru final-baseline/paylist/first_delivery_guard.php final-patched/paylist/first_delivery_guard.php
+--- final-baseline/paylist/first_delivery_guard.php	2026-12-19 06:06:02.578863024 +0000
++++ final-patched/paylist/first_delivery_guard.php	2026-12-19 06:07:00.610810252 +0000
+@@ -245,7 +245,7 @@
+                 . "WHERE id = ? AND applied_at IS NULL "
+                 . "AND match_status IN ('logged','ambiguous','matched') "
+                 . "AND (matched_id_payment IS NULL OR matched_id_payment = ?) "
+-                . "AND (matched_id_pelanggan IS NULL OR matched_id_pelanggan = ?) "
++                . "AND (matched_id_pelanggan IS NULL OR BINARY matched_id_pelanggan = BINARY ?) "
+                 . "AND " . paylist_fd_protected_note_sql() . $expSql
+             );
+             if ($upd === false) return false;
+@@ -329,7 +329,7 @@
+             . "matched_id_pelanggan = NULL, matched_id_payment = NULL, "
+             . "spent_of_log_id = ?, apply_note = ? "
+             . "WHERE id = ? AND applied_at IS NULL AND match_status = ? "
+-            . "AND matched_id_payment <=> ? AND matched_id_pelanggan <=> ? AND apply_note <=> ?"
++            . "AND matched_id_payment <=> ? AND BINARY matched_id_pelanggan <=> BINARY ? AND apply_note <=> ?"
+         );
+         if ($upd === false) return false;
+         $expNote = $log['apply_note'] ?? null;
+diff -ru final-baseline/paylist/paylist_apply.php final-patched/paylist/paylist_apply.php
+--- final-baseline/paylist/paylist_apply.php	2026-12-19 06:06:02.538277761 +0000
++++ final-patched/paylist/paylist_apply.php	2026-12-19 06:07:04.163734017 +0000
+@@ -515,7 +515,7 @@
+         // settlement (tanpa restorasi pasca-commit); tuple settled
+         // dalam transaksi yang sama dengan kredit/outbox/applied.
+         $note = paylist_release_tuple_note_from($tuple84);
+-        $stmt = $db->prepare("UPDATE paylist_log SET applied_at = NOW(), apply_note = ? WHERE id = ? AND applied_at IS NULL AND match_status = 'matched' AND matched_id_payment = ? AND matched_id_pelanggan = ? AND apply_note <=> ?");
++        $stmt = $db->prepare("UPDATE paylist_log SET applied_at = NOW(), apply_note = ? WHERE id = ? AND applied_at IS NULL AND match_status = 'matched' AND matched_id_payment = ? AND BINARY matched_id_pelanggan = BINARY ? AND apply_note <=> ?");
+         $oldNote84 = $lockedLog84['apply_note'] ?? null;
+         $stmt->bind_param('siiss', $note, $logId, $payId, $idPelanggan, $oldNote84);
+         $stmt->execute();
+@@ -679,12 +679,21 @@
+         // baris terkunci sehingga dua topup konkuren berbeda nominal
+         // menghasilkan riwayat sekuensial persis (before/after
+         // berantai), bukan dua before yang sama.
+-        $stmt = $db->prepare("SELECT id_mitra, nama_mitra, saldo FROM mitra WHERE no_hp = ? FOR UPDATE");
++        // Audit100: penerima topup wajib tepat satu baris
++        // BINARY no_hp persis (08... != 8..., spasi ekor !=
++        // persis). Duplikat/ambigu ditolak nol kredit; jangan
++        // inferensi unik dari indeks skema, dan UPDATE saldo
++        // per no_hp tanpa kardinalitas akan mengkredit semua
++        // baris duplikat.
++        $stmt = $db->prepare("SELECT id_mitra, nama_mitra, saldo FROM mitra WHERE BINARY no_hp = BINARY ? FOR UPDATE");
+         $stmt->bind_param('s', $noHp);
+         $stmt->execute();
+-        $mitra = $stmt->get_result()->fetch_assoc();
++        $mitraRows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+         $stmt->close();
+-        if (!$mitra) { throw new Exception('mitra tidak ditemukan'); }
++        if (count($mitraRows) !== 1) {
++            throw new Exception('mitra penerima topup tidak tepat satu baris persis (' . count($mitraRows) . ') — pelunasan ditahan fail-closed');
++        }
++        $mitra = $mitraRows[0];
+         // Audit54: ikatan top-up juga dibaca ulang penuh di bawah
+         // kunci + nominal divalidasi dari baris tersimpan (sebelumnya
+         // cabang ini tanpa validasi kode/nominal sama sekali).
+@@ -753,10 +762,13 @@
+         if ($claimed !== 1) { throw new Exception('baris payment sudah diproses pihak lain'); }
+ 
+         $before = (int)$mitra['saldo'];
+-        $stmt = $db->prepare("UPDATE mitra SET saldo = saldo + ? WHERE no_hp = ?");
+-        $stmt->bind_param('is', $tagihan, $noHp);
++        $stmt = $db->prepare("UPDATE mitra SET saldo = saldo + ? WHERE id_mitra = ? AND BINARY no_hp = BINARY ?");
++        $mitraId100 = (int)$mitra['id_mitra'];
++        $stmt->bind_param('iis', $tagihan, $mitraId100, $noHp);
+         $stmt->execute();
++        $saldoRows100 = $stmt->affected_rows;
+         $stmt->close();
++        if ($saldoRows100 !== 1) { throw new Exception('kredit saldo mitra tidak tepat satu baris — pelunasan dibatalkan'); }
+         $after = $before + $tagihan;
+ 
+         $noteHist = 'Topup saldo';
+@@ -774,7 +786,7 @@
+         // Audit84 C3: catatan tuple topup dipertahankan PERSIS;
+         // tidak ada catatan polos/restorasi pasca-commit.
+         $note = paylist_release_tuple_note_from($tuple84);
+-        $stmt = $db->prepare("UPDATE paylist_log SET applied_at = NOW(), apply_note = ? WHERE id = ? AND applied_at IS NULL AND match_status = 'matched' AND matched_id_payment = ? AND matched_id_pelanggan = ? AND apply_note <=> ?");
++        $stmt = $db->prepare("UPDATE paylist_log SET applied_at = NOW(), apply_note = ? WHERE id = ? AND applied_at IS NULL AND match_status = 'matched' AND matched_id_payment = ? AND BINARY matched_id_pelanggan = BINARY ? AND apply_note <=> ?");
+         $oldNote84 = $lockedLog84['apply_note'] ?? null;
+         $stmt->bind_param('siiss', $note, $logId, $payId, $noHp, $oldNote84);
+         $stmt->execute();
+diff -ru final-baseline/paylist/paylist_match.php final-patched/paylist/paylist_match.php
+--- final-baseline/paylist/paylist_match.php	2026-12-19 06:06:02.573560003 +0000
++++ final-patched/paylist/paylist_match.php	2026-12-19 06:07:00.619253414 +0000
+@@ -672,7 +672,7 @@
+     $target = $expStatus === 'ambiguous' ? 'ambiguous' : 'logged';
+     try {
+         if (is_array($log)) {
+-            $upd = $db->prepare("UPDATE paylist_log SET match_status = ?, apply_note = ? WHERE id = ? AND match_status = ? AND applied_at IS NULL AND matched_id_payment <=> ? AND matched_id_pelanggan <=> ? AND apply_note <=> ? AND " . paylist_fd_protected_note_sql());
++            $upd = $db->prepare("UPDATE paylist_log SET match_status = ?, apply_note = ? WHERE id = ? AND match_status = ? AND applied_at IS NULL AND matched_id_payment <=> ? AND BINARY matched_id_pelanggan <=> BINARY ? AND apply_note <=> ? AND " . paylist_fd_protected_note_sql());
+             if ($upd === false) return false;
+             $expNote = $log['apply_note'] ?? null;
+             $upd->bind_param('ssisiss', $target, $note, $logId, $expStatus, $expMpf, $expMid, $expNote);
+@@ -1527,7 +1527,7 @@
+                 if ($budget < 0) { $suffixB = mb_substr($suffixB, 0, 255); $budget = 0; }
+                 $noteB = mb_substr($noteLama, 0, $budget) . $suffixB;
+             }
+-            $updB = $db->prepare("UPDATE paylist_log SET apply_note = ?, rematch_count = rematch_count + 1, last_rematch_at = NOW(), rematched_by = ? WHERE id = ? AND applied_at IS NULL AND spent_of_log_id IS NULL AND match_status = ? AND matched_id_payment <=> ? AND matched_id_pelanggan <=> ? AND apply_note <=> ?");
++            $updB = $db->prepare("UPDATE paylist_log SET apply_note = ?, rematch_count = rematch_count + 1, last_rematch_at = NOW(), rematched_by = ? WHERE id = ? AND applied_at IS NULL AND spent_of_log_id IS NULL AND match_status = ? AND matched_id_payment <=> ? AND BINARY matched_id_pelanggan <=> BINARY ? AND apply_note <=> ?");
+             $snapMpfB = isset($log['matched_id_payment']) && $log['matched_id_payment'] !== null ? (int)$log['matched_id_payment'] : null;
+             $snapMidB = $log['matched_id_pelanggan'] ?? null;
+             $snapNoteB = $log['apply_note'] ?? null;
+@@ -1570,11 +1570,11 @@
+             $snapMidRel = $log['matched_id_pelanggan'] ?? null;
+             $snapNoteRel = $log['apply_note'] ?? null;
+             if (!empty($match['loser_noted'])) {
+-                $rel = $db->prepare("UPDATE paylist_log SET match_status = 'logged', matched_id_pelanggan = NULL, matched_id_payment = NULL WHERE id = ? AND applied_at IS NULL AND match_status = 'matched' AND matched_id_payment <=> ? AND matched_id_pelanggan <=> ? AND apply_note <=> ? AND " . paylist_fd_protected_note_sql());
++                $rel = $db->prepare("UPDATE paylist_log SET match_status = 'logged', matched_id_pelanggan = NULL, matched_id_payment = NULL WHERE id = ? AND applied_at IS NULL AND match_status = 'matched' AND matched_id_payment <=> ? AND BINARY matched_id_pelanggan <=> BINARY ? AND apply_note <=> ? AND " . paylist_fd_protected_note_sql());
+                 $rel->bind_param('iiss', $logId, $snapMpfRel, $snapMidRel, $snapNoteRel);
+             } else {
+                 $relNote = 'cocok ulang: tidak ada kandidat — kecocokan lama dilepas';
+-                $rel = $db->prepare("UPDATE paylist_log SET match_status = 'logged', matched_id_pelanggan = NULL, matched_id_payment = NULL, apply_note = ? WHERE id = ? AND applied_at IS NULL AND match_status = 'matched' AND matched_id_payment <=> ? AND matched_id_pelanggan <=> ? AND apply_note <=> ? AND " . paylist_fd_protected_note_sql());
++                $rel = $db->prepare("UPDATE paylist_log SET match_status = 'logged', matched_id_pelanggan = NULL, matched_id_payment = NULL, apply_note = ? WHERE id = ? AND applied_at IS NULL AND match_status = 'matched' AND matched_id_payment <=> ? AND BINARY matched_id_pelanggan <=> BINARY ? AND apply_note <=> ? AND " . paylist_fd_protected_note_sql());
+                 $rel->bind_param('siiss', $relNote, $logId, $snapMpfRel, $snapMidRel, $snapNoteRel);
+             }
+             $rel->execute();
+@@ -1803,7 +1803,7 @@
+             if (($decision['payment'] ?? null) !== null) {
+                 $match['payment'] = (int)$decision['payment'];
+                 if ($match['status'] === 'matched') {
+-                    $match['id_pelanggan'] = (int)($row['matched_id_pelanggan'] ?? 0);
++                    $match['id_pelanggan'] = (string)($row['matched_id_pelanggan'] ?? ''); // Audit100: target STRING persis (nol depan topup)
+                     $match['apply'] = 'ok';
+                 }
+             }
+@@ -2565,7 +2565,7 @@
+         . "matched_id_payment = ?, rematch_count = rematch_count + 1, "
+         . "last_rematch_at = NOW(), rematched_by = ?, apply_note = ? "
+         . "WHERE id = ? AND applied_at IS NULL AND match_status = ? "
+-        . "AND amount <=> ? AND matched_id_payment <=> ? AND matched_id_pelanggan <=> ? "
++        . "AND amount <=> ? AND matched_id_payment <=> ? AND BINARY matched_id_pelanggan <=> BINARY ? "
+         . "AND spent_of_log_id <=> ? AND apply_note <=> ?"
+     );
+     if ($upd === false) return [false, 'transisi reservasi release gagal disiapkan — ditolak (audit84 C1)', null, false];
+@@ -2739,7 +2739,7 @@
+         $upd = $db->prepare(
+             "UPDATE paylist_log SET apply_note = ? WHERE id = ? AND applied_at IS NULL "
+             . "AND match_status = ? AND amount <=> ? AND matched_id_payment <=> ? "
+-            . "AND matched_id_pelanggan <=> ? AND spent_of_log_id <=> ? AND apply_note <=> ? "
++            . "AND BINARY matched_id_pelanggan <=> BINARY ? AND spent_of_log_id <=> ? AND apply_note <=> ? "
+             . "AND " . paylist_fd_protected_note_sql()
+         );
+         if ($upd === false) return false;
+diff -ru final-baseline/paylist/release_authority.php final-patched/paylist/release_authority.php
+--- final-baseline/paylist/release_authority.php	2026-12-19 06:06:02.544478847 +0000
++++ final-patched/paylist/release_authority.php	2026-12-19 06:07:00.637862842 +0000
+@@ -3398,7 +3398,7 @@
+         $upd = $originConn->prepare(
+             "UPDATE {$tb['log']} SET apply_note = ? WHERE id = ? AND applied_at IS NULL "
+             . "AND match_status = ? AND amount <=> ? AND {$tb['matched_col']} <=> ? "
+-            . "AND matched_id_pelanggan <=> ? AND spent_of_log_id <=> ? AND apply_note <=> ?");
++            . "AND BINARY matched_id_pelanggan <=> BINARY ? AND spent_of_log_id <=> ? AND apply_note <=> ?");
+         $status = (string)$log['match_status'];
+         $amt = (int)$log['amount'];
+         $mpf = $log['matched_id_payment'] !== null ? (int)$log['matched_id_payment'] : null;
+--- marker_guard_trigger-baseline.sql	2026-12-19 06:06:02.516004632 +0000
++++ marker_guard_trigger-patched.sql	2026-12-19 06:07:00.605984008 +0000
+@@ -115,7 +115,7 @@
+        AND BINARY NEW.notif_time <=> BINARY OLD.notif_time
+        AND BINARY NEW.dedupe_key <=> BINARY OLD.dedupe_key
+        AND BINARY NEW.match_status <=> BINARY OLD.match_status
+-       AND NEW.matched_id_pelanggan <=> OLD.matched_id_pelanggan
++       AND BINARY NEW.matched_id_pelanggan <=> BINARY OLD.matched_id_pelanggan
+        AND NEW.`<matched_id>` <=> OLD.`<matched_id>`
+        AND NEW.applied_at <=> OLD.applied_at
+        AND NEW.spent_of_log_id <=> OLD.spent_of_log_id

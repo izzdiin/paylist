@@ -1,0 +1,39 @@
+MULAI DEPLOY DEV2 2026-12-13T18:54:22+07:00 host=warganet
+4684eca420cb667cd175dadd28c9e9605712438e5da12b03947e52983ddaf885  paylist-run-lib.a49.sh
+c20dcb0108e95f0f5fdef1de0a014621ca28b7ce1ee871870dd6971268d0d79d  effect_outbox.a49.php
+74ac039f02637e0eef4e3e3fcf8272ec089c7e2087a2630cc133f80c785c3f7f  kontak.a49.php
+ceedfaf6d8cb306163999a169e3dde3c447189395c63e9b907e350090447c56a  qris_match.a49.php
+bash -n run-lib OK
+No syntax errors detected in /tmp/a49-effect_outbox.php
+No syntax errors detected in /tmp/a49-kontak.php
+No syntax errors detected in /tmp/a49-qris_match.php
+flock singlewriter dipegang
+fence host+container absen
+2b0c69785b563c65847199520266ab99252c199dff891e2205aef1e13dd1b68c  /usr/local/app/deV2/backup-audit49-20261213/effect_outbox.php.bak
+eebf5c0b6d4cfb17b3e8999764b03fbeb90c570357fe5b9dc68e2b4620baa2b6  /usr/local/app/deV2/backup-audit49-20261213/kontak.php.bak
+83a5990ac80227517e46e5507b0eac66c0c7b81ebef546ca20fd6994dd4d92ab  /usr/local/app/deV2/backup-audit49-20261213/paylist-run-lib.sh.bak
+1064c2b292bf89515c78d650810cbcdbc9d29fda02d3f9c043ffef3aa7b1281c  /usr/local/app/deV2/backup-audit49-20261213/qris_match.php.bak
+total 260
+drwx------  2 root     root       4096 Dec 13 18:54 .
+drwxr-xr-x 43 root     root       4096 Dec 13 18:54 ..
+-rw-r--r--  1 www-data www-data  83218 Dec 13 09:07 effect_outbox.php.bak
+-rw-r--r--  1 root     nogroup    4726 Dec 12 21:20 kontak.php.bak
+-rwxr-xr-x  1 root     root      13076 Dec 13 09:08 paylist-run-lib.sh.bak
+-rw-r--r--  1 www-data www-data 147401 Dec 13 09:07 qris_match.php.bak
+4684eca420cb667cd175dadd28c9e9605712438e5da12b03947e52983ddaf885  /usr/local/bin/paylist-run-lib.sh
+c20dcb0108e95f0f5fdef1de0a014621ca28b7ce1ee871870dd6971268d0d79d  /usr/local/app/deV2/html/bayarQR/effect_outbox.php
+74ac039f02637e0eef4e3e3fcf8272ec089c7e2087a2630cc133f80c785c3f7f  /usr/local/app/deV2/html/functions/kontak.php
+ceedfaf6d8cb306163999a169e3dde3c447189395c63e9b907e350090447c56a  /usr/local/app/deV2/html/bayarQR/qris_match.php
+755 root:root /usr/local/bin/paylist-run-lib.sh
+644 www-data:www-data /usr/local/app/deV2/html/bayarQR/effect_outbox.php
+644 root:nogroup /usr/local/app/deV2/html/functions/kontak.php
+644 www-data:www-data /usr/local/app/deV2/html/bayarQR/qris_match.php
+No syntax errors detected in /var/www/html/bayarQR/effect_outbox.php
+No syntax errors detected in /var/www/html/functions/kontak.php
+No syntax errors detected in /var/www/html/bayarQR/qris_match.php
+bash -n run-lib live OK
+smoke_root=302
+smoke_notify_get=405
+ls: cannot access '/var/lock/paylist-staging-fence.host': No such file or directory
+ls: cannot access '/var/lock/paylist-staging-deploy-intent': No such file or directory
+SELESAI DEPLOY DEV2 2026-12-13T18:54:31+07:00

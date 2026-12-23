@@ -1,0 +1,37 @@
+MULAI 2026-12-12T21:29:20+07:00
+=== state awal ===
+nonfixture={"claims":"6794358ca64ac3547fa0aeeb7228587080e55046c8c008f0bd171885e5701dee:73","log918":"c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19"} outbox=0 prov=0 account=qris-pool
+fixture proforma=0 operasi=0
+=== regress-d20 : bash regress/regress-d20/drive-a36d20-dev2.sh test ===
+regress-d20 rc=0 PASS=170 FAIL=0
+outbox total=0 prov total=0
+log918/919/920 logged=3
+fixture A36D20 proforma=0 log=0
+DRIVE-A36D20-DEV2: SEMUA LULUS
+=== regress-x4c : bash regress/regress-x4c/drive-a35x4c-dev2.sh test ===
+regress-x4c rc=0 PASS=108 FAIL=0
+outbox total=0 prov total=0
+log918/919/920 logged=3
+fixture A35X4C proforma=0 log=0
+DRIVE-A35X4C-DEV2: SEMUA LULUS
+=== regress-a34mt : bash regress/regress-a34/drive-dev2.sh test ===
+regress-a34mt rc=0 PASS=100 FAIL=0
+outbox total=0 prov total=0
+log918/919/920 logged=3
+fake=null
+DRIVE-DEV2: SEMUA LULUS
+=== regress-a39p0 : bash regress/a39p0/drive-dev2.sh ===
+regress-a39p0 rc=0 PASS=51 FAIL=0
+918logged=3 outbox=0 prov=0
+fixture prof=0 log=0 pemasukan=0 pelanggan=0 users=0
+rc=0
+DRIVE-DEV2-SELESAI
+=== regress-a39p1 : bash regress/a39p1/drive-a39.sh ===
+regress-a39p1 rc=1 PASS=0 FAIL=0
+regress/a39p1/drive-a39.sh: line 6: $1: unbound variable
+=== state akhir ===
+nonfixture={"claims":"6794358ca64ac3547fa0aeeb7228587080e55046c8c008f0bd171885e5701dee:73","log918":"c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19"} outbox=0 prov=0 account=qris-pool
+fixture proforma=0 operasi=0
+ls: cannot access '/var/lock/paylist-staging-fence.host': No such file or directory
+ls: cannot access '/var/lock/paylist-staging-deploy-intent': No such file or directory
+SELESAI 2026-12-12T21:31:41+07:00

@@ -1,0 +1,160 @@
+lock bersama dipegang inode=6; cron dilewati selama uji
+=== setup ===
+setup pelanggan err=
+outbox=0 (harap 0)
+log918/919/920 logged=3 (harap 3)
+HASIL SETUP: 0 PASS, 0 FAIL
+=== t1 ===
+fixture F1: pay=2629 kode=389 total=816059 log=4474 layanan=A34-Profile
+PASS pra: UNPAID + applied_at NULL
+PASS rename tabel berhasil
+rename-kembali err= jendela=0.144 dtk
+apply result={"applied":false,"note":"gagal: Table 'warganet_staging.paylist_effect_outbox' doesn't exist"}
+PASS apply gagal (applied=false)
+PASS payment tetap UNPAID
+PASS applied_at tetap NULL
+PASS pemasukan tetap 0
+PASS provisioning 0 (rollback ikut)
+PASS outbox kembali 0
+HASIL T1: 8 PASS, 0 FAIL
+FAKE-DOWN ok
+=== t2 ===
+fixture F1: pay=2630 kode=389 total=816059 log=4475 layanan=A34-Profile
+apply={"applied":true,"note":"lunas via Paylist (payment 2630, idtrx A34MT-1)"}
+PASS apply sukses
+PASS payment PAID sesudah apply
+PASS struk pemasukan 1 sesudah apply (sebelum flush)
+PASS pelanggan PAID masa 30
+PASS outbox mikrotik pending
+PASS outbox wa pending
+PASS TIDAK ada baris email (wg: struk email belum diaktifkan)
+PASS provisioning 1 pending gen1
+PASS payload mikrotik bawa provisioning_id
+flush={"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":2,"skipped":0,"cancelled":0,"by_kind":{"mikrotik":1,"wa":1,"email":0}}
+PASS MT gagal connect -> pending attempts=1
+backoff1 delta=60 dtk (harap ~60)
+PASS MT backoff pertama ~60 dtk
+PASS WA tetap dicoba walau MT gagal (attempts=1)
+PASS provisioning masih pending (belum failed/active)
+PASS struk tetap 1 + payment tetap PAID sesudah MT gagal
+HASIL T2: 14 PASS, 0 FAIL
+=== t3 ===
+flush={"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":2,"skipped":0,"cancelled":0,"by_kind":{"mikrotik":1,"wa":1,"email":0}}
+PASS MT attempts=2
+backoff2 delta=300 dtk (harap ~300)
+PASS MT backoff kedua ~300 dtk
+HASIL T3: 2 PASS, 0 FAIL
+=== t4 ===
+[A31-FAILED-ALERT] outbox_id=1303 log_id=4475 kind=mikrotik attempts=5 last_error=mikrotik connect gagal
+flush={"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":1,"requeued":0,"skipped":0,"cancelled":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}}
+PASS MT status failed attempts=5
+PASS provisioning FAILED
+PASS failed-log tercatat
+PASS payment tetap PAID
+PASS pelanggan tetap PAID masa 30 (tidak berubah)
+PASS pemasukan tetap 1
+requeue cli rc=0: {"ok":true,"prov":552,"force":false,"actor":"a34-harness","message":"provisioning 552 kembali pending (requeue ke-1, force=tidak), outbox mikrotik direset: 1 — dicatat audit oleh a34-harness"}
+PASS requeue CLI sukses
+PASS provisioning kembali pending requeue=1
+PASS outbox MT kembali pending attempts=0
+PASS payment MASIH PAID sesudah requeue
+HASIL T4: 10 PASS, 0 FAIL
+=== t4clean ===
+PASS P0 kembali UNPAID/0/0
+PASS prov P0 0
+HASIL T4CLEAN: 2 PASS, 0 FAIL
+FAKE-UP
+=== t5 ===
+fixture F2: pay=2631 kode=382 total=817059 log=4476 layanan=A34-Profile
+PASS apply F2 sukses
+fixture F3: pay=2632 kode=380 total=818064 log=4477 layanan=A34-Profile
+PASS apply F3 sukses
+PASS prov gen1+gen2 pending
+[A34-SUPERSEDED] prov=553 pelanggan=999999996 gen=1 < max=2; tidak diterapkan
+flush1={"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":2,"skipped":1,"cancelled":1,"by_kind":{"mikrotik":1,"wa":2,"email":0}}
+PASS gen1 MT cancelled (superseded)
+PASS gen2 MT ter-skip cap router (pending attempts=0)
+PASS prov gen1 superseded
+PASS belum ada set profil sampai sini (gen1 tanpa set)
+flush2={"reaped":0,"reap_skipped_alive":0,"sent":1,"failed":0,"requeued":0,"skipped":0,"cancelled":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}}
+PASS gen2 MT sent
+PASS prov gen2 active + verified
+PASS profil live fake = A34-Profile
+PASS tepat 1 set profil A34-Profile (hanya gen2)
+HASIL T5: 11 PASS, 0 FAIL
+=== t6 ===
+fixture F4: pay=2633 kode=380 total=819071 log=4478 layanan=A34-Profile2
+PASS apply F4 sukses
+PASS prov gen3 pending + last_known diwariskan
+[A34-OVERRIDE] prov=555 pelanggan=999999996 live="A34-MANUAL" desired="A34-Profile2" prior="A34-Profile"; tidak ditimpa
+flush1={"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":1,"skipped":0,"cancelled":1,"by_kind":{"mikrotik":1,"wa":1,"email":0}}
+PASS gen3 MT cancelled (override)
+PASS prov gen3 overridden + catatan operator
+PASS TIDAK ada set profil saat override (tidak ditimpa)
+PASS profil live fake tetap A34-Profile
+requeue --force rc=0: {"ok":true,"prov":555,"force":true,"actor":"a34-harness","message":"provisioning 555 kembali pending (requeue ke-1, force=ya), outbox mikrotik direset: 1 — dicatat audit oleh a34-harness"}
+PASS requeue --force sukses
+PASS prov gen3 pending force_next=1
+flush2={"reaped":0,"reap_skipped_alive":0,"sent":1,"failed":0,"requeued":0,"skipped":0,"cancelled":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}}
+PASS gen3 MT sent sesudah force
+PASS prov gen3 active live=A34-Profile2
+PASS tepat 1 set A34-Profile2 sesudah force
+HASIL T6: 11 PASS, 0 FAIL
+=== t7 ===
+watchdog sehat: [A35-WATCHDOG] outbox mikrotik cancelled (perlu tinjau operator): 1
+2026-12-12T14:38:04+07:00 a34_watchdog {"reaped":0,"reaped_skipped_alive":0,"outbox_cancelled_mikrotik":1,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-12 14:38:04","heartbeat_stale":false,"anomaly":[]}
+2026-12-12T07:38:04+00:00 supervisor label=watchdog script=mikrotik_watchdog.php leader_pid=648 leader_pgid=648 observed_pids=1 observed_pgids=1 observed_sids=1 deadline_s=25 dur_s=0.124 timed_out=0 child_exit=0 fencing_event=- verified_quiescence=1
+PASS watchdog sehat exit 0
+watchdog basi: [A35-WATCHDOG] outbox mikrotik cancelled (perlu tinjau operator): 1
+[A34-WATCHDOG] worker effect tidak jalan: heartbeat terakhir 2026-12-12 14:28:05
+2026-12-12T14:38:05+07:00 a34_watchdog {"reaped":0,"reaped_skipped_alive":0,"outbox_cancelled_mikrotik":1,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-12 14:28:05","heartbeat_stale":true,"anomaly":["worker effect tidak jalan: heartbeat terakhir 2026-12-12 14:28:05"]}
+2026-12-12T07:38:05+00:00 supervisor label=watchdog script=mikrotik_watchdog.php leader_pid=652 leader_pgid=652 observed_pids=1 observed_pgids=1 observed_sids=1 deadline_s=25 dur_s=0.269 timed_out=0 child_exit=2 fencing_event=- verified_quiescence=1
+PASS watchdog heartbeat basi exit 2
+watchdog macet: [A34-WATCHDOG] pending mikrotik macet: 1 (tertua 2026-12-12 14:18:05)
+[A35-WATCHDOG] outbox mikrotik cancelled (perlu tinjau operator): 1
+2026-12-12T14:38:05+07:00 a34_watchdog {"reaped":0,"reaped_skipped_alive":0,"outbox_cancelled_mikrotik":1,"stuck_pending_mikrotik":1,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-12 14:38:05","heartbeat_stale":false,"anomaly":["pending mikrotik macet: 1 (tertua 2026-12-12 14:18:05)"]}
+2026-12-12T07:38:05+00:00 supervisor label=watchdog script=mikrotik_watchdog.php leader_pid=656 leader_pgid=656 observed_pids=1 observed_pgids=1 observed_sids=1 deadline_s=25 dur_s=0.124 timed_out=0 child_exit=2 fencing_event=- verified_quiescence=1
+PASS watchdog pending macet exit 2
+PASS watchdog kembali sehat exit 0
+HASIL T7: 4 PASS, 0 FAIL
+=== t8 ===
+PASS apply B1 sukses
+PASS apply B2 sukses
+PASS apply B3 sukses
+flush={"reaped":0,"reap_skipped_alive":0,"sent":2,"failed":0,"requeued":3,"skipped":3,"cancelled":0,"by_kind":{"mikrotik":2,"wa":2,"email":1}}
+MT attempted=2 untouched=1 | WA attempted=2 untouched=1 | email attempted=1 untouched=1
+PASS anggaran MT: tepat 2 dicoba, 1 utuh
+PASS anggaran WA: tepat 2 dicoba, 1 utuh
+PASS anggaran email: tepat 1 dicoba, 1 utuh
+PASS by_kind flush cocok anggaran
+HASIL T8: 7 PASS, 0 FAIL
+=== t9 ===
+flush1={"reaped":0,"reap_skipped_alive":0,"sent":2,"failed":0,"requeued":0,"skipped":3,"cancelled":0,"by_kind":{"mikrotik":2,"wa":0,"email":0}}
+PASS cap router: putaran 1 tepat 1 dicoba, 1 utuh
+flush2={"reaped":0,"reap_skipped_alive":0,"sent":1,"failed":0,"requeued":0,"skipped":2,"cancelled":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}}
+PASS cap router: putaran 2 baris kedua ikut terkirim
+HASIL T9: 2 PASS, 0 FAIL
+=== t10 ===
+PASS kunci pelanggan B3 dipegang koneksi lain
+flush-terkunci={"reaped":0,"reap_skipped_alive":0,"sent":0,"failed":0,"requeued":0,"skipped":3,"cancelled":0,"by_kind":{"mikrotik":0,"wa":0,"email":0}}
+PASS baris B3 di-skip (attempts tetap 0, pending)
+PASS stats skipped >= 1
+flush-lepas={"reaped":0,"reap_skipped_alive":0,"sent":1,"failed":0,"requeued":0,"skipped":2,"cancelled":0,"by_kind":{"mikrotik":1,"wa":0,"email":0}}
+PASS baris B3 terkirim sesudah kunci lepas
+HASIL T10: 4 PASS, 0 FAIL
+=== cleanup ===
+PASS outbox 0
+PASS prov 0
+PASS payment A34MT 0
+PASS log A34MT 0
+PASS pemasukan A34MT 0
+PASS P997 utuh ISOLIR/0/0
+PASS log918/919/920 tetap logged
+HASIL CLEANUP: 7 PASS, 0 FAIL
+=== STATE AKHIR ===
+P0=null
+P997={"id_pelanggan":"999999997","status_pembayaran":"ISOLIR","masa_aktif":"0","poin":"0","router":"WARGANET"} (harus ISOLIR/0/0)
+outbox total=0 prov total=0
+log918/919/920 logged=3
+fake=null
+DRIVE-WG: SEMUA LULUS

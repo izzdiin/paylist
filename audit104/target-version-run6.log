@@ -1,0 +1,460 @@
+MODE=audit104-target-version
+dev2-schema sha256=6337f236556cb077ca16cc6623c24fd56982251c6a165630b50ec38dd04be98a
+candidate/final/bayarQR/release_authority.php sha256=959f4705d48e092d52a8a55613b1e0156934076cc7314672e4cda9468b7a66e9
+candidate/final/paylist/release_authority.php sha256=959f4705d48e092d52a8a55613b1e0156934076cc7314672e4cda9468b7a66e9
+candidate/final/bayarQR/qris_apply.php sha256=2ba49937a2d340f878fec9347378eea3035553f08a82d2a22a423e6115a3b8e7
+candidate/finaltree-poin.php sha256=5cb9090b0d51e37055246e9d1ce4aa2064933bd292a75a8172f48bd6877d73a2
+candidate/finaltree-kontak.php sha256=0c40a4d256db3ca7d88bf9e1baf5150424229927f89b54487d130a440dc3dbc8
+./checkpoint_sink.py: OK
+./final/bayarQR/containment_b.php: OK
+./final/bayarQR/containment_release.php: OK
+./final/bayarQR/first_delivery_guard.php: OK
+./final/bayarQR/notify.php: OK
+./final/bayarQR/qris_apply.php: OK
+./final/bayarQR/qris_match.php: OK
+./final/bayarQR/release_authority.php: OK
+./final/paylist/c2_fence.php: OK
+./final/paylist/containment_b.php: OK
+./final/paylist/containment_release.php: OK
+./final/paylist/disburse_guard.php: OK
+./final/paylist/first_delivery_guard.php: OK
+./final/paylist/notify.php: OK
+./final/paylist/paylist_apply.php: OK
+./final/paylist/paylist_match.php: OK
+./final/paylist/release_authority.php: OK
+./finaltree-kontak.php: OK
+./finaltree-poin.php: OK
+./grant-delta.sql: OK
+./marker_guard_trigger.sql: OK
+./notify_principal.sql: OK
+./principal-delta.sql: OK
+./qris-release-ddl.sql: OK
+./revoke-rawkey-v2.sql: OK
+./support/kode_unik_alloc.php: OK
+./topup-ddl.sql: OK
+./validated-watch-contract.sql: OK
+network iso a104-net 172.37.0.0/16 dibuat (staging-net tidak diubah)
+AUDIT104-A target-version mulai waktu=2026-12-19T21:36:47+07:00 host=laptopgrt2
+image v2: sha256:3fbc716e438d510bfb08969ad1f2dcbfd9512d0b1e4f50de1159350a482bbecb ["mariadb@sha256:c8bb76c7d0fd384a8a9f230c42a879be8e1052783c8007caa1320a630273b425"]
+binary wg host: mariadbd  Ver 11.8.9-MariaDB-0+deb13u1 from Debian for debian-linux-gnu on x86_64 (-- Please help get to 10k stars at https://github.com/MariaDB/Server)
+mariadbd: Can't create file '/root/audit104-work/gen/wg-error.log' (errno: 13 "Permission denied")
+2026-12-19 21:37:50 0 [Note] Starting MariaDB 11.8.9-MariaDB-0+deb13u1 from Debian source revision bf9193a939f515e95dd8def1a5468088c91cede6 server_uid 4X0RpnxXfw7XbqC9rkkfvoBCnYQ= as process 3926857
+2026-12-19 21:37:50 0 [Note] InnoDB: Compressed tables use zlib 1.3.1
+2026-12-19 21:37:50 0 [Note] InnoDB: Number of transaction pools: 1
+2026-12-19 21:37:50 0 [Note] InnoDB: Using crc32 + pclmulqdq instructions
+2026-12-19 21:37:50 0 [Note] InnoDB: Using io_uring
+2026-12-19 21:37:50 0 [Note] InnoDB: innodb_buffer_pool_size_max=8388608m, innodb_buffer_pool_size=64m
+2026-12-19 21:37:50 0 [Note] InnoDB: Completed initialization of buffer pool
+2026-12-19 21:37:50 0 [Note] InnoDB: File system buffers for log disabled (block size=4096 bytes)
+2026-12-19 21:37:50 0 [Note] InnoDB: End of log at LSN=45434
+2026-12-19 21:37:50 0 [Note] InnoDB: Opened 3 undo tablespaces
+2026-12-19 21:37:50 0 [Note] InnoDB: 128 rollback segments in 3 undo tablespaces are active.
+2026-12-19 21:37:50 0 [Note] InnoDB: Setting file './ibtmp1' size to 12.000MiB. Physically writing the file full; Please wait ...
+2026-12-19 21:37:50 0 [Note] InnoDB: File './ibtmp1' size is now 12.000MiB.
+2026-12-19 21:37:50 0 [Note] InnoDB: log sequence number 45434; transaction id 14
+2026-12-19 21:37:50 0 [Note] Plugin 'FEEDBACK' is disabled.
+2026-12-19 21:37:50 0 [Note] Plugin 'wsrep-provider' is disabled.
+2026-12-19 21:37:50 0 [Note] InnoDB: Loading buffer pool(s) from /var/tmp/audit104-wgdata/ib_buffer_pool
+2026-12-19 21:37:50 0 [Note] InnoDB: Buffer pool(s) load completed at 261219 21:37:50
+2026-12-19 21:37:50 0 [Note] Server socket created on IP: '172.37.0.1', port: '13306'.
+2026-12-19 21:37:50 0 [Warning] 'user' entry 'root@laptopgrt2' ignored in --skip-name-resolve mode.
+2026-12-19 21:37:50 0 [Warning] 'proxies_priv' entry '@% root@laptopgrt2' ignored in --skip-name-resolve mode.
+2026-12-19 21:37:50 0 [Note] mariadbd: Event Scheduler: Loaded 0 events
+2026-12-19 21:37:50 0 [Note] mariadbd: ready for connections.
+Version: '11.8.9-MariaDB-0+deb13u1 from Debian'  socket: '/var/tmp/audit104-wgtmp/wg.sock'  port: 13306  -- Please help get to 10k stars at https://github.com/MariaDB/Server
+2026-12-19 21:37:51 4 [Warning] 'user' entry 'root@laptopgrt2' ignored in --skip-name-resolve mode.
+2026-12-19 21:37:51 4 [Warning] 'proxies_priv' entry '@% root@laptopgrt2' ignored in --skip-name-resolve mode.
+PASS DB wg iso TLS hidup binary host 11.8.9 172.37.0.1:13306
+VERSION()	@@server_id	@@hostname	@@collation_server
+11.8.9-MariaDB-0+deb13u1 from Debian	10401	laptopgrt2	utf8mb4_uca1400_ai_ci
+PASS DB v2 iso TLS hidup 172.37.0.99
+VERSION()	@@server_id	@@hostname	@@collation_server
+10.5.28-MariaDB-ubu2004	10402	a104-db-v2	utf8mb4_general_ci
+2026-12-19 21:37:52 7 [Warning] 'user' entry 'root@laptopgrt2' ignored in --skip-name-resolve mode.
+2026-12-19 21:37:52 7 [Warning] 'proxies_priv' entry '@% root@laptopgrt2' ignored in --skip-name-resolve mode.
+definer wg TIDAK dibuat runner: provisi oleh M1 migrate-a104
+wg-schema.sql (dump skema saja --no-data) sha256=7cae087025c466cf45c0c3c2b6acafc996fd7e6086d3fc536b46232e817f47f3 baris=2044
+varchar(20)	utf8mb4_general_ci
+utf8mb3_general_ci	2
+utf8mb4_general_ci	49
+utf8mb4_uca1400_ai_ci	45
+DDL topup audit101-principal terpasang wg iso saja
+skema wg staging + v2 deV2 + DDL tuple terimpor waktu=2026-12-19T21:38:35+07:00
+PASS principal notify wg audit94 literal (tanpa ops/DELETE/DDL)
+PASS principal notify v2 audit94 literal (konsumsi release dicabut)
+PASS trigger marker audit101-principal-C wg terpasang
+PASS trigger marker audit101-principal-C v2 terpasang
+PASS existing A101 wg terpasang (view writer + INSERT watch langsung)
+PASS existing A101 v2 terpasang
+grants notify pra-negatif sha256=d88ba60ada918b56852f4d19e3d629b8138a35c3fc14aa98663ffb3c710c61e2
+BLOCK/FAIL-CLOSED: pin manifest digest beda e09035ec9b4f36eee6e00f1bddbcf1b991c0e4a7ceed97eae39762be250b3223 != 68f0ea0abe634e469db35475e94d8ad4890c43aadaa5fda86a192d2ebca9df44 (BLOCK sebelum mutasi, walau hash internal konsisten)
+Gate tetap park; tidak ada fallback A101/grant langsung yang dipulihkan. Perbaiki penyebab, rerun skrip yang sama (idempoten state-aware).
+PASS tamper manifest konsisten-internal ditolak pin digest, grants utuh
+PASS manifest kosong ditolak, grants utuh
+PASS manifest path ekstra ditolak pin, grants utuh
+pin manifest digest+path set 28 berkas terverifikasi (tamper/kosong=stop)
+BLOCK/FAIL-CLOSED: target wg versi 10.5.28-MariaDB-ubu2004 != pin 11.8.9 (wrong target, BLOCK sebelum mutasi)
+Gate tetap park; tidak ada fallback A101/grant langsung yang dipulihkan. Perbaiki penyebab, rerun skrip yang sama (idempoten state-aware).
+PASS wrong target versi/server WG->v2 ditolak sebelum mutasi, grants utuh
+PASS wrong target skema v2 ditolak sebelum mutasi WG, grants utuh
+pin manifest digest+path set 28 berkas terverifikasi (tamper/kosong=stop)
+ preflight target wg OK versi=11.8.9-MariaDB-0+deb13u1 from Debian server_id=10401 host=laptopgrt2 skema=a104_wg_iso charset/collation=utf8mb4/utf8mb4_uca1400_ai_ci tls_cipher=TLS_AES_256_GCM_SHA384 fingerprint_skema=dfb768668644997d21845bfcd459485e2c3c12d6a078a60f91546d0751265cf6 kolom=842
+ preflight target v2 OK versi=10.5.28-MariaDB-ubu2004 server_id=10402 host=a104-db-v2 skema=a104_v2_iso charset/collation=utf8mb4/utf8mb4_general_ci tls_cipher=TLS_AES_256_GCM_SHA384 fingerprint_skema=5f433b61da8d2e1984a9429483e679e35a65fbfe60aa4d717c19cd2f30ac31a5 kolom=433
+== wg schema=a104_wg_iso notify=paylist_notify_wg@172.% writer=a104_writer_wg@172.% definer=a104_definer_wg@172.% mode=migrate ==
+ gate/park wg: cabut SELECT view + EXECUTE prosedur notify
+  revoke SELECT view paylist_notify_tuple_status: REVOKE SELECT ON `a104_wg_iso`.`paylist_notify_tuple_status` FROM 'paylist_notify_wg'@'172.%'
+  revoke SELECT view paylist_notify_binding_status: REVOKE SELECT ON `a104_wg_iso`.`paylist_notify_binding_status` FROM 'paylist_notify_wg'@'172.%'
+  revoke SELECT view paylist_notify_release_status: REVOKE SELECT ON `a104_wg_iso`.`paylist_notify_release_status` FROM 'paylist_notify_wg'@'172.%'
+  revoke SELECT view paylist_notify_watch_status: REVOKE SELECT ON `a104_wg_iso`.`paylist_notify_watch_status` FROM 'paylist_notify_wg'@'172.%'
+  revoke SELECT view paylist_notify_receipt_claim_status: REVOKE SELECT ON `a104_wg_iso`.`paylist_notify_receipt_claim_status` FROM 'paylist_notify_wg'@'172.%'
+  revoke EXECUTE prosedur paylist_notify_watch_anchor: absen, dilewati
+ fase revoke kondisional wg
+  revoke INSERT watch: REVOKE INSERT (`account`,`digits`,`log_id`,`provider`,`target_id`) ON `a104_wg_iso`.`paylist_evidence_watch` FROM 'paylist_notify_wg'@'172.%'
+  revoke SELECT mentah paylist_manual_releases: sudah tercabut, dilewati
+  revoke EXECUTE fungsi paylist_php_json_string (notify): absen, dilewati
+  revoke EXECUTE fungsi paylist_tuple_id_array_canonical (notify): absen, dilewati
+  revoke EXECUTE fungsi paylist_notify_tuple_recomputed_sha256 (notify): absen, dilewati
+  revoke EXECUTE paylist_php_json_string (writer): absen, dilewati
+  revoke EXECUTE paylist_tuple_id_array_canonical (writer): absen, dilewati
+  revoke EXECUTE paylist_notify_tuple_recomputed_sha256 (writer): absen, dilewati
+  revoke EXECUTE paylist_notify_watch_anchor (writer): absen, dilewati
+  definer a104_definer_wg@172.% dibuat REQUIRE SSL
+ install delta terintegrasi penuh wg (pin utf8mb4/utf8mb4_general_ci/sql_mode)
+  definer ACCOUNT LOCK account_locked=True
+ wg version=11.8.9-MariaDB-0+deb13u1 from Debian schema=a104_wg_iso
+  PASS post SHOW CREATE FUNCTION paylist_php_json_string sha256=1fa061d4c684fd036ad159f8ceaf75422cd81240ba167ed0f7ace5a726a2156a
+  PASS post definer paylist_php_json_string = a104_definer_wg@172.% 
+  PASS post SHOW CREATE FUNCTION paylist_tuple_id_array_canonical sha256=7536ea0ca7ce68089bdaa6483185c8118110e5c4de2b5f67fc2b8e15c3f62b00
+  PASS post definer paylist_tuple_id_array_canonical = a104_definer_wg@172.% 
+  PASS post SHOW CREATE FUNCTION paylist_notify_tuple_recomputed_sha256 sha256=b30c0bf6c227ce3209ce314b48b4fa82aad9c649f786ca93e4d16900dae6a5a6
+  PASS post definer paylist_notify_tuple_recomputed_sha256 = a104_definer_wg@172.% 
+  PASS post SHOW CREATE PROCEDURE paylist_notify_watch_anchor sha256=f07917e3b4271002d4d02a1e482cb67a1f58f023961da815f43b937451202718
+  PASS post definer paylist_notify_watch_anchor = a104_definer_wg@172.% 
+  PASS post prosedur param ascii + BINARY receipt (bukan basi VARCHAR32 non-BINARY) 
+  PASS post SHOW CREATE VIEW paylist_notify_tuple_status sha256=084837a4546a7054808a8d6d974c7e25ff3fb2e72e2abbd671c2df4cf2cf7f7a
+  PASS post definer paylist_notify_tuple_status = a104_definer_wg@172.% 
+  PASS post SHOW CREATE VIEW paylist_notify_binding_status sha256=b30bd9afbf7ad264187c463ff6a44a69f4c58bf3e5177a37e76ae43b1825cf4d
+  PASS post definer paylist_notify_binding_status = a104_definer_wg@172.% 
+  PASS post SHOW CREATE VIEW paylist_notify_release_status sha256=8b1cc51ba6db0d487fdcdda7234cf655c5e5bd6efc3f894feb2334c4e7acc934
+  PASS post definer paylist_notify_release_status = a104_definer_wg@172.% 
+  PASS post SHOW CREATE VIEW paylist_notify_watch_status sha256=6cd4f69978e6e54fbcbf444063eeee133beb158b04853dc8a39b22616cea194d
+  PASS post definer paylist_notify_watch_status = a104_definer_wg@172.% 
+  PASS post SHOW CREATE VIEW paylist_notify_receipt_claim_status sha256=899e58cf608b1ba230d585122373b9cd7322a1cca7f8cd9ecd3fb9ecbc95068e
+  PASS post definer paylist_notify_receipt_claim_status = a104_definer_wg@172.% 
+  PASS post pin rutin paylist_php_json_string [['utf8mb4', 'utf8mb4_general_ci', 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION']]
+  PASS post pin rutin paylist_tuple_id_array_canonical [['utf8mb4', 'utf8mb4_general_ci', 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION']]
+  PASS post pin rutin paylist_notify_tuple_recomputed_sha256 [['utf8mb4', 'utf8mb4_general_ci', 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION']]
+  PASS post pin rutin paylist_notify_watch_anchor [['utf8mb4', 'utf8mb4_general_ci', 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION']]
+  PASS post pin view paylist_notify_tuple_status [['utf8mb4', 'utf8mb4_general_ci']]
+  PASS post view paylist_notify_tuple_status tanpa kolom mentah ['operation_key_hash', 'account', 'actor', 'payment_id', 'id_pelanggan', 'state', 'result_code', 'idtrx', 'amount', 'tuple_kind', 'tuple_log_id', 'tuple_payment_id', 'tuple_target', 'tuple_amount', 'tuple_actor', 'tuple_provider', 'tuple_evidence_sha256', 'tuple_paid_at', 'tuple_action', 'tuple_sha256', 'settlement_idtrx', 'tuple_recomputed_sha256', 'settlement_type', 'settlement_idtrx_type', 'settlement_key_count']
+  PASS post pin view paylist_notify_binding_status [['utf8mb4', 'utf8mb4_general_ci']]
+  PASS post view paylist_notify_binding_status tanpa kolom mentah ['evidence_sha256', 'log_id', 'target_id', 'action', 'bound_by']
+  PASS post pin view paylist_notify_release_status [['utf8mb4', 'utf8mb4_general_ci']]
+  PASS post view paylist_notify_release_status tanpa kolom mentah ['id', 'account', 'log_id', 'payment_id', 'evidence_sha256', 'bound_by', 'provider', 'amount', 'action', 'consumed_at', 'idtrx']
+  PASS post pin view paylist_notify_watch_status [['utf8mb4', 'utf8mb4_general_ci']]
+  PASS post view paylist_notify_watch_status tanpa kolom mentah ['digits_sha256', 'account', 'provider', 'log_id', 'target_id']
+  PASS post pin view paylist_notify_receipt_claim_status [['utf8mb4', 'utf8mb4_general_ci']]
+  PASS post view paylist_notify_receipt_claim_status tanpa kolom mentah ['receipt_sha256', 'log_id', 'account']
+  PASS post view tuple memuat tuple_recomputed_sha256 (R1) 
+  PASS post notify tanpa sumber INSERT watch 
+  PASS post notify tanpa sumber SELECT mentah paylist_manual_releases 
+  PASS post notify tanpa EXECUTE fungsi paylist_php_json_string 
+  PASS post notify tanpa EXECUTE fungsi paylist_tuple_id_array_canonical 
+  PASS post notify tanpa EXECUTE fungsi paylist_notify_tuple_recomputed_sha256 
+  PASS post notify EXECUTE prosedur ada 
+  PASS post writer tanpa EXECUTE paylist_php_json_string 
+  PASS post writer tanpa EXECUTE paylist_tuple_id_array_canonical 
+  PASS post writer tanpa EXECUTE paylist_notify_tuple_recomputed_sha256 
+  PASS post writer tanpa EXECUTE paylist_notify_watch_anchor 
+  PASS post definer tunggal host scoped + REQUIRE SSL + tanpa GRANT OPTION/DDL/UPDATE/DELETE [['172.%', 'ANY', 'N', 'N', 'N', 'N', 'N', 'N', 'N']]
+  PASS post definer account_locked (non-login, DEFINER tetap jalan dibuktikan view/prosedur harness) 
+  grants notify (29 baris):
+    GRANT EXECUTE ON PROCEDURE `a104_wg_iso`.`paylist_notify_watch_anchor` TO `paylist_notify_wg`@`172.%`
+    GRANT INSERT ON `a104_wg_iso`.`paylist_effect_outbox` TO `paylist_notify_wg`@`172.%`
+    GRANT INSERT ON `a104_wg_iso`.`report` TO `paylist_notify_wg`@`172.%`
+    GRANT INSERT ON `a104_wg_iso`.`saldo_history` TO `paylist_notify_wg`@`172.%`
+    GRANT INSERT, UPDATE ON `a104_wg_iso`.`paylist_legacy_quarantine_claims` TO `paylist_notify_wg`@`172.%`
+    GRANT SELECT (`allocated_at`, `id`, `kind`, `kode_unik`, `payment_id`, `expected_nominal`) ON `a104_wg_iso`.`paylist_allocation_generations` TO `paylist_notify_wg`@`172.%`
+    GRANT SELECT (`invoice_id`, `expected_nominal`) ON `a104_wg_iso`.`paylist_code_tombstone` TO `paylist_notify_wg`@`172.%`
+    GRANT SELECT (`secret_hash`, `id`) ON `a104_wg_iso`.`paylist_config` TO `paylist_notify_wg`@`172.%`
+    GRANT SELECT (`total`) ON `a104_wg_iso`.`paylist_legacy_tombstone_total` TO `paylist_notify_wg`@`172.%`
+    GRANT SELECT ON `a104_wg_iso`.`paylist_alert_config` TO `paylist_notify_wg`@`172.%`
+    GRANT SELECT ON `a104_wg_iso`.`paylist_notify_binding_status` TO `paylist_notify_wg`@`172.%`
+    GRANT SELECT ON `a104_wg_iso`.`paylist_notify_receipt_claim_status` TO `paylist_notify_wg`@`172.%`
+    GRANT SELECT ON `a104_wg_iso`.`paylist_notify_release_status` TO `paylist_notify_wg`@`172.%`
+    GRANT SELECT ON `a104_wg_iso`.`paylist_notify_tuple_status` TO `paylist_notify_wg`@`172.%`
+    GRANT SELECT ON `a104_wg_iso`.`paylist_notify_watch_status` TO `paylist_notify_wg`@`172.%`
+    GRANT SELECT ON `a104_wg_iso`.`poin_status` TO `paylist_notify_wg`@`172.%`
+    GRANT SELECT ON `a104_wg_iso`.`pppoe` TO `paylist_notify_wg`@`172.%`
+    GRANT SELECT ON `a104_wg_iso`.`saldo_mitra` TO `paylist_notify_wg`@`172.%`
+    GRANT SELECT, INSERT ON `a104_wg_iso`.`paylist_event_claims` TO `paylist_notify_wg`@`172.%`
+    GRANT SELECT, INSERT ON `a104_wg_iso`.`paylist_spent_amount_locks` TO `paylist_notify_wg`@`172.%`
+    GRANT SELECT, INSERT ON `a104_wg_iso`.`paylist_spent_claims` TO `paylist_notify_wg`@`172.%`
+    GRANT SELECT, INSERT ON `a104_wg_iso`.`pemasukan_hotspot` TO `paylist_notify_wg`@`172.%`
+    GRANT SELECT, INSERT ON `a104_wg_iso`.`pemasukan` TO `paylist_notify_wg`@`172.%`
+    GRANT SELECT, INSERT, UPDATE (`payload_json`, `device`, `receipt_ref`, `source_pkg`, `matched_id_pelanggan`, `amount`, `raw_text`, `notif_time`, `id`, `matched_id_payment`, `rematched_by`, `dedupe_key`, `rematch_count`, `raw_title`, `apply_note`, `last_rematch_at`, `applied_at`, `spent_of_log_id`, `match_status`) ON `a104_wg_iso`.`paylist_log` TO `paylist_notify_wg`@`172.%`
+    GRANT SELECT, INSERT, UPDATE ON `a104_wg_iso`.`paylist_alert_outbox` TO `paylist_notify_wg`@`172.%`
+    GRANT SELECT, UPDATE ON `a104_wg_iso`.`mitra` TO `paylist_notify_wg`@`172.%`
+    GRANT SELECT, UPDATE ON `a104_wg_iso`.`payment` TO `paylist_notify_wg`@`172.%`
+    GRANT SELECT, UPDATE ON `a104_wg_iso`.`pelanggan` TO `paylist_notify_wg`@`172.%`
+    GRANT USAGE ON *.* TO `paylist_notify_wg`@`172.%` IDENTIFIED BY PASSWORD '<redacted>' REQUIRE SSL
+  grants writer (2 baris):
+    GRANT SELECT, INSERT, UPDATE, DELETE ON `a104_wg_iso`.* TO `a104_writer_wg`@`172.%`
+    GRANT USAGE ON *.* TO `a104_writer_wg`@`172.%` IDENTIFIED BY PASSWORD '<redacted>' REQUIRE SSL
+  grants definer (11 baris):
+    GRANT EXECUTE ON FUNCTION `a104_wg_iso`.`paylist_notify_tuple_recomputed_sha256` TO `a104_definer_wg`@`172.%`
+    GRANT EXECUTE ON FUNCTION `a104_wg_iso`.`paylist_php_json_string` TO `a104_definer_wg`@`172.%`
+    GRANT EXECUTE ON FUNCTION `a104_wg_iso`.`paylist_tuple_id_array_canonical` TO `a104_definer_wg`@`172.%`
+    GRANT EXECUTE ON PROCEDURE `a104_wg_iso`.`paylist_notify_watch_anchor` TO `a104_definer_wg`@`172.%`
+    GRANT SELECT (`applied_at`, `id`, `receipt_ref`) ON `a104_wg_iso`.`paylist_log` TO `a104_definer_wg`@`172.%`
+    GRANT SELECT ON `a104_wg_iso`.`paylist_evidence_bindings` TO `a104_definer_wg`@`172.%`
+    GRANT SELECT ON `a104_wg_iso`.`paylist_manual_operations` TO `a104_definer_wg`@`172.%`
+    GRANT SELECT ON `a104_wg_iso`.`paylist_manual_releases` TO `a104_definer_wg`@`172.%`
+    GRANT SELECT ON `a104_wg_iso`.`paylist_receipt_claims` TO `a104_definer_wg`@`172.%`
+    GRANT SELECT, INSERT (`account`, `digits`, `target_id`, `provider`, `log_id`) ON `a104_wg_iso`.`paylist_evidence_watch` TO `a104_definer_wg`@`172.%`
+    GRANT USAGE ON *.* TO `a104_definer_wg`@`172.%` IDENTIFIED BY PASSWORD '<redacted>' REQUIRE SSL
+== v2 schema=a104_v2_iso notify=qris_notify_v2@172.% writer=a104_writer_v2@172.% definer=a104_definer_v2@172.% mode=migrate ==
+ gate/park v2: cabut SELECT view + EXECUTE prosedur notify
+  revoke SELECT view qris_notify_tuple_status: REVOKE SELECT ON `a104_v2_iso`.`qris_notify_tuple_status` FROM 'qris_notify_v2'@'172.%'
+  revoke SELECT view qris_notify_binding_status: REVOKE SELECT ON `a104_v2_iso`.`qris_notify_binding_status` FROM 'qris_notify_v2'@'172.%'
+  revoke SELECT view qris_notify_release_status: REVOKE SELECT ON `a104_v2_iso`.`qris_notify_release_status` FROM 'qris_notify_v2'@'172.%'
+  revoke SELECT view qris_notify_watch_status: REVOKE SELECT ON `a104_v2_iso`.`qris_notify_watch_status` FROM 'qris_notify_v2'@'172.%'
+  revoke SELECT view qris_notify_receipt_claim_status: REVOKE SELECT ON `a104_v2_iso`.`qris_notify_receipt_claim_status` FROM 'qris_notify_v2'@'172.%'
+  revoke EXECUTE prosedur qris_notify_watch_anchor: absen, dilewati
+ fase revoke kondisional v2
+  revoke INSERT watch: REVOKE INSERT (`account`,`digits`,`log_id`,`provider`,`target_id`) ON `a104_v2_iso`.`qris_evidence_watch` FROM 'qris_notify_v2'@'172.%'
+  revoke SELECT mentah qris_evidence_bindings: REVOKE SELECT ON `a104_v2_iso`.`qris_evidence_bindings` FROM 'qris_notify_v2'@'172.%'
+  revoke SELECT mentah qris_manual_releases: REVOKE SELECT ON `a104_v2_iso`.`qris_manual_releases` FROM 'qris_notify_v2'@'172.%'
+  revoke EXECUTE fungsi qris_php_json_string (notify): absen, dilewati
+  revoke EXECUTE fungsi qris_tuple_id_array_canonical (notify): absen, dilewati
+  revoke EXECUTE fungsi qris_notify_tuple_recomputed_sha256 (notify): absen, dilewati
+  revoke EXECUTE qris_php_json_string (writer): absen, dilewati
+  revoke EXECUTE qris_tuple_id_array_canonical (writer): absen, dilewati
+  revoke EXECUTE qris_notify_tuple_recomputed_sha256 (writer): absen, dilewati
+  revoke EXECUTE qris_notify_watch_anchor (writer): absen, dilewati
+  definer a104_definer_v2@172.% dibuat REQUIRE SSL
+ install delta terintegrasi penuh v2 (pin utf8mb4/utf8mb4_general_ci/sql_mode)
+  definer ACCOUNT LOCK account_locked=True
+ v2 version=10.5.28-MariaDB-ubu2004 schema=a104_v2_iso
+  PASS post SHOW CREATE FUNCTION qris_php_json_string sha256=92f400b1510b8481dce5682264bee07247da84067654c085b23008aa622c7444
+  PASS post definer qris_php_json_string = a104_definer_v2@172.% 
+  PASS post SHOW CREATE FUNCTION qris_tuple_id_array_canonical sha256=12ed6bdf062a11b61a0a6bd655c25b2a8723e45fd571f4fd994cafe405c778dd
+  PASS post definer qris_tuple_id_array_canonical = a104_definer_v2@172.% 
+  PASS post SHOW CREATE FUNCTION qris_notify_tuple_recomputed_sha256 sha256=be1f31701d00f140b5adc0e0896e552d6329d53bcd963557d236ca6272e356e1
+  PASS post definer qris_notify_tuple_recomputed_sha256 = a104_definer_v2@172.% 
+  PASS post SHOW CREATE PROCEDURE qris_notify_watch_anchor sha256=f51173c00cd350f161b498d52df79d8c32501c0c6b4adfdf4bbeeec63ead0850
+  PASS post definer qris_notify_watch_anchor = a104_definer_v2@172.% 
+  PASS post prosedur param ascii + BINARY receipt (bukan basi VARCHAR32 non-BINARY) 
+  PASS post SHOW CREATE VIEW qris_notify_tuple_status sha256=fbfbaffaca167350ef5cb75d666fac48143dd0cefabd85f8e719150dc1885d4b
+  PASS post definer qris_notify_tuple_status = a104_definer_v2@172.% 
+  PASS post SHOW CREATE VIEW qris_notify_binding_status sha256=3bc7d036767b5a90d5308188b4dd60b186994dc6dfa9f56fbfa594de43f14fbf
+  PASS post definer qris_notify_binding_status = a104_definer_v2@172.% 
+  PASS post SHOW CREATE VIEW qris_notify_release_status sha256=636ec58eac34e63caa35f3a734f0836f6ef4dff60114047b777ea56321f82937
+  PASS post definer qris_notify_release_status = a104_definer_v2@172.% 
+  PASS post SHOW CREATE VIEW qris_notify_watch_status sha256=acc4e2d91c14dd35ed8d7f1212ad55c022b6aa488e439beecc8698aacb280b62
+  PASS post definer qris_notify_watch_status = a104_definer_v2@172.% 
+  PASS post SHOW CREATE VIEW qris_notify_receipt_claim_status sha256=72bf55f1ce2b1fd7a5b73b6fb268a6fe368c73d7848424e421ab9e407e4e7d91
+  PASS post definer qris_notify_receipt_claim_status = a104_definer_v2@172.% 
+  PASS post pin rutin qris_php_json_string [['utf8mb4', 'utf8mb4_general_ci', 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION']]
+  PASS post pin rutin qris_tuple_id_array_canonical [['utf8mb4', 'utf8mb4_general_ci', 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION']]
+  PASS post pin rutin qris_notify_tuple_recomputed_sha256 [['utf8mb4', 'utf8mb4_general_ci', 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION']]
+  PASS post pin rutin qris_notify_watch_anchor [['utf8mb4', 'utf8mb4_general_ci', 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION']]
+  PASS post pin view qris_notify_tuple_status [['utf8mb4', 'utf8mb4_general_ci']]
+  PASS post view qris_notify_tuple_status tanpa kolom mentah ['operation_key_hash', 'account', 'actor', 'payment_id', 'id_pelanggan', 'state', 'result_code', 'idtrx', 'amount', 'tuple_kind', 'tuple_log_id', 'tuple_payment_id', 'tuple_target', 'tuple_amount', 'tuple_actor', 'tuple_provider', 'tuple_evidence_sha256', 'tuple_paid_at', 'tuple_action', 'tuple_sha256', 'settlement_idtrx', 'tuple_recomputed_sha256', 'settlement_type', 'settlement_idtrx_type', 'settlement_key_count']
+  PASS post pin view qris_notify_binding_status [['utf8mb4', 'utf8mb4_general_ci']]
+  PASS post view qris_notify_binding_status tanpa kolom mentah ['evidence_sha256', 'log_id', 'target_id', 'action', 'bound_by']
+  PASS post pin view qris_notify_release_status [['utf8mb4', 'utf8mb4_general_ci']]
+  PASS post view qris_notify_release_status tanpa kolom mentah ['id', 'account', 'log_id', 'payment_id', 'evidence_sha256', 'bound_by', 'provider', 'amount', 'action', 'consumed_at', 'idtrx']
+  PASS post pin view qris_notify_watch_status [['utf8mb4', 'utf8mb4_general_ci']]
+  PASS post view qris_notify_watch_status tanpa kolom mentah ['digits_sha256', 'account', 'provider', 'log_id', 'target_id']
+  PASS post pin view qris_notify_receipt_claim_status [['utf8mb4', 'utf8mb4_general_ci']]
+  PASS post view qris_notify_receipt_claim_status tanpa kolom mentah ['receipt_sha256', 'log_id', 'account']
+  PASS post view tuple memuat tuple_recomputed_sha256 (R1) 
+  PASS post notify tanpa sumber INSERT watch 
+  PASS post notify tanpa sumber SELECT mentah qris_evidence_bindings 
+  PASS post notify tanpa sumber SELECT mentah qris_manual_releases 
+  PASS post notify tanpa EXECUTE fungsi qris_php_json_string 
+  PASS post notify tanpa EXECUTE fungsi qris_tuple_id_array_canonical 
+  PASS post notify tanpa EXECUTE fungsi qris_notify_tuple_recomputed_sha256 
+  PASS post notify EXECUTE prosedur ada 
+  PASS post writer tanpa EXECUTE qris_php_json_string 
+  PASS post writer tanpa EXECUTE qris_tuple_id_array_canonical 
+  PASS post writer tanpa EXECUTE qris_notify_tuple_recomputed_sha256 
+  PASS post writer tanpa EXECUTE qris_notify_watch_anchor 
+  PASS post definer tunggal host scoped + REQUIRE SSL + tanpa GRANT OPTION/DDL/UPDATE/DELETE [['172.%', 'ANY', 'N', 'N', 'N', 'N', 'N', 'N', 'N']]
+  PASS post definer account_locked (non-login, DEFINER tetap jalan dibuktikan view/prosedur harness) 
+  grants notify (29 baris):
+    GRANT EXECUTE ON PROCEDURE `a104_v2_iso`.`qris_notify_watch_anchor` TO `qris_notify_v2`@`172.%`
+    GRANT INSERT ON `a104_v2_iso`.`qris_effect_outbox` TO `qris_notify_v2`@`172.%`
+    GRANT INSERT ON `a104_v2_iso`.`report` TO `qris_notify_v2`@`172.%`
+    GRANT INSERT, UPDATE ON `a104_v2_iso`.`qris_legacy_quarantine_claims` TO `qris_notify_v2`@`172.%`
+    GRANT SELECT (`secret_hash`, `id`) ON `a104_v2_iso`.`paylist_config` TO `qris_notify_v2`@`172.%`
+    GRANT SELECT (`total`) ON `a104_v2_iso`.`paylist_legacy_tombstone_total` TO `qris_notify_v2`@`172.%`
+    GRANT SELECT ON `a104_v2_iso`.`payment` TO `qris_notify_v2`@`172.%`
+    GRANT SELECT ON `a104_v2_iso`.`qris_alert_config` TO `qris_notify_v2`@`172.%`
+    GRANT SELECT ON `a104_v2_iso`.`qris_notify_binding_status` TO `qris_notify_v2`@`172.%`
+    GRANT SELECT ON `a104_v2_iso`.`qris_notify_receipt_claim_status` TO `qris_notify_v2`@`172.%`
+    GRANT SELECT ON `a104_v2_iso`.`qris_notify_release_status` TO `qris_notify_v2`@`172.%`
+    GRANT SELECT ON `a104_v2_iso`.`qris_notify_tuple_status` TO `qris_notify_v2`@`172.%`
+    GRANT SELECT ON `a104_v2_iso`.`qris_notify_watch_status` TO `qris_notify_v2`@`172.%`
+    GRANT SELECT ON `a104_v2_iso`.`router` TO `qris_notify_v2`@`172.%`
+    GRANT SELECT, INSERT ON `a104_v2_iso`.`paylist_merchant_tenant` TO `qris_notify_v2`@`172.%`
+    GRANT SELECT, INSERT ON `a104_v2_iso`.`paylist_retention_config_history` TO `qris_notify_v2`@`172.%`
+    GRANT SELECT, INSERT ON `a104_v2_iso`.`paylist_retention_config` TO `qris_notify_v2`@`172.%`
+    GRANT SELECT, INSERT ON `a104_v2_iso`.`pemasukan` TO `qris_notify_v2`@`172.%`
+    GRANT SELECT, INSERT ON `a104_v2_iso`.`qris_event_claims` TO `qris_notify_v2`@`172.%`
+    GRANT SELECT, INSERT ON `a104_v2_iso`.`qris_spent_claims` TO `qris_notify_v2`@`172.%`
+    GRANT SELECT, INSERT, UPDATE (`payload_json`, `device`, `receipt_ref`, `source_pkg`, `matched_id_pelanggan`, `amount`, `raw_text`, `notif_time`, `id`, `dedupe_key`, `rematched_by`, `applied_at`, `rematch_count`, `raw_title`, `apply_note`, `last_rematch_at`, `matched_id_proforma`, `spent_of_log_id`, `match_status`) ON `a104_v2_iso`.`qris_notif_log` TO `qris_notify_v2`@`172.%`
+    GRANT SELECT, INSERT, UPDATE ON `a104_v2_iso`.`paylist_merchant_alias` TO `qris_notify_v2`@`172.%`
+    GRANT SELECT, INSERT, UPDATE ON `a104_v2_iso`.`paylist_merchant_registry` TO `qris_notify_v2`@`172.%`
+    GRANT SELECT, INSERT, UPDATE ON `a104_v2_iso`.`qris_alert_outbox` TO `qris_notify_v2`@`172.%`
+    GRANT SELECT, SELECT (`allocated_at`, `proforma_id`, `kind`, `kode_unik`, `id`, `expected_nominal`), INSERT ON `a104_v2_iso`.`qris_allocation_generations` TO `qris_notify_v2`@`172.%`
+    GRANT SELECT, SELECT (`invoice_id`, `expected_nominal`), INSERT ON `a104_v2_iso`.`paylist_code_tombstone` TO `qris_notify_v2`@`172.%`
+    GRANT SELECT, UPDATE ON `a104_v2_iso`.`pelanggan` TO `qris_notify_v2`@`172.%`
+    GRANT SELECT, UPDATE ON `a104_v2_iso`.`proforma` TO `qris_notify_v2`@`172.%`
+    GRANT USAGE ON *.* TO `qris_notify_v2`@`172.%` IDENTIFIED BY PASSWORD '<redacted>' REQUIRE SSL
+  grants writer (2 baris):
+    GRANT SELECT, INSERT, UPDATE, DELETE ON `a104_v2_iso`.* TO `a104_writer_v2`@`172.%`
+    GRANT USAGE ON *.* TO `a104_writer_v2`@`172.%` IDENTIFIED BY PASSWORD '<redacted>' REQUIRE SSL
+  grants definer (11 baris):
+    GRANT EXECUTE ON FUNCTION `a104_v2_iso`.`qris_notify_tuple_recomputed_sha256` TO `a104_definer_v2`@`172.%`
+    GRANT EXECUTE ON FUNCTION `a104_v2_iso`.`qris_php_json_string` TO `a104_definer_v2`@`172.%`
+    GRANT EXECUTE ON FUNCTION `a104_v2_iso`.`qris_tuple_id_array_canonical` TO `a104_definer_v2`@`172.%`
+    GRANT EXECUTE ON PROCEDURE `a104_v2_iso`.`qris_notify_watch_anchor` TO `a104_definer_v2`@`172.%`
+    GRANT SELECT (`applied_at`, `id`, `receipt_ref`) ON `a104_v2_iso`.`qris_notif_log` TO `a104_definer_v2`@`172.%`
+    GRANT SELECT ON `a104_v2_iso`.`qris_evidence_bindings` TO `a104_definer_v2`@`172.%`
+    GRANT SELECT ON `a104_v2_iso`.`qris_manual_releases` TO `a104_definer_v2`@`172.%`
+    GRANT SELECT ON `a104_v2_iso`.`qris_receipt_claims` TO `a104_definer_v2`@`172.%`
+    GRANT SELECT ON `a104_v2_iso`.`qris_release_operations` TO `a104_definer_v2`@`172.%`
+    GRANT SELECT, INSERT (`account`, `digits`, `target_id`, `provider`, `log_id`) ON `a104_v2_iso`.`qris_evidence_watch` TO `a104_definer_v2`@`172.%`
+    GRANT USAGE ON *.* TO `a104_definer_v2`@`172.%` IDENTIFIED BY PASSWORD '<redacted>' REQUIRE SSL
+manifest runtime efektif ditulis /root/audit104-work/gen/manifest-a104.json
+HASIL migrate OK (gate tetap ditahan operator sampai smoke + keputusan owner; release OFF)
+PASS migrasi M1 existing A101->A102 WG 11.8.9 + v2 10.5.28 rc=0
+postcondition M1 PASS lines=93 FAIL lines=0
+PASS postcondition M1 hijau kedua billing (93 PASS)
+PASS rerun M1 idempoten already-revoked aman
+mounts exec=[] nonexec=[]
+PASS setup executor web1002 db_config principal notify wg saja
+PASS setup non-executor web1002 db_config principal notify v2 saja tanpa provisi
+sha256 overlay gabungan:
+959f4705d48e092d52a8a55613b1e0156934076cc7314672e4cda9468b7a66e9  /root/audit104-work/candidate/final/paylist/release_authority.php
+959f4705d48e092d52a8a55613b1e0156934076cc7314672e4cda9468b7a66e9  /root/audit104-work/candidate/final/bayarQR/release_authority.php
+d05805441801b0a8dc23551d6dd8a07e1bb6d7645a3e78831977a00f9260cc69  /root/audit104-work/candidate/final/paylist/paylist_apply.php
+d2010fe311b56a94ba005f8550be23446f4364bc90b1f68df50a85f6750d9471  /root/audit104-work/harness.php
+lint PHP tree gabungan+harness:
+lint_fail=0
+PASS lint PHP tree audit101-principal+harness
+PASS non-executor tanpa config/journal/lock/CA/tree paylist
+PASS web SAPI executor hidup uid1002 gid1006
+PASS web SAPI non-executor hidup uid1002 gid1006
+init-journal operator uid1000 (release_enabled=false): {"ok":true,"applied":false,"note":"genesis journal+anchor terprovisi; owner pin journal_identity+lock_identity+journal_anchor_provisioned=true ke config + reconcile read-only lulus sebelum keputusan enable terpisah (audit91)","journal_identity":{"device":106,"inode":14549723,"genesis_sha256":"68b12cad337d0a86592a22335d1dbab2e87038b6804a9f6b65a7ddf20fa4d430"},"lock_identity":{"device":106,"inode":14549724}}
+PASS genesis journal+anchor operator config disabled
+PASS sink checkpoint CAS hidup host iso 172.37.0.1:18997
+PASS sink writer kedua store sama BLOCK flock
+diag gateway:18997 terhubung
+2026-12-19 21:39:38 337 [Warning] Aborted connection 337 to db: 'unconnected' user: 'unauthenticated' host: '172.37.0.100' (This connection closed normally without authentication)
+diag gateway:13306 terhubung
+checkpoint-recover genesis disabled percobaan 1: {"ok":true,"applied":false,"note":"suffix checkpoint tertunda pulih berurutan CAS 1 record, anchor+latest sink persis tail journal; reconcile read-only lulus + keputusan enable owner terpisah wajib, release tetap disabled (audit93)","read_only":false,"anchor_status_before":"exact","seq":0,"head_sha256":"68b12cad337d0a86592a22335d1dbab2e87038b6804a9f6b65a7ddf20fa4d430","release_enabled":false,"journal_scan":{"reservations":0,"scanned_log":0,"scanned_ops":0,"page_size":200},"checkpoint_seq_before":-1,"checkpoint_pushed":1,"checkpoint_seq":0,"checkpoint_head_sha256":"68b12cad337d0a86592a22335d1dbab2e87038b6804a9f6b65a7ddf20fa4d430","checkpoint_sha256":"c8547f7941c19441d1dd27bd383e0803153b789035c37dc73eac27857181bda6","anchor_status":"exact"}
+listening 18997
+PASS genesis tercheckpoint via recovery disabled pushed1
+PASS marker established sink audit94 persisten 0600 sesudah ack genesis
+stat provisi executor (mode uid gid path):
+751 1000 1005 /srv/a104
+770 1000 1005 /srv/a104/authority
+640 1000 1005 /srv/a104/paylist-release-authority.json
+660 1000 1005 /srv/a104/authority/release.lock
+660 1000 1005 /srv/a104/authority/cross-audit.jsonl
+640 1000 1005 /srv/a104/authority/checkpoint.key
+640 1000 1006 /srv/a104/html/db_config.php
+AUDIT104-A target-version harness mulai waktu=2026-12-19T21:39:39+07:00
+PASS P1 principal WG SELECT kolom matcher + view hash terbaca
+PASS P2 principal WG ditolak: mentah ops/bindings/releases/watch/receipt, tulis ops/bindings/releases/generasi/tombstone, DELETE log, retention, DDL
+PASS T0 ingress tanpa secret 401 nol baris nol kredit [http=401]
+PASS T1 notify HTTP principal topup tunggal: 200 ambiguous candidates=1 karantina TERIKAT 089900000101/payment persis, nol kredit [http=200 resp={"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"quarantined":true}} row={"id":10035,"amount":50461,"match_status":"ambiguous","matched_id_pelanggan":"089900000101","matched_id_payment":9604,"applied_at":null,"apply_note":"audit82 karantina first-delivery: klasifikasi notifikasi QRIS tidak terverifikasi provider \u2014 1 kandidat eligible, klaim tereservasi payment 9604; nol auto-apply; lepas manual bukti provider independen saja; SLA review <=24 jam"}]
+PASS T2 duplikat sebelum release: 200 ambiguous ikatan lestari tepat 1 baris nol kredit [http=200 resp={"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"durable":true,"rematch":true,"quarantined":true,"payment":9604}}]
+PASS T3 duplikat payload beda sebelum release: 500 park nol kredit ikatan utuh [http=500 resp={"ok":false,"error":"quarantine_failed_retry"}]
+PASS T4 release target tanpa nol depan ditolak nol efek [{"ok":false,"applied":false,"note":"target caller tidak persis id_pelanggan payment tujuan \u2014 ditolak (audit87)","authority_decision":"BLOCK_UNVERIFIABLE","_rc":1,"_raw":"{\"ok\":false,\"applied\":false,\"note\":\"target caller tidak persis id_pelanggan payment tujuan \\u2014 ditolak (audit87)\",\"authority_decision\":\"BLOCK_UNVERIFIABLE\"}"}]
+PASS T5 release operator topup tepat sekali: PAID saldo 7000->57000 ledger tepat 1+1 [{"ok":true,"applied":true,"note":"release84 containment: paid_at=2026-12-19 20:00:00; provider=gopay; payment=9604; amount=50461; target=089900000101; aktor=Izzudin; bukti_sha256=1a69f1aa90c6d73d7ebb465b20f6e4230c145d88177f8d98605865df4328ff7c; tuple_sha256=bd6d344e3370ded7d92faa3067b38fd","authority_decision":"ALLOW_OPERATOR_SINGLE","authority_billing":"warganet","destination_billing":"warganet","origin_hash":"72a8b1f0c5103bef2425de4c60167fca442333580ece319efadc1ed2caa499b7","original_actor":"Izzudin","acting_actor":"Izzudin","takeover":false,"authority_lock_wait_ms":0,"authority_outcome_audited":true,"_rc":0,"_raw":"{\"ok\":true,\"applied\":true,\"note\":\"release84 containment: paid_at=2026-12-19 20:00:00; provider=gopay; payment=9604; amount=50461; target=089900000101; aktor=Izzudin; bukti_sha256=1a69f1aa90c6d73d7ebb465b20f6e4230c145d88177f8d98605865df4328ff7c; tuple_sha256=bd6d344e3370ded7d92faa3067b38fd\",\"authority_decision\":\"ALLOW_OPERATOR_SINGLE\",\"authority_billing\":\"warganet\",\"destination_billing\":\"warganet\",\"origin_hash\":\"72a8b1f0c5103bef2425de4c60167fca442333580ece319efadc1ed2caa499b7\",\"original_actor\":\"Izzudin\",\"acting_actor\":\"Izzudin\",\"takeover\":false,\"authority_lock_wait_ms\":0,\"authority_outcome_audited\":true}"} saldo=57000]
+PASS T6 retry release tuple identik idempoten nol efek kedua [{"ok":true,"applied":true,"note":"sudah diterapkan dengan tuple pelepasan yang sama \u2014 idempoten, nol kredit kedua","authority_decision":"ALLOW_OPERATOR_SINGLE","authority_billing":"warganet","destination_billing":"warganet","origin_hash":"72a8b1f0c5103bef2425de4c60167fca442333580ece319efadc1ed2caa499b7","original_actor":"Izzudin","acting_actor":"Izzudin","takeover":false,"authority_lock_wait_ms":0,"authority_outcome_audited":true,"_rc":0,"_raw":"{\"ok\":true,\"applied\":true,\"note\":\"sudah diterapkan dengan tuple pelepasan yang sama \\u2014 idempoten, nol kredit kedua\",\"authority_decision\":\"ALLOW_OPERATOR_SINGLE\",\"authority_billing\":\"warganet\",\"destination_billing\":\"warganet\",\"origin_hash\":\"72a8b1f0c5103bef2425de4c60167fca442333580ece319efadc1ed2caa499b7\",\"original_actor\":\"Izzudin\",\"acting_actor\":\"Izzudin\",\"takeover\":false,\"authority_lock_wait_ms\":0,\"authority_outcome_audited\":true}"}]
+PASS R8 duplikat notify sesudah settlement topup: ACK 200 matched id_pelanggan STRING persis, 1 baris, nol kredit kedua [http=200 resp={"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"matched","candidates":1,"durable":true,"rematch":true,"payment":9604,"id_pelanggan":"089900000101","apply":"ok"}}]
+PASS R8b duplikat kedua sesudah settlement tetap ACK 200 idempoten durabel [http=200 resp={"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"matched","candidates":1,"durable":true,"rematch":true,"payment":9604,"id_pelanggan":"089900000101","apply":"ok"}}]
+PASS R8c duplikat payload tamper sesudah settlement: 500 park nol efek (bukan ACK palsu) [http=500 resp={"ok":false,"error":"quarantine_failed_retry"}]
+PASS R8d 4 duplikat konkuren sesudah settlement: semua ACK 200, 1 baris, nol kredit kedua [codes=200,200,200,200]
+PASS R8e tuple target ditamper admin iso: duplikat 500 park nol efek (proyeksi silang-periksa, bukan ACK palsu) [http=500 resp={"ok":false,"error":"quarantine_failed_retry"}]
+PASS R8f tuple dipulihkan persis: duplikat ACK 200 lagi idempoten [http=200 resp={"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"matched","candidates":1,"durable":true,"rematch":true,"payment":9604,"id_pelanggan":"089900000101","apply":"ok"}}]
+PASS R8g mutasi candidates saja hash tersimpan utuh: duplikat 500 park nol efek (hash kanonis penuh R1) [http=500 resp={"ok":false,"error":"quarantine_failed_retry"}]
+PASS R8h mutasi ledger_snapshot_ids saja hash tersimpan utuh: duplikat 500 park nol efek [http=500 resp={"ok":false,"error":"quarantine_failed_retry"}]
+PASS R8i tuple dipulihkan sesudah mutasi candidates/snapshot: ACK 200 lagi [http=200 resp={"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"matched","candidates":1,"durable":true,"rematch":true,"payment":9604,"id_pelanggan":"089900000101","apply":"ok"}}]
+PASS C1 notify HTTP principal pelanggan tunggal: 200 ambiguous candidates=1 karantina terikat, UNPAID poin/masa/ledger utuh [http=200 resp={"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"quarantined":true}} row={"id":10050,"amount":100812,"match_status":"ambiguous","matched_id_pelanggan":"999910101","matched_id_payment":9605,"applied_at":null,"apply_note":"audit82 karantina first-delivery: klasifikasi notifikasi QRIS tidak terverifikasi provider \u2014 1 kandidat eligible, klaim tereservasi payment 9605; nol auto-apply; lepas manual bukti provider independen saja; SLA review <=24 jam"}]
+PASS C2 duplikat pelanggan sebelum release: 200 ambiguous ikatan lestari nol kredit [http=200 resp={"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"durable":true,"rematch":true,"quarantined":true,"payment":9605}}]
+PASS C3 release pelanggan tepat sekali: PAID ledger 1 poin 7->17 masa 5->35 [{"ok":true,"applied":true,"note":"release84 containment: paid_at=2026-12-19 20:00:00; provider=gopay; payment=9605; amount=100812; target=999910101; aktor=Izzudin; bukti_sha256=a5a719c42922a1ed30a91e0c56e1aba88f58cf8d14522bb4b45284f6b721063a; tuple_sha256=2f493e553f7fdada6055023002c32f43","authority_decision":"ALLOW_OPERATOR_SINGLE","authority_billing":"warganet","destination_billing":"warganet","origin_hash":"459665b0a36fcbcce91d658743fde48ce33726be4f055c6dffd0de714619fbea","original_actor":"Izzudin","acting_actor":"Izzudin","takeover":false,"authority_lock_wait_ms":0,"authority_outcome_audited":true,"_rc":0,"_raw":"{\"ok\":true,\"applied\":true,\"note\":\"release84 containment: paid_at=2026-12-19 20:00:00; provider=gopay; payment=9605; amount=100812; target=999910101; aktor=Izzudin; bukti_sha256=a5a719c42922a1ed30a91e0c56e1aba88f58cf8d14522bb4b45284f6b721063a; tuple_sha256=2f493e553f7fdada6055023002c32f43\",\"authority_decision\":\"ALLOW_OPERATOR_SINGLE\",\"authority_billing\":\"warganet\",\"destination_billing\":\"warganet\",\"origin_hash\":\"459665b0a36fcbcce91d658743fde48ce33726be4f055c6dffd0de714619fbea\",\"original_actor\":\"Izzudin\",\"acting_actor\":\"Izzudin\",\"takeover\":false,\"authority_lock_wait_ms\":0,\"authority_outcome_audited\":true}"} pel={"poin":"17","masa_aktif":"35"}]
+PASS C4 duplikat notify sesudah settlement pelanggan: ACK 200 matched, ledger/poin/masa nol efek kedua [http=200 resp={"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"matched","candidates":1,"durable":true,"rematch":true,"payment":9605,"id_pelanggan":"999910101","apply":"ok"}}]
+PASS C5 duplikat tamper sesudah settlement pelanggan: 500 park nol efek [http=500 resp={"ok":false,"error":"quarantine_failed_retry"}]
+PASS K1 tabrakan nominal: 200 ambiguous candidates=2 tak terikat, keduanya UNPAID nol kredit [http=200 resp={"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":2,"quarantined":true}} row={"id":10054,"amount":75638,"match_status":"ambiguous","matched_id_pelanggan":null,"matched_id_payment":null,"applied_at":null,"apply_note":"audit82 karantina first-delivery: klasifikasi notifikasi QRIS tidak terverifikasi provider \u2014 2 kandidat eligible; nol auto-apply; lepas manual bukti provider independen saja; SLA review <=24 jam"}]
+PASS K2 duplikat tabrakan: 200 ambiguous tetap tak terikat nol kredit [http=200 resp={"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"ambiguous","rematch":true,"candidates":2,"durable":true,"quarantined":true}}]
+PASS D1 08... vs 8... karantina terikat STRING masing-masing persis, nol kredit [http=200/200]
+PASS D2 release 08... saja + duplikat ACK 200: D1 terkredit tepat sekali, D2 utuh UNPAID [{"ok":true,"applied":true,"note":"release84 containment: paid_at=2026-12-19 20:00:00; provider=gopay; payment=9608; amount=60534; target=089900000103; aktor=Izzudin; bukti_sha256=e717c5ba0584459d5f2959539ada4d8e3f7d3e90abbe70eb665ea48d43fcc38c; tuple_sha256=b32eefbc61bc7e9a6f53ddb60b91202","authority_decision":"ALLOW_OPERATOR_SINGLE","authority_billing":"warganet","destination_billing":"warganet","origin_hash":"bdbdc3cd2e7f2ff80e884adb225eb58ad02045de3fbb8bbf49ce17f4c8fc5f10","original_actor":"Izzudin","acting_actor":"Izzudin","takeover":false,"authority_lock_wait_ms":0,"authority_outcome_audited":true,"_rc":0,"_raw":"{\"ok\":true,\"applied\":true,\"note\":\"release84 containment: paid_at=2026-12-19 20:00:00; provider=gopay; payment=9608; amount=60534; target=089900000103; aktor=Izzudin; bukti_sha256=e717c5ba0584459d5f2959539ada4d8e3f7d3e90abbe70eb665ea48d43fcc38c; tuple_sha256=b32eefbc61bc7e9a6f53ddb60b91202\",\"authority_decision\":\"ALLOW_OPERATOR_SINGLE\",\"authority_billing\":\"warganet\",\"destination_billing\":\"warganet\",\"origin_hash\":\"bdbdc3cd2e7f2ff80e884adb225eb58ad02045de3fbb8bbf49ce17f4c8fc5f10\",\"original_actor\":\"Izzudin\",\"acting_actor\":\"Izzudin\",\"takeover\":false,\"authority_lock_wait_ms\":0,\"authority_outcome_audited\":true}"} dup={"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"matched","candidates":1,"durable":true,"rematch":true,"payment":9608,"id_pelanggan":"089900000103","apply":"ok"}}]
+PASS U1 karantina terikat topup UNKNOWN-fixture via HTTP principal [http=200 row={"id":10059,"amount":55501,"match_status":"ambiguous","matched_id_pelanggan":"089900000104","matched_id_payment":9610,"applied_at":null,"apply_note":"audit82 karantina first-delivery: klasifikasi notifikasi QRIS tidak terverifikasi provider \u2014 1 kandidat eligible, klaim tereservasi payment 9610; nol auto-apply; lepas manual bukti provider independen saja; SLA review <=24 jam"}]
+PASS U2 UNKNOWN sesudah commit ekonomi: applied=null, ekonomi tepat sekali [{"ok":false,"applied":null,"note":"UNKNOWN commit ekonomi: injeksi ack commit hilang sesudah commit (harness iso audit87) [UNKNOWN: applied=null durabel, jangan klaim nol kredit; karantina + rekonsiliasi tuple persis SLA <=24 jam, retry tuple identik saja (audit87)]","commit_status":"UNKNOWN","authority_decision":"UNKNOWN_COMMIT","commit_unknown_injected":true,"authority_billing":"warganet","destination_billing":"warganet","origin_hash":"7eee9215998009dfc8786fd8d7226a4733532f4fffb41af7199ce8e6aa41a4ca","original_actor":"Izzudin","acting_actor":"Izzudin","takeover":false,"authority_lock_wait_ms":0,"authority_outcome_audited":true,"_rc":1,"_raw":"{\"ok\":false,\"applied\":null,\"note\":\"UNKNOWN commit ekonomi: injeksi ack commit hilang sesudah commit (harness iso audit87) [UNKNOWN: applied=null durabel, jangan klaim nol kredit; karantina + rekonsiliasi tuple persis SLA <=24 jam, retry tuple identik saja (audit87)]\",\"commit_status\":\"UNKNOWN\",\"authority_decision\":\"UNKNOWN_COMMIT\",\"commit_unknown_injected\":true,\"authority_billing\":\"warganet\",\"destination_billing\":\"warganet\",\"origin_hash\":\"7eee9215998009dfc8786fd8d7226a4733532f4fffb41af7199ce8e6aa41a4ca\",\"original_actor\":\"Izzudin\",\"acting_actor\":\"Izzudin\",\"takeover\":false,\"authority_lock_wait_ms\":0,\"authority_outcome_audited\":true}"} saldo=59000]
+PASS U3 duplikat notify sesudah UNKNOWN settlement: ACK 200 matched nol kredit kedua [http=200 resp={"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"matched","candidates":1,"durable":true,"rematch":true,"payment":9610,"id_pelanggan":"089900000104","apply":"ok"}}]
+PASS U4 retry release sesudah UNKNOWN tuple identik nol efek kedua [{"ok":true,"applied":true,"note":"sudah diterapkan dengan tuple pelepasan yang sama \u2014 idempoten, nol kredit kedua","authority_decision":"ALLOW_OPERATOR_SINGLE","authority_billing":"warganet","destination_billing":"warganet","origin_hash":"7eee9215998009dfc8786fd8d7226a4733532f4fffb41af7199ce8e6aa41a4ca","original_actor":"Izzudin","acting_actor":"Izzudin","takeover":false,"authority_lock_wait_ms":0,"authority_outcome_audited":true,"_rc":0,"_raw":"{\"ok\":true,\"applied\":true,\"note\":\"sudah diterapkan dengan tuple pelepasan yang sama \\u2014 idempoten, nol kredit kedua\",\"authority_decision\":\"ALLOW_OPERATOR_SINGLE\",\"authority_billing\":\"warganet\",\"destination_billing\":\"warganet\",\"origin_hash\":\"7eee9215998009dfc8786fd8d7226a4733532f4fffb41af7199ce8e6aa41a4ca\",\"original_actor\":\"Izzudin\",\"acting_actor\":\"Izzudin\",\"takeover\":false,\"authority_lock_wait_ms\":0,\"authority_outcome_audited\":true}"}]
+PASS S1 notify Shopee principal: karantina terikat candidates=1 + watch anchor auto tertanam, nol kredit [http=200 resp={"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"quarantined":true}} watch={"provider":"auto","log_id":"10061"}]
+PASS S2 duplikat Shopee sebelum release: 200 ambiguous ikatan lestari [http=200 resp={"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"durable":true,"rematch":true,"quarantined":true,"payment":9611}}]
+PASS S3 release Shopee berbukti digit sama + duplikat ACK 200 matched ledger tepat 1 [{"ok":true,"applied":true,"note":"release84 containment: paid_at=2026-12-19 20:00:00; provider=shopeepay; payment=9611; amount=80677; target=999910106; aktor=Izzudin; bukti_sha256=13525cd8fd3382d18bcc872a40b117eafceaff42c38949d21460a1642a9a45bd; tuple_sha256=a39043b234faf6745fa20b6e9cfe71","authority_decision":"ALLOW_OPERATOR_SINGLE","authority_billing":"warganet","destination_billing":"warganet","origin_hash":"43e3823c83fe17bc5bcb751493d43ffe62ea62a12b2a69240c71d7c531401a7f","original_actor":"Izzudin","acting_actor":"Izzudin","takeover":false,"authority_lock_wait_ms":0,"authority_outcome_audited":true,"_rc":0,"_raw":"{\"ok\":true,\"applied\":true,\"note\":\"release84 containment: paid_at=2026-12-19 20:00:00; provider=shopeepay; payment=9611; amount=80677; target=999910106; aktor=Izzudin; bukti_sha256=13525cd8fd3382d18bcc872a40b117eafceaff42c38949d21460a1642a9a45bd; tuple_sha256=a39043b234faf6745fa20b6e9cfe71\",\"authority_decision\":\"ALLOW_OPERATOR_SINGLE\",\"authority_billing\":\"warganet\",\"destination_billing\":\"warganet\",\"origin_hash\":\"43e3823c83fe17bc5bcb751493d43ffe62ea62a12b2a69240c71d7c531401a7f\",\"original_actor\":\"Izzudin\",\"acting_actor\":\"Izzudin\",\"takeover\":false,\"authority_lock_wait_ms\":0,\"authority_outcome_audited\":true}"} dup={"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"matched","candidates":1,"durable":true,"rematch":true,"payment":9611,"id_pelanggan":"999910106","apply":"ok"}}]
+PASS S4 writer receipt claim tepat 1 milik log Shopee sah (klaim atomik writer) [{"log_id":"10061","account":"warganet"}]
+PASS S5 R2 notify INSERT watch langsung + INSERT receipt claim langsung ditolak efektif
+PASS E1 EXPIRED dalam retensi (snapshot deadline): karantina terikat candidates=1 tanpa grant retention_config [http=200 resp={"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"quarantined":true}}]
+PASS E2 EXPIRED lewat deadline: route-hold candidates=0 tak terikat nol kredit [http=200 resp={"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":0,"quarantined":true,"route_hold":true}}]
+PASS G1 nominal legacy-tombstone: route-hold candidates=0 tak terikat (tombstone SELECT principal bekerja) [http=200 resp={"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":0,"quarantined":true,"route_hold":true}}]
+PASS G2 nominal code-tombstone milik invoice lain: route-hold candidates=0 tak terikat [http=200 resp={"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":0,"quarantined":true,"route_hold":true}}]
+PASS G3 kandidat tanpa generasi alokasi: tahan temporal ambiguous tak terikat nol kredit (generasi SELECT bekerja) [http=200 resp={"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":0,"quarantined":true}} row={"id":10068,"amount":68598,"match_status":"logged","matched_id_pelanggan":null,"matched_id_payment":null,"applied_at":null,"apply_note":"karantina temporal: urutan temporal tak pasti: generasi alokasi kandidat tidak terbukti (ledger kosong) (payment 9616) \u2014 uang tidak otomatis melunasi kandidat ini; ditahan untuk tinjauan operator; lepas hanya force-match berbukti independen"}]
+PASS V1 notify HTTP principal v2 pelanggan tunggal: 200 ambiguous karantina terikat proforma persis, nol kredit [http=200 resp={"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"quarantined":true}} row={"id":"5930","match_status":"ambiguous","matched_id_pelanggan":"999910201","matched_id_proforma":"8479","applied_at":null}]
+PASS V2 duplikat v2 sebelum release: 200 ambiguous ikatan lestari 1 baris nol kredit [http=200 resp={"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"durable":true,"rematch":true,"quarantined":true,"payment":8479,"proforma":8479}}]
+PASS V3 principal v2: legacy tombstone+view terbaca; ops mentah/tulis releases/DELETE log ditolak
+PASS M1 trigger marker: no-op principal lolos; mutasi spasi-ekor/nol-depan ditolak byte-exact [ins=true noop=true row={"id":10069,"amount":50461,"match_status":"ambiguous","matched_id_pelanggan":"089900000101","matched_id_payment":9604,"applied_at":null,"apply_note":null}]
+PASS J1 journal-reconcile scan PASS sesudah settlement principal [{"ok":true,"applied":false,"note":"journal rantai+identitas terpin+anchor exact+divergensi DB lulus reconcile read-only; enable hanya keputusan owner terpisah (audit91)","read_only":true,"anchor_status":"exact","anchor_seq":19,"anchor_head_sha256":"16090cdab6525f8e250e5961fcb5ed3a4f71b875afe6e32dd9b99af9a5177229","seq":19,"head_sha256":"16090cdab6525f8e250e5961fcb5ed3a4f71b875afe6e32dd9b99af9a5177229","release_enabled":true,"anchor_provisioned":true,"journal_scan":{"reservations":5,"scanned_log":0,"scanned_ops":5,"page_size":200},"checkpoint_configured":true,"checkpoint_seq":19,"checkpoint_sha256":"fe7be43572f4464d3ba6b2a1b9917640afaf6c2604205078d814e983462deb02","_rc":0,"_raw":"{\"ok\":true,\"applied\":false,\"note\":\"journal rantai+identitas terpin+anchor exact+divergensi DB lulus reconcile read-only; enable hanya keputusan owner terpisah (audit91)\",\"read_only\":true,\"anchor_status\":\"exact\",\"anchor_seq\":19,\"anchor_head_sha256\":\"16090cdab6525f8e250e5961fcb5ed3a4f71b875afe6e32dd9b99af9a5177229\",\"seq\":19,\"head_sha256\":\"16090cdab6525f8e250e5961fcb5ed3a4f71b875afe6e32dd9b99af9a5177229\",\"release_enabled\":true,\"anchor_provisioned\":true,\"journal_scan\":{\"reservations\":5,\"scanned_log\":0,\"scanned_ops\":5,\"page_size\":200},\"checkpoint_configured\":true,\"checkpoint_seq\":19,\"checkpoint_sha256\":\"fe7be43572f4464d3ba6b2a1b9917640afaf6c2604205078d814e983462deb02\"}"}]
+PASS J2 invarian 918/919/920 lestari + outbox attempts 0 nol dispatch
+AUDIT104-A target-version harness PASS=47 FAIL=0 waktu=2026-12-19T21:39:53+07:00
+pin manifest digest+path set 28 berkas terverifikasi (tamper/kosong=stop)
+ preflight target wg OK versi=11.8.9-MariaDB-0+deb13u1 from Debian server_id=10401 host=laptopgrt2 skema=a104_wg_iso charset/collation=utf8mb4/utf8mb4_uca1400_ai_ci tls_cipher=TLS_AES_256_GCM_SHA384 fingerprint_skema=162f9f22e6fdfe8d5589177ea95643ac1bed01b699aef213553371bcc763f912 kolom=846
+ preflight target v2 OK versi=10.5.28-MariaDB-ubu2004 server_id=10402 host=a104-db-v2 skema=a104_v2_iso charset/collation=utf8mb4/utf8mb4_general_ci tls_cipher=TLS_AES_256_GCM_SHA384 fingerprint_skema=10c789fee0893869b95a6098532ba47f198ab84a456fd446e0604d16aaae4d4c kolom=437
+== wg schema=a104_wg_iso notify=paylist_notify_wg@172.% writer=a104_writer_wg@172.% definer=a104_definer_wg@172.% mode=rollback-park ==
+ gate/park wg: cabut SELECT view + EXECUTE prosedur notify
+  revoke SELECT view paylist_notify_tuple_status: REVOKE SELECT ON `a104_wg_iso`.`paylist_notify_tuple_status` FROM 'paylist_notify_wg'@'172.%'
+  revoke SELECT view paylist_notify_binding_status: REVOKE SELECT ON `a104_wg_iso`.`paylist_notify_binding_status` FROM 'paylist_notify_wg'@'172.%'
+  revoke SELECT view paylist_notify_release_status: REVOKE SELECT ON `a104_wg_iso`.`paylist_notify_release_status` FROM 'paylist_notify_wg'@'172.%'
+  revoke SELECT view paylist_notify_watch_status: REVOKE SELECT ON `a104_wg_iso`.`paylist_notify_watch_status` FROM 'paylist_notify_wg'@'172.%'
+  revoke SELECT view paylist_notify_receipt_claim_status: REVOKE SELECT ON `a104_wg_iso`.`paylist_notify_receipt_claim_status` FROM 'paylist_notify_wg'@'172.%'
+  revoke EXECUTE prosedur paylist_notify_watch_anchor: REVOKE EXECUTE ON PROCEDURE `a104_wg_iso`.`paylist_notify_watch_anchor` FROM 'paylist_notify_wg'@'172.%'
+  revoke INSERT watch (rollback-park): sudah tercabut, dilewati
+ wg PARKED: SELECT view/EXECUTE prosedur dicabut, definisi A102 + tanpa INSERT watch dipertahankan
+== v2 schema=a104_v2_iso notify=qris_notify_v2@172.% writer=a104_writer_v2@172.% definer=a104_definer_v2@172.% mode=rollback-park ==
+ gate/park v2: cabut SELECT view + EXECUTE prosedur notify
+  revoke SELECT view qris_notify_tuple_status: REVOKE SELECT ON `a104_v2_iso`.`qris_notify_tuple_status` FROM 'qris_notify_v2'@'172.%'
+  revoke SELECT view qris_notify_binding_status: REVOKE SELECT ON `a104_v2_iso`.`qris_notify_binding_status` FROM 'qris_notify_v2'@'172.%'
+  revoke SELECT view qris_notify_release_status: REVOKE SELECT ON `a104_v2_iso`.`qris_notify_release_status` FROM 'qris_notify_v2'@'172.%'
+  revoke SELECT view qris_notify_watch_status: REVOKE SELECT ON `a104_v2_iso`.`qris_notify_watch_status` FROM 'qris_notify_v2'@'172.%'
+  revoke SELECT view qris_notify_receipt_claim_status: REVOKE SELECT ON `a104_v2_iso`.`qris_notify_receipt_claim_status` FROM 'qris_notify_v2'@'172.%'
+  revoke EXECUTE prosedur qris_notify_watch_anchor: REVOKE EXECUTE ON PROCEDURE `a104_v2_iso`.`qris_notify_watch_anchor` FROM 'qris_notify_v2'@'172.%'
+  revoke INSERT watch (rollback-park): sudah tercabut, dilewati
+ v2 PARKED: SELECT view/EXECUTE prosedur dicabut, definisi A102 + tanpa INSERT watch dipertahankan
+HASIL rollback-park OK (gate tetap ditahan operator sampai smoke + keputusan owner; release OFF)
+PASS rollback-park M1 rc=0 kedua billing
+probe duplikat saat park HTTP=500 ledger 1->1
+PASS rollback-park: duplikat HTTP park (bukan ACK palsu), nol kredit
+PASS rerun M1 sesudah park pulih rc=0
+probe duplikat sesudah pulih HTTP=200 ledger 1->1
+PASS sesudah pulih duplikat ACK 200 lagi, nol kredit kedua
+PASS non-executor tetap tanpa provisi akhir
+2026-12-19 21:40:18 0 [Note] mariadbd (initiated by: unknown): Normal shutdown
+2026-12-19 21:40:18 0 [Note] InnoDB: FTS optimize thread exiting.
+2026-12-19 21:40:19 0 [Note] InnoDB: Starting shutdown...
+2026-12-19 21:40:19 0 [Note] InnoDB: Dumping buffer pool(s) to /var/tmp/audit104-wgdata/ib_buffer_pool
+2026-12-19 21:40:19 0 [Note] InnoDB: Buffer pool(s) dump completed at 261219 21:40:19
+2026-12-19 21:40:20 0 [Note] InnoDB: Removed temporary tablespace data file: "./ibtmp1"
+2026-12-19 21:40:20 0 [Note] Shutdown completed; log sequence number 664622; transaction id 720
+2026-12-19 21:40:20 0 [Note] mariadbd: Shutdown complete
+container iso sisa=0 network iso sisa=0 berkas secret/tls sisa=0 (wajib 0)
+PASS cleanup container+network+secret iso terverifikasi
+AUDIT104-A target-version PASS=80 FAIL=0 (runner=33/0 harness=47/0 rc=0) waktu=2026-12-19T21:40:21+07:00

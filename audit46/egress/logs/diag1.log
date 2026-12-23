@@ -1,0 +1,75 @@
+● dev2-egress-firewall.service - Audit46 deny-default egress deV2 staging (FORWARD+DOCKER-USER+INPUT, rekonsiliasi terikat docker)
+     Loaded: loaded (/etc/systemd/system/dev2-egress-firewall.service; enabled; vendor preset: enabled)
+     Active: failed (Result: exit-code) since Sun 2026-12-13 11:20:43 WIB; 11s ago
+    Process: 1103066 ExecStart=/usr/local/sbin/dev2-egress-reconcile.sh (code=exited, status=1/FAILURE)
+   Main PID: 1103066 (code=exited, status=1/FAILURE)
+        CPU: 1.665s
+
+Dec 13 11:20:41 warganet systemd[1]: Starting Audit46 deny-default egress deV2 staging (FORWARD+DOCKER-USER+INPUT, rekonsiliasi terikat docker)...
+Dec 13 11:20:43 warganet dev2-egress-reconcile.sh[1103075]: dev2-egress: rantai FORWARD TIDAK persis
+Dec 13 11:20:43 warganet dev2-egress-reconcile.sh[1103075]: dev2-egress: cek akhir gagal (mode=apply)
+Dec 13 11:20:43 warganet dev2-egress-reconcile.sh[1103066]: EGRESS-RECONCILE-GAGAL: apply gagal, fail-closed 2026-12-13T11:20:43+07:00
+Dec 13 11:20:43 warganet systemd[1]: dev2-egress-firewall.service: Main process exited, code=exited, status=1/FAILURE
+Dec 13 11:20:43 warganet systemd[1]: dev2-egress-firewall.service: Failed with result 'exit-code'.
+Dec 13 11:20:43 warganet systemd[1]: Failed to start Audit46 deny-default egress deV2 staging (FORWARD+DOCKER-USER+INPUT, rekonsiliasi terikat docker).
+Dec 13 11:20:43 warganet systemd[1]: dev2-egress-firewall.service: Consumed 1.665s CPU time.
+Dec 13 09:52:24 warganet dev2-egress-firewall.sh[1041373]: -A INPUT -s 172.20.0.4/32 -m comment --comment dev2-egress-a45 -j REJECT --reject-with icmp-port-unreachable
+Dec 13 09:52:24 warganet systemd[1]: Finished Audit45 deny-default egress deV2 staging (DOCKER-USER).
+Dec 13 09:52:37 warganet systemd[1]: dev2-egress-firewall.service: Succeeded.
+Dec 13 09:52:37 warganet systemd[1]: Stopped Audit45 deny-default egress deV2 staging (DOCKER-USER).
+Dec 13 09:52:37 warganet systemd[1]: Stopping Audit45 deny-default egress deV2 staging (DOCKER-USER)...
+Dec 13 09:52:37 warganet systemd[1]: Starting Audit45 deny-default egress deV2 staging (DOCKER-USER)...
+Dec 13 09:52:38 warganet dev2-egress-firewall.sh[1041672]: dev2-egress-firewall: aturan dev2-egress-a45 terpasang untuk 172.20.0.4/32 (DOCKER-USER+INPUT)
+Dec 13 09:52:38 warganet dev2-egress-firewall.sh[1041754]: -A DOCKER-USER -s 172.20.0.4/32 -m conntrack --ctstate RELATED,ESTABLISHED -m comment --comment dev2-egress-a45 -j ACCEPT
+Dec 13 09:52:38 warganet dev2-egress-firewall.sh[1041754]: -A DOCKER-USER -s 172.20.0.4/32 -d 172.20.0.1/32 -p tcp -m tcp --dport 3307 -m comment --comment dev2-egress-a45 -j ACCEPT
+Dec 13 09:52:38 warganet dev2-egress-firewall.sh[1041754]: -A DOCKER-USER -s 172.20.0.4/32 -d 172.20.0.5/32 -p tcp -m tcp --dport 3306 -m comment --comment dev2-egress-a45 -j ACCEPT
+Dec 13 09:52:38 warganet dev2-egress-firewall.sh[1041754]: -A DOCKER-USER -s 172.20.0.4/32 -d 172.20.0.250/32 -p tcp -m multiport --dports 80,443,465,587,53 -m comment --comment dev2-egress-a45 -j ACCEPT
+Dec 13 09:52:38 warganet dev2-egress-firewall.sh[1041754]: -A DOCKER-USER -s 172.20.0.4/32 -d 172.20.0.250/32 -p udp -m udp --dport 53 -m comment --comment dev2-egress-a45 -j ACCEPT
+Dec 13 09:52:38 warganet dev2-egress-firewall.sh[1041754]: -A DOCKER-USER -s 172.20.0.4/32 -m limit --limit 5/min --limit-burst 10 -m comment --comment dev2-egress-a45 -j LOG --log-prefix "DEV2-EGRESS-DENY:"
+Dec 13 09:52:38 warganet dev2-egress-firewall.sh[1041754]: -A DOCKER-USER -s 172.20.0.4/32 -m comment --comment dev2-egress-a45 -j REJECT --reject-with icmp-port-unreachable
+Dec 13 09:52:38 warganet dev2-egress-firewall.sh[1041756]: -A INPUT -s 172.20.0.4/32 -m conntrack --ctstate RELATED,ESTABLISHED -m comment --comment dev2-egress-a45 -j ACCEPT
+Dec 13 09:52:38 warganet dev2-egress-firewall.sh[1041756]: -A INPUT -s 172.20.0.4/32 -p tcp -m tcp --dport 3307 -m comment --comment dev2-egress-a45 -j ACCEPT
+Dec 13 09:52:38 warganet dev2-egress-firewall.sh[1041756]: -A INPUT -s 172.20.0.4/32 -m limit --limit 5/min --limit-burst 10 -m comment --comment dev2-egress-a45 -j LOG --log-prefix "DEV2-EGRESS-DENY-IN:"
+Dec 13 09:52:38 warganet dev2-egress-firewall.sh[1041756]: -A INPUT -s 172.20.0.4/32 -m comment --comment dev2-egress-a45 -j REJECT --reject-with icmp-port-unreachable
+Dec 13 09:52:38 warganet systemd[1]: Finished Audit45 deny-default egress deV2 staging (DOCKER-USER).
+Dec 13 11:20:41 warganet systemd[1]: dev2-egress-firewall.service: Succeeded.
+Dec 13 11:20:41 warganet systemd[1]: Stopped Audit46 deny-default egress deV2 staging (FORWARD+DOCKER-USER+INPUT, rekonsiliasi terikat docker).
+Dec 13 11:20:41 warganet systemd[1]: Stopping Audit46 deny-default egress deV2 staging (FORWARD+DOCKER-USER+INPUT, rekonsiliasi terikat docker)...
+Dec 13 11:20:41 warganet systemd[1]: Starting Audit46 deny-default egress deV2 staging (FORWARD+DOCKER-USER+INPUT, rekonsiliasi terikat docker)...
+Dec 13 11:20:43 warganet dev2-egress-reconcile.sh[1103075]: dev2-egress: rantai FORWARD TIDAK persis
+Dec 13 11:20:43 warganet dev2-egress-reconcile.sh[1103075]: dev2-egress: cek akhir gagal (mode=apply)
+Dec 13 11:20:43 warganet dev2-egress-reconcile.sh[1103066]: EGRESS-RECONCILE-GAGAL: apply gagal, fail-closed 2026-12-13T11:20:43+07:00
+Dec 13 11:20:43 warganet systemd[1]: dev2-egress-firewall.service: Main process exited, code=exited, status=1/FAILURE
+Dec 13 11:20:43 warganet systemd[1]: dev2-egress-firewall.service: Failed with result 'exit-code'.
+Dec 13 11:20:43 warganet systemd[1]: Failed to start Audit46 deny-default egress deV2 staging (FORWARD+DOCKER-USER+INPUT, rekonsiliasi terikat docker).
+Dec 13 11:20:43 warganet systemd[1]: dev2-egress-firewall.service: Consumed 1.665s CPU time.
+== tagged ==
+-A FORWARD -s 172.20.0.4/32 -m conntrack --ctstate RELATED,ESTABLISHED -m comment --comment dev2-egress-a46 -j ACCEPT
+-A FORWARD -s 172.20.0.4/32 -d 172.20.0.1/32 -p tcp -m tcp --dport 3307 -m comment --comment dev2-egress-a46 -j ACCEPT
+-A FORWARD -s 172.20.0.4/32 -d 172.20.0.5/32 -p tcp -m tcp --dport 3306 -m comment --comment dev2-egress-a46 -j ACCEPT
+-A FORWARD -s 172.20.0.4/32 -d 172.20.0.250/32 -p tcp -m multiport --dports 80,443,465,587,53 -m comment --comment dev2-egress-a46 -j ACCEPT
+-A FORWARD -s 172.20.0.4/32 -d 172.20.0.250/32 -p udp -m udp --dport 53 -m comment --comment dev2-egress-a46 -j ACCEPT
+-A FORWARD -s 172.20.0.4/32 -m limit --limit 5/min --limit-burst 10 -m comment --comment dev2-egress-a46 -j LOG --log-prefix "DEV2-EGRESS-DENY:"
+-A FORWARD -s 172.20.0.4/32 -m comment --comment dev2-egress-a46 -j REJECT --reject-with icmp-port-unreachable
+-A DOCKER-USER -s 172.20.0.4/32 -m conntrack --ctstate RELATED,ESTABLISHED -m comment --comment dev2-egress-a46 -j ACCEPT
+-A DOCKER-USER -s 172.20.0.4/32 -d 172.20.0.1/32 -p tcp -m tcp --dport 3307 -m comment --comment dev2-egress-a46 -j ACCEPT
+-A DOCKER-USER -s 172.20.0.4/32 -d 172.20.0.5/32 -p tcp -m tcp --dport 3306 -m comment --comment dev2-egress-a46 -j ACCEPT
+-A DOCKER-USER -s 172.20.0.4/32 -d 172.20.0.250/32 -p tcp -m multiport --dports 80,443,465,587,53 -m comment --comment dev2-egress-a46 -j ACCEPT
+-A DOCKER-USER -s 172.20.0.4/32 -d 172.20.0.250/32 -p udp -m udp --dport 53 -m comment --comment dev2-egress-a46 -j ACCEPT
+-A DOCKER-USER -s 172.20.0.4/32 -m limit --limit 5/min --limit-burst 10 -m comment --comment dev2-egress-a46 -j LOG --log-prefix "DEV2-EGRESS-DENY:"
+-A DOCKER-USER -s 172.20.0.4/32 -m comment --comment dev2-egress-a46 -j REJECT --reject-with icmp-port-unreachable
+-A INPUT -s 172.20.0.4/32 -m conntrack --ctstate RELATED,ESTABLISHED -m comment --comment dev2-egress-a46 -j ACCEPT
+-A INPUT -s 172.20.0.4/32 -p tcp -m tcp --dport 3307 -m comment --comment dev2-egress-a46 -j ACCEPT
+-A INPUT -s 172.20.0.4/32 -m limit --limit 5/min --limit-burst 10 -m comment --comment dev2-egress-a46 -j LOG --log-prefix "DEV2-EGRESS-DENY-IN:"
+-A INPUT -s 172.20.0.4/32 -m comment --comment dev2-egress-a46 -j REJECT --reject-with icmp-port-unreachable
+== check ==
+dev2-egress: rantai FORWARD TIDAK persis
+check-exit=1
+== reconcile manual ==
+dev2-egress: rantai FORWARD TIDAK persis
+dev2-egress: cek akhir gagal (mode=apply)
+EGRESS-RECONCILE-GAGAL: apply gagal, fail-closed 2026-12-13T11:20:57+07:00
+reconcile-exit=1
+== verify ==
+EGRESS-NOT-VERIFIED: aturan firewall tidak persis
+verify-exit=1

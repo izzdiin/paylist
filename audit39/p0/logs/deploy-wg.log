@@ -1,0 +1,57 @@
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1629957, host laptopgrt2, mode deploy)
+SPEC: 6 berkas (mode deploy)
+[A] finance/in.php: sha live cocok basis f9bd0b90eb33…
+[A] cust/in.php: sha live cocok basis a1f0dbd1d492…
+[A] finance/history_proforma.php: sha live cocok basis b88252082ab4…
+[A] paylist/paylist_match.php: sha live cocok basis 00bae6315b77…
+[A] paylist/paylist_apply.php: sha live cocok basis 26a9282692a0…
+[A] payment/index.php: sha live cocok basis 0e75fe995093…
+[B] finance/in.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit39-20261212/in.php.bak-20261211-audit39 sha cocok live
+  [B2] stage /var/www/html/finance/.in.php.a35tmp sha cocok patch 28cee1285fd1… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=28cee1285fd1… 644 www-data:www-data
+[B] cust/in.php
+  [B1] nama .bak sudah ada milik lain — pakai /usr/local/app/app-warganet-staging/backup-audit39-20261212/in.php.bak-20261211-audit39-1629957
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit39-20261212/in.php.bak-20261211-audit39-1629957 sha cocok live
+  [B2] stage /var/www/html/cust/.in.php.a35tmp sha cocok patch 4f3a2d2a75cf… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=4f3a2d2a75cf… 644 www-data:www-data
+[B] finance/history_proforma.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit39-20261212/history_proforma.php.bak-20261211-audit39 sha cocok live
+  [B2] stage /var/www/html/finance/.history_proforma.php.a35tmp sha cocok patch b87379105b96… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=b87379105b96… 644 www-data:www-data
+[B] paylist/paylist_match.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit39-20261212/paylist_match.php.bak-20261211-audit39 sha cocok live
+  [B2] stage /var/www/html/paylist/.paylist_match.php.a35tmp sha cocok patch 0f08675fb4c3… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r + include
+  [B5] rename atomik OK: live=0f08675fb4c3… 644 www-data:www-data
+[B] paylist/paylist_apply.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit39-20261212/paylist_apply.php.bak-20261211-audit39 sha cocok live
+  [B2] stage /var/www/html/paylist/.paylist_apply.php.a35tmp sha cocok patch a77e730cafcc… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=a77e730cafcc… 644 www-data:www-data
+[B] payment/index.php
+  [B1] backup /usr/local/app/app-warganet-staging/backup-audit39-20261212/index.php.bak-20261211-audit39 sha cocok live
+  [B2] stage /var/www/html/payment/.index.php.a35tmp sha cocok patch fd86d3bfe41b… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=fd86d3bfe41b… 644 www-data:www-data
+[C] smoke http://127.0.0.1:3110/ -> 200 OK
+[C] auth probe http://127.0.0.1:3110/paylist/notify.php POST {} -> 401 OK
+DEPLOY-OK: 6 berkas diubah, 0 sudah patch (idempotent)
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+singlewriter rc=0
+28cee1285fd1600eb69c424ae4b110fbe4b5b732228b725171122a111ef6683a  /var/www/html/finance/in.php
+4f3a2d2a75cff5341fcbbf3a6d6410c231801992c0e25e98d89372d62a6de6ae  /var/www/html/cust/in.php
+b87379105b960bcdf40a6b4b3d23141fff730c806414e44278d104dd936b81ad  /var/www/html/finance/history_proforma.php
+0f08675fb4c30e68ae88471cbc77f080f7fa9f71d8538588585bcdba59512daf  /var/www/html/paylist/paylist_match.php
+a77e730cafcc402b785d93280bc9afa20d151e75c88c678543ffbdb29fdb9a99  /var/www/html/paylist/paylist_apply.php
+fd86d3bfe41b69d32d999cfc9b6a01e977393faece0fd98de856175ff69a3718  /var/www/html/payment/index.php
+total 208
+-rwxrwxr-x 1 root root  10990 Oct 28  2024 history_proforma.php.bak-20261211-audit39
+-rw-r--r-- 1 root root  43508 Dec 12 11:08 index.php.bak-20261211-audit39
+-rwxrwxr-x 1 root root   6897 Oct 22 09:07 in.php.bak-20261211-audit39
+-rwxrwxr-x 1 root root   8199 Oct 22 09:07 in.php.bak-20261211-audit39-1629957
+-rw-r--r-- 1 root root  20129 Dec 12 11:08 paylist_apply.php.bak-20261211-audit39
+-rw-r--r-- 1 root root 112963 Dec 12 14:17 paylist_match.php.bak-20261211-audit39

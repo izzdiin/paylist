@@ -1,0 +1,18 @@
+# Kandidat terpin audit115 (satu versi, belum apply)
+
+Artefak final provenance (6 berkas patch/final) + recorder catat-patched + grant delta/rollback/state-check + provision patch. Config wajib saat GO: providers + provider_packages exact per billing (fail-closed bila hilang/invalid), STRICT_TRANS_TABLES terverifikasi postcondition.
+
+```
+092ad447d926afbcfbce2d0919eef4c838ef884ebbc4e6535dd7bb8687ea98c4  paylist/containment_b.php
+dc1e6702a674fabe57aa4fd26c58cd35bb0110757701cd1a66265b528b5e2e23  paylist/containment_release.php
+f29b8bf3a43791efc2f404b9d0544d3009611edb93bab2eeb3ead03d65b50c1f  paylist/release_authority.php
+ed56cf3983d248ccf893fda5dfe92ecefe250a6c046434f21551889b2d60bb2c  bayarQR/containment_b.php
+84d4fb22f13701178bc9ef869e8648e78a0506f08e66b1ed97b364ba2be4f8d5  bayarQR/containment_release.php
+f29b8bf3a43791efc2f404b9d0544d3009611edb93bab2eeb3ead03d65b50c1f  bayarQR/release_authority.php
+f13fa7501e66af5334b2f584ab83896d17de71d126241e7b6117f1e48ebe9ffd  audit115-work/b-recorder/catat-patched.php
+366f5cc5ecf14e9af329957fab2f08c4d90b7703d87a944f8a937900a63c9d89  audit115-work/b-recorder/recorder-grant-delta.sql
+e86ed782aa3d3e2e32684cdea941bde86d7ca07d8b8ef1a6b5394eccc18a4213  audit115-work/b-recorder/recorder-grant-rollback.sql
+da7908f5d31ee3e505ce6aae83f262664225903e1b57cda655b7dcf0ae67760a  audit115-work/b-recorder/recorder-state-check.sql
+65e4fd08340b2d5e6d9bef9baa32bbd33095bbc7bbbafd266e99926733424a84  audit115-work/b-recorder/provision-a108-recorder.patch
+b606419b86d754e0b2af449d87edc08a687059c960c5387e41d96ec32e4ee8dd  audit115-work/b-recorder/catat-strict-insert.patch
+```

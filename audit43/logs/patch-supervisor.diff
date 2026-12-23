@@ -1,0 +1,57 @@
+--- /home/hatch/workspace/pl28d-work/mvp-p1/audit43-work/live-wg/worker_supervisor.php	2026-12-12 20:32:55.271596611 +0000
++++ /home/hatch/workspace/pl28d-work/mvp-p1/audit43-work/patched/paylist/worker_supervisor.php	2026-12-12 20:35:55.493726101 +0000
+@@ -138,6 +138,7 @@
+ $status = proc_get_status($proc);
+ $leaderPid = (int)$status['pid'];
+ $myPgid = (int)@posix_getpgid(0);
++$mySid = function_exists('posix_getsid') ? (int)@posix_getsid(0) : 0;
+ $start = microtime(true);
+ 
+ // Himpunan teramati: pid=>starttime, pgids, sids (tanpa grup sendiri).
+@@ -147,12 +148,20 @@
+ $leaderPgid = null;
+ $leaderSid = null;
+ $scanIncomplete = [];
+-$snapshot = function () use (&$observed, &$pgids, &$sids, &$leaderPgid, &$leaderSid, $leaderPid, $myPgid, &$scanIncomplete) {
++$snapshot = function () use (&$observed, &$pgids, &$sids, &$leaderPgid, &$leaderSid, $leaderPid, $myPgid, $mySid, &$scanIncomplete) {
+     [$scan, $scanIncomplete] = pf_scan2();
+     if (!$scan) return false;
+     // Leader setsid: pgid/sid-nya dicatat SEGERA (sebelum deadline),
+-    // bukan sesudah timeout seperti versi lama.
+-    if (isset($scan[$leaderPid])) {
++    // bukan sesudah timeout seperti versi lama. Audit43: HANYA
++    // sesudah setsid() benar-benar jalan (sid == pid leader).
++    // Snapshot pertama kerap mendahului setsid: leader masih di
++    // pgid/sid supervisor, dan mencatatnya membuat orphan
++    // descendant (pgid=sid=pid leader) tidak pernah cocok dengan
++    // himpunan teramati — race stub D21 audit42 (rc0, survivor
++    // sleep tersisa). Selama belum setsid, leaderPgid/leaderSid
++    // tetap null; fallback sesudah leader exit mengisinya dengan
++    // pid leader dan snapshot ulang menemukan orphan via sid.
++    if (isset($scan[$leaderPid]) && $scan[$leaderPid]['sid'] === $leaderPid) {
+         $leaderPgid = $scan[$leaderPid]['pgid'];
+         $leaderSid = $scan[$leaderPid]['sid'];
+     }
+@@ -168,7 +177,10 @@
+         if (!isset($scan[$pid]) || $pid === getmypid()) continue;
+         $observed[$pid] = $scan[$pid]['starttime'];
+         if ($scan[$pid]['pgid'] !== $myPgid) $pgids[$scan[$pid]['pgid']] = true;
+-        $sids[$scan[$pid]['sid']] = true;
++        // Sid supervisor sendiri bukan sid job: mencatatnya
++        // membuat quiescence mustahil dan killObserved bisa
++        // menyasar anggota sesi supervisor.
++        if ($scan[$pid]['sid'] !== $mySid) $sids[$scan[$pid]['sid']] = true;
+     }
+     return true;
+ };
+@@ -250,7 +262,9 @@
+         break;
+     }
+     if ((microtime(true) - $start) >= $deadline) { $timedOut = true; break; }
+-    usleep(50000);
++    // Audit43: poll 10 ms (dari 50 ms) agar descendant berumur
++    // pendek lebih mungkin teramati sebelum leader exit.
++    usleep(10000);
+ }
+ // Snapshot terakhir + PGID cadangan setsid (pgid=sid=leader) bila
+ // leader exit sangat cepat sebelum snapshot pertama sempat mencatat.

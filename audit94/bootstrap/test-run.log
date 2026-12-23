@@ -1,0 +1,36 @@
+PASS bootstrap store hilang dibuat eksplisit kosong
+PASS signed-empty bootstrap diterima recovery
+PASS latest normal kosong BLOCK
+PASS append seq1 langsung ke sink kosong ditolak genesis-only
+PASS kandidat lama tail2 ke sink kosong BLOCK nol kredit iso
+PASS genesis ack established=true
+PASS marker established persisten 0600
+PASS receipt_check seq1 sesudah genesis ack
+PASS cabang basi seq1 lain ditolak 409
+PASS retry persis dedupe
+PASS writer kedua flock BLOCK
+PASS restart established latest seq1 prefix sah
+PASS suffix seq2 di atas prefix sah ack
+PASS established store hilang BLOCK mode established
+PASS established store hilang BLOCK walau config bootstrap (marker terkonsumsi)
+PASS store hilang + kandidat lama BLOCK nol kredit iso
+PASS established store kosong BLOCK mode established
+PASS established store kosong BLOCK walau config bootstrap
+PASS config sink lama tanpa pin BLOCK start
+PASS pin authority tak persis BLOCK
+PASS pin genesis tak persis BLOCK
+PASS provision_id invalid BLOCK
+PASS direktori store 0755 BLOCK
+PASS store symlink BLOCK
+PASS marker provision_id lain BLOCK
+PASS client established signed-empty BLOCK (bukan recovery)
+PASS latest provision_id tak persis BLOCK
+PASS gerbang murni established tail0 BLOCK
+PASS gerbang murni bootstrap tail2 BLOCK
+PASS gerbang murni bootstrap tail0 lolos
+PASS authority kedua tree identik
+PASS PHP validate pin provisi wajib
+PASS PHP recovery gerbang sink kosong sebelum push
+PASS PHP signed-empty established empty=false
+PASS PHP ack verifikasi pin+genesis established
+TOTAL 35/0

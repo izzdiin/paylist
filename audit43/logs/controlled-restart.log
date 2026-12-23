@@ -1,0 +1,60 @@
+OLD_ID=41d6fc896001a90adf06ce50c76013b884622039efff3f8424d73f9bf3352009
+old image=html-v2-php8:latest created=2026-12-04T12:01:16.875411593Z restart=unless-stopped
+smoke awal http=302
+PASS: smoke awal 302
+--- buat fence kotor sah: job stub leader-child exit125 ---
+FENCE-ACQUIRED label=a43restart generation=789 (hash token host)
+2026-12-13T03:40:08+07:00 RUN label=a43restart generation=789 job=paylist-job-789-b93371 container=warganet-staging start_by=1797108026
+leader-exit child-spawned marker=/tmp/a38-marker-leader
+2026-12-12T20:40:09+00:00 supervisor label=a43restart leader exit normal tetapi descendant masih hidup — TERM descendant/pgid teramati
+2026-12-12T20:40:09+00:00 supervisor label=a43restart script=a38-stub-leader-child.php leader_pid=7 leader_pgid=7 observed_pids=3 observed_pgids=1 observed_sids=1 deadline_s=20 dur_s=0.193 timed_out=0 child_exit=0 fencing_event=descendant-sesudah-leader-exit generation=789 verified_quiescence=1
+2026-12-12T20:40:09+00:00 FENCING-EVENT label=a43restart descendant-sesudah-leader-exit terkandung, quiescence terverifikasi, fence container dibersihkan
+prl_run_job rc=125
+PASS: job stub abnormal exit125, tanpa ack
+FENCE-ACTIVE host state=ok generation=789 label=a43restart container=warganet-staging container_id=41d6fc896001a90adf06ce50c76013b884622039efff3f8424d73f9bf3352009 job=paylist-job-789-b93371 job_id=60e69eacaf6a510ce939fe96a64fe4d9be43978b62ed9658734977002df57433
+FENCE-ACTIVE {"v":39,"label":"a43restart","owner_pid":0,"started_at":"2026-12-12T20:40:06+00:00","state":"active","observed":[],"pgids":[],"sids":[],"token_hash":"a348fec867b2\u2026","generation":789,"container_id":"41d6fc896001a90adf06ce50c76013b884622039efff3f8424d73f9bf3352009","job_name":"paylist-job-789-b93371","start_by":1797108026,"acquired_by":"host"}
+PASS: fence host+container kotor sesudah job abnormal
+--- negatif: clear-verify restart ID salah ditolak ---
+LOCK-BUSY clear-verify ditolak
+FAIL: clear restart new-id salah ditolak 125
+PASS: fence host tetap kotor sesudah negatif
+--- recreate container terkendali (clone config persis) ---
+warganet-staging
+create rc= 0 new_id= 694a33fd370d3d6d48816e2e8b20126bfa84afd6f1bb7ffe093c944d25af6caa
+PASS: container baru terbuat clone config
+PASS: container baru start
+NEW_ID=694a33fd370d3d6d48816e2e8b20126bfa84afd6f1bb7ffe093c944d25af6caa
+PASS: ID baru berbeda dan 64 hex
+smoke container baru http=302
+PASS: smoke container baru 302
+FENCE-ABSENT
+PASS: fence container baru absen (namespace lama hancur)
+PASS: fence host tetap kotor sebelum clear-verify restart
+23c1555d107c3d9686c68afdc88313b82039d0d71934f260f42f81ac1b7caf94  /var/www/html/paylist/worker_supervisor.php
+716ff7172fb6a78c33f2cee3b949a9e4a7415f391b0ba3557c1c20385589d4de  /var/www/html/paylist/paylist_match.php
+--- rekonsiliasi efek tak pasti ---
+918logged=3 outbox=0 prov=0 nonfixture={"spent":[61,"115932722886"],"old_amb":[0,"0"],"log918":"c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19"}
+fixture payment=0 log=0 pelanggan=0 quarantine=0
+legacy_nyata >7hari total=19 terjoin-berkode=0 terjoin-kodeNULL=0 tanpa-join=19
+legacy_nyata <=7hari total=0 terjoin-berkode= terjoin-kodeNULL= tanpa-join=
+legacy_nyata semua total=19 terjoin-berkode=0 terjoin-kodeNULL=0 tanpa-join=19
+ops cols=account,operation_key_hash,actor,payment_id,id_pelanggan,state,result_code,result_json,idtrx,amount,created_at,updated_at
+ops pk=operation_key_hash quarantine pk=account,log_id,legacy_pemasukan_id quarantine rows=0 old_amb rows=0
+PASS: 918 logged 3, outbox/prov 0 sesudah restart
+PASS: klaim nonfixture tak berubah sesudah restart
+PASS: hash log 918/919/920 tak berubah
+--- negatif old-id salah, lalu clear-verify restart sah ---
+LOCK-BUSY clear-verify ditolak
+FAIL: clear restart old-id salah ditolak 125
+LOCK-BUSY clear-verify ditolak
+clear-verify restart rc=3
+FAIL: clear-verify restart old/new persis + rekonsiliasi
+FENCE-ACTIVE host state=ok generation=789 label=a43restart container=warganet-staging container_id=41d6fc896001a90adf06ce50c76013b884622039efff3f8424d73f9bf3352009 job=paylist-job-789-b93371 job_id=60e69eacaf6a510ce939fe96a64fe4d9be43978b62ed9658734977002df57433
+FENCE-ABSENT
+FAIL: fence host+container bersih sesudah clear
+--- tick watchdog nyata sesudah restart ---
+2026-12-13T03:41:46+07:00 watchdog dilewati: FENCE-ACTIVE host state=ok generation=789 label=a43restart — clear-verify operator diperlukan
+FAIL: watchdog nyata jalan lagi sesudah restart
+container lama rollback: 41d6fc896001a90adf06ce50c76013b884622039efff3f8424d73f9bf3352009 exited
+HASIL CONTROLLED-RESTART: PASS=13 FAIL=5 OLD_ID=41d6fc896001a90adf06ce50c76013b884622039efff3f8424d73f9bf3352009 NEW_ID=694a33fd370d3d6d48816e2e8b20126bfa84afd6f1bb7ffe093c944d25af6caa
+restart_rc=1

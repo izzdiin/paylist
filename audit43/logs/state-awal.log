@@ -1,0 +1,8 @@
+918logged=3 outbox=0 prov=0 nonfixture={"spent":[61,"115932722886"],"old_amb":[0,"0"],"log918":"c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19"}
+fixture payment=0 log=0 pelanggan=0 quarantine=0
+legacy_nyata >7hari total=19 terjoin-berkode=0 terjoin-kodeNULL=0 tanpa-join=19
+legacy_nyata <=7hari total=0 terjoin-berkode= terjoin-kodeNULL= tanpa-join=
+legacy_nyata semua total=19 terjoin-berkode=0 terjoin-kodeNULL=0 tanpa-join=19
+ops cols=account,operation_key_hash,actor,payment_id,id_pelanggan,state,result_code,result_json,idtrx,amount,created_at,updated_at
+ops pk=operation_key_hash quarantine pk=account,log_id,legacy_pemasukan_id quarantine rows=0 old_amb rows=0
+rc=0

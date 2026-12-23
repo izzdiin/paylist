@@ -1,0 +1,162 @@
+/root/audit50-egress-incoming/host/dev2-egress-common.sh
+/root/audit50-egress-incoming/host/dev2-egress-docker-hook.sh
+/root/audit50-egress-incoming/host/dev2-egress-firewall.service
+/root/audit50-egress-incoming/host/dev2-egress-firewall.sh
+/root/audit50-egress-incoming/host/dev2-egress-prearm.service
+/root/audit50-egress-incoming/host/dev2-egress-reconcile.service
+/root/audit50-egress-incoming/host/dev2-egress-reconcile.sh
+/root/audit50-egress-incoming/host/dev2-egress-reconcile.timer
+/root/audit50-egress-incoming/host/dev2-egress-verify.sh
+/root/audit50-egress-incoming/host/dev2-staging-admission.service
+/root/audit50-egress-incoming/host/dev2-staging-admission.sh
+/root/audit50-egress-incoming/host/docker.service.d/10-dev2-egress.conf
+/root/audit50-egress-incoming/install-a50.sh
+/root/audit50-egress-incoming/sim-a50.sh
+/root/audit50-egress-incoming/state-probe.php
+/root/audit50-egress-incoming/unit-a50.py
+LOCK OK; fence pra-ada (tidak dibersihkan):
+-rw-r--r-- 1 root root 510 Dec 13 20:50 /var/lock/paylist-staging-fence.host
+generasi awal=3872
+STATE0 billing=deV2 log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+spent_total=73
+effect_outbox=0 effect_status=kosong alert_outbox=42 alert_status=sent=6,failed=12,cancelled=24 alert_pending=0 prov=0 alert_enabled=1
+baru audit50 (rollback=hapus): /usr/local/sbin/dev2-egress-common.sh
+baru audit50 (rollback=hapus): /var/lib/dev2-egress/pinned-identity
+BACKUP-OK /usr/local/app/deV2/backup-audit50-20261213 (luar webroot, mode 700)
+SHA sebelum:
+dcb73137104dc3fc801a9de0c72f7b247d18facdcee6fff791f00c53a6dff599  /usr/local/sbin/dev2-egress-firewall.sh
+f3cae0aed1c186e02e526d96afb565e6d70461bb2e6d91c438f51908ab6eba3e  /usr/local/sbin/dev2-egress-verify.sh
+d954075ebffca63b86813bc474ce014fc6fe3011ea38fef4fb021514f33164c4  /usr/local/sbin/dev2-egress-reconcile.sh
+5c09cf9a9d6ab8d51a48eb0a0a9264103ef742506a7803c5809680546abb085f  /usr/local/sbin/dev2-egress-docker-hook.sh
+85b307005dab228788f23def77879dd8f97975087868d08faddc0fb149374938  /usr/local/sbin/dev2-staging-admission.sh
+e41f1a701858621e41ca0eae4ec2df241a58b8f9a42fd0d604279eed39eeb520  /etc/systemd/system/dev2-egress-firewall.service
+c4a31fb01b96b6953eb947c3a8a02eb569965331b1e9177e6d1e0bd4231f74e0  /etc/systemd/system/dev2-egress-reconcile.service
+45949c1143bced017e9398ee3458ad35fe7adb3e589b622e787a5c8f97b7a20d  /etc/systemd/system/dev2-egress-reconcile.timer
+efae0342a7fc5e9bd7235e2b5d411d7f9c423c3e2aa18b5a386af9687498fcaf  /etc/systemd/system/dev2-egress-prearm.service
+88c0767c64c52011f5ac41f95058077f94ade7f77174306ae454d5e1cff78782  /etc/systemd/system/dev2-staging-admission.service
+54ccf8490e30ee474093f63560de8f664011ba2fee0d1c70425d4bee1424d774  /etc/systemd/system/docker.service.d/10-dev2-egress.conf
+76dbba1e1c9c17bf2d7f5064fa050a091a7542dd7a8e34337609006b9f5c85b5  /usr/local/app/deV2/compose.egress.yml
+ls: cannot access '/usr/local/sbin/dev2-egress-common.sh': No such file or directory
+ls: cannot access '/var/lib/dev2-egress/pinned-identity': No such file or directory
+deV2 id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc status=running paused=false restart=no started=2026-12-13T12:10:46.684519704Z
+v2New id=5a5dbd0c5dc3ef7b8a5cd76fd7cfbff46e3d9929a034ac6962608cd7b5db75cf status=running started=2026-12-11T18:57:20.036971996Z
+INSTALL-FILES-OK bash-n bersih
+== pin identitas aktual (validasi konfigurasi persis dulu) ==
+PIN-OK container_id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc network_id=bc57e8bf14fdbefb4c16e5e1e1bf94d018d0aa18a205fa4ca1d3a9035f12f3e7 sink_id=8885337261e1402ea6e7262473f587cf14db253972ed7c7f2462e81118caccfc db_id=0d16dfd89ef7d00a53f3879d5b751a1325a2cc610d12c70e288d5c48dd18c062
+700 root:root /var/lib/dev2-egress
+600 root:root /var/lib/dev2-egress/pinned-identity
+container_id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc
+network_id=bc57e8bf14fdbefb4c16e5e1e1bf94d018d0aa18a205fa4ca1d3a9035f12f3e7
+sink_id=8885337261e1402ea6e7262473f587cf14db253972ed7c7f2462e81118caccfc
+db_id=0d16dfd89ef7d00a53f3879d5b751a1325a2cc610d12c70e288d5c48dd18c062
+container_image=sha256:5670c236aa853639ff994fc3ba5a06149f435b2d99d4e8bda62df7a9eab28988
+sink_image=sha256:95841b52afccd2e35c8dc984e4c6b2d5e6d2f95d8349bfdca504c92358f135d8
+db_image=sha256:8ed1c0b6a8dda02abf6f747ac8c7e6f90597c50e15a5ccd4686ab7797a1fa167
+pinned_at=2026-12-13T21:37:52+07:00
+pinned_by=dev2-staging-admission --pin-current (operator eksplisit)
+== firewall check + verify + reconcile + admission ==
+dev2-egress: check OK prefix kontigu persis (mode=check, rantai: FORWARD DOCKER-USER INPUT)
+dev2-egress: deny independen tidak aktif
+deny-present rc=1 (1=diharapkan tidak aktif)
+EGRESS-VERIFIED 2026-12-13T21:37:59+07:00 container_id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc network_id=bc57e8bf14fdbefb4c16e5e1e1bf94d018d0aa18a205fa4ca1d3a9035f12f3e7 rules_sha256=3b6777a5cdae851dc22d9b908fa0caad5f7dbabdbb0722c882bf42437d89578a
+EGRESS-VERIFIED 2026-12-13T21:38:04+07:00 container_id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc network_id=bc57e8bf14fdbefb4c16e5e1e1bf94d018d0aa18a205fa4ca1d3a9035f12f3e7 rules_sha256=3b6777a5cdae851dc22d9b908fa0caad5f7dbabdbb0722c882bf42437d89578a
+EGRESS-RECONCILE-OK: identitas terpin + aturan persis + terverifikasi id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc 2026-12-13T21:38:05+07:00
+ADMISSION: validasi identitas terkonfigurasi (ID pin, network, IP, IPv6) sebelum admisi
+ADMISSION: identitas persis id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc network_id=bc57e8bf14fdbefb4c16e5e1e1bf94d018d0aa18a205fa4ca1d3a9035f12f3e7 ip_terkonfigurasi=172.20.0.4 status=running paused=false
+ADMISSION: prearm deny persisten FORWARD+INPUT
+dev2-egress: sudah persis, tidak ada perubahan (mode=prearm)
+ADMISSION: apply+check aturan penuh
+dev2-egress: sudah persis, tidak ada perubahan (mode=apply)
+ADMISSION: deV2 sudah jalan id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc, verifikasi ulang
+EGRESS-VERIFIED 2026-12-13T21:38:12+07:00 container_id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc network_id=bc57e8bf14fdbefb4c16e5e1e1bf94d018d0aa18a205fa4ca1d3a9035f12f3e7 rules_sha256=3b6777a5cdae851dc22d9b908fa0caad5f7dbabdbb0722c882bf42437d89578a
+ADMISSION-OK: deV2 id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc diterima sesudah identitas+egress terverifikasi 2026-12-13T21:38:13+07:00
+is-enabled:
+enabled
+enabled
+enabled
+enabled
+is-active:
+active
+active
+active
+active
+active
+== systemd-analyze verify ==
+[0;1;38;5;185m/lib/systemd/system/plymouth-start.service:16: Unit configured to use KillMode=none. This is unsafe, as it disables systemd's process lifecycle management for the service. Please update your service to use a safer KillMode=, such as 'mixed' or 'control-group'. Support for KillMode=none is deprecated and will eventually be removed.[0m
+analyze-pipe-exit=0
+== marker terikat ID ==
+-rw------- 1 root root 289 Dec 13 21:38 /run/dev2-egress-verified
+--/run/dev2-egress-verified
+container_id=927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc
+network_id=bc57e8bf14fdbefb4c16e5e1e1bf94d018d0aa18a205fa4ca1d3a9035f12f3e7
+reason=verified
+at=2026-12-13T21:38:12+07:00
+pid=1845534
+rules_sha256=3b6777a5cdae851dc22d9b908fa0caad5f7dbabdbb0722c882bf42437d89578a
+== aturan ==
+-P FORWARD ACCEPT
+-A FORWARD -s 172.20.0.4/32 -m comment --comment dev2-egress-a49 -j DEV2-EGRESS-FWD
+-A FORWARD -j DOCKER-USER
+-N DOCKER-USER
+-A DOCKER-USER -s 172.20.0.4/32 -m comment --comment dev2-egress-a49 -j DEV2-EGRESS-FWD
+-A DOCKER-USER -j RETURN
+-P INPUT ACCEPT
+-A INPUT -s 172.20.0.4/32 -m comment --comment dev2-egress-a49 -j DEV2-EGRESS-IN
+-A INPUT -p tcp -m tcp --dport 22 -j ACCEPT
+-N DEV2-EGRESS-FWD
+-A DEV2-EGRESS-FWD -s 172.20.0.4/32 -d 172.20.0.1/32 -p tcp -m tcp --dport 3307 -m conntrack --ctstate NEW,RELATED,ESTABLISHED -m comment --comment dev2-egress-a49 -j ACCEPT
+-A DEV2-EGRESS-FWD -s 172.20.0.4/32 -d 172.20.0.5/32 -p tcp -m tcp --dport 3306 -m conntrack --ctstate NEW,RELATED,ESTABLISHED -m comment --comment dev2-egress-a49 -j ACCEPT
+-A DEV2-EGRESS-FWD -s 172.20.0.4/32 -d 172.20.0.250/32 -p tcp -m multiport --dports 80,443,465,587,53 -m conntrack --ctstate NEW,RELATED,ESTABLISHED -m comment --comment dev2-egress-a49 -j ACCEPT
+-A DEV2-EGRESS-FWD -s 172.20.0.4/32 -d 172.20.0.250/32 -p udp -m udp --dport 53 -m conntrack --ctstate NEW,RELATED,ESTABLISHED -m comment --comment dev2-egress-a49 -j ACCEPT
+-A DEV2-EGRESS-FWD -s 172.20.0.4/32 -d 172.20.0.0/24 -p tcp -m tcp --sport 80 -m conntrack --ctstate ESTABLISHED -m comment --comment dev2-egress-a49 -j ACCEPT
+-A DEV2-EGRESS-FWD -s 172.20.0.4/32 -d 192.168.11.0/24 -p tcp -m tcp --sport 80 -m conntrack --ctstate ESTABLISHED -m comment --comment dev2-egress-a49 -j ACCEPT
+-A DEV2-EGRESS-FWD -s 172.20.0.4/32 -m limit --limit 5/min --limit-burst 10 -m comment --comment dev2-egress-a49 -j LOG --log-prefix "DEV2-EGRESS-DENY:"
+-A DEV2-EGRESS-FWD -s 172.20.0.4/32 -m comment --comment dev2-egress-a49 -j REJECT --reject-with icmp-port-unreachable
+-N DEV2-EGRESS-IN
+-A DEV2-EGRESS-IN -s 172.20.0.4/32 -d 172.20.0.1/32 -p tcp -m tcp --dport 3307 -m conntrack --ctstate NEW,RELATED,ESTABLISHED -m comment --comment dev2-egress-a49 -j ACCEPT
+-A DEV2-EGRESS-IN -s 172.20.0.4/32 -d 172.20.0.1/32 -p tcp -m tcp --sport 80 -m conntrack --ctstate ESTABLISHED -m comment --comment dev2-egress-a49 -j ACCEPT
+-A DEV2-EGRESS-IN -s 172.20.0.4/32 -m limit --limit 5/min --limit-burst 10 -m comment --comment dev2-egress-a49 -j LOG --log-prefix "DEV2-EGRESS-DENY-IN:"
+-A DEV2-EGRESS-IN -s 172.20.0.4/32 -m comment --comment dev2-egress-a49 -j REJECT --reject-with icmp-port-unreachable
+750 root:root /usr/local/sbin/dev2-egress-common.sh
+750 root:root /usr/local/sbin/dev2-egress-docker-hook.sh
+750 root:root /usr/local/sbin/dev2-egress-firewall.sh
+750 root:root /usr/local/sbin/dev2-egress-reconcile.sh
+750 root:root /usr/local/sbin/dev2-egress-verify.sh
+750 root:root /usr/local/sbin/dev2-staging-admission.sh
+644 root:root /etc/systemd/system/dev2-egress-firewall.service
+644 root:root /etc/systemd/system/dev2-egress-prearm.service
+644 root:root /etc/systemd/system/dev2-egress-reconcile.service
+644 root:root /etc/systemd/system/dev2-staging-admission.service
+644 root:root /etc/systemd/system/docker.service.d/10-dev2-egress.conf
+SHA sesudah:
+2c8e061c95490a49c1225faa7c6e582640c08f4676c05397bf38b5ce6eb18f76  /usr/local/sbin/dev2-egress-common.sh
+49f7989f27fe18505c13052cc4dab9b7155a3690b9f6c3f14f5a5fd32cd8c332  /usr/local/sbin/dev2-egress-firewall.sh
+9e224d11bcd49e2aa719ef2d01dc9c00546f62e2ff11754b56e2af446af84923  /usr/local/sbin/dev2-egress-verify.sh
+98b1e7909b3aded5af63b5a29ed77c9a17172c8c56956d0769b3997c461d4d66  /usr/local/sbin/dev2-egress-reconcile.sh
+36b0b934a3dd9cf9a203616baf115935e2d9e25acbda130867eeb27b689e9680  /usr/local/sbin/dev2-egress-docker-hook.sh
+562e96d6448928c0a9e55ba7dc394259301d28cc045067aa87f6a805e814ea3d  /usr/local/sbin/dev2-staging-admission.sh
+8ee3947e3b3ddbd22b900f404492b706a9ad965929e1029e0c85abb3259e4488  /etc/systemd/system/dev2-egress-firewall.service
+32a71e40104c7c980820a6dbd86e6048fe0f63c7ed3b70a4588ebf57dbc0f616  /etc/systemd/system/dev2-egress-reconcile.service
+3eff4ded1cc87370ac28640674446510a81f7ca0e53d574a2c26e76408502cc9  /etc/systemd/system/dev2-egress-reconcile.timer
+285ae4226b704cc89b95d442908431abc03697948d8e7a5aa3145d72784f02c3  /etc/systemd/system/dev2-egress-prearm.service
+7bebfcf38c40fe1131b810780e3f8178a96f3b7d1e0feb4925df2a048663953d  /etc/systemd/system/dev2-staging-admission.service
+916a19a0dc1e1b02ac6f71bc2315137ae454ed1a2f6c68bc51dbf19c4b3b2613  /etc/systemd/system/docker.service.d/10-dev2-egress.conf
+76dbba1e1c9c17bf2d7f5064fa050a091a7542dd7a8e34337609006b9f5c85b5  /usr/local/app/deV2/compose.egress.yml
+root4600 302
+notify-nosecret 401
+STATE1 billing=deV2 log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+spent_total=73
+effect_outbox=0 effect_status=kosong alert_outbox=42 alert_status=sent=6,failed=12,cancelled=24 alert_pending=0 prov=0 alert_enabled=1
+STATE-IDENTIK awal-akhir install
+generasi akhir=3872 (awal=3872)
+deV2 Up 2 hours
+portainer.1.uxvtwwtnk842j0rv69dc96ml9 Up 44 hours
+deV2-db-iso Up 44 hours
+staging-sink Up 12 hours
+wa-netter Up 44 hours
+v2New Up 44 hours
+shnetNew Up 44 hours
+rt12 Up 44 hours
+iqra Up 44 hours
+ariang Up 44 hours
+A50-EGRESS-INSTALL-OK

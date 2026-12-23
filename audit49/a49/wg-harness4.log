@@ -1,0 +1,80 @@
+
+
+
+
+
+
+
+--- htaccess sebelum:
+<Files "robots.txt">
+    Require all granted
+</Files>
+# Blokir file konfigurasi & cadangan di docroot (samakan deV2/v2New, hardening 25 Nov 2026)
+<FilesMatch "(?i)^(docker-compose.*\.ya?ml|dockerfile.*|composer\.(json|lock)|.*\.bak.*)$">
+    Require all denied
+</FilesMatch>
+No syntax errors detected in /tmp/a49-stub.php
+No syntax errors detected in /tmp/a49-harness.php
+stub probe 200
+PASS fixture pelanggan dibuat
+PASS servicechange tanpa sesi redirect login + state utuh
+PASS servicechange gateway 500: layanan tercommit
+PASS servicechange gateway 500: task Approved + redirect sukses
+PASS servicechange gateway 500: report FAILED tercatat
+PASS servicechange gateway 500: stub kena 1x
+PASS servicechange retry Approved: state tidak berubah + tanpa kirim ulang
+PASS servicechange malformed: commit tetap + report FAILED malformed
+PASS servicechange timeout: commit tetap, durasi terbatas (11s)
+PASS servicechange timeout: report FAILED curl
+PASS servicechange gateway sukses: commit + redirect + report sent + stub 1x
+PASS servicechange layanan tidak ada: state utuh + tanpa kirim
+PASS endpoint terhapus /cust/save.php => 404
+PASS endpoint terhapus /finance/bill_wa.php => 404
+PASS endpoint terhapus /finance/bill_addproforma+wa.php => 404
+PASS endpoint terhapus /hotspot-review.rsc => 404
+PASS endpoint terhapus /cron/wa_isolir.php => 401 fail-closed cron/.htaccess
+PASS endpoint terhapus /cron/wa-paid.php => 401 fail-closed cron/.htaccess
+PASS endpoint terhapus /cron/wa-unpaid.php => 401 fail-closed cron/.htaccess
+PASS endpoint terhapus /cron/status-fonnte.php => 401 fail-closed cron/.htaccess
+PASS cust/in.php staging tetap 410 (Audit39)
+PASS finance/in.php staging tetap 410 (Audit39)
+PASS OTP minta: baris otp ada
+PASS OTP minta: kode tidak ada di respons
+PASS OTP minta: kode tidak ada di report
+PASS OTP 5x salah: OTP dibatalkan (rate limit)
+PASS OTP binding penerima: kode nomor lain ditolak
+PASS OTP kedaluwarsa >300s ditolak + baris dihapus
+PASS OTP benar: redirect index
+PASS OTP sekali pakai: baris terhapus sesudah sukses
+PASS OTP pakai ulang ditolak
+PASS OTP gateway 500: pesan gagal + kode tidak bocor + stub 1x
+PASS OTP jeda 60s: kirim kedua ditolak, kode sama, tanpa hit stub
+PASS Tripay kunci merchant terbaca dari DB (nilai tidak dicetak)
+payment cols: id,nama_pelanggan,idtrx,status,id_pelanggan,layanan,tagihan,waktu,processed,nama_mitra,metode,kode_unik
+PASS fixture payment Tripay dibuat
+debug Tripay sig-salah http=200 body=<br /> <b>Warning</b>: Constant DB_HOST already defined in <b>/var/www/html/db_config.php</b> on line <b>4</b><br /> <br /> <b>Warning</b>: Constant DB_USERNAME already defined in <b>/var/www/html/db_
+PASS Tripay signature salah: ditolak, status utuh
+debug Tripay PAID http=200 body=rning: Cannot modify header information - headers already sent by (output started at /var/www/html/db_config.php:4) in /var/www/html/payment/Tripay.php on line 72 Fatal error: Uncaught mysqli_sql_exception: Unknown column 'id' in 'SELECT' in /var/www/html/payment/Tripay.php:97 Stack trace: #0 /var/www/html/payment/Tripay.php(97): mysqli-&gt;query('SELECT id FROM ...') #1 /var/www/html/payment/callback.php(19): Tripay-&gt;callBack() #2 {main} thrown in /var/www/html/payment/Tripay.php on line 97 
+FAIL Tripay PAID gateway malformed: settlement tercommit
+FAIL Tripay PAID: masa_aktif +30, poin +10, pemasukan 1
+FAIL Tripay PAID: struk ke stub 1x (host wawarga dialihkan ke stub)
+FAIL Tripay callback ganda: tidak digandakan
+FAIL Tripay callback ganda: respons duplicate + tanpa kirim ulang
+FAIL Tripay EXPIRED sesudah PAID: status tetap PAID
+PASS 918/919/920 logged + applied_at NULL 3/3
+PASS cleanup fixture bersih
+HASIL WG: 38 PASS, 6 FAIL
+harness rc=1
+hits=10
+stub sesudah mati: 000
+stub sesudah mati: koneksi ditolak
+htaccess pulih mode 644
+--- htaccess sesudah pulih:
+<Files "robots.txt">
+    Require all granted
+</Files>
+# Blokir file konfigurasi & cadangan di docroot (samakan deV2/v2New, hardening 25 Nov 2026)
+<FilesMatch "(?i)^(docker-compose.*\.ya?ml|dockerfile.*|composer\.(json|lock)|.*\.bak.*)$">
+    Require all denied
+</FilesMatch>
+

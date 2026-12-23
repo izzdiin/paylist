@@ -1,0 +1,20 @@
+918logged=3 outbox=0 prov=0 nonfixture={"spent":[61,"115932722886"],"old_amb":[0,"0"],"log918":"c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19"}
+fixture payment=0 log=0 pelanggan=0 quarantine=0
+legacy_nyata >7hari total=19 terjoin-berkode=0 terjoin-kodeNULL=0 tanpa-join=19
+legacy_nyata <=7hari total=0 terjoin-berkode= terjoin-kodeNULL= tanpa-join=
+legacy_nyata semua total=19 terjoin-berkode=0 terjoin-kodeNULL=0 tanpa-join=19
+ops cols=account,operation_key_hash,actor,payment_id,id_pelanggan,state,result_code,result_json,idtrx,amount,created_at,updated_at
+ops pk=operation_key_hash quarantine pk=account,log_id,legacy_pemasukan_id quarantine rows=0 old_amb rows=0
+FENCE-ACTIVE {"v":39,"token_hash":"f4e89d653458\u2026","label":"a38","owner_pid":10060,"started_at":"2026-12-12T14:13:53+00:00","state":"dirty-no-evidence","observed":[],"pgids":[],"sids":[],"script":"a38-stub-ok.php"}
+fence_rc=6
+ls: cannot access '/var/lock/paylist-staging-deploy-intent': No such file or directory
+/var/lock/paylist-staging-fence.host
+716ff7172fb6a78c33f2cee3b949a9e4a7415f391b0ba3557c1c20385589d4de  /var/www/html/paylist/paylist_match.php
+286b8d4a65b208850c54088d4e9924da86f2451527cbb8e7705b81d327ab5168  /var/www/html/paylist/paylist_apply.php
+0a9990b7fd945abde994c84fc37e3f55cfd4e25eec60e67de4a63c73cdac8b52  /var/www/html/finance/manual_in.php
+manual_in.php.bak-20261211-audit42a
+manual_in.php.bak-20261211-audit42a-rc
+paylist_apply.php.bak-20261211-audit42a
+paylist_apply.php.bak-20261211-audit42a-rc
+paylist_match.php.bak-20261211-audit42a
+paylist_match.php.bak-20261211-audit42a-rc

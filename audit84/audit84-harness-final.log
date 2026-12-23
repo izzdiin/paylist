@@ -1,0 +1,378 @@
+DB iso dibuat+grant waktu=2026-12-17T23:24:10+07:00
+No syntax errors detected in /tmp/a84fin-harness/audit84-harness-c13.php
+No syntax errors detected in /tmp/a84fin-harness/audit84-harness-c45.php
+No syntax errors detected in /tmp/a84fin-harness/audit84-regression-b13.php
+No syntax errors detected in /tmp/a84fin-harness/audit84-regression-b45.php
+No syntax errors detected in /tmp/a84fin-fix-html/paylist/containment_b.php
+No syntax errors detected in /tmp/a84fin-fix-html/paylist/containment_release.php
+No syntax errors detected in /tmp/a84fin-fix-html/paylist/cross_receipt_check.php
+No syntax errors detected in /tmp/a84fin-fix-html/paylist/cross_receipt_guard.php
+No syntax errors detected in /tmp/a84fin-fix-html/paylist/first_delivery_guard.php
+No syntax errors detected in /tmp/a84fin-fix-html/paylist/notify.php
+No syntax errors detected in /tmp/a84fin-fix-html/paylist/paylist_apply.php
+No syntax errors detected in /tmp/a84fin-fix-html/paylist/paylist_match.php
+No syntax errors detected in /tmp/a84fin-fix-html/paylist/paylist_rematch.php
+No syntax errors detected in /tmp/a84fin-fix-html/paylist/route_inventory.php
+No syntax errors detected in /tmp/a84fin-fix-html/payment/index.php
+bayar+midtrans.php: OK
+cust/in.php: OK
+finance/history_proforma.php: OK
+finance/in.php: OK
+finance/manual_in.php: OK
+paylist/alert_status.php: OK
+paylist/alert_worker.php: OK
+paylist/c2_fence.php: OK
+paylist/callback_alloc.php: OK
+paylist/cb_release.php: OK
+paylist/cb_retry_worker.php: OK
+paylist/containment_b.php: OK
+paylist/containment_release.php: OK
+paylist/cross_receipt_check.php: OK
+paylist/cross_receipt_guard.php: OK
+paylist/disburse_guard.php: OK
+paylist/effect_outbox.php: OK
+paylist/effect_worker.php: OK
+paylist/first_delivery_guard.php: OK
+paylist/mikrotik_requeue.php: OK
+paylist/mikrotik_watchdog.php: OK
+paylist/notify.php: OK
+paylist/paylist_apply.php: OK
+paylist/paylist_fence.php: OK
+paylist/paylist_match.php: OK
+paylist/paylist_rematch.php: OK
+paylist/route_inventory.php: OK
+paylist/worker_supervisor.php: OK
+payment/checkout.php: OK
+payment/index.php: OK
+payment/kode_unik_alloc.php: OK
+payment/status-handler.php: OK
+=== HARNESS C1-C3 (after, tree integrasi) ===
+AUDIT84-C13 mode=after src=/tmp/a84fin-fix-html waktu=2026-12-17T16:24:14+00:00
+iso db=a84fin_wg_iso tree=/tmp/a84fin-c13-iso/wg tabel=96
+manifest-iso:
+41fddea299efb9169d8172ce4cceeca478ca2d6d626eac68d1711e3f11431ee6  paylist/containment_b.php
+15548980b526fb51f5a25aa66e02aa71c60e066b515c594c1d9f9a9be08d0dd2  paylist/containment_release.php
+a0ace1a0044946744a232139a631869e3fb24bff5b89faf1e649614ed548150d  paylist/first_delivery_guard.php
+bf686ae9f7e848c8960da95fa2bd7fe34d9791b237efc3f46fe5282af62504e1  paylist/notify.php
+434354542507021f82aab89e3953f3a8aaf130e07f454a1bee2a34e49c74fe2a  paylist/paylist_apply.php
+969909aa50f0ed4412319f8decdb040582ccb531cf51713e99568d353a16641b  paylist/paylist_match.php
+916963da633abd0e7d406c894ea6911c02e00175bb4ff93fb337599a985db518  paylist/paylist_rematch.php
+0a9990b7fd945abde994c84fc37e3f55cfd4e25eec60e67de4a63c73cdac8b52  finance/manual_in.php
+PASS server SAPI multiworker :18284 hidup
+PASS sesi operator HTTP terbentuk [http=200]
+PASS C2 nominal null response-loss retry stabil 200 ambiguous route_hold persis [{"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"ambiguous","candidates":0,"durable":true,"rematch":true,"quarantined":true,"route_hold":true}}]
+PASS C2 duplikat mismatch nominal 0 500 state utuh tidak forward [http=500 {"ok":false,"error":"quarantine_failed_retry"}]
+PASS C2 duplikat mismatch nominal positif 500 state utuh tidak forward [http=500 {"ok":false,"error":"quarantine_failed_retry"}]
+PASS C2 duplikat mismatch title beda 500 state utuh tidak forward [http=500 {"ok":false,"error":"quarantine_failed_retry"}]
+PASS C2 duplikat mismatch text beda 500 state utuh tidak forward [http=500 {"ok":false,"error":"quarantine_failed_retry"}]
+PASS C2 duplikat mismatch device beda 500 state utuh tidak forward [http=500 {"ok":false,"error":"quarantine_failed_retry"}]
+PASS C2 duplikat mismatch pkg beda 500 state utuh tidak forward [http=500 {"ok":false,"error":"quarantine_failed_retry"}]
+PASS C2 duplikat mismatch notif_time beda 500 state utuh tidak forward [http=500 {"ok":false,"error":"quarantine_failed_retry"}]
+PASS C2 duplikat mismatch type beda 500 state utuh tidak forward [http=500 {"ok":false,"error":"quarantine_failed_retry"}]
+PASS C2 retry persis sesudah mismatch tetap 200 ambiguous
+PASS C1 fixture karantina terikat A [{"id":10046,"amount":122628,"match_status":"ambiguous","matched_id_payment":9604,"matched_id_pelanggan":999999841,"applied_at":null,"spent_of_log_id":null,"apply_note":"audit82 karantina first-delivery: klasifikasi notifikasi QRIS tidak terverifikasi provider \u2014 1 kandidat eligible, klaim tereservasi payment 9604; nol auto-apply; lepas manual bukti provider independen saja; SLA review <=24 jam"}]
+PASS C1 HTTP manual-release ke B ditolak no-rebind nol efek [{"ok":false,"log_id":10046,"mode":"manual-release","before":"ambiguous","after":"ambiguous","applied":false,"note":"log sudah terikat karantina ke payment 9604 pelanggan 999999841 \u2014 pelepasan ke payment\/pelanggan lain ditolak (no rebind, audit84 C1)"}]
+PASS C1 HTTP forcematch ke B ditolak no-rebind nol efek [{"ok":false,"log_id":10046,"mode":"forcematch","before":"ambiguous","after":"ambiguous","applied":false,"note":"log sudah terikat karantina ke payment 9604 pelanggan 999999841 \u2014 pelepasan ke payment\/pelanggan lain ditolak (no rebind, audit84 C1)"}]
+PASS C1 CLI containment ke B ditolak no-rebind nol efek [{"ok":false,"applied":false,"note":"log sudah terikat karantina ke payment 9604 pelanggan 999999841 \u2014 pelepasan ke payment\/pelanggan lain ditolak (no rebind, audit84 C1)","cross_decision":"ALLOW_OPERATOR_SINGLE"}]
+PASS C3 injeksi gagal pemasukan: reservasi tuple A tanpa kredit [{"ok":false,"log_id":10046,"mode":"manual-release","before":"ambiguous","after":"matched","applied":false,"note":"lepas-manual terikat tuple, pelunasan dilewati: gagal: audit84 injected pemasukan failure","id_pelanggan":"999999841","payment":9604,"applied_at":null,"apply_note":"release84 manual-release: paid_at=2026-12-17 23:21:49; provider=gopay; payment=9604; amount=122628; target=999999841; aktor=a84-operator; bukti_sha256=86b9cf5ffadc8aafef8a8d55d96987be7d42559e525da7f60e8e2bbec4fdc6fa; tuple_sha256=e5e0708148c8d42b15898c495","rematch_count":1,"last_rematch_at":"2026-12-17 23:24:51","remat note=release84 manual-release: paid_at=2026-12-17 23:21:49; provider=gopay; payment=9604; amount=122628; target=999999841; aktor=a84-operator; bukti_sha256=86b9cf5ffadc8aafef8a8d55d96987be7d42559e525da7f60e8e2bbec4fdc6fa; tuple_sha256=e5e0708148c8d42b15898c495]
+PASS C1 containment quarantine tidak menimpa tuple reserved [rc=1 out={"ok":false}]
+PASS C2 duplikat persis operator reserved ack ambiguous body persis [{"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"durable":true,"rematch":true,"quarantined":true,"payment":9604}}]
+PASS C1 apply lock customer mismatch ditolak [{"ok":false,"note":"klaim spent: keadaan log berubah konkuren (status\/pasangan ikatan payment+target\/applied_at) \u2014 pelunasan ditahan, periksa ulang"}]
+PASS C1/C3 release A tuple sama recovery tepat sekali catatan tuple persis [{"ok":true,"log_id":10046,"mode":"manual-release","before":"matched","after":"matched","applied":true,"note":"lepas-manual + dilunasi","id_pelanggan":"999999841","payment":9604,"applied_at":"2026-12-17 23:24:52","apply_note":"release84 manual-release: paid_at=2026-12-17 23:21:49; provider=gopay; payment=9604; amount=122628; target=999999841; aktor=a84-operator; bukti_sha256=86b9cf5ffadc8aafef8a8d55d96987be7d42559e525da7f60e8e2bbec4fdc6fa; tuple_sha256=e5e0708148c8d42b15898c495","rematch_count":1,"last_rematch_at":"2026-12-17 23:24:51","rematched_by":"a84-operator"}]
+PASS C1 retry applied ke B ditolak nol kredit kedua [{"ok":false,"log_id":10046,"mode":"manual-release","before":"matched","after":"matched","applied":false,"note":"tuple yang disajikan berbeda pada payment_id \u2014 ditolak fail-closed, nol kredit kedua (audit84 C3)"}]
+PASS C2 duplikat persis applied settled ack matched body persis [{"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"matched","candidates":1,"durable":true,"rematch":true,"payment":9604,"id_pelanggan":999999841,"apply":"ok"}}]
+PASS C3 manual_in invoice sama sesudah QRIS 409 nol kredit kedua [{"success":false,"message":"Invoice target sudah diproses jalur lain (target basi) \u2014 ditolak, tidak dialihkan ke invoice berikutnya."}]
+PASS C3 manual_in invoice lain nominal sama segera 409 [{"success":false,"message":"Nominal Rp 122628 baru saja dilunasi jalur lain (klaim manual:a84c1aref, umur 0 dtk) \u2014 diduga pencatatan ganda pembayaran yang sama; tidak ada override. Pembayaran sah kedua dipulihkan lewat rekonsiliasi manual berbukti."}]
+PASS C1 HTTP resolve spent ke B ditolak no-rebind [{"ok":false,"log_id":10049,"mode":"resolve","before":"ambiguous","after":"ambiguous","applied":false,"note":"log sudah terikat karantina ke payment 9607 pelanggan 999999843 \u2014 pelepasan ke payment\/pelanggan lain ditolak (no rebind, audit84 C1)"}]
+PASS C1 HTTP resolve spent ke A tepat sekali [{"ok":true,"log_id":10049,"mode":"resolve","before":"ambiguous","after":"matched","applied":true,"note":"resolve + dilunasi","id_pelanggan":"999999843","payment":9607,"applied_at":"2026-12-17 23:24:52","apply_note":"release84 resolve: paid_at=2026-12-17 23:21:49; provider=gopay; payment=9607; amount=123635; target=999999843; aktor=a84-operator; bukti_sha256=c26884f45fbee089bb4de1fd73580de8d7f1f6cf95e1952c44ed217738c04c33; tuple_sha256=99e35930ee28089b53ab4df1af021242","rematch_count":1,"last_rematch_at":"2026-12-17 23:24:52","rematched_by":"a84-operator"}]
+PASS C2 ambiguous bound note tamper diperbaiki persis sebelum ack 200 [http1=200 http2=200 note=audit82 karantina first-delivery: klasifikasi notifikasi QRIS tidak terverifikasi provider — 1 kandidat eligible, klaim tereservasi payment 9609; nol auto-apply; lepas manual bukti provider independen saja; SLA review <=24 jam]
+PASS C2 duplikat ambigu >1 ack ambiguous body persis nol kredit [{"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"ambiguous","rematch":true,"candidates":2,"durable":true,"quarantined":true}} row={"id":10053,"amount":125649,"match_status":"ambiguous","matched_id_payment":null,"matched_id_pelanggan":null,"applied_at":null,"spent_of_log_id":null,"apply_note":"audit82 karantina first-delivery: klasifikasi notifikasi QRIS tidak terverifikasi provider \u2014 2 kandidat eligible; nol auto-apply; lepas manual bukti provider independen saja; SLA review <=24 jam"}]
+PASS C2 route-hold positif unbound note tamper direkonstruksi persis [note=audit83 route-hold lintas billing: 0 kandidat eligible di billing ini; forwarding ke billing berikutnya ditahan (kandidat/urutan rute aktual belum terbukti fail-closed); event durabel di antrean operator, nol auto-apply; kode belum lahir/nominal tidak dik]
+PASS C2 duplikat spent persis ack ambiguous [{"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"ambiguous","candidates":0,"durable":true,"rematch":true,"quarantined":true}}]
+PASS C2 duplikat pencairan persis ack ambiguous nol kredit [{"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"durable":true,"rematch":true,"quarantined":true,"payment":9612}}]
+PASS C2 bentuk rusak APPLIED-NOBIND duplikat 500 tidak ack [http=500 {"ok":false,"error":"quarantine_failed_retry"}]
+PASS C2 bentuk rusak PARTIAL-BIND duplikat 500 tidak ack [http=500 {"ok":false,"error":"quarantine_failed_retry"}]
+PASS C3 paid_at masa depan +1d ditolak nol ikatan/kredit [{"ok":false,"log_id":10066,"mode":"manual-release","before":null,"after":null,"applied":false,"note":"waktu bayar bukti (paid_at) wajib format Y-m-d H:i:s zona Asia\/Jakarta dan tidak di masa depan \u2014 ditolak (audit84 C3) \u2014 pelepasan manual ditolak"}]
+PASS C3 paid_at masa depan +300d ditolak nol ikatan/kredit [{"ok":false,"log_id":10066,"mode":"manual-release","before":null,"after":null,"applied":false,"note":"waktu bayar bukti (paid_at) wajib format Y-m-d H:i:s zona Asia\/Jakarta dan tidak di masa depan \u2014 ditolak (audit84 C3) \u2014 pelepasan manual ditolak"}]
+PASS C3 paid_at format invalid ditolak nol ikatan/kredit [{"ok":false,"log_id":10066,"mode":"manual-release","before":null,"after":null,"applied":false,"note":"waktu bayar bukti (paid_at) wajib format Y-m-d H:i:s zona Asia\/Jakarta dan tidak di masa depan \u2014 ditolak (audit84 C3) \u2014 pelepasan manual ditolak"}]
+PASS C3 paid_at zona suffix ditolak nol ikatan/kredit [{"ok":false,"log_id":10066,"mode":"manual-release","before":null,"after":null,"applied":false,"note":"waktu bayar bukti (paid_at) wajib format Y-m-d H:i:s zona Asia\/Jakarta dan tidak di masa depan \u2014 ditolak (audit84 C3) \u2014 pelepasan manual ditolak"}]
+PASS C3 response-loss release retry tuple persis tepat sekali [{"ok":true,"log_id":10066,"mode":"manual-release","before":"matched","after":"matched","applied":true,"note":"sudah diterapkan dengan tuple pelepasan yang sama \u2014 idempoten, nol kredit kedua"}]
+PASS C3 retry paid_at beda ditolak nol kredit kedua [{"ok":false,"log_id":10066,"mode":"manual-release","before":"matched","after":"matched","applied":false,"note":"tuple yang disajikan berbeda pada paid_at \u2014 ditolak fail-closed, nol kredit kedua (audit84 C3)"}]
+PASS C3 CLI applied retry target salah ditolak [{"ok":false,"applied":false,"note":"identitas target retry tidak cocok payment tujuan \u2014 ditolak, nol kredit kedua (audit84 C3)"}]
+PASS C3 CLI applied retry target benar idempoten [{"ok":true,"applied":true,"note":"sudah diterapkan dengan tuple pelepasan yang sama \u2014 idempoten, nol kredit kedua"}]
+PASS C3 tuple TAMPER-JSON ditolak fail-closed nol kredit [{"ok":false,"log_id":10067,"mode":"manual-release","before":"matched","after":"matched","applied":false,"note":"hash tuple pelepasan tidak cocok (tuple berubah\/rusak) \u2014 ditolak fail-closed, nol kredit kedua (audit84 C3)"}]
+PASS C3 tuple TAMPER-HASH ditolak fail-closed nol kredit [{"ok":false,"log_id":10068,"mode":"manual-release","before":"matched","after":"matched","applied":false,"note":"hash tuple pelepasan tidak cocok (tuple berubah\/rusak) \u2014 ditolak fail-closed, nol kredit kedua (audit84 C3)"}]
+PASS C3 tuple TAMPER-NOTE ditolak fail-closed nol kredit [{"ok":false,"log_id":10069,"mode":"manual-release","before":"matched","after":"matched","applied":false,"note":"baris log tidak persis tuple (nominal\/status\/ikatan\/catatan) \u2014 ditolak fail-closed, nol kredit kedua (audit84 C3)"}]
+PASS C3 tuple TAMPER-REL ditolak fail-closed nol kredit [{"ok":false,"log_id":10070,"mode":"manual-release","before":"matched","after":"matched","applied":false,"note":"ikatan pelepasan manual tidak persis tuple \u2014 ditolak fail-closed, nol kredit kedua (audit84 C3)"}]
+PASS C3 tuple TAMPER-BIND ditolak fail-closed nol kredit [{"ok":false,"log_id":10071,"mode":"manual-release","before":"matched","after":"matched","applied":false,"note":"ikatan bukti tidak persis tuple \u2014 ditolak fail-closed, nol kredit kedua (audit84 C3)"}]
+PASS C3 tuple TAMPER-LOGBIND ditolak fail-closed nol kredit [{"ok":false,"log_id":10072,"mode":"manual-release","before":"matched","after":"matched","applied":false,"note":"log sudah terikat karantina ke payment 9619 pelanggan 1000099855 \u2014 pelepasan ke payment\/pelanggan lain ditolak (no rebind, audit84 C1)"}]
+PASS C3 tuple TAMPER-PAYTARGET ditolak fail-closed nol kredit [{"ok":false,"log_id":10073,"mode":"manual-release","before":"matched","after":"matched","applied":false,"note":"log sudah terikat karantina ke payment 9620 pelanggan 999999856 \u2014 pelepasan ke payment\/pelanggan lain ditolak (no rebind, audit84 C1)"}]
+PASS C3 legacy binding tanpa tuple ditolak rekonsiliasi eksplisit [{"ok":false,"log_id":10074,"mode":"manual-release","before":"ambiguous","after":"ambiguous","applied":false,"note":"tuple pelepasan durabel tidak ada untuk log ini (legacy\/rusak; rekonsiliasi eksplisit, bukan sukses implisit) \u2014 ditolak fail-closed, nol kredit kedua (audit84 C3)"}]
+PASS C3 already-paid UNLINKED hold nol kredit QRIS [{"ok":false,"log_id":10075,"mode":"manual-release","before":"ambiguous","after":"ambiguous","applied":false,"note":"sudah ada kredit manual A84-MAN-UNLINKED (2026-12-05, dasar-manual) untuk pelanggan+layanan invoice ini yang masih eligible \u2014 rekonsiliasi pemasukan manual dulu (tutup invoice tanpa kredit kedua), pelepasan ditolak nol kredit\/poin\/masa kedua (audit83 B2\/audit84 C3)"}]
+PASS C3 already-paid SPLIT hold nol kredit QRIS [{"ok":false,"log_id":10076,"mode":"manual-release","before":"ambiguous","after":"ambiguous","applied":false,"note":"sudah ada kredit manual A84-MAN-SPLIT (2026-12-05, split-manual-parsial) untuk pelanggan+layanan invoice ini yang masih eligible \u2014 rekonsiliasi pemasukan manual dulu (tutup invoice tanpa kredit kedua), pelepasan ditolak nol kredit\/poin\/masa kedua (audit83 B2\/audit84 C3)"}]
+PASS C3 already-paid EXPECTED hold nol kredit QRIS [{"ok":false,"log_id":10077,"mode":"manual-release","before":"ambiguous","after":"ambiguous","applied":false,"note":"sudah ada kredit manual A84-MAN-EXPECTED (2026-12-05, nominal-manual-persis) untuk pelanggan+layanan invoice ini yang masih eligible \u2014 rekonsiliasi pemasukan manual dulu (tutup invoice tanpa kredit kedua), pelepasan ditolak nol kredit\/poin\/masa kedua (audit83 B2\/audit84 C3)"}]
+PASS C3 already-paid OTHER-UNPAID hold nol kredit QRIS [{"ok":false,"log_id":10078,"mode":"manual-release","before":"ambiguous","after":"ambiguous","applied":false,"note":"sudah ada kredit manual AUDIT84-999999862-520273 (2026-12-05, dasar-manual) untuk pelanggan+layanan invoice ini yang masih eligible \u2014 rekonsiliasi pemasukan manual dulu (tutup invoice tanpa kredit kedua), pelepasan ditolak nol kredit\/poin\/masa kedua (audit83 B2\/audit84 C3)"}]
+PASS C3 already-paid OTHER-PENDING hold nol kredit QRIS [{"ok":false,"log_id":10079,"mode":"manual-release","before":"ambiguous","after":"ambiguous","applied":false,"note":"sudah ada kredit manual AUDIT84-999999863-d6f8e6 (2026-12-05, dasar-manual) untuk pelanggan+layanan invoice ini yang masih eligible \u2014 rekonsiliasi pemasukan manual dulu (tutup invoice tanpa kredit kedua), pelepasan ditolak nol kredit\/poin\/masa kedua (audit83 B2\/audit84 C3)"}]
+PASS C3 already-paid OTHER-EXPIRED hold nol kredit QRIS [{"ok":false,"log_id":10080,"mode":"manual-release","before":"ambiguous","after":"ambiguous","applied":false,"note":"sudah ada kredit manual AUDIT84-999999864-bd51c3 (2026-12-05, dasar-manual) untuk pelanggan+layanan invoice ini yang masih eligible \u2014 rekonsiliasi pemasukan manual dulu (tutup invoice tanpa kredit kedua), pelepasan ditolak nol kredit\/poin\/masa kedua (audit83 B2\/audit84 C3)"}]
+PASS C3 already-paid OTHER-PAID bukan hold release tepat sekali [{"ok":true,"log_id":10081,"mode":"manual-release","before":"ambiguous","after":"matched","applied":true,"note":"lepas-manual + dilunasi","id_pelanggan":"999999865","payment":9631,"applied_at":"2026-12-17 23:25:01","apply_note":"release84 manual-release: paid_at=2026-12-17 23:21:49; provider=gopay; payment=9631; amount=142768; target=999999865; aktor=a84-operator; bukti_sha256=dbdcb1e03b9ebffdcfecaf2665b4d5de5262f9263bbea0db6212645e5f45c304; tuple_sha256=a699c5022e7d4f406c32de0fb","rematch_count":1,"last_rematch_at":"2026-12-17 23:25:01","rematched_by":"a84-operator"}]
+PASS C3 already-paid BEFORE-BIRTH bukan hold release tepat sekali [{"ok":true,"log_id":10082,"mode":"manual-release","before":"ambiguous","after":"matched","applied":true,"note":"lepas-manual + dilunasi","id_pelanggan":"999999866","payment":9633,"applied_at":"2026-12-17 23:25:01","apply_note":"release84 manual-release: paid_at=2026-12-17 23:21:49; provider=gopay; payment=9633; amount=143775; target=999999866; aktor=a84-operator; bukti_sha256=0e0fa9b3f47ab79bc3557f60419a25a9c0d40d84dc5d796ab5c1792b4da0c3c4; tuple_sha256=d92351faa524c7a5813f3bcda","rematch_count":1,"last_rematch_at":"2026-12-17 23:25:01","rematched_by":"a84-operator"}]
+PASS C3 race injeksi ledger sesudah reservasi apply ditolak nol kredit kedua [{"ok":false,"log_id":10083,"mode":"manual-release","before":"matched","after":"matched","applied":false,"note":"lepas-manual terikat tuple, pelunasan dilewati: gagal: klaim spent: ledger manual sudah ada kredit manual A84-RACE-MANUAL-INJECT (2026-12-17, kredit-manual-baru-sesudah-reservasi) untuk pelanggan+layanan invoice ini yang masih eligible \u2014 rekonsiliasi pemasukan manual ","id_pelanggan":"999999867","payment":9634,"applied_at":null,"apply_note":"release84 manual-release: paid_at=2026-12-17 23:21:49; provider=gopay; payment=9634; amount=144782; target=999999867; aktor=a84-operator; b]
+PASS C3 race manual_in invoice lain sesudah reservasi QRIS nol kredit kedua [manual=200 {"success":true,"message":"Pembayaran manual berhasil diproses. Struk AUDIT84-999999868-c76066 tercatat tanggal 2026-12-17 (Asia\/Jakarta); notifikasi + aktivasi layanan diantrikan (outbox manual, provisioning pending).","manual_claim":"planted","tanggal_pembayaran":"2026-12-17","idtrx":"AUDIT84-999999868-c76066","payment_id":9636,"operation_key":"a84-race-manual-other","scope":"installation-wide-finance"} release={"ok":false,"log_id":10084,"mode":"manual-release","before":"matched","after":"matched","applied":false,"note":"lepas-manual terikat tuple, pelunasan dilewati: gagal: klaim spent: ledger manual sudah ada kredit manual AUDIT84-999999868-c76066 (2026-12-17, kredit-manual-baru-sesudah-reservasi) untuk pelanggan+layanan invoice ini yang masih eligible \u2014 rekonsiliasi pemasukan manua","id_pelanggan":"999999868","payment":9635,"applied_at":null,"apply_note":"release84 manual-release: paid_at=2026-12-17 23:21:49; provider=gopay; payment=9635; amount=145789; target=999999868; aktor=a84-operator; b]
+PASS C3 race manual_in invoice sama sesudah reservasi tepat satu kredit [manual=200 release={"ok":false,"log_id":10085,"mode":"manual-release","before":"matched","after":"matched","applied":false,"note":"payment tujuan tidak eligible (status\/kode) \u2014 ditolak (audit84 C1)"}]
+PASS C3 topup tuple note persis saldo/history/hotspot tepat sekali [{"ok":true,"log_id":10086,"mode":"manual-release","before":"matched","after":"matched","applied":true,"note":"lepas-manual + dilunasi","id_pelanggan":"6280000000099","payment":9638,"applied_at":"2026-12-17 23:25:07","apply_note":"release84 manual-release: paid_at=2026-12-17 23:21:49; provider=gopay; payment=9638; amount=51131; target=6280000000099; aktor=a84-operator; bukti_sha256=8f81be662a8f57aaf18e6c252276c106b4bf497dd96a969170ddbf5cba66b8ef; tuple_sha256=50b48c228e9536a9dcdd5a","rematch_count":1,"last_rematch_at":"2026-12-17 23:25:07","rematched_by":"a84-operator"} saldo=60000 hot=1 hist=1 note=release84 manual-release: paid_at=2026-12-17 23:21:49; provider=gopay; payment=9638; amount=51131; target=6280000000099; aktor=a84-operator; bukti_sha256=8f81be662a8f57aaf18e6c252276c106b4bf497dd96a969170ddbf5cba66b8ef; tuple_sha256=50b48c228e9536a9dcdd5a]
+PASS C3 topup retry tuple sama idempoten tuple beda ditolak [{"ok":false,"log_id":10086,"mode":"manual-release","before":"matched","after":"matched","applied":false,"note":"tuple yang disajikan berbeda pada evidence_key \u2014 ditolak fail-closed, nol kredit kedua (audit84 C3)"}]
+PASS C2 konkurensi nyata notify<->release overlap barrier lock-wait body 200 persis tepat satu kredit [relDone=0 pingDone=1 dupDone=0 waits=0 states=lock_waits_err | trx_err dup={"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"durable":true,"rematch":true,"quarantined":true,"payment":9639}}]
+PASS C1/C2 konkurensi nyata HTTP<->CLI tuple sama overlap tepat satu kredit [relDone=0 cliRunning=1 waits=0 states=lock_waits_err | trx_err]
+PASS C1 race campuran HTTP B vs CLI A: B ditolak A tepat sekali [waits=0 states=lock_waits_err | trx_err b={"ok":false,"log_id":10090,"mode":"manual-release","before":"ambiguous","after":"ambiguous","applied":false,"note":"log sudah terikat karantina ke payment 9641 pelanggan 999999872 \u2014 pelepasan ke payment\/pelanggan lain ditolak (no rebind, audit84 C1)"}]
+NOT RUN unknown DB commit-ack sesudah reservasi/settlement: tidak disimulasikan pada batas commit-ack DB; HTTP response-loss di atas bukan bukti unknown-commit.
+PASS 918/919/920 lestari di DB iso [seeds=3]
+AUDIT84-C13 mode=after PASS=67 FAIL=0 waktu=2026-12-17T23:25:12+07:00
+rc_c13=0 waktu=2026-12-17T23:25:12+07:00
+=== REGRESI B13 teradaptasi cross-db ===
+AUDIT83-B13 src=/tmp/a84fin-fix-html waktu=2026-12-17T16:25:12+00:00
+iso db=a84fin_wg_iso tree=/tmp/a84fin-b13-iso/wg tabel=96 user_operator=1
+manifest-iso:
+41fddea299efb9169d8172ce4cceeca478ca2d6d626eac68d1711e3f11431ee6  paylist/containment_b.php
+15548980b526fb51f5a25aa66e02aa71c60e066b515c594c1d9f9a9be08d0dd2  paylist/containment_release.php
+a0ace1a0044946744a232139a631869e3fb24bff5b89faf1e649614ed548150d  paylist/first_delivery_guard.php
+bf686ae9f7e848c8960da95fa2bd7fe34d9791b237efc3f46fe5282af62504e1  paylist/notify.php
+434354542507021f82aab89e3953f3a8aaf130e07f454a1bee2a34e49c74fe2a  paylist/paylist_apply.php
+969909aa50f0ed4412319f8decdb040582ccb531cf51713e99568d353a16641b  paylist/paylist_match.php
+916963da633abd0e7d406c894ea6911c02e00175bb4ff93fb337599a985db518  paylist/paylist_rematch.php
+sha256sum: payment/index.php: No such file or directory
+PASS php -l paylist/containment_b.php [No syntax errors detected in /tmp/a84fin-fix-html/paylist/containment_b.php]
+PASS php -l paylist/containment_release.php [No syntax errors detected in /tmp/a84fin-fix-html/paylist/containment_release.php]
+PASS php -l paylist/first_delivery_guard.php [No syntax errors detected in /tmp/a84fin-fix-html/paylist/first_delivery_guard.php]
+PASS php -l paylist/notify.php [No syntax errors detected in /tmp/a84fin-fix-html/paylist/notify.php]
+PASS php -l paylist/paylist_apply.php [No syntax errors detected in /tmp/a84fin-fix-html/paylist/paylist_apply.php]
+PASS php -l paylist/paylist_match.php [No syntax errors detected in /tmp/a84fin-fix-html/paylist/paylist_match.php]
+PASS php -l paylist/paylist_rematch.php [No syntax errors detected in /tmp/a84fin-fix-html/paylist/paylist_rematch.php]
+PASS php -l payment/index.php [No syntax errors detected in /tmp/a84fin-fix-html/payment/index.php]
+PASS server SAPI :18283 hidup
+PASS sesi operator HTTP terbentuk [http=200]
+B1 notify resp={"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"quarantined":true}} log={"id":10035,"match_status":"ambiguous","matched_id_payment":9604,"matched_id_pelanggan":999999831,"applied_at":null,"apply_note":"audit82 karantina first-delivery: klasifikasi notifikasi QRIS tidak terverifikasi provider \u2014 1 kandidat eligible, klaim tereservasi payment 9604; nol auto-apply; lepas manual bukti provider independen saja; SLA review <=24 jam","amount":125649}
+PASS B1 notify 1 kandidat karantina durabel persis (HTTP+state)
+PASS B1 CLI release tanpa provider ditolak nol efek [{"ok":false,"applied":false,"note":"provider bukti wajib dipilih eksplisit (shopeepay\/gopay\/lainnya) \u2014 ditolak (audit83 B1\/audit84 C3) \u2014 pelepasan containment ditolak"}]
+PASS B1 CLI release provider invalid ditolak nol efek [{"ok":false,"applied":false,"note":"provider bukti wajib dipilih eksplisit (shopeepay\/gopay\/lainnya) \u2014 ditolak (audit83 B1\/audit84 C3) \u2014 pelepasan containment ditolak"}]
+PASS B1 CLI release bukti kosong ditolak nol efek [{"ok":false,"applied":false,"note":"referensi bukti wajib diisi \u2014 ditolak (audit83 B1\/audit84 C3) \u2014 pelepasan containment ditolak"}]
+PASS B1 CLI release bukti terpencar ditolak nol efek [{"ok":false,"applied":false,"note":"digit bukti terpencar \u2014 tulis ulang sebagai satu deretan utuh \u2014 ditolak (audit83 B1\/audit84 C3) \u2014 pelepasan containment ditolak"}]
+PASS B1 CLI release bukti ambigu 2 nomor ditolak nol efek [{"ok":false,"applied":false,"note":"referensi bukti memuat lebih dari satu nomor panjang berbeda \u2014 ambigu \u2014 ditolak (audit83 B1\/audit84 C3) \u2014 pelepasan containment ditolak"}]
+PASS B1 CLI release bukti terlalu pendek ditolak nol efek [{"ok":false,"applied":false,"note":"referensi bukti tidak punya bentuk ternormalisasi valid (6-191 karakter) \u2014 ditolak (audit83 B1\/audit84 C3) \u2014 pelepasan containment ditolak"}]
+PASS B1 CLI release paid_at kosong ditolak nol efek [{"ok":false,"applied":false,"note":"waktu bayar bukti (paid_at) wajib format Y-m-d H:i:s zona Asia\/Jakarta dan tidak di masa depan \u2014 ditolak (audit84 C3) \u2014 pelepasan containment ditolak"}]
+PASS B1 CLI release paid_at invalid ditolak nol efek [{"ok":false,"applied":false,"note":"waktu bayar bukti (paid_at) wajib format Y-m-d H:i:s zona Asia\/Jakarta dan tidak di masa depan \u2014 ditolak (audit84 C3) \u2014 pelepasan containment ditolak"}]
+PASS B1 CLI release paid_at masa depan ditolak nol efek [{"ok":false,"applied":false,"note":"waktu bayar bukti (paid_at) wajib format Y-m-d H:i:s zona Asia\/Jakarta dan tidak di masa depan \u2014 ditolak (audit84 C3) \u2014 pelepasan containment ditolak"}]
+PASS B1 CLI release aktor kosong ditolak nol efek [{"ok":false,"applied":false,"note":"aktor pelepasan wajib bernama \u2014 ditolak (audit83 B1\/audit84 C3) \u2014 pelepasan containment ditolak"}]
+PASS B1 HTTP release tanpa provider 400 provider_required nol efek [{"ok":false,"error":"provider_required"}]
+PASS B1 HTTP release tanpa paid_at 400 paid_at_required nol efek [{"ok":false,"error":"paid_at_required"}]
+PASS B1 HTTP force provider invalid 400 nol efek [{"ok":false,"error":"provider_required"}]
+B1 release cli={"ok":true,"applied":true,"note":"release84 containment: paid_at=2026-12-17 23:23:08; provider=gopay; payment=9604; amount=125649; target=999999831; aktor=a83-operator; bukti_sha256=fe59f2e8e5fed06eb366a7dd584f42a92ea6ff6230aa19e357e1f03cb5bd09e3; tuple_sha256=b0af63a34c005a0caba3e701efc6","cross_decision":"ALLOW_OPERATOR_SINGLE"} fin={"pay_status":"PAID","pemasukan":1,"poin":17,"masa":35,"outbox":2} bind={"evidence_key":"a83ref0001","log_id":"10035","target_id":"9604","bound_by":"a83-operator"} rel={"account":"warganet","payment_id":"9604","evidence_key":"a83ref0001","bound_by":"a83-operator","provider":"gopay","amount":"125649","action":"containment","consumed_at":"2026-12-17 23:26:09","idtrx":"AUDIT83-999999831"} note=release84 containment: paid_at=2026-12-17 23:23:08; provider=gopay; payment=9604; amount=125649; target=999999831; aktor=a83-operator; bukti_sha256=fe59f2e8e5fed06eb366a7dd584f42a92ea6ff6230aa19e357e1f03cb5bd09e3; tuple_sha256=b0af63a34c005a0caba3e701efc6
+PASS B1 CLI release tuple lengkap tepat sekali
+PASS B1 ikatan atomik invoice/nominal/paidAt/aktor/provider/receipt
+PASS B1 retry tuple sama idempoten nol kredit kedua [{"ok":true,"applied":true,"note":"sudah diterapkan dengan tuple pelepasan yang sama \u2014 idempoten, nol kredit kedua"}]
+PASS B1 retry paid_at beda ditolak nol kredit kedua [{"ok":false,"applied":false,"note":"tuple yang disajikan berbeda pada paid_at \u2014 ditolak fail-closed, nol kredit kedua (audit84 C3)"}]
+PASS B1 retry aktor beda ditolak nol kredit kedua [{"ok":false,"applied":false,"note":"tuple yang disajikan berbeda pada actor \u2014 ditolak fail-closed, nol kredit kedua (audit84 C3)"}]
+PASS B1 retry bukti beda ditolak nol kredit kedua [{"ok":false,"applied":false,"note":"tuple yang disajikan berbeda pada evidence_key \u2014 ditolak fail-closed, nol kredit kedua (audit84 C3)"}]
+PASS B1 retry provider beda ditolak nol kredit kedua [{"ok":false,"applied":false,"note":"tuple yang disajikan berbeda pada provider \u2014 ditolak fail-closed, nol kredit kedua (audit84 C3)"}]
+PASS B1 competing CLI receipt sama ternormalisasi invoice beda ditolak nol kredit [{"ok":false,"applied":false,"note":"receipt sudah terikat log lain di billing ini \u2014 kredit kedua ditolak (audit84 C4) \u2014 pelepasan lintas billing ditolak nol kredit (audit84 C4)","cross_decision":"BLOCK_CURRENT_DB"}]
+PASS B1 competing HTTP receipt sama invoice beda ditolak nol kredit [{"ok":false,"log_id":10036,"mode":"manual-release","before":"ambiguous","after":"ambiguous","applied":false,"note":"referensi bukti sudah terikat ke log #10035 \u2014 ditolak"}]
+PASS B1 release digit shopeepay tepat sekali [{"ok":true,"applied":true,"note":"release84 containment: paid_at=2026-12-17 23:23:08; provider=shopeepay; payment=9606; amount=143777; target=999999833; aktor=a83-operator; bukti_sha256=4900dab38e0e4b0a75c491e0cb89078e3d3171cf411cebd0f5de926e91c3e7a5; tuple_sha256=d94dc94c149463f57158539e","cross_decision":"ALLOW_OPERATOR_SINGLE"}]
+PASS B1 receipt digit sama lintas provider ditolak nol kredit kedua [{"ok":false,"applied":false,"note":"receipt sudah terikat log lain di billing ini \u2014 kredit kedua ditolak (audit84 C4) \u2014 pelepasan lintas billing ditolak nol kredit (audit84 C4)","cross_decision":"BLOCK_CURRENT_DB"}]
+PASS B1 HTTP force tanpa paid_at 400 nol efek [{"ok":false,"error":"paid_at_required"}]
+PASS B1 HTTP force-match tuple lengkap tepat sekali [{"ok":true,"log_id":10039,"mode":"forcematch","before":"ambiguous","after":"matched","applied":true,"note":"force-match + dilunasi","id_pelanggan":"999999835","payment":9608,"candidates":[9608],"applied_at":"2026-12-17 23:26:11","apply_note":"release84 forcematch: paid_at=2026-12-17 23:23:08; provider=gopay; payment=9608; amount=159897; target=999999835; aktor=a83-operator; bukti_sha256=59080099cc]
+PASS B1 HTTP force retry tuple sama idempoten nol kredit kedua [{"ok":true,"log_id":10039,"mode":"forcematch","before":"matched","after":"matched","applied":true,"note":"sudah diterapkan dengan tuple pelepasan yang sama \u2014 idempoten, nol kredit kedua"}]
+PASS B1 HTTP resolve tanpa provider 400 nol efek [{"ok":false,"error":"provider_required"}]
+PASS B1 HTTP resolve tuple lengkap tepat sekali [{"ok":true,"log_id":10040,"mode":"resolve","before":"ambiguous","after":"matched","applied":true,"note":"resolve + dilunasi","id_pelanggan":"999999836","payment":9609,"applied_at":"2026-12-17 23:26:11","apply_note":"release84 resolve: paid_at=2026-12-17 23:23:08; provider=gopay; payment=9609; amount=161409; target=999999836; aktor=a83-operator; bukti_sha256=11b47fa16d5daed99c468e283fbb97e741e8984f]
+PASS B1 HTTP resolve retry paid_at beda ditolak nol kredit kedua [{"ok":false,"log_id":10040,"mode":"resolve","before":"matched","after":"matched","applied":false,"note":"tuple yang disajikan berbeda pada paid_at \u2014 ditolak fail-closed, nol kredit kedua (audit84 C3)"}]
+B2 UNPAID resp={"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"quarantined":true}} log={"id":10041,"match_status":"logged","matched_id_payment":null,"matched_id_pelanggan":null,"applied_at":null,"apply_note":"diduga pembayaran sama dengan ledger manual A83-MANUAL-UNPAID (2026-12-17, cocok pelanggan+dasar-tanpa-join) \u2014 ditahan untuk tinjauan operator; lepas hanya dengan bukti independen","amount":177010} fin={"pay_status":"UNPAID","pemasukan":1,"poin":17,"masa":35,"outbox":8} claims=1
+PASS B2 UNPAID satu kandidat karantina durabel nol kredit/poin/masa kedua
+PASS B2 UNPAID release receipt manual yang sama ditolak nol kredit kedua [{"ok":false,"applied":false,"note":"receipt sudah terikat log lain di billing ini \u2014 kredit kedua ditolak (audit84 C4) \u2014 pelepasan lintas billing ditolak nol kredit (audit84 C4)","cross_decision":"BLOCK_CURRENT_DB"}]
+PASS B2 UNPAID release already-paid (bukti beda) ditolak rekonsiliasi dulu [{"ok":false,"applied":false,"note":"sudah ada kredit manual A83-MANUAL-UNPAID (2026-12-17, dasar-manual) untuk pelanggan+layanan invoice ini yang masih eligible \u2014 rekonsiliasi pemasukan manual dulu (tutup invoice tanpa kredit kedua), pelepasan ditolak nol kredit\/poin\/masa kedua (audit83 B2\/audit84 C3)","cross_decision":"ALLOW_OPERATOR_SINGLE"}]
+PASS B2 UNPAID HTTP release already-paid ditolak nol kredit kedua [{"ok":false,"log_id":10041,"mode":"manual-release","before":"logged","after":"logged","applied":false,"note":"sudah ada kredit manual A83-MANUAL-UNPAID (2026-12-17, dasar-manual) untuk pelanggan+layanan invoice ini yang masih eligible \u2014 rekonsiliasi pemasukan manual dulu (tutup invoice tanpa kredit kedua), pelepasan ditolak nol kredit\/poin\/masa kedua (audit83 B2\/audit84 C3)"}]
+B2 PENDING resp={"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"quarantined":true}} log={"id":10042,"match_status":"logged","matched_id_payment":null,"matched_id_pelanggan":null,"applied_at":null,"apply_note":"diduga pembayaran sama dengan ledger manual A83-MANUAL-PENDING (2026-12-17, cocok pelanggan+dasar-tanpa-join) \u2014 ditahan untuk tinjauan operator; lepas hanya dengan bukti independen","amount":188087} fin={"pay_status":"PENDING","pemasukan":1,"poin":17,"masa":35,"outbox":8} claims=1
+PASS B2 PENDING satu kandidat karantina durabel nol kredit/poin/masa kedua
+PASS B2 PENDING release receipt manual yang sama ditolak nol kredit kedua [{"ok":false,"applied":false,"note":"receipt sudah terikat log lain di billing ini \u2014 kredit kedua ditolak (audit84 C4) \u2014 pelepasan lintas billing ditolak nol kredit (audit84 C4)","cross_decision":"BLOCK_CURRENT_DB"}]
+PASS B2 PENDING release already-paid (bukti beda) ditolak rekonsiliasi dulu [{"ok":false,"applied":false,"note":"sudah ada kredit manual A83-MANUAL-PENDING (2026-12-17, dasar-manual) untuk pelanggan+layanan invoice ini yang masih eligible \u2014 rekonsiliasi pemasukan manual dulu (tutup invoice tanpa kredit kedua), pelepasan ditolak nol kredit\/poin\/masa kedua (audit83 B2\/audit84 C3)","cross_decision":"ALLOW_OPERATOR_SINGLE"}]
+PASS B2 PENDING HTTP release already-paid ditolak nol kredit kedua [{"ok":false,"log_id":10042,"mode":"manual-release","before":"logged","after":"logged","applied":false,"note":"sudah ada kredit manual A83-MANUAL-PENDING (2026-12-17, dasar-manual) untuk pelanggan+layanan invoice ini yang masih eligible \u2014 rekonsiliasi pemasukan manual dulu (tutup invoice tanpa kredit kedua), pelepasan ditolak nol kredit\/poin\/masa kedua (audit83 B2\/audit84 C3)"}]
+B2 EXPIRED resp={"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"quarantined":true}} log={"id":10043,"match_status":"logged","matched_id_payment":null,"matched_id_pelanggan":null,"applied_at":null,"apply_note":"diduga pembayaran sama dengan ledger manual A83-MANUAL-EXPIRED (2026-12-17, cocok pelanggan+dasar-tanpa-join) \u2014 ditahan untuk tinjauan operator; lepas hanya dengan bukti independen","amount":199164} fin={"pay_status":"EXPIRED","pemasukan":1,"poin":17,"masa":35,"outbox":8} claims=1
+PASS B2 EXPIRED satu kandidat karantina durabel nol kredit/poin/masa kedua
+PASS B2 EXPIRED release receipt manual yang sama ditolak nol kredit kedua [{"ok":false,"applied":false,"note":"receipt sudah terikat log lain di billing ini \u2014 kredit kedua ditolak (audit84 C4) \u2014 pelepasan lintas billing ditolak nol kredit (audit84 C4)","cross_decision":"BLOCK_CURRENT_DB"}]
+PASS B2 EXPIRED release already-paid (bukti beda) ditolak rekonsiliasi dulu [{"ok":false,"applied":false,"note":"sudah ada kredit manual A83-MANUAL-EXPIRED (2026-12-17, dasar-manual) untuk pelanggan+layanan invoice ini yang masih eligible \u2014 rekonsiliasi pemasukan manual dulu (tutup invoice tanpa kredit kedua), pelepasan ditolak nol kredit\/poin\/masa kedua (audit83 B2\/audit84 C3)","cross_decision":"ALLOW_OPERATOR_SINGLE"}]
+PASS B2 EXPIRED HTTP release already-paid ditolak nol kredit kedua [{"ok":false,"log_id":10043,"mode":"manual-release","before":"logged","after":"logged","applied":false,"note":"sudah ada kredit manual A83-MANUAL-EXPIRED (2026-12-17, dasar-manual) untuk pelanggan+layanan invoice ini yang masih eligible \u2014 rekonsiliasi pemasukan manual dulu (tutup invoice tanpa kredit kedua), pelepasan ditolak nol kredit\/poin\/masa kedua (audit83 B2\/audit84 C3)"}]
+B3a http=200 body={"ok":false,"log_id":10044,"mode":"manual-release","before":"ambiguous","after":"ambiguous","applied":false,"note":"gagal: a83 injected bind"} log={"id":10044,"match_status":"ambiguous","matched_id_payment":9613,"matched_id_pelanggan":999999840,"applied_at":null,"apply_note":"audit82 karantina first-delivery: klasifikasi notifikasi QRIS tidak terverifikasi provider \u2014 1 kandidat eligible, klaim tereservasi payment 9613; nol auto-apply; lepas manual bukti provider independen saja; SLA review <=24 jam","amount":210242}
+PASS B3a injeksi binding aktif: HTTP ok=false persis + karantina utuh nol efek
+PASS B3a recovery tuple sama sesudah injeksi dicabut tepat sekali [{"ok":true,"log_id":10044,"mode":"manual-release","before":"ambiguous","after":"matched","applied":true,"note":"lepas-manual + dilunasi","id_pelanggan":"999999840","payment":9613,"applied_at":"2026-12-17 23:26:13","apply_note":"release84 manual-release: paid_at=2026-12-17 23:23:08; provider=gopay; payment=9613; amount=210242; target=999999840; aktor=a83-operator; bukti_sha256=f879c0df3fb91fab98ad7]
+PASS B3a retry sesudah recovery idempoten nol kredit kedua [{"ok":true,"log_id":10044,"mode":"manual-release","before":"matched","after":"matched","applied":true,"note":"sudah diterapkan dengan tuple pelepasan yang sama \u2014 idempoten, nol kredit kedua"}]
+PASS B3a retry paid_at beda ditolak nol kredit kedua [{"ok":false,"log_id":10044,"mode":"manual-release","before":"matched","after":"matched","applied":false,"note":"tuple yang disajikan berbeda pada paid_at \u2014 ditolak fail-closed, nol kredit kedua (audit84 C3)"}]
+B3b http=200 body={"ok":false,"log_id":10045,"mode":"manual-release","before":"ambiguous","after":"matched","applied":false,"note":"lepas-manual terikat tuple, pelunasan dilewati: gagal: a83 injected pemasukan","id_pelanggan":"999999841","payment":9614,"applied_at":null,"apply_note":"release84 manual-release: paid_at=2026-12-17 23:23:08; provider=gopay; payment=9614; amount=221320; target=999999841; aktor=a83-opera log={"id":10045,"match_status":"matched","matched_id_payment":9614,"matched_id_pelanggan":999999841,"applied_at":null,"apply_note":"release84 manual-release: paid_at=2026-12-17 23:23:08; provider=gopay; payment=9614; amount=221320; target=999999841; aktor=a83-operator; bukti_sha256=2ef3e0819c05207d14af479af331a167064f67b16383fef028cda25f0952a9b8; tuple_sha256=38162431873e0d7070a14c60d","amount":221320} rel={"consumed_at":null,"evidence_key":"a83b3apply001"}
+PASS B3b injeksi apply aktif: HTTP ok=false persis, nol kredit/PAID/poin/masa, tuple tereservasi
+PASS B3b receipt tereservasi competing invoice lain ditolak nol kredit [{"ok":false,"applied":false,"note":"receipt sudah terikat log lain di billing ini \u2014 kredit kedua ditolak (audit84 C4) \u2014 pelepasan lintas billing ditolak nol kredit (audit84 C4)","cross_decision":"BLOCK_CURRENT_DB"}]
+PASS B3b recovery tuple sama sesudah injeksi dicabut tepat sekali [{"ok":true,"log_id":10045,"mode":"manual-release","before":"matched","after":"matched","applied":true,"note":"lepas-manual + dilunasi","id_pelanggan":"999999841","payment":9614,"applied_at":"2026-12-17 23:26:13","apply_note":"release84 manual-release: paid_at=2026-12-17 23:23:08; provider=gopay; payment=9614; amount=221320; target=999999841; aktor=a83-operator; bukti_sha256=2ef3e0819c05207d14af479]
+B3c loss fin={"pay_status":"PAID","pemasukan":1,"poin":17,"masa":35,"outbox":14} log={"id":10047,"match_status":"matched","matched_id_payment":9616,"matched_id_pelanggan":999999843,"applied_at":"2026-12-17 23:26:13","apply_note":"release84 manual-release: paid_at=2026-12-17 23:23:08; provider=gopay; payment=9616; amount=243476; target=999999843; aktor=a83-operator; bukti_sha256=79d7ddfdfcd86bd63a3ab12884c132a549286558b6dc42dd4625d83344c0ec45; tuple_sha256=1bf51b7a1fb9a272500e1be9d","amount":243476}
+PASS B3c response-loss: commit tepat sekali (state persis)
+PASS B3c retry tuple sama sesudah response-loss idempoten nol kredit kedua [{"ok":true,"log_id":10047,"mode":"manual-release","before":"matched","after":"matched","applied":true,"note":"sudah diterapkan dengan tuple pelepasan yang sama \u2014 idempoten, nol kredit kedua"}]
+PASS B3c retry bukti beda ditolak nol kredit kedua [{"ok":false,"log_id":10047,"mode":"manual-release","before":"matched","after":"matched","applied":false,"note":"tuple yang disajikan berbeda pada evidence_key \u2014 ditolak fail-closed, nol kredit kedua (audit84 C3)"}]
+PASS B3d injeksi aktif CLI release: exit1 ok=false nol kredit tuple tereservasi [{"ok":false,"applied":false,"note":"gagal: a83 injected cli","cross_decision":"ALLOW_OPERATOR_SINGLE"}]
+PASS B3d recovery CLI tuple sama tepat sekali [{"ok":true,"applied":true,"note":"release84 containment: paid_at=2026-12-17 23:23:08; provider=gopay; payment=9617; amount=254554; target=999999844; aktor=a83-operator; bukti_sha256=a6ed58306f4f0cf1415f4d14aa8ed2eb66cf84142b9bcecce37bd7dd1afa6bbb; tuple_sha256=881d23816ade0da694d88987690d","cross_decision":"ALLOW_OPERATOR_SINGLE"}]
+PASS X1a tuple tereservasi matched release84 sesudah apply gagal [{"ok":false,"applied":false,"note":"gagal: a83 injected x","cross_decision":"ALLOW_OPERATOR_SINGLE"}]
+PASS X1b duplikat vs release tuple: ambiguous, ikatan+catatan tuple tidak diturunkan [{"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"durable":true,"rematch":true,"quarantined":true,"payment":9618}}]
+PASS X1c duplikat nominal tak konsisten vs release tuple: 500 mismatch audit84, tuple utuh nol kredit [{"ok":false,"error":"quarantine_failed_retry"}]
+PASS X1d direct apply tanpa override atas tuple tereservasi ditolak, tuple tidak diturunkan [{"applied":false,"note":"audit82 karantina first-delivery: klasifikasi notifikasi QRIS tidak terverifikasi provider \u2014 1 kandidat eligible, klaim tereservasi payment 9618; nol auto-apply; lepas manual bukti provider independen saja; SLA review <=24 jam \u2014 direct apply ditolak (audit82)","quarantined":true,"durable":true,"attempts":1}]
+PASS X1e recovery tuple sama sesudah duplikat tepat sekali [{"ok":true,"applied":true,"note":"release84 containment: paid_at=2026-12-17 23:23:08; provider=gopay; payment=9618; amount=265632; target=999999845; aktor=a83-operator; bukti_sha256=1d6f0c6e5b754f904694aac0c6f77b220c92984f8aac7617730e214f8f1fb01f; tuple_sha256=d4bf7a1835989ae17009913d45a6","cross_decision":"ALLOW_OPERATOR_SINGLE"}]
+PASS X2a release tuple valid ke payment lain ditolak no-rebind nol ikatan/kredit [{"ok":false,"applied":false,"note":"log sudah terikat karantina ke payment 9619 pelanggan 999999846 \u2014 pelepasan ke payment\/pelanggan lain ditolak (no rebind, audit84 C1)","cross_decision":"ALLOW_OPERATOR_SINGLE"}]
+PASS X2b release tuple ke ikatan tereservasi tepat sekali [{"ok":true,"applied":true,"note":"release84 containment: paid_at=2026-12-17 23:23:08; provider=gopay; payment=9619; amount=276710; target=999999846; aktor=a83-operator; bukti_sha256=ced119bdd21d88033aa68369998b3068b188e3b9935aee4a769e10eb79a9d322; tuple_sha256=0fa3553abeae8ec79eba38dc5314","cross_decision":"ALLOW_OPERATOR_SINGLE"}]
+PASS X3a 0 kandidat route-hold ambiguous tak terikat (no forward) [{"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":0,"quarantined":true,"route_hold":true}}]
+PASS X3b release tuple route-hold ke kandidat lahir tepat sekali [{"ok":true,"applied":true,"note":"release84 containment: paid_at=2026-12-17 23:23:08; provider=gopay; payment=9621; amount=287788; target=999999848; aktor=a83-operator; bukti_sha256=8ae4acb50fe1683af2ab10cc679735f7e934b9e2be7c07777d2b9ac369608bbc; tuple_sha256=4e8722e4758d20fbd4df3318fe8e","cross_decision":"ALLOW_OPERATOR_SINGLE"}]
+PASS X3c retry tuple route-hold idempoten nol kredit kedua [{"ok":true,"applied":true,"note":"sudah diterapkan dengan tuple pelepasan yang sama \u2014 idempoten, nol kredit kedua"}]
+PASS 918/919/920 iso lestari
+PASS cleanup tabel DB iso kosong (DB di-drop runner)
+PASS cleanup tree iso terhapus
+TOTAL AUDIT83-INTEGRASI-B13 PASS=78 FAIL=0
+rc_b13=0 waktu=2026-12-17T23:26:30+07:00
+=== REGRESI B45 teradaptasi cross-db ===
+AUDIT83-B45 mode=after src=/tmp/a84fin-fix-html waktu=2026-12-17T16:26:30+00:00
+sumber skema DB staging OK (nama mengandung 'staging')
+tabel skema staging=96
+iso wg db=a84fin_wg_iso tree=/tmp/a84fin-b45-iso/wg tabel=96
+iso v2 db=a84fin_v2_iso tree=/tmp/a84fin-b45-iso/v2 tabel=96
+manifest-iso-wg:
+41fddea299efb9169d8172ce4cceeca478ca2d6d626eac68d1711e3f11431ee6  paylist/containment_b.php
+15548980b526fb51f5a25aa66e02aa71c60e066b515c594c1d9f9a9be08d0dd2  paylist/containment_release.php
+a0ace1a0044946744a232139a631869e3fb24bff5b89faf1e649614ed548150d  paylist/first_delivery_guard.php
+bf686ae9f7e848c8960da95fa2bd7fe34d9791b237efc3f46fe5282af62504e1  paylist/notify.php
+434354542507021f82aab89e3953f3a8aaf130e07f454a1bee2a34e49c74fe2a  paylist/paylist_apply.php
+969909aa50f0ed4412319f8decdb040582ccb531cf51713e99568d353a16641b  paylist/paylist_match.php
+916963da633abd0e7d406c894ea6911c02e00175bb4ff93fb337599a985db518  paylist/paylist_rematch.php
+5ca65e881bc71dcd6d5e0b124792f439b369ee64e962df58451ca8da0c9ae86c  payment/index.php
+PASS server SAPI wg :18194 hidup
+PASS server SAPI v2 :18195 hidup
+PASS 0a tanpa secret 401 [http=401]
+PASS 0b GET 405 [http=405]
+PASS 0c heartbeat+duplikat ack logged durabel
+PASS 0d pembayaran tanpa nominal route-hold ambiguous [{"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":0,"quarantined":true,"route_hold":true}}]
+PASS B4-1 v2-first 1 kandidat karantina terikat, rantai berhenti di v2 [{"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"quarantined":true}}]
+PASS B4-1 nol finansial kedua billing, WG tanpa log event
+PASS B4-2 v2-first 0 kandidat route-hold durabel, rantai berhenti (no forward) [{"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":0,"quarantined":true,"route_hold":true}}]
+PASS B4-2 event tidak hilang, nol finansial, WG tanpa log
+PASS B4-3 WG-first 0 kandidat route-hold, tidak forward ke v2
+PASS B4-4a route-hold sebelum kandidat lahir
+PASS B4-4b duplikat route-hold menilai ulang -> karantina terikat kandidat baru [{"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"ambiguous","rematch":true,"candidates":1,"durable":true,"quarantined":true,"payment":9606}} row={"id":10039,"amount":158883,"match_status":"ambiguous","matched_id_pelanggan":999999825,"matched_id_payment":9606,"applied_at":null,"spent_of_log_id":null,"apply_note":"audit82 karantina first-delivery: klasifikasi notifikasi QRIS tidak terverifikasi provider \u2014 1 kandidat eligible, klaim tereservasi payment 9606; nol auto-apply; lepas manual bukti provider independen saja; SLA review <=24 jam"}]
+PASS B4-4c release berbukti route-hold tepat sekali [{"ok":true,"applied":true,"note":"release84 containment: paid_at=2026-12-17 22:27:15; provider=gopay; payment=9606; amount=158883; target=999999825; aktor=audit83-operator; bukti_sha256=4841f720fea88f66e0e6bccfa3842cff87f2f5a9b55711ede846e05e497d7398; tuple_sha256=5543dcdd9d9a68eaad8e17ee","cross_decision":"ALLOW_OPERATOR_SINGLE"}]
+PASS B4-4d duplikat sesudah applied ack matched idempoten nol kredit kedua
+PASS B4-5a direct apply karantina terikat ditolak nol finansial [{"applied":false,"note":"audit82 karantina first-delivery: klasifikasi notifikasi QRIS tidak terverifikasi provider \u2014 1 kandidat eligible, klaim tereservasi payment 9607; nol auto-apply; lepas manual bukti provider independen saja; SLA review <=24 jam \u2014 direct apply ditolak (audit82)","quarantined":true,"durable":true,"attempts":1}]
+PASS B4-5b direct apply matched-unapplied legacy -> karantina CAS nol kredit [{"applied":false,"note":"audit82 karantina first-delivery: klasifikasi notifikasi QRIS tidak terverifikasi provider \u2014 1 kandidat eligible, klaim tereservasi payment 9607; nol auto-apply; lepas manual bukti provider independen saja; SLA review <=24 jam \u2014 direct apply ditolak (audit82)","quarantined":true,"durable":true,"attempts":1}]
+PASS B4-5c duplikat baris karantina rollback-state ack ambiguous ikatan tetap
+PASS B5-1 pencairan ack ambiguous + baris logged tak terikat catatan persis nol finansial [{"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":0,"quarantined":true}}]
+PASS B5-1b duplikat pencairan tetap ambiguous nol kredit
+PASS B5-2 UPDATE pencairan gagal -> 500 park WG, tidak forward, log durabel nol finansial [http=500 body={"ok":false,"error":"quarantine_failed_retry"}]
+PASS B5-2b retry rute sama sesudah DB pulih -> ambiguous pencairan nol kredit
+PASS B5-3 UPDATE karantina gagal -> 500, baris logged durabel, nol finansial [http=500 body={"ok":false,"error":"quarantine_failed_retry"}]
+PASS B5-3b retry dedupe sama -> karantina terikat persis nol kredit
+PASS B5-4 readback tidak persis -> 500 park, nol finansial [http=500 body={"ok":false,"error":"quarantine_failed_retry"}]
+PASS B5-4b retry baris ambiguous note diperbaiki persis ack ambiguous nol kredit
+PASS B5-5a applied tanpa ikatan matched -> 500 park [http=500 body={"ok":false,"error":"quarantine_failed_retry"}]
+PASS B5-5b status tak dikenal -> 500 park [http=500 body={"ok":false,"error":"quarantine_failed_retry"}]
+PASS B5-6a kandidat kedua lahir: duplikat tidak rebind ikatan tereservasi
+PASS B5-6b release ke payment lain ditolak no-rebind nol kredit [{"ok":false,"applied":false,"note":"log sudah terikat karantina ke payment 9612 pelanggan 999999831 \u2014 pelepasan ke payment\/pelanggan lain ditolak (no rebind, audit84 C1)","cross_decision":"ALLOW_OPERATOR_SINGLE"}]
+PASS B5-6c release ke ikatan tereservasi tepat sekali [{"ok":true,"applied":true,"note":"release84 containment: paid_at=2026-12-17 22:27:15; provider=gopay; payment=9612; amount=225351; target=999999831; aktor=audit83-operator; bukti_sha256=fd55e8bfb8e273f556216d97f6ac6723d861700187e25bbd974ae35cd04d127c; tuple_sha256=63af356d980b904918d10fe1","cross_decision":"ALLOW_OPERATOR_SINGLE"}]
+PASS B5-7 ambigu >1 karantina durabel tak terikat, duplikat tetap tak terikat nol kredit [{"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":2,"quarantined":true}}]
+PASS B5-8a 8 POST konkuren: 1 baris log, respons ambiguous/500 saja, karantina terikat [codes=200,200,200,200,200,200,200,200]
+PASS B5-8b konkuren duplikat nol kredit
+PASS B5-8c 4 release konkuren target sama: pemasukan tepat 1 [["{\"ok\":true,\"applied\":true,\"note\":\"release84 containment: paid_at=2026-12-17 22:27:15; provider=gopay; payment=9616; amount=247507; target=999999835; aktor=audit83-operator; bukti_sha256=adb4e45933e4f517fef0adc9823429089dd5a38156a70dcd75fb20ca20329311; tuple_sha256=021100d9cda805f5a819c1b5\",\"cross_decision\":\"ALLOW_OPERATOR_SINGLE\"}","{\"ok\":true,\"applied\":true,\"note\":\"sudah diterapkan dengan tuple pelepasan yang sama \\u2014 idempoten, nol kredit kedua\",\"cross_decision\":\"ALLOW_OPERATOR_SINGLE\"}","{\"ok\":true,\"applied\":true,\"note\":\"sudah diterapkan dengan tuple pelepasan yang sama \\u2014 idempoten, nol kredit kedua\",\"cross_decision\":\"ALLOW_OPERATOR_SINGLE\"}","{\"ok\":true,\"applied\":true,\"note\":\"sudah diterapkan dengan tuple pelepasan yang sama \\u2014 idempoten, nol kredit kedua\",\"cross_decision\":\"ALLOW_OPERATOR_SINGLE\"}"]]
+PASS B5-9 release konkuren tujuan berbeda: total kredit tepat 1, ikatan = pemenang [["{\"ok\":true,\"applied\":true,\"note\":\"release84 containment: paid_at=2026-12-17 22:27:15; provider=gopay; payment=9614; amount=236429; target=999999833; aktor=audit83-operator; bukti_sha256=8fe6f859ac0da6be02aa3de00bf39ccc6103a7d7554c3fe9f6f45ad351ba85c8; tuple_sha256=cf94a0564024de0b25d0e305\",\"cross_decision\":\"ALLOW_OPERATOR_SINGLE\"}","{\"ok\":false,\"applied\":false,\"note\":\"log sudah terikat karantina ke payment 9614 pelanggan 999999833 \\u2014 pelepasan ke payment\\\/pelanggan lain ditolak (no rebind, audit84 C1)\",\"cross_decision\":\"ALLOW_OPERATOR_SINGLE\"}"] total=1]
+PASS B5-10 duplikat vs release konkuren: pemasukan tepat 1 ikatan tetap [["200 {\"ok\":true,\"duplicate\":true,\"mode\":\"observasi\",\"match\":{\"status\":\"ambiguous\",\"candidates\":1,\"durable\":true,\"rematch\":true,\"quarantined\":true,\"payment\":9617}}","200 {\"ok\":true,\"duplicate\":true,\"mode\":\"observasi\",\"match\":{\"status\":\"ambiguous\",\"candidates\":1,\"durable\":true,\"rematch\":true,\"quarantined\":true,\"payment\":9617}}","{\"ok\":true,\"applied\":true,\"note\":\"release84 containment: paid_at=2026-12-17 22:27:15; provider=gopay; payment=9617; amount=258585; target=999999836; aktor=audit83-operator; bukti_sha256=e50712d64cdf37ef01d94b95ee6e282d289e8e6d9dc3152d98360592222b0ff2; tuple_sha256=088e9c95098a43da916d8a9e\",\"cross_decision\":\"ALLOW_OPERATOR_SINGLE\"}"]]
+PASS B5-11a duplikat spent ack ambiguous durabel
+PASS B5-11b antrean CLI paging total+shown tertua dulu [l,"received_at":"2026-12-17 23:26:47","apply_note":null}
+quarantine_total=13 shown=2 offset=0 limit=2 sla_review_max=24h | l,"received_at":"2026-12-17 23:27:15","apply_note":null}
+quarantine_total=13 shown=2 offset=2 limit=2 sla_review_max=24h]
+PASS B5-11c antrean CLI memuat route-hold/pencairan/spent
+PASS B5-11d UI antrean render SAPI: label ROUTE-HOLD + catatan + total/paging + paid_at B1 [len1=51570 len2=28178]
+PASS B5-12a insert gagal 500 nol baris nol kredit [http=500]
+PASS B5-12b retry sesudah pulih karantina -> release tepat sekali
+PASS Z wg 918/919/920 lestari
+PASS Z v2 918/919/920 lestari
+PASS cleanup tabel DB iso wg kosong (DB di-drop runner)
+PASS cleanup tabel DB iso v2 kosong (DB di-drop runner)
+PASS cleanup tree iso terhapus
+TOTAL AUDIT83-INTEGRASI-B45 mode=after PASS=48 FAIL=0
+rc_b45=0 waktu=2026-12-17T23:27:46+07:00
+=== HARNESS C4-C5 + rollback audit80 (tree integrasi) ===
+AUDIT84-C45 src=/tmp/a84fin-fix-html rollback=/tmp/a84fin-rollback waktu=2026-12-17T16:27:46+00:00
+tabel skema staging=96
+iso wg db=a84fin_wg_iso tree=/tmp/a84fin-c45-iso/wg
+iso v2 db=a84fin_v2_iso tree=/tmp/a84fin-c45-iso/v2
+PASS server SAPI wg :18284 hidup
+PASS server SAPI v2 :18285 hidup
+PASS 0a tanpa secret 401 [http=401]
+PASS 0b GET 405 [http=405]
+PASS 0c heartbeat+duplikat logged
+PASS 0d pencairan audit80 ack ambiguous logged tak terikat nol finansial [{"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":0,"quarantined":true}}]
+PASS 0e non-pembayaran 1 kandidat karantina terikat nol finansial [{"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"quarantined":true}}]
+PASS C5-1 manifest iso 32 berkas terhash rc=0 [rc=0 n=32]
+manifest-iso-wg:
+a8ca22164be006c7909ea1203842b958d52b9daa8b8d43c60bc08c0e7ed33219  bayar+midtrans.php
+5e5955aacc4f8d4f2caed079cd611f01d6374f4a23849de02b9ca5e596591824  cust/in.php
+c7881ba1da5cd9f811b7720b15dd4368f1e5c2ea4bd9f23902800eaf6545f2bc  finance/history_proforma.php
+b8e2597689c7ee5f725f14c740dc0f5a6a11ea746a53685d17dff209f70bed98  finance/in.php
+0a9990b7fd945abde994c84fc37e3f55cfd4e25eec60e67de4a63c73cdac8b52  finance/manual_in.php
+0eb54c78cbd1ee533a785524d5ba54261f5418b0c3688a7769b7c1b0904b348a  paylist/alert_status.php
+08b8ffa93f80528013dc0b4553d82dda0f645501b62b35ea0f83fd4b14ee940e  paylist/alert_worker.php
+bfadac31b6efbab697b1762a91a26bf785b2d38ff3422f71d06f5daf0339ecd7  paylist/c2_fence.php
+8a682c778d2e4800a5e68f0c2881a59c69c90f6ed69d139374c44829d8e33808  paylist/callback_alloc.php
+fe6cfe5dc2c22ca910373ea8371d568c15fe698e02050da3b652864e00f2001e  paylist/cb_release.php
+f11fbe02ea7ef1eb24be7cb38eb40844cc7fe3d5411ac2d875d4d9194ee80671  paylist/cb_retry_worker.php
+41fddea299efb9169d8172ce4cceeca478ca2d6d626eac68d1711e3f11431ee6  paylist/containment_b.php
+15548980b526fb51f5a25aa66e02aa71c60e066b515c594c1d9f9a9be08d0dd2  paylist/containment_release.php
+14a8ce6af5fda8196dab6729263897a0f60fd4e7399228781c59191576dc57d8  paylist/cross_receipt_check.php
+243a0cdcc38fe119b56a1764e4034dab5e1211a068000ec857e7ca7061ddc24f  paylist/cross_receipt_guard.php
+d57da56755a498898745d36a700ad724b293261e885d42a38f48bd374d13bdd5  paylist/disburse_guard.php
+28b3b36fc98e75dff252caf3ae4bccc7d1044b5cfb7187537cb8f71b643d17eb  paylist/effect_outbox.php
+17619aeaac7492950e31699acc80e53dce54e197c99dd3dd8199728f6ab2ecd3  paylist/effect_worker.php
+a0ace1a0044946744a232139a631869e3fb24bff5b89faf1e649614ed548150d  paylist/first_delivery_guard.php
+6f4b696ca9e5c2191a5dac4cf456b2b22965d30bed4601b0a04c7f2097e36f49  paylist/mikrotik_requeue.php
+bdee908e8ee576f80aaad24573da09306fdafb991c931b1fc956c92999e5634b  paylist/mikrotik_watchdog.php
+bf686ae9f7e848c8960da95fa2bd7fe34d9791b237efc3f46fe5282af62504e1  paylist/notify.php
+434354542507021f82aab89e3953f3a8aaf130e07f454a1bee2a34e49c74fe2a  paylist/paylist_apply.php
+c9c8487c397c73a15fdbd584d558c589cf5b51c7f4d5d84e2f3eb9897f6f0339  paylist/paylist_fence.php
+969909aa50f0ed4412319f8decdb040582ccb531cf51713e99568d353a16641b  paylist/paylist_match.php
+916963da633abd0e7d406c894ea6911c02e00175bb4ff93fb337599a985db518  paylist/paylist_rematch.php
+a1860606007ae17e23d516da3e8427d7660a2d8fd24f2e994fd447af9825fc80  paylist/route_inventory.php
+5ee2d37b494c7806c0fb050b236cafb9b7f0adb0389737629b9a85ca2e3f55d2  paylist/worker_supervisor.php
+93a2b5b1aec6199aef93dc019baf3892c2dd5a3ff7cbe6ec0c0c02663b8e074b  payment/checkout.php
+5ca65e881bc71dcd6d5e0b124792f439b369ee64e962df58451ca8da0c9ae86c  payment/index.php
+298a2a60011ee36586e998cc32af58d62d79180fc246086fea0c1e2b00d35f63  payment/kode_unik_alloc.php
+5d5927b5f78e124a025b0ac9ecd09de60a95bbc6fd502bc938394035bdd47d41  payment/status-handler.php
+PASS C4-1a inventaris fail-closed candidate true, rute aktual UNKNOWN
+PASS C4-1b inventaris agregat device+antrean+918-920 tanpa secret [backlog=6]
+PASS C4-2a jeda: pembayaran 1 kandidat ditahan tak terikat ambiguous [{"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":0,"quarantined":true,"route_hold":true,"legacy_pause":true}}]
+PASS C4-2b jeda: duplikat ambiguous ikatan/catatan lestari nol kredit
+PASS C4-2b2 integrasi C2+C4 jeda: duplikat payload beda 500 park, baris lestari nol kredit [http=500]
+PASS C4-2c jeda: heartbeat tetap logged (liveness)
+PASS C4-2d jeda: pencairan terklasifikasi non-pembayaran nol finansial [{"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":0,"quarantined":true,"legacy_pause":true,"disbursement":true}}]
+PASS C4-2e jeda: aksi web dibekukan 409 nol kredit [http=409 {"ok":false,"error":"legacy_pause","message":"jeda legacy aktif: aksi web dibekukan, gunakan CLI containment berbukti + cek lintas DB (audit84 C4)"}]
+PASS C4-2f jeda dicabut: duplikat menilai ulang karantina terikat [{"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"ambiguous","rematch":true,"candidates":1,"durable":true,"quarantined":true,"payment":9605}}]
+PASS C4-3a route-hold kedua DB 0 kandidat nol finansial
+PASS C4-3b release route-hold tanpa cross-db ditolak nol kredit [{"ok":false,"applied":false,"note":"DB billing lain wajib dinyatakan untuk cek receipt lintas DB (registry ditunda, kontrol operator) \u2014 pelepasan lintas billing ditahan fail-closed (audit84 C4); audit log lintas DB wajib tertulis di luar webroot \u2014 pelepasan lintas billing ditolak nol kredit (audit84 C4)","cross_decision":"BLOCK_UNVERIFIABLE","_rc":1}]
+PASS C4-3c release route-hold cek kedua DB ALLOW tepat sekali [{"ok":true,"applied":true,"note":"release84 containment: paid_at=2026-12-17 22:28:19; provider=gopay; payment=9607; amount=158943; target=999999844; aktor=audit84-operator; bukti_sha256=bb4ba532f2a09b995afad325752d285a27beabdf6f0e92754a10570e7011a99b; tuple_sha256=f726094c54ac8a0903b1b6f4","cross_decision":"ALLOW_OPERATOR_SINGLE","_rc":0}]
+PASS C4-3d checker receipt sama di billing lain BLOCK exit3 [{"decision":"BLOCK_OTHER_DB","actor":"audit84-operator","provider":"gopay","paid_at":"2026-12-17 22:28:19","amount":158943,"other_db":"a84fin_wg_iso","evidence_sha256":"bb4ba532f2a09b995afad325752d285a27beabdf6f0e92754a10570e7011a99b","found_current":[],"found_other":[{"table":"paylist_evidence_bindings","log_id":10045},{"table":"paylist_manual_releases","log_id":10045}],"note":"receipt sudah terikat di billing lain \u2014 kredit kedua ditolak, karantina kepemilikan ambigu (audit84 C4)","checked_at":"2026-12-17 23:28:19","current_db":"a84fin_v2_iso","audit_written":true,"_rc":3}]
+PASS C4-3e release kedua receipt sama ditolak nol kredit ganda [{"ok":false,"applied":false,"note":"receipt sudah terikat di billing lain \u2014 kredit kedua ditolak, karantina kepemilikan ambigu (audit84 C4) \u2014 pelepasan lintas billing ditolak nol kredit (audit84 C4)","cross_decision":"BLOCK_OTHER_DB","_rc":1}]
+PASS C4-3f checker tanpa other-db BLOCK fail-closed
+PASS C4-4a route-hold WG, kandidat v2: release v2 tepat sekali [{"ok":true,"applied":true,"note":"release84 containment: paid_at=2026-12-17 22:28:19; provider=gopay; payment=9605; amount=170021; target=999999846; aktor=audit84-operator; bukti_sha256=871e7357e6d0cda95f2d2e209024afd89c4eb818bd464c20bac09e4cd071f2b4; tuple_sha256=93a3b3414ed555cd7893aa93","cross_decision":"ALLOW_OPERATOR_SINGLE","_rc":0}]
+PASS C4-4b sesudah v2 lunas, release WG receipt sama BLOCK nol ganda [{"ok":false,"applied":false,"note":"receipt sudah terikat di billing lain \u2014 kredit kedua ditolak, karantina kepemilikan ambigu (audit84 C4) \u2014 pelepasan lintas billing ditolak nol kredit (audit84 C4)","cross_decision":"BLOCK_OTHER_DB","_rc":1}]
+PASS C4-4c audit log lintas DB tertulis hash saja tanpa bukti mentah
+PASS C4-5 web release route-hold 409 CLI-only nol kredit [http=409 {"ok":false,"error":"cross_billing_cli_only","message":"baris route-hold\/jeda legacy hanya dilepas CLI containment sesudah cek receipt kedua DB (audit84 C4)"}]
+PASS C5-2 EXPIRED 1 kandidat karantina lalu release tepat sekali [{"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"quarantined":true}} row={"id":10050,"amount":192177,"match_status":"ambiguous","matched_id_pelanggan":999999849,"matched_id_payment":9610,"applied_at":null,"apply_note":"audit82 karantina first-delivery: klasifikasi notifikasi QRIS tidak terverifikasi provider \u2014 1 kandidat eligible, klaim tereservasi payment 9610; nol auto-apply; lepas manual bukti provider independen saja; SLA review <=24 jam"}]
+PASS C5-3a berkas rollback audit80 tersedia hash baseline
+PASS C5-3b notify audit80 tanpa route-hold/jeda: ingress baru wajib tetap jeda
+PASS C5-3c rollback audit80: duplikat route-hold ack ambiguous lestari nol kredit [{"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"ambiguous"}}]
+PASS C5-3d rollback audit80: heartbeat duplikat logged
+PASS C5-3e kandidat dipasang lagi: route-hold menilai ulang terikat nol kredit [{"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"ambiguous","rematch":true,"candidates":1,"durable":true,"quarantined":true,"payment":9609}}]
+PASS C5-4 UI antrean render label ROUTE-HOLD/LEGACY-PAUSE + paid_at [len=48967]
+PASS Z wg 918/919/920 lestari
+PASS Z v2 918/919/920 lestari
+PASS cleanup tabel DB iso wg kosong
+PASS cleanup tabel DB iso v2 kosong
+PASS cleanup tree iso terhapus
+TOTAL AUDIT84-C45 PASS=39 FAIL=0
+rc_c45=0 waktu=2026-12-17T23:28:47+07:00
+DB iso sisa=0 (wajib 0) berkas container sisa=0 (wajib 0)
+RC_C13=0 RC_B13=0 RC_B45=0 RC_C45=0 waktu=2026-12-17T23:28:48+07:00

@@ -1,0 +1,14 @@
+[Unit]
+Description=Audit50 deny-default egress deV2 staging (rantai khusus, rekonsiliasi terikat docker)
+After=docker.service network-online.target
+Requires=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/dev2-egress-reconcile.sh
+TimeoutStartSec=120
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

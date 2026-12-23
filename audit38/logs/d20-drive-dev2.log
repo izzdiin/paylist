@@ -1,0 +1,150 @@
+No syntax errors detected in /tmp/a38-harness-dev2.php
+No syntax errors detected in /tmp/a38-runner-dev2.php
+=== state ===
+P998={"status_pembayaran":"PAID","masa_aktif":"330","poin":"10","jatuhTempo":"2027-11-06"}
+918=3 outbox=0 prov=0
+fixture prof=0 log=0 pemasukan=0 pelanggan=0
+klaim total=54 backfill=54 manual-ledger=0
+rc=0
+=== setup ===
+PASS setup 918/919/920 logged 3
+PASS setup outbox 0
+HASIL SETUP: 2 PASS, 0 FAIL
+rc=0
+=== inspect ===
+applied=70 distinct_amount=54 klaim_dasar=54 uncovered=0 collision_amounts=14 collision_logs=30
+PASS inspect backfill mencakup semua nominal ter-apply (uncovered=0)
+PASS inspect klaim dasar == nominal berbeda ter-apply (di luar fixture A38 yang bersih)
+PASS inspect tabrakan historis ada dan terhitung
+histogram logs_per_amount=1 amounts=40
+histogram logs_per_amount=2 amounts=12
+histogram logs_per_amount=3 amounts=2
+PASS inspect skema klaim PK account+claim_key
+PASS inspect klaim tanpa kolom teks mentah/HP
+HASIL INSPECT: 5 PASS, 0 FAIL
+rc=0
+=== rollback ===
+log RB1 id=3651 amount=413081 status=matched
+{"log_id":3651,"applied":false,"steps":["referensi struk shopee:1021571685501111 terklaim untuk log ini","klaim spent nominal Rp 413081 terklaim untuk log ini","proforma 5006 -> PAID","GAGAL transaksi, rollback: pemasukan INV-A38-RB1 sudah ada, batalkan untuk mencegah ganda"]}
+PASS rollback apply gagal pemasukan duplikat
+PASS rollback klaim spent ikut rollback 0
+PASS rollback klaim resi ikut rollback 0
+PASS rollback proforma UNPAID pelanggan utuh
+PASS rollback outbox 0 log belum applied
+PASS rollback retry sesudah penghalang dihapus lunas + klaim 1
+HASIL ROLLBACK: 6 PASS, 0 FAIL
+rc=0
+=== ref ===
+log RF1 id=3652 amount=423152 status=matched
+PASS ref settle noref applied
+log RF2 id=3653 amount=423152 status=logged
+{"status":"logged","candidates":0,"suspected":true,"via":"spent-claim","suspected_of":3652,"loser_noted":true}
+PASS ref muncul sesudah noref tertahan spent-claim
+{"ok":true,"log_id":3653,"mode":"forcematch","before":"logged","after":"matched","applied":true,"note":"force-match + dilunasi","id_pelanggan":999999888,"proforma":5008,"candidates":[5008],"applied_at":"2026-12-12 07:22:35","apply_note":"force-match: bukti 1021571685502222; provider shopeepay; oleh a38-operator; kandidat [5008]; lepas-tahan-spent-claim: diduga pembayaran ganda log #3652 (klaim spent durable) \u2014 dilepas manual operator dengan bukti \u2014 ok: proforma 5008 PAID; pemasukan INV-A3","rematch_count":1,"last_rematch_at":"2026-12-12 07:22:35","rematched_by":"a38-operator"}
+PASS ref muncul dilepas bukti ref itu sendiri lunas
+PASS ref klaim dasar+pelepasan=2
+log RF3 id=3654 amount=433223 status=matched
+PASS ref settle bereferensi applied
+log RF4 id=3655 amount=433223 status=logged
+PASS ref hilang tertahan spent-claim
+log RF5 id=3656 amount=433223 status=logged
+PASS ref berbeda nominal sama deV2 tertahan (klaim nominal, beda wg)
+PASS ref berbeda dilepas bukti independen lunas
+log RF6 id=3657 amount=443294 status=logged
+PASS ref sama nominal beda tertahan receipt_ref
+HASIL REF: 9 PASS, 0 FAIL
+rc=0
+MN-PROF-A=5012 MN-PROF-B=5013 MN-AMOUNT=453365 MN-PEL=999999885
+HASIL MANUAL-PREP: 0 PASS, 0 FAIL
+=== finance manual nyata ===
+
+Notice: session_start(): Ignoring session_start() because a session is already active (started from /tmp/a38-runner-dev2.php on line 13) in /var/www/html/finance/in.php on line 3
+
+Warning: Cannot modify header information - headers already sent by (output started at /var/www/html/finance/in.php:3) in /var/www/html/finance/in.php on line 14
+{"success":true,"message":"Pembayaran manual berhasil diproses dan dikonfirmasi! Struk INV-A38-MN1 tercatat; notifikasi + aktivasi layanan diantrikan (outbox, provisioning pending).","manual_claim":"planted"}
+FINANCE-SELESAI
+rc=0
+=== manual-check 5012 5013 453365 ===
+PASS manual finance A PAID
+PASS manual pemasukan Manual tepat 1
+PASS manual klaim manual-ledger tertanam log_id=0 proforma A
+log MN3 id=3658 amount=453365 status=logged
+{"status":"logged","candidates":0,"suspected":true,"via":"spent-claim","suspected_of":0,"loser_noted":true}
+PASS manual event sesudah manual tertahan, B UNPAID
+PASS manual catatan menyebut settlement manual
+{"ok":true,"log_id":3658,"mode":"forcematch","before":"logged","after":"matched","applied":true,"note":"force-match + dilunasi","id_pelanggan":999999885,"proforma":5013,"candidates":[5013],"applied_at":"2026-12-12 07:22:39","apply_note":"force-match: bukti A38BUKTIMANUAL001; provider lainnya; oleh a38-operator; kandidat [5013]; lepas-tahan-manual-ledger: cocok ledger manual INV-A38-MN1 (nominal-harapan-proforma-manual) \u2014 dilepas manual operator dengan bukti \u2014 ok: proforma 5013 PAID; pemas","rematch_count":1,"last_rematch_at":"2026-12-12 07:22:39","rematched_by":"a38-operator"}
+PASS manual operator lepas berbukti lunas B
+PASS manual jejak lepas-tahan-manual-ledger
+PASS manual pemasukan total tepat 2 (manual+QRIS)
+HASIL MANUAL-CHECK: 8 PASS, 0 FAIL
+rc=0
+=== manual-ledger ===
+log ML1 id=3659 amount=463436 status=logged
+{"status":"logged","candidates":0,"suspected":true,"via":"manual-ledger","manual_idtrx":"INV-A38-MLX","loser_noted":true}
+PASS ledger exact matcher tertahan manual-ledger
+{"log_id":3659,"applied":false,"steps":["ditolak tanpa efek (ledger manual INV-A38-MLX); baris dikarantina"],"quarantined":true,"manual_ledger":{"id_pembayaran":1734,"idtrx":"INV-A38-MLX","id_pelanggan":999999884,"tagihan":463436,"tanggal_pembayaran":"2026-12-12","proforma_id":null,"match_kind":"nominal-manual-persis"}}
+PASS ledger exact apply dikarantina tanpa settlement
+PASS ledger exact operator lepas berbukti lunas
+log ML2 id=3660 amount=473507 status=logged
+{"status":"logged","candidates":1,"suspected":true,"via":"manual-ledger","manual_idtrx":"INV-A38-MLY","loser_noted":true}
+PASS ledger identitas pelanggan+dasar tertahan
+PASS ledger rematch otomatis tetap tertahan
+PASS ledger identitas operator lepas berbukti lunas
+log ML3 id=3661 amount=483578 status=logged
+PASS ledger manual 8 hari lalu tidak menahan (matched)
+PASS ledger manual lama apply lunas
+HASIL MANUAL-LEDGER: 8 PASS, 0 FAIL
+rc=0
+KN-PROF-A=5017 KN-PROF-B=5018 KN-AMOUNT=493649 KN-PEL=999999881
+HASIL KODENULL-PREP: 0 PASS, 0 FAIL
+=== finance manual kode-null ===
+
+Notice: session_start(): Ignoring session_start() because a session is already active (started from /tmp/a38-runner-dev2.php on line 13) in /var/www/html/finance/in.php on line 3
+
+Warning: Cannot modify header information - headers already sent by (output started at /var/www/html/finance/in.php:3) in /var/www/html/finance/in.php on line 14
+{"success":true,"message":"Pembayaran manual berhasil diproses dan dikonfirmasi! Struk INV-A38-KN1 tercatat; notifikasi + aktivasi layanan diantrikan (outbox, provisioning pending).","manual_claim":"kode-unik-null"}
+FINANCE-SELESAI
+rc=0
+=== manual-kodenull-check 5017 5018 493649 ===
+PASS kodenull finance A PAID pemasukan manual 1
+PASS kodenull tidak ada klaim nominal (kode tidak diketahui)
+log KN3 id=3662 amount=493649 status=logged
+{"status":"logged","candidates":1,"suspected":true,"via":"manual-ledger","manual_idtrx":"INV-A38-KN1","loser_noted":true}
+PASS kodenull event tertahan identitas ledger, B UNPAID
+HASIL KODENULL-CHECK: 3 PASS, 0 FAIL
+rc=0
+log RC3 id=3663 amount=513791 status=matched
+RC-PROF-A=5019 RC-PROF-B=5020 RC-LOG=3663 RC-AMOUNT=513791 RC-PEL=999999890
+HASIL RACE-PREP: 0 PASS, 0 FAIL
+=== lomba manual finance vs auto apply epoch=1797060166.3727431 ===
+
+Notice: session_start(): Ignoring session_start() because a session is already active (started from /tmp/a38-runner-dev2.php on line 13) in /var/www/html/finance/in.php on line 3
+
+Warning: Cannot modify header information - headers already sent by (output started at /var/www/html/finance/in.php:3) in /var/www/html/finance/in.php on line 14
+
+Warning: http_response_code(): Cannot set response code - headers already sent (output started at /var/www/html/finance/in.php:3) in /var/www/html/finance/in.php on line 151
+{"success":false,"message":"Nominal Rp 513791 baru saja dilunasi jalur lain (klaim amount, umur 0 dtk) \u2014 diduga pencatatan ganda pembayaran yang sama; periksa ledger\/log sebelum mencatat manual lagi."}APPLY {"log_id":3663,"applied":true,"steps":["klaim spent nominal Rp 513791 terklaim untuk log ini","proforma 5020 -> PAID","pemasukan INV-A38-RC2 tercatat Rp 510000.00","pelanggan -> PAID, masa_aktif 30 -> 60, jatuhTempo 2027-02-10","efek luar diantrikan ke qris_effect_outbox"]}
+=== race-check 5019 5020 3663 513791 ===
+race A=UNPAID B=PAID log={"id":"3663","received_at":"2026-12-12 07:22:43","device":"A38","source_pkg":"com.gojek.gopaymerchant","amount":"513791","raw_title":"Pembayaran QRIS statis diterima","raw_text":"Rp 513.791 di Intermedia Network Solution.","notif_time":"2026-12-12 10:00:00","dedupe_key":"A38-LOGRC3","match_status":"matched","matched_id_pelanggan":"999999890","matched_id_proforma":"5020","applied_at":"2026-12-12 07:22:46","spent_of_log_id":null,"apply_note":"ok: proforma 5020 PAID; pemasukan INV-A38-RC2","payload_json":"{}","rematch_count":"0","last_rematch_at":null,"rematched_by":null,"receipt_ref":null}
+PASS race manual vs auto tepat satu proforma PAID
+PASS race pemasukan tepat 1
+PASS race klaim nominal tepat 1
+PASS race masa aktif 30 (rollback) +30 sekali lomba = 60
+HASIL RACE-CHECK: 4 PASS, 0 FAIL
+rc=0
+=== cleanup ===
+PASS cleanup fixture proforma 0
+PASS cleanup fixture log 0
+PASS cleanup fixture pemasukan 0
+PASS cleanup klaim manual-ledger fixture 0
+PASS cleanup outbox 0
+PASS cleanup 918/919/920 logged 3
+HASIL CLEANUP: 6 PASS, 0 FAIL
+rc=0
+=== state ===
+P998={"status_pembayaran":"PAID","masa_aktif":"330","poin":"10","jatuhTempo":"2027-11-06"}
+918=3 outbox=0 prov=0
+fixture prof=0 log=0 pemasukan=0 pelanggan=0
+klaim total=54 backfill=54 manual-ledger=0
+rc=0
+DRIVE-DEV2-SELESAI

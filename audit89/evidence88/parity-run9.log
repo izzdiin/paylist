@@ -1,0 +1,22 @@
+CA fixture dibuat waktu=2026-12-18T09:27:38+07:00
+GAGAL DB iso tidak hidup
+2026-12-18  2:28:13 0 [Note] InnoDB: log sequence number 46846; transaction id 14
+2026-12-18  2:28:13 0 [Note] Plugin 'FEEDBACK' is disabled.
+2026-12-18  2:28:13 0 [Note] mariadbd: ready for connections.
+Version: '10.11.14-MariaDB-ubu2204'  socket: '/run/mysqld/mysqld.sock'  port: 0  mariadb.org binary distribution
+2026-12-18  2:28:13 3 [Warning] Access denied for user 'root'@'localhost' (using password: YES)
+2026-12-18 02:28:13+00:00 [Note] [Entrypoint]: Temporary server started.
+2026-12-18  2:28:14 6 [Warning] Access denied for user 'root'@'localhost' (using password: YES)
+2026-12-18  2:28:15 7 [Warning] Access denied for user 'root'@'localhost' (using password: YES)
+2026-12-18  2:28:16 8 [Warning] Access denied for user 'root'@'localhost' (using password: YES)
+2026-12-18  2:28:17 9 [Warning] Access denied for user 'root'@'localhost' (using password: YES)
+2026-12-18  2:28:18 10 [Warning] Access denied for user 'root'@'localhost' (using password: YES)
+2026-12-18  2:28:20 11 [Warning] Access denied for user 'root'@'localhost' (using password: YES)
+2026-12-18  2:28:21 12 [Warning] Access denied for user 'root'@'localhost' (using password: YES)
+2026-12-18  2:28:22 13 [Warning] Access denied for user 'root'@'localhost' (using password: YES)
+2026-12-18  2:28:23 14 [Warning] Access denied for user 'root'@'localhost' (using password: YES)
+2026-12-18 02:28:23+00:00 [Note] [Entrypoint]: Securing system users (equivalent to running mysql_secure_installation)
+
+2026-12-18 02:28:24+00:00 [Note] [Entrypoint]: Stopping temporary server
+2026-12-18  2:28:24 0 [Note] mariadbd (initiated by: unknown): Normal shutdown
+2026-12-18  2:28:24 0 [Note] InnoDB: FTS optimize thread exiting.

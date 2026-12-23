@@ -1,0 +1,88 @@
+--- audit93-work/checkpoint/checkpoint_client.py	2026-12-18 14:56:09.314282806 +0000
++++ audit94-work/bootstrap/checkpoint_client.py	2026-12-18 17:25:06.217925788 +0000
+@@ -1,5 +1,11 @@
+ #!/usr/bin/env python3
+-"""Audit93 staging: klien checkpoint CAS eksekutor (fail-closed).
++"""Audit94-B staging: klien checkpoint CAS eksekutor (fail-closed)
+++ pin provisi bootstrap/established (cermin authority PHP):
++signed-empty hanya diterima mode bootstrap_genesis belum
++established dengan provision_id persis; established kosong/
++hilang tidak pernah jadi jalur re-bootstrap kandidat lama.
++
++Audit93 basis:
+ 
+ Cermin protokol checkpoint_client.php + integrasi otoritas:
+ - Sebelum append journal apa pun, latest sink wajib persis tail
+@@ -23,13 +29,29 @@
+ class CheckpointBlock(Exception):
+     pass
+ 
++def empty_sink_gate(provision_mode, tail_seq):
++    """Cermin paylist_checkpoint_empty_sink_gate PHP: sink kosong
++    hanya boleh diisi genesis seq0 pada bootstrap eksplisit.
++    Kandidat lama tail>0 / mode established = error BLOCK."""
++    if provision_mode != "bootstrap_genesis":
++        return "BLOCK_CHECKPOINT_ESTABLISHED_EMPTY"
++    if tail_seq != 0:
++        return "BLOCK_CHECKPOINT_BOOTSTRAP_CANDIDATE"
++    return None
++
+ class CheckpointClient:
+     def __init__(self, base_url, authority_id, genesis, key_hex,
+-                 timeout=3):
++                 provision_mode, provision_id, timeout=3):
++        if provision_mode not in ("bootstrap_genesis",
++                                  "established") \
++                or not provision_id:
++            raise CheckpointBlock("BLOCK_CHECKPOINT_PROVISION_PIN")
+         self.base = base_url.rstrip("/")
+         self.authority_id = authority_id
+         self.genesis = genesis
+         self.key_hex = key_hex
++        self.provision_mode = provision_mode
++        self.provision_id = provision_id
+         self.timeout = timeout
+ 
+     def _call(self, method, path, payload=None, headers=None):
+@@ -73,6 +95,10 @@
+             raise last_err
+         if (body.get("authority_id") != self.authority_id
+                 or body.get("genesis_sha256") != self.genesis
++                or body.get("provision_id") != self.provision_id
++                or body.get("provision_mode") not in
++                    ("bootstrap_genesis", "established")
++                or not isinstance(body.get("established"), bool)
+                 or body.get("ts") != ts
+                 or not hmac.compare_digest(
+                     str(body.get("hmac", "")),
+@@ -80,9 +106,17 @@
+             raise CheckpointBlock("BLOCK_CHECKPOINT_IDENTITY")
+         if code == 409 and body.get("error") == \
+                 "BLOCK_CHECKPOINT_EMPTY":
+-            if allow_empty:
++            # Signed-empty hanya bootstrap genesis eksplisit
++            # belum established di kedua sisi; selain itu store
++            # established hilang/kosong = BLOCK, bukan recovery.
++            if (allow_empty
++                    and self.provision_mode == "bootstrap_genesis"
++                    and body.get("provision_mode")
++                        == "bootstrap_genesis"
++                    and body.get("established") is False):
+                 return None
+-            raise CheckpointBlock("BLOCK_CHECKPOINT_EMPTY")
++            raise CheckpointBlock(
++                "BLOCK_CHECKPOINT_ESTABLISHED_EMPTY")
+         if code != 200:
+             raise CheckpointBlock(
+                 "BLOCK_CHECKPOINT_UNPROVABLE %s" % body.get("error"))
+@@ -123,6 +157,10 @@
+                     or body.get("head_sha256") != head
+                     or body.get("prev_checkpoint_sha256")
+                         != prev_checkpoint
++                    or body.get("provision_id") != self.provision_id
++                    or not isinstance(body.get("established"), bool)
++                    or (seq == 0
++                        and body.get("established") is not True)
+                     or body.get("ack") not in ("appended", "duplicate")
+                     or not hmac.compare_digest(
+                         str(body.get("hmac", "")),

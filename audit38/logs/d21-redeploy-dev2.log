@@ -1,0 +1,28 @@
+No syntax errors detected in /tmp/a38-lint-fence.php
+No syntax errors detected in /tmp/a38-lint-sup.php
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 180479, host warganet, mode deploy)
+FENCE-ACQUIRED token=<redacted> label=deploy
+FENCE-OK: fence host+container dipegang deploy
+SPEC: 2 berkas (mode deploy)
+[A] bayarQR/paylist_fence.php: sha live cocok basis a7d651c9f0de…
+[A] bayarQR/run_bounded.php: sha live cocok basis d52fcd0f5b89…
+[B] bayarQR/paylist_fence.php
+  [B1] backup /usr/local/app/deV2/backup-a38d21-20261212/paylist_fence.php.bak-20261212-a38d21 sha cocok live
+  [B2] stage /var/www/html/bayarQR/.paylist_fence.php.a35tmp sha cocok patch 8645faf63265… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=8645faf63265… 644 www-data:www-data
+[B] bayarQR/run_bounded.php
+  [B1] nama .bak sudah ada milik lain — pakai /usr/local/app/deV2/backup-a38d21-20261212/run_bounded.php.bak-20261212-a38d21-180479
+  [B1] backup /usr/local/app/deV2/backup-a38d21-20261212/run_bounded.php.bak-20261212-a38d21-180479 sha cocok live
+  [B2] stage /var/www/html/bayarQR/.run_bounded.php.a35tmp sha cocok patch d51c9a0a4aa7… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=d51c9a0a4aa7… 644 www-data:www-data
+[C] smoke DILEWATI (--no-smoke, simulasi lokal)
+DEPLOY-OK: 2 berkas diubah, 0 sudah patch (idempotent)
+FENCE-CLEARED quiescence terverifikasi label=deploy
+FENCE-CLEARED deploy quiescence terverifikasi
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+8645faf63265bbfcf9b5482165e3a0dd3d0f9004290b45ba192bff0284e7838a  /var/www/html/bayarQR/paylist_fence.php
+d51c9a0a4aa75d580ed712308843cbacf310bae819feaaf0d5437b9bf1951d47  /var/www/html/bayarQR/run_bounded.php
+FENCE-ABSENT

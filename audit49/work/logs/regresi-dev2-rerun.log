@@ -1,0 +1,9 @@
+=== dev2-d20 rerun 2026-12-13T19:10:26+07:00 ===
+dev2-d20 rc=0 PASS=170 FAIL=0
+=== dev2-x4c rerun 2026-12-13T19:11:01+07:00 ===
+dev2-x4c rc=0 PASS=108 FAIL=0
+=== dev2-containment rerun 2026-12-13T19:11:14+07:00 ===
+dev2-containment rc=0 PASS=44 FAIL=0
+c20dcb0108e95f0f5fdef1de0a014621ca28b7ce1ee871870dd6971268d0d79d  /usr/local/app/deV2/html/bayarQR/effect_outbox.php
+ceedfaf6d8cb306163999a169e3dde3c447189395c63e9b907e350090447c56a  /usr/local/app/deV2/html/bayarQR/qris_match.php
+4684eca420cb667cd175dadd28c9e9605712438e5da12b03947e52983ddaf885  /usr/local/bin/paylist-run-lib.sh

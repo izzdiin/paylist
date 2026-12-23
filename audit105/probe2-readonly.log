@@ -1,0 +1,119 @@
+--cron-files--
+# Sinkronisasi DB billing laptopgrt -> laptopgrt2 (hot standby, DB warganet saja).
+# Tiap 30 menit. Log: /var/log/laptopgrt-sync.log
+*/30 * * * * root /usr/local/bin/sync-from-laptopgrt.sh >> /var/log/laptopgrt-sync.log 2>&1
+# Backup laptopgrt2 -> Google Drive (rclone crypt), tiap hari 04:30 WIB.
+# Log: /var/log/backup-to-drive.log
+30 4 * * * root /usr/local/bin/backup-to-drive.sh >> /var/log/backup-to-drive.log 2>&1
+--remote18--
+     7225 2026-12-18 04:30:56.310000000 services.txt.gz
+     1177 2026-12-18 04:30:54.078000000 cron-d.tar.gz
+       45 2026-12-18 04:30:51.684000000 crontab-root.txt.gz
+     7659 2026-12-18 04:30:49.382000000 docker-inspect.json.gz
+  4236518 2026-12-18 04:30:43.561000000 hermes-state.tar.gz
+ 45042797 2026-12-18 04:30:11.212000000 billing-code.tar.gz
+   271547 2026-12-18 04:30:07.507000000 mariadb-warganet.sql.gz
+--remote19--
+     7242 2026-12-19 17:06:03.299000000 services.txt.gz
+     1177 2026-12-19 17:06:00.749000000 cron-d.tar.gz
+       45 2026-12-19 17:05:58.412000000 crontab-root.txt.gz
+     7659 2026-12-19 17:05:56.193000000 docker-inspect.json.gz
+  4302313 2026-12-19 17:05:49.879000000 hermes-state.tar.gz
+ 45042797 2026-12-19 17:05:31.440000000 billing-code.tar.gz
+   274921 2026-12-19 17:05:25.377000000 mariadb-warganet.sql.gz
+--audit90-invariants--
+SELECT CONCAT('iso_version=',VERSION());
+SELECT CONCAT('schemata=',GROUP_CONCAT(SCHEMA_NAME ORDER BY SCHEMA_NAME)) FROM information_schema.SCHEMATA;
+SELECT CONCAT('v2_tables=',SUM(TABLE_TYPE='BASE TABLE'),' v2_views=',SUM(TABLE_TYPE='VIEW')) FROM information_schema.TABLES WHERE TABLE_SCHEMA='v2';
+SELECT CONCAT('v2_triggers=',COUNT(*)) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA='v2';
+SELECT CONCAT('v2_routines=',COUNT(*)) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA='v2';
+SELECT CONCAT('v2_events=',COUNT(*)) FROM information_schema.EVENTS WHERE EVENT_SCHEMA='v2';
+SELECT CONCAT('engine_',ENGINE,'=',COUNT(*)) FROM information_schema.TABLES WHERE TABLE_SCHEMA='v2' AND TABLE_TYPE='BASE TABLE' GROUP BY ENGINE;
+SELECT CONCAT('fk_constraints=',COUNT(*)) FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA='v2' AND CONSTRAINT_TYPE='FOREIGN KEY';
+SELECT CONCAT('counts payment=',(SELECT COUNT(*) FROM v2.payment),' proforma=',(SELECT COUNT(*) FROM v2.proforma),' pelanggan=',(SELECT COUNT(*) FROM v2.pelanggan),' pemasukan=',(SELECT COUNT(*) FROM v2.pemasukan),' qris_notif_log=',(SELECT COUNT(*) FROM v2.qris_notif_log),' transaksi=',(SELECT COUNT(*) FROM v2.transaksi),' audit_log=',(SELECT COUNT(*) FROM v2.audit_log));
+SELECT CONCAT('payment_status_',COALESCE(status,'NULL'),'=',COUNT(*)) FROM v2.payment GROUP BY status;
+SELECT CONCAT('payment_metode_',COALESCE(metode,'NULL'),'=',COUNT(*)) FROM v2.payment GROUP BY metode;
+SELECT CONCAT('payment_max_id=',COALESCE(MAX(id),0),' last_waktu=',COALESCE(MAX(waktu),'NULL')) FROM v2.payment;
+SELECT CONCAT('proforma_status_',COALESCE(status,'NULL'),'=',COUNT(*)) FROM v2.proforma GROUP BY status;
+SELECT CONCAT('proforma_kode_unik null=',SUM(kode_unik IS NULL),' zero=',SUM(kode_unik=0),' min=',COALESCE(MIN(kode_unik),'NULL'),' max=',COALESCE(MAX(kode_unik),'NULL'),' distinct_nonnull=',COUNT(DISTINCT kode_unik)) FROM v2.proforma;
+SELECT CONCAT('proforma_unpaid_like=',COUNT(*),' unpaid_kode_null=',SUM(kode_unik IS NULL)) FROM v2.proforma WHERE status LIKE 'UNPAID%';
+SELECT CONCAT('pelanggan_status_',COALESCE(status_pembayaran,'NULL'),'=',COUNT(*)) FROM v2.pelanggan GROUP BY status_pembayaran;
+SELECT CONCAT('pemasukan_max_id_pembayaran=',COALESCE(MAX(id_pembayaran),0),' last_tanggal=',COALESCE(MAX(tanggal_pembayaran),'NULL')) FROM v2.pemasukan;
+SELECT CONCAT('qris_log total=',COUNT(*),' max_id=',COALESCE(MAX(id),0),' first_received=',COALESCE(MIN(received_at),'NULL'),' last_received=',COALESCE(MAX(received_at),'NULL')) FROM v2.qris_notif_log;
+SELECT CONCAT('qris_match_',match_status,'=',COUNT(*),' unapplied=',SUM(applied_at IS NULL)) FROM v2.qris_notif_log GROUP BY match_status;
+SELECT CONCAT('ambiguous_unapplied=',COALESCE(SUM(match_status='ambiguous' AND applied_at IS NULL),0),' matched_unapplied=',COALESCE(SUM(match_status='matched' AND applied_at IS NULL),0)) FROM v2.qris_notif_log;
+SELECT CONCAT('qris_device_',COALESCE(device,'NULL'),'=',COUNT(*)) FROM v2.qris_notif_log GROUP BY device;
+SELECT CONCAT('hb_route=',SUBSTRING_INDEX(SUBSTRING(dedupe_key,4),'-',5),' device=',COALESCE(device,'NULL'),' total=',COUNT(*),' last=',MAX(received_at)) FROM v2.qris_notif_log WHERE dedupe_key LIKE 'hb-%' AND dedupe_key REGEXP '^hb-[0-9a-f]{8}-' GROUP BY SUBSTRING_INDEX(SUBSTRING(dedupe_key,4),'-',5),device;
+SELECT CONCAT('inv_',id,' status=',match_status,' amount_is_null=',(amount IS NULL),' applied_is_null=',(applied_at IS NULL),' device=',COALESCE(device,'NULL'),' received=',received_at) FROM v2.qris_notif_log WHERE id IN (918,919,920) ORDER BY id;
+SELECT CONCAT('inv_918_920_found=',COUNT(*)) FROM v2.qris_notif_log WHERE id IN (918,919,920);
+SELECT CONCAT('qris_last_matched=',COALESCE(MAX(received_at),'NULL')) FROM v2.qris_notif_log WHERE match_status='matched';
+SELECT CONCAT('qris_last_nonhb=',COALESCE(MAX(received_at),'NULL'),' nonhb_total=',COUNT(*)) FROM v2.qris_notif_log WHERE dedupe_key NOT LIKE 'hb-%';
+SET time_zone='+00:00';
+SELECT CONCAT('qris_last_received_utc_session=',COALESCE(MAX(received_at),'NULL')) FROM v2.qris_notif_log;
+SET time_zone='+07:00';
+SELECT CONCAT('paylist_config_rows=',COUNT(*),' last_updated=',COALESCE(MAX(updated_at),'NULL')) FROM v2.paylist_config;
+SELECT CONCAT('catat_config_rows=',COUNT(*),' last_updated=',COALESCE(MAX(updated_at),'NULL')) FROM v2.catat_config;
+SELECT CONCAT('midtrans_rows=',COUNT(*)) FROM v2.midtrans;
+SELECT CONCAT('flag_columns=',COALESCE(GROUP_CONCAT(CONCAT(TABLE_NAME,'.',COLUMN_NAME) ORDER BY TABLE_NAME,COLUMN_NAME),'NONE')) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='v2' AND (COLUMN_NAME LIKE '%contain%' OR COLUMN_NAME LIKE '%checkout%' OR COLUMN_NAME LIKE '%release_enabled%' OR COLUMN_NAME LIKE '%ingress%');
+SELECT CONCAT('top_table_',TABLE_NAME,' rows_est=',COALESCE(TABLE_ROWS,0),' data_mb=',ROUND(COALESCE(DATA_LENGTH,0)/1048576,1)) FROM information_schema.TABLES WHERE TABLE_SCHEMA='v2' AND TABLE_TYPE='BASE TABLE' ORDER BY DATA_LENGTH DESC LIMIT 5;
+--audit90-restore-head--
+#!/bin/bash
+# Audit90-C lanjutan: restore terisolasi DB v2 saja dari
+# crypt:2026-12-18/mariadb-all.sql.gz (izin owner 18 Des 15:38 WIB).
+# Container network-none, 0 port, cleanup trap. Produksi tidak disentuh.
+set -u
+umask 077
+BASE=/root/audit90-v2new-restore
+BK="$BASE/mariadb-all-20261218.sql.gz"
+V2="$BASE/v2-only-20261218.sql.gz"
+CTR=a90-v2-db-iso
+LOG="$BASE/restore-run.log"
+exec > >(tee "$LOG") 2>&1
+echo "host=$(hostname) start=$(date -Is) tz=$(date +%Z)"
+[ -f "$BK" ] && [ -f "$V2" ] || { echo "FAIL berkas backup/ekstrak absent"; exit 2; }
+echo "backup_size=$(stat -c %s "$BK") backup_mode=$(stat -c %a "$BK") dir_mode=$(stat -c %a "$BASE")"
+sha256sum "$BK" "$V2"
+gzip -t "$BK" && echo "backup_gzip_test=OK"
+gzip -t "$V2" && echo "v2_gzip_test=OK v2_size=$(stat -c %s "$V2") v2_mode=$(stat -c %a "$V2")"
+if docker inspect "$CTR" >/dev/null 2>&1; then echo "FAIL container $CTR sudah ada"; exit 2; fi
+PW=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')
+cleanup() { docker rm -f "$CTR" >/dev/null 2>&1 || true; }
+trap cleanup EXIT
+T1=$(date +%s)
+docker run -d --name "$CTR" --network none --memory=640m \
+  -e MARIADB_ROOT_PASSWORD="$PW" \
+  mariadb:10.5.28 --default-time-zone='+07:00' --server-id=9003 \
+  --skip-name-resolve --innodb-buffer-pool-size=192M >/dev/null \
+  || { echo "FAIL docker run"; exit 2; }
+echo "container_started=$(date -Is) image=mariadb:10.5.28 network=none ports_published=0"
+docker inspect -f 'inspect_network={{.HostConfig.NetworkMode}} inspect_ports={{json .NetworkSettings.Ports}}' "$CTR"
+READY=0
+for i in $(seq 1 60); do
+  PID1=$(docker exec "$CTR" sh -c 'cat /proc/1/comm' 2>/dev/null || true)
+  if { [ "$PID1" = "mariadbd" ] || [ "$PID1" = "mysqld" ]; } && docker exec "$CTR" mariadb -uroot -p"$PW" -N -e "SELECT 1" >/dev/null 2>&1; then READY=1; break; fi
+  sleep 2
+done
+echo "ready=$READY wait_s=$(( $(date +%s)-T1 ))"
+[ "$READY" = 1 ] || { docker logs --tail 30 "$CTR"; echo "FAIL iso tidak siap"; exit 2; }
+T2=$(date +%s)
+set -o pipefail
+gzip -dc "$V2" | docker exec -i "$CTR" mariadb -uroot -p"$PW"
+RC=$?
+set +o pipefail
+echo "restore_rc=$RC restore_dur_s=$(( $(date +%s)-T2 )) done=$(date -Is)"
+[ "$RC" = 0 ] || { docker logs --tail 30 "$CTR"; exit 3; }
+cat > "$BASE/invariants.sql" <<'SQL'
+SELECT CONCAT('iso_version=',VERSION());
+SELECT CONCAT('schemata=',GROUP_CONCAT(SCHEMA_NAME ORDER BY SCHEMA_NAME)) FROM information_schema.SCHEMATA;
+SELECT CONCAT('v2_tables=',SUM(TABLE_TYPE='BASE TABLE'),' v2_views=',SUM(TABLE_TYPE='VIEW')) FROM information_schema.TABLES WHERE TABLE_SCHEMA='v2';
+SELECT CONCAT('v2_triggers=',COUNT(*)) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA='v2';
+SELECT CONCAT('v2_routines=',COUNT(*)) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA='v2';
+SELECT CONCAT('v2_events=',COUNT(*)) FROM information_schema.EVENTS WHERE EVENT_SCHEMA='v2';
+SELECT CONCAT('engine_',ENGINE,'=',COUNT(*)) FROM information_schema.TABLES WHERE TABLE_SCHEMA='v2' AND TABLE_TYPE='BASE TABLE' GROUP BY ENGINE;
+SELECT CONCAT('fk_constraints=',COUNT(*)) FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA='v2' AND CONSTRAINT_TYPE='FOREIGN KEY';
+SELECT CONCAT('counts payment=',(SELECT COUNT(*) FROM v2.payment),' proforma=',(SELECT COUNT(*) FROM v2.proforma),' pelanggan=',(SELECT COUNT(*) FROM v2.pelanggan),' pemasukan=',(SELECT COUNT(*) FROM v2.pemasukan),' qris_notif_log=',(SELECT COUNT(*) FROM v2.qris_notif_log),' transaksi=',(SELECT COUNT(*) FROM v2.transaksi),' audit_log=',(SELECT COUNT(*) FROM v2.audit_log));
+SELECT CONCAT('payment_status_',COALESCE(status,'NULL'),'=',COUNT(*)) FROM v2.payment GROUP BY status;
+SELECT CONCAT('payment_metode_',COALESCE(metode,'NULL'),'=',COUNT(*)) FROM v2.payment GROUP BY metode;
+SELECT CONCAT('payment_max_id=',COALESCE(MAX(id),0),' last_waktu=',COALESCE(MAX(waktu),'NULL')) FROM v2.payment;
+SELECT CONCAT('proforma_status_',COALESCE(status,'NULL'),'=',COUNT(*)) FROM v2.proforma GROUP BY status;
+SELECT CONCAT('proforma_kode_unik null=',SUM(kode_unik IS NULL),' zero=',SUM(kode_unik=0),' min=',COALESCE(MIN(kode_unik),'NULL'),' max=',COALESCE(MAX(kode_unik),'NULL'),' distinct_nonnull=',COUNT(DISTINCT kode_unik)) FROM v2.proforma;

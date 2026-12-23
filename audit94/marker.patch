@@ -1,0 +1,206 @@
+--- audit93-work/checkpoint/marker_guard_trigger.sql	2026-12-18 15:19:27.646330151 +0000
++++ audit94-work/marker_guard_trigger.sql	2026-12-18 17:31:00.590271251 +0000
+@@ -1,15 +1,45 @@
+--- Audit93: penulis marker eksklusif tingkat DB (staging iso
+--- teruji; produksi = DDL provisi owner, belum dijalankan).
+--- Snapshot scan sendiri tidak memblokir mutasi marker konkuren;
+--- trigger ini yang menegakkan: hanya CURRENT_USER writer
+--- otoritas terpin (<writer_user> per billing, koneksi writer
+--- config otoritas) boleh INSERT baris marker handoff atau
+--- mengubah kolom terproteksi baris marker yang sudah ada.
+--- Principal notify/web lain ditolak SIGNAL walau punya grant
+--- UPDATE apply_note untuk catatan matcher biasa. Root/admin
+--- provisi di luar cakupan (admin terpisah gerbang owner).
+--- Ganti <schema>/<log>/<writer_user> per billing:
+--- paylist_log (WG) / qris_notif_log (v2).
++-- Audit94-A: penulis marker eksklusif tingkat DB, perbaikan
++-- re-audit audit93 #7847884031 butir 1 (staging iso teruji;
++-- produksi = DDL provisi owner, BELUM dijalankan).
++-- Celah audit93: trigger UPDATE baris marker hanya menjaga
++-- apply_note/dedupe_key/payload_json/amount, padahal principal
++-- notify memegang grant UPDATE id/match_status/matched_*/
++-- applied_at/spent_of_log_id/receipt_ref/rematch_* sehingga
++-- bisa mengubah identitas/state/settlement marker tanpa
++-- menyentuh empat kolom itu.
++-- Perbaikan: pada baris marker (OLD atau NEW cocok pola
++-- handoff 85/86/87), non-writer hanya boleh UPDATE no-op
++-- persis NULL-safe atas SELURUH kolom log (identitas +
++-- settlement + state + rematch); perubahan nyata kolom apa
++-- pun ditolak SIGNAL. Baris biasa tidak berubah perilakunya:
++-- matcher/apply notify tetap boleh transisi state kandidat
++-- biasa; seluruh kolom identitas (id/received_at/device/
++-- source_pkg/amount/raw_*/notif_time/dedupe_key/payload_json)
++-- immutable non-writer di SEMUA baris. Grant UPDATE kolom
++-- insert principal notify tetap diperlukan cek privilege
++-- ON DUPLICATE KEY UPDATE MariaDB (iso audit94 run2: tanpa
++-- grant itu ingress biasa gagal), trigger inilah yang
++-- menolak perubahan nyatanya; no-op id=id tetap lolos.
++-- No-op persis wajib lolos agar duplikat ingress
++-- ON DUPLICATE KEY UPDATE id=id atas baris origin yang sudah
++-- bermarker origin-pending/handoff-closed tidak gagal.
++-- USER() (bukan CURRENT_USER()): di dalam trigger
++-- CURRENT_USER() = definer trigger, bukan pemanggil.
++-- Konsekuensi provisi wajib: username writer unik di semua
++-- host (tidak ada akun '<writer_user>'@host-lain/%/anonim),
++-- grant host writer dibatasi + REQUIRE SSL, pool web/notify
++-- tidak pernah memakai username writer, dan tidak ada
++-- principal non-writer bergrant DELETE/REPLACE/DDL atas log
++-- (trigger UPDATE tidak menghentikan DELETE; itu gerbang
++-- grant provisi, diverifikasi SHOW GRANTS saat preflight).
++-- Root/admin provisi di luar cakupan (admin terpisah gerbang
++-- owner). Prasyarat skema: kolom log bentuk staging/deV2
++-- lengkap (received_at, spent_of_log_id, rematch_*,
++-- receipt_ref ada); pasang hanya sesudah DDL migrasi kolom
++-- itu + verifikasi information_schema, selain itu BLOCK.
++-- Ganti <schema>/<log>/<matched_id>/<writer_user> per billing:
++-- paylist_log + matched_id_payment (WG) /
++-- qris_notif_log + matched_id_proforma (v2).
+ 
+ DELIMITER //
+ CREATE TRIGGER `<schema>`.paylist_marker_guard_ins
+@@ -28,23 +58,33 @@
+        OR NEW.payload_json LIKE '%audit86_handoff%'
+        OR NEW.payload_json LIKE '%audit87_handoff%') THEN
+     SIGNAL SQLSTATE '45000'
+-      SET MESSAGE_TEXT = 'marker handoff hanya writer otoritas (audit93)';
++      SET MESSAGE_TEXT = 'marker handoff hanya writer otoritas (audit94)';
+   END IF;
+ END//
+ CREATE TRIGGER `<schema>`.paylist_marker_guard_upd
+ BEFORE UPDATE ON `<schema>`.`<log>`
+ FOR EACH ROW
+ BEGIN
+-  -- Kolom identitas/ekonomi log immutable bagi non-writer di
+-  -- semua baris (grant UPDATE kolom insert hanya untuk cek
+-  -- ON DUPLICATE KEY UPDATE notify; trigger yang menegakkan).
++  -- Seluruh kolom identitas/ekonomi log immutable bagi
++  -- non-writer di semua baris (grant UPDATE kolom insert
++  -- hanya memenuhi cek ODKU; perubahan nyata ditolak).
+   IF SUBSTRING_INDEX(USER(), '@', 1) <> '<writer_user>'
+-     AND NOT (NEW.amount <=> OLD.amount
++     AND NOT (NEW.id <=> OLD.id
++       AND NEW.received_at <=> OLD.received_at
++       AND NEW.device <=> OLD.device
++       AND NEW.source_pkg <=> OLD.source_pkg
++       AND NEW.amount <=> OLD.amount
++       AND NEW.raw_title <=> OLD.raw_title
++       AND NEW.raw_text <=> OLD.raw_text
++       AND NEW.notif_time <=> OLD.notif_time
+        AND NEW.dedupe_key <=> OLD.dedupe_key
+        AND NEW.payload_json <=> OLD.payload_json) THEN
+     SIGNAL SQLSTATE '45000'
+-      SET MESSAGE_TEXT = 'amount/dedupe/payload log immutable non-writer (audit93)';
++      SET MESSAGE_TEXT = 'identitas log immutable non-writer (audit94)';
+   END IF;
++  -- Baris marker: SELURUH kolom identitas/settlement/state
++  -- immutable bagi non-writer; hanya no-op persis NULL-safe
++  -- (duplikat ODKU id=id) yang lolos.
+   IF SUBSTRING_INDEX(USER(), '@', 1) <> '<writer_user>'
+      AND (OLD.dedupe_key LIKE 'audit85-handoff:%'
+        OR OLD.dedupe_key LIKE 'audit86-handoff:%'
+@@ -66,12 +106,28 @@
+        OR NEW.payload_json LIKE '%audit85_handoff%'
+        OR NEW.payload_json LIKE '%audit86_handoff%'
+        OR NEW.payload_json LIKE '%audit87_handoff%')
+-     AND NOT (NEW.apply_note <=> OLD.apply_note
++     AND NOT (NEW.id <=> OLD.id
++       AND NEW.received_at <=> OLD.received_at
++       AND NEW.device <=> OLD.device
++       AND NEW.source_pkg <=> OLD.source_pkg
++       AND NEW.amount <=> OLD.amount
++       AND NEW.raw_title <=> OLD.raw_title
++       AND NEW.raw_text <=> OLD.raw_text
++       AND NEW.notif_time <=> OLD.notif_time
+        AND NEW.dedupe_key <=> OLD.dedupe_key
++       AND NEW.match_status <=> OLD.match_status
++       AND NEW.matched_id_pelanggan <=> OLD.matched_id_pelanggan
++       AND NEW.`<matched_id>` <=> OLD.`<matched_id>`
++       AND NEW.applied_at <=> OLD.applied_at
++       AND NEW.spent_of_log_id <=> OLD.spent_of_log_id
++       AND NEW.apply_note <=> OLD.apply_note
+        AND NEW.payload_json <=> OLD.payload_json
+-       AND NEW.amount <=> OLD.amount) THEN
++       AND NEW.rematch_count <=> OLD.rematch_count
++       AND NEW.last_rematch_at <=> OLD.last_rematch_at
++       AND NEW.rematched_by <=> OLD.rematched_by
++       AND NEW.receipt_ref <=> OLD.receipt_ref) THEN
+     SIGNAL SQLSTATE '45000'
+-      SET MESSAGE_TEXT = 'marker handoff hanya writer otoritas (audit93)';
++      SET MESSAGE_TEXT = 'marker handoff hanya writer otoritas (audit94)';
+   END IF;
+ END//
+ DELIMITER ;
+--- audit93-work/checkpoint/notify_principal.sql	2026-12-18 15:27:40.666052896 +0000
++++ audit94-work/notify_principal.sql	2026-12-18 17:31:00.591034477 +0000
+@@ -1,4 +1,4 @@
+--- Audit93: principal notify terbatas per billing, grant
++-- Audit94-A: principal notify terbatas per billing, grant
+ -- terenumerasi dari kode notify/matcher/apply aktual audit89
+ -- final (jalur terjangkau notify.php: capture + first-delivery
+ -- guard + disburse guard + match_notification + apply +
+@@ -10,13 +10,21 @@
+ -- Hanya endpoint notify Paylist memakai principal ini (db_config
+ -- notify terpisah); pool web umum wajib dicabut tulisnya atas
+ -- tabel ops/marker saat provisi (gerbang owner).
+--- Tanpa DELETE/DDL/skema lain di mana pun. Kolom log
+--- amount/dedupe_key/payload_json immutable sesudah insert
+--- (grant UPDATE kolom insert hanya memenuhi cek ON DUPLICATE
+--- KEY UPDATE notify; trigger menolak perubahan nyata non-writer);
+--- baris marker terproteksi
+--- additionally oleh trigger marker_guard_trigger.sql
+--- (penulis marker eksklusif = writer otoritas CURRENT_USER).
++-- Tanpa DELETE/DDL/skema lain di mana pun. Grant UPDATE
++-- kolom insert log (device/source_pkg/amount/raw_*/
++-- notif_time/dedupe_key/payload_json) TETAP diperlukan cek
++-- privilege ON DUPLICATE KEY UPDATE MariaDB walau clause
++-- hanya id=id (iso audit94 run2 membuktikan ingress gagal
++-- tanpanya); trigger audit94 menolak perubahan nyata
++-- seluruh kolom identitas di semua baris + seluruh kolom
++-- baris marker (non-writer hanya no-op persis; penulis
++-- marker eksklusif = writer otoritas USER()).
++-- v2: grant UPDATE (consumed_at,idtrx) qris_manual_releases
++-- audit93 DICABUT: jalur notify terjangkau memanggil
++-- qris_apply_payment tanpa evidence key (matcher), konsumsi
++-- ikatan pelepasan hanya jalur operator/writer berbukti;
++-- principal notify tidak boleh mengonsumsi/mengubah bukti
++-- settlement pelepasan manual di mode terkandung.
+ 
+ -- === Warganet (dialek paylist) ===
+ CREATE USER 'paylist_notify_wg'@'<host>'
+@@ -125,23 +133,25 @@
+   TO 'qris_notify_v2'@'<host>';
+ GRANT INSERT ON `<schema_v2>`.report
+   TO 'qris_notify_v2'@'<host>';
+--- Apply membaca binding + menandai release terpakai saja:
++-- Apply notify membaca binding/release saja; konsumsi
++-- (consumed_at,idtrx) hanya writer/operator jalur pelepasan
++-- berbukti (audit94-A, lihat catatan kepala berkas):
+ GRANT SELECT ON `<schema_v2>`.qris_evidence_bindings
+   TO 'qris_notify_v2'@'<host>';
+ GRANT SELECT ON `<schema_v2>`.qris_manual_releases
+   TO 'qris_notify_v2'@'<host>';
+-GRANT UPDATE (consumed_at, idtrx)
+-  ON `<schema_v2>`.qris_manual_releases
+-  TO 'qris_notify_v2'@'<host>';
+ -- TANPA akses: qris_release_operations; tanpa INSERT/UPDATE/
+--- DELETE bindings/releases selain kolom consumed di atas.
++-- DELETE bindings/releases sama sekali.
+ 
+--- Validasi wajib staging sebelum enable (bukti audit93 iso):
++-- Validasi wajib staging sebelum enable (bukti audit94 iso):
+ -- 1. SHOW GRANTS persis daftar di atas, tidak lebih.
+ -- 2. Ingress positif: notify sah durabel, duplikat satu baris,
+ --    tanpa secret 401 nol baris.
+--- 3. Negatif: UPDATE amount/dedupe_key/payload_json ditolak,
+---    DELETE ditolak, tulis ops/releases/bindings ditolak,
+---    skema lain ditolak, DDL ditolak, marker palsu ditolak
+---    trigger, marker sah tak bisa diubah principal notify.
+--- 4. CURRENT_USER pool aktual endpoint = principal notify.
++-- 3. Negatif: UPDATE identitas log ditolak trigger semua
++--    baris, perubahan nyata kolom apa pun marker ditolak,
++--    DELETE/REPLACE ditolak, tulis ops/releases/bindings
++--    (termasuk consumed_at/idtrx) ditolak, skema lain
++--    ditolak, DDL ditolak, marker palsu ditolak trigger.
++-- 4. CURRENT_USER pool aktual endpoint = principal notify;
++--    username writer unik semua host, tak dibagi pool mana
++--    pun, grant host writer terbatas + REQUIRE SSL.

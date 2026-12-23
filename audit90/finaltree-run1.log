@@ -1,0 +1,72 @@
+dev2-schema sha256=6337f236556cb077ca16cc6623c24fd56982251c6a165630b50ec38dd04be98a
+tree final qris_apply sha256=07fcb6d45ed4b49957c24b4d46bc49da0ad9c613bb012d3a205d08e1dcc92285
+tree final release_authority sha256=2b76bac6592792e3e48376b2dc2659e285d5f2d1de7d38796c34c2bdd60ff8e0
+helper poin asli deV2 sha256=5cb9090b0d51e37055246e9d1ce4aa2064933bd292a75a8172f48bd6877d73a2
+helper kontak asli deV2 sha256=0c40a4d256db3ca7d88bf9e1baf5150424229927f89b54487d130a440dc3dbc8
+network iso a90ft-net 172.24.0.0/16 dibuat (staging-net tidak diubah)
+AUDIT90-B finaltree mulai waktu=2026-12-18T14:04:40+07:00 host=laptopgrt2
+TLS wg ca_fp=D2:56:CB:57:1A:BB:0C:86:34:09:03:35:27:5F:7F:D6:2C:9E:60:D9:E8:02:7B:7C:2E:43:C0:11:61:EC:00:F2
+TLS wg server_san=IPAddress:172.24.0.98,DNS:a90ft-db-wg
+TLS v2 ca_fp=C8:83:04:19:8C:58:92:A6:AB:D9:66:07:3E:D3:CD:36:11:E2:2A:1E:6C:22:4F:49:37:FD:D5:97:E9:3A:63:7F
+TLS v2 server_san=IPAddress:172.24.0.99,DNS:a90ft-db-v2
+PASS DB wg iso hidup 172.24.0.98
+PASS DB v2 iso hidup 172.24.0.99
+user DB scoped dibuat (RO SELECT REQUIRE SSL, writer DML REQUIRE SSL, admin/primary per-skema)
+skema wg (staging schema-only) + v2 (deV2) + DDL tuple qris terimpor waktu=2026-12-18T14:06:31+07:00
+mounts exec=[] nonexec=[]
+PASS setup executor FS terpisah db_config wg REPORT_OFF 0640 grup
+PASS setup non-executor FS terpisah db_config v2 REPORT_OFF tanpa provisi
+lint PHP final bayarQR+paylist+helper asli+harness:
+lint_fail=0
+PASS lint PHP tree gabungan+harness
+PASS non-executor tanpa config/journal/lock/CA/tree paylist
+ok sesi a90ft-exec
+ok sesi a90ft-nonexec
+PASS web SAPI executor hidup uid1000
+PASS web SAPI non-executor hidup uid1000
+init-journal (release_enabled=false): {"ok":true,"applied":false,"note":"genesis journal terprovisi; owner pin identitas ini ke config sebelum release_enabled=true (audit87)","journal_identity":{"device":118,"inode":10617895,"genesis_sha256":"e9d24073dd32d344457c3a0d64dad785ba0a5ce8df683edb5c38d2a37b2c60f2"},"lock_identity":{"device":118,"inode":10617894}}
+PASS genesis journal operator uid1000 config disabled
+stat provisi executor (mode uid gid path):
+750 1000 1005 /srv/a90ft
+750 1000 1005 /srv/a90ft/authority
+640 1000 1005 /srv/a90ft/paylist-release-authority.json
+660 1000 1005 /srv/a90ft/authority/release.lock
+660 1000 1005 /srv/a90ft/authority/cross-audit.jsonl
+644 1000 1005 /srv/a90ft/authority/ca-wg.pem
+644 1000 1005 /srv/a90ft/authority/ca-v2.pem
+640 1000 1005 /srv/a90ft/html/db_config.php
+--- fase setup ---
+AUDIT90-B finaltree fase=setup waktu=2026-12-18T14:06:46+07:00
+PASS setup seed 918/919/920 + poin_status UNPAID10/ISOLIR5/SUSPEND1 kedua DB iso
+PASS setup 2 host DB terpisah server_id/hostname beda [[{"sid":"9001","hn":"a90ft-db-wg"},{"sid":"9002","hn":"a90ft-db-v2"}]]
+AUDIT90-B finaltree fase=setup PASS=2 FAIL=0
+PASS fase setup
+--- fase main ---
+AUDIT90-B finaltree fase=main waktu=2026-12-18T14:06:47+07:00
+
+Fatal error: Uncaught mysqli_sql_exception: Column count doesn't match value count at row 1 in /srv/a90ft/harness/finaltree-harness.php:284
+Stack trace:
+#0 /srv/a90ft/harness/finaltree-harness.php(284): mysqli->prepare('INSERT INTO qri...')
+#1 {main}
+  thrown in /srv/a90ft/harness/finaltree-harness.php on line 284
+FAIL fase main helper asli+CAS otomatis+takeover UNKNOWN
+--- fase legacy ---
+AUDIT90-B finaltree fase=legacy waktu=2026-12-18T14:06:48+07:00
+PASS 6a tabel dialek v2 absen di skema legacy iso (ops/manual/evidence) [absent_check_count=0]
+PASS 6b ingress WG kandidat durabel karantina nol kredit (v2 legacy absen) [{"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"quarantined":true}} fin={"status":"UNPAID","pemasukan":0,"ledger_sum":0,"poin":7,"masa":5}]
+PASS 6c duplikat ingress WG tepat 1 baris antrean nol kredit [{"ok":true,"duplicate":true,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"durable":true,"rematch":true,"quarantined":true,"payment":9604}}]
+PASS 6d heartbeat WG logged ingress hidup [{"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"logged"}}]
+PASS 6e release manual global OFF: CLI WG BLOCK nol kredit antrean utuh [{"ok":false,"applied":false,"note":"release_enabled\/shared_filesystem config tidak true \u2014 release disabled fail-closed (audit86)","authority_decision":"BLOCK_DISABLED","_rc":1,"_raw":"{\"ok\":false,\"applied\":false,\"note\":\"release_enabled\/shared_filesystem config tidak true \\u2014 release disabled fail-closed (audit86)\",\"authority_decision\":\"BLOCK_DISABLED\"}"}]
+PASS 6f WG-only dest wg on/v2 off + tabel dialek v2 absen: fail-closed BLOCK nol kredit [{"ok":false,"applied":false,"note":"scan divergensi journal-DB billing 'v2new' gagal \u2014 BLOCK fail-closed (audit87)","authority_decision":"BLOCK_UNVERIFIABLE","_rc":1,"_raw":"{\"ok\":false,\"applied\":false,\"note\":\"scan divergensi journal-DB billing 'v2new' gagal \\u2014 BLOCK fail-closed (audit87)\",\"authority_decision\":\"BLOCK_UNVERIFIABLE\"}"}]
+PASS 6g keadaan final release manual global OFF kedua destination OFF
+PASS 6h ingress v2 legacy tanpa tabel dialek: baris antrean durabel nol kredit [http=200 resp={"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"ambiguous","candidates":1,"quarantined":true}} row={"id":5930,"amount":202306,"match_status":"ambiguous","matched_id_pelanggan":999990802,"matched_id":8480,"applied_at":null,"apply_note":"audit82 karantina first-delivery: klasifikasi notifikasi QRIS tidak terverifikasi provider \u2014 1 kandidat eligible, klaim tereservasi payment 8480; nol auto-apply; lepas manual bukti provider independen saja; SLA review <=24 jam"}]
+PASS 6i heartbeat v2 legacy logged ingress hidup [{"ok":true,"duplicate":false,"mode":"observasi","match":{"status":"logged"}}]
+PASS 6j invarian 918/919/920 lestari kedua DB iso
+AUDIT90-B finaltree fase=legacy PASS=10 FAIL=0
+PASS fase legacy WG-only fail-closed+global OFF+ingress/queue
+PASS non-executor tetap tanpa provisi akhir
+harness gabungan PASS=12 FAIL=0
+container iso sisa=0 network iso sisa=0 berkas secret/tls sisa=0 (wajib 0)
+PASS cleanup container+secret iso terverifikasi
+AUDIT90-B finaltree PASS=25 FAIL=1 (runner=13/1 harness=12/0) waktu=2026-12-18T14:06:56+07:00
+RUNNER_EXIT=1

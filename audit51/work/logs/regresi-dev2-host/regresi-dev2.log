@@ -1,0 +1,95 @@
+MULAI DEV2 2026-12-13T22:07:50+07:00 host=warganet
+billing=deV2 log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+spent_total=73
+effect_outbox=0 alert_outbox=42 alert_pending=0 prov=0 alert_enabled=1
+qris_spent_claims TOTAL n=73 root_sha256=8bbd15717aa54b5ad29541e6bf1b615392ce69e6ddf66f0bd7c96cf32f5b49b6
+qris_legacy_quarantine_claims TOTAL n=0 root_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+legacy_dev2_claims_agregat=6794358ca64ac3547fa0aeeb7228587080e55046c8c008f0bd171885e5701dee:73 (catatan audit42: 6794358ca64ac3547fa0aeeb7228587080e55046c8c008f0bd171885e5701dee:73)
+qris_notif_log id=918 match_status=logged applied_at=NULL sha256_semua_kolom=01ad22c701940c2f11bb1c749bd62cd02fac11daa8c90fe2bf53b1cfd7172798 sha256_subset_lama=a04977cf710268f328211e7d60b1d94b5bef762321a02ff10b1a13ac593a6d9d
+qris_notif_log legacy_agregat918=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19 (catatan: c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19)
+qris_notif_log 918-920 logged+applied_null=3/3
+c9c8487c397c73a15fdbd584d558c589cf5b51c7f4d5d84e2f3eb9897f6f0339  paylist_fence.php
+a992300f95aa8785af5de3dc865b63d774c7500d45feda23b9f084cc52f5b4a9  run_bounded.php
+c20dcb0108e95f0f5fdef1de0a014621ca28b7ce1ee871870dd6971268d0d79d  effect_outbox.php
+82f8fee7c5ed373ee5af47b84b379c9688b814ac30b468b8575effca4e32e519  effect_worker.php
+00131207d23997e9b7538f2bde5d8c621e217a5290de91499ed36bed9fbe7881  alert_worker.php
+ceedfaf6d8cb306163999a169e3dde3c447189395c63e9b907e350090447c56a  qris_match.php
+2786a2a9eb47130a74d5a717fd97e1171d653ad6df1507d89f0270a2fd7ec834  qris_apply.php
+6f6fc006320400956258cceb3ad4be3cdf1469dbc64cc62c6edaaa1335b744ce  notify.php
+140aca7c279900479cf250b03836788433aac9eebd8a87992182f747748b20c3  qris_rematch.php
+91dd3cfc8df1f72421efbb8bc6dab9c9853c20cc83e88d574edba35c0b4aee7a  mikrotik_watchdog.php
+7ac2d3b1270085e0216a99f23b18d2393dfa0f13fa677d2ec8ab944a47130e63  mikrotik_requeue.php
+93e3966b1de4a5df377ab1463c315f44046d8f59fe5aa248b67116f86af75f2a  /var/www/html/finance/in.php
+4684eca420cb667cd175dadd28c9e9605712438e5da12b03947e52983ddaf885  /usr/local/bin/paylist-run-lib.sh
+e648d92e7986c3d0e33870522b90fff63a8bc5527072866e6bbf5156b069d9cd  /usr/local/bin/paylist-dev2-cron.sh
+=== dev2-d20 : bash dev2/regress-d20/drive-a36d20-dev2.sh test 2026-12-13T22:07:53+07:00 ===
+dev2-d20 rc=0 PASS=170 FAIL=0
+log918/919/920 logged=3
+fixture A36D20 proforma=0 log=0
+DRIVE-A36D20-DEV2: SEMUA LULUS
+=== dev2-x4c : bash dev2/regress-x4c/drive-a35x4c-dev2.sh test 2026-12-13T22:08:19+07:00 ===
+dev2-x4c rc=0 PASS=108 FAIL=0
+log918/919/920 logged=3
+fixture A35X4C proforma=0 log=0
+DRIVE-A35X4C-DEV2: SEMUA LULUS
+=== dev2-mt : bash dev2/regress-a34/drive-dev2.sh test 2026-12-13T22:08:31+07:00 ===
+dev2-mt rc=1 PASS=58 FAIL=66
+FAIL stats worker tidak terbaca
+FAIL MT gagal connect -> pending attempts=1
+FAIL MT backoff pertama ~60 dtk
+FAIL WA tetap dicoba walau MT gagal (attempts=1)
+FAIL email tetap dicoba walau MT gagal (attempts=1)
+FAIL stats worker tidak terbaca
+FAIL MT attempts=2
+FAIL MT backoff kedua ~300 dtk
+FAIL stats worker tidak terbaca
+FAIL MT status failed attempts=5
+FAIL provisioning FAILED
+FAIL failed-log tercatat
+FAIL requeue CLI sukses
+FAIL provisioning kembali pending requeue=1
+FAIL outbox MT kembali pending attempts=0
+log918/919/920 logged=3
+fake=null
+DRIVE-DEV2: ADA YANG GAGAL (lihat di atas)
+=== dev2-manual-a41 : bash dev2/a41/drive-dev2.sh 2026-12-13T22:09:38+07:00 ===
+dev2-manual-a41 rc=0 PASS=70 FAIL=0
+LEGACY-COVERAGE >7hari total=282 kode-ada=3 kode-NULL-join=176 tanpa-join=103 residual-kodeNULL/tanpa-join=279 (kelas pelanggan+dasar permanen) kode-ada-nominal-turunan=3
+rc=0
+DRIVE-DEV2-SELESAI fail=0
+=== dev2-manual-a42 : bash dev2/a42/drive-dev2.sh test 2026-12-13T22:11:07+07:00 ===
+dev2-manual-a42 rc=0 PASS=11 FAIL=0
+rc=0
+LOCK-LEPAS
+DRIVE-DEV2-SELESAI fail=0
+=== dev2-containment : bash drive-a44.sh 2026-12-13T22:12:15+07:00 ===
+dev2-containment rc=1 PASS=39 FAIL=5
+FAIL: fence awal absen host+container
+FAIL: fence tetap absen sesudah penolakan langsung
+FAIL: stub ok job rc0 ack
+FAIL: fence bersih sesudah stub ok
+FAIL: detached setsid rc125 fencing event (bukan quiescence palsu)
+PASS: fence akhir absen
+PASS: tidak ada sisa job container
+HASIL deV2: PASS=39 FAIL=5
+== grep flush di entrypoint web dev2 ==
+tidak ada flush inline di notify/rematch dev2
+== flush langsung container utama (harap FENCE-REFUSED) ==
+FLUSH-LANGSUNG-DITOLAK: FENCE-REFUSED label=qris_effect_flush: efek kedua ditolak di luar job container terkelola host (boundary cgroup + token/generasi fence wajib; jalur stub-only tidak boleh efek nyata)
+smoke_root=302
+smoke_notify_get=405
+smoke_fence_web=403
+ls: cannot access '/var/lock/paylist-staging-fence.host': No such file or directory
+ls: cannot access '/var/lock/paylist-staging-deploy-intent': No such file or directory
+tidak ada sisa job container
+billing=deV2 log918=[{"id":"918","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"919","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null},{"id":"920","match_status":"logged","applied_at":null,"amount":null,"spent_of_log_id":null}] hash=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19
+spent_total=73
+effect_outbox=0 alert_outbox=42 alert_pending=0 prov=0 alert_enabled=1
+qris_spent_claims TOTAL n=73 root_sha256=8bbd15717aa54b5ad29541e6bf1b615392ce69e6ddf66f0bd7c96cf32f5b49b6
+qris_legacy_quarantine_claims TOTAL n=0 root_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+legacy_dev2_claims_agregat=6794358ca64ac3547fa0aeeb7228587080e55046c8c008f0bd171885e5701dee:73 (catatan audit42: 6794358ca64ac3547fa0aeeb7228587080e55046c8c008f0bd171885e5701dee:73)
+qris_notif_log id=918 match_status=logged applied_at=NULL sha256_semua_kolom=01ad22c701940c2f11bb1c749bd62cd02fac11daa8c90fe2bf53b1cfd7172798 sha256_subset_lama=a04977cf710268f328211e7d60b1d94b5bef762321a02ff10b1a13ac593a6d9d
+qris_notif_log legacy_agregat918=c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19 (catatan: c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19)
+qris_notif_log 918-920 logged+applied_null=3/3
+PER-ROW-IDENTIK
+SELESAI DEV2 2026-12-13T22:15:18+07:00

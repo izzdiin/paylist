@@ -1,0 +1,93 @@
+LOCK-OK intent terpasang
+FENCE-ABSENT
+FENCE-ABSENT terverifikasi
+belum ada: /usr/local/app/deV2/compose.egress.yml
+belum ada: /usr/local/sbin/dev2-egress-firewall.sh
+belum ada: /etc/systemd/system/dev2-egress-firewall.service
+BACKUP-OK /usr/local/app/deV2/backup-audit45-20261213
+SHA sebelum:
+0ed8d194a96b9c5b255f01a7eb52f278aa43b56d0148b6127dde7d25d6f5e070  /usr/local/app/deV2/html/regist/send_grup.php
+351a195bec416ed7c6dd11833070964d2f7b50d78fc174cc2c385380b1b52bdc  /usr/local/app/deV2/html/regist/grup_list.php
+185aa89730ac7d1a556c2f5b93510fd2aa038c1e7bcff140f1c8f352cddf3ffa  /usr/local/app/deV2/html/regist/grup.php
+ce0e50a48e49df8762262062e588f783706f2ff76a5cd79de578b28059f74de4  /usr/local/app/deV2/html/task/servicechange.php
+2231f11cb0a20ddb16a51581e35aa5de6ac532cf9e95257f445109eba6e6c9e5  /usr/local/app/deV2/html/member/index_promonotif.php
+9ab1a20b14c10133164d6cfba8073b3c85cbefe0ab692ea7dba72ddf97677bb7  /usr/local/app/deV2/html/member/index_trafik.php
+8d46b7d1b877f30b9633a6431b8f23b2e007a85fa7c6f0ed66f8e301f6c50156  /usr/local/app/deV2/html/member/login.php
+dceca22b39e2dfd129a03607d33cb047d5efe6d828676cb25877232767ff8d9e  /usr/local/app/deV2/html/wa/import_session.php
+stub send_grup.php
+stub grup_list.php
+stub grup.php
+servicechange dibersihkan
+index_promonotif.php promo link -> #
+index_trafik.php promo link -> #
+import_session komentar dibersihkan
+login komentar dibersihkan
+grep fonnte html:
+NOL referensi fonnte di html
+SHA sesudah + stat:
+c21a62b9fec3161823226dd1ac3a845caf46d84b83cd6409089dba053d9da7c4  /usr/local/app/deV2/html/regist/send_grup.php
+644 www-data:www-data /usr/local/app/deV2/html/regist/send_grup.php
+No syntax errors detected in /var/www/html/regist/send_grup.php
+c21a62b9fec3161823226dd1ac3a845caf46d84b83cd6409089dba053d9da7c4  /usr/local/app/deV2/html/regist/grup_list.php
+644 www-data:www-data /usr/local/app/deV2/html/regist/grup_list.php
+No syntax errors detected in /var/www/html/regist/grup_list.php
+c21a62b9fec3161823226dd1ac3a845caf46d84b83cd6409089dba053d9da7c4  /usr/local/app/deV2/html/regist/grup.php
+644 www-data:www-data /usr/local/app/deV2/html/regist/grup.php
+No syntax errors detected in /var/www/html/regist/grup.php
+aa37c2dafc064dfc1d118384eeffbf91d60042458326212032d02342cb4b769b  /usr/local/app/deV2/html/task/servicechange.php
+644 www-data:www-data /usr/local/app/deV2/html/task/servicechange.php
+No syntax errors detected in /var/www/html/task/servicechange.php
+e23de59284036414e7311c6100f4d7e74f9165b434a43de466dcc27ef049c0d9  /usr/local/app/deV2/html/member/index_promonotif.php
+644 root:root /usr/local/app/deV2/html/member/index_promonotif.php
+No syntax errors detected in /var/www/html/member/index_promonotif.php
+1f5bf20497a60042e1956e8b44977d1546a065c26cdab35e56391da0e7d8f6f0  /usr/local/app/deV2/html/member/index_trafik.php
+644 root:root /usr/local/app/deV2/html/member/index_trafik.php
+No syntax errors detected in /var/www/html/member/index_trafik.php
+9c56c07995d02d18cf4285244b2d053f5bbadf9730f768508152cb7d1fc154f9  /usr/local/app/deV2/html/member/login.php
+644 www-data:www-data /usr/local/app/deV2/html/member/login.php
+No syntax errors detected in /var/www/html/member/login.php
+72398937df441c29739208de81501aca870d45e69282e1d2d3c34018b86df5aa  /usr/local/app/deV2/html/wa/import_session.php
+644 www-data:www-data /usr/local/app/deV2/html/wa/import_session.php
+No syntax errors detected in /var/www/html/wa/import_session.php
+2026-12-12T11:57:29 TLS-GAGAL port=465 dari=172.20.0.4 sni=smtp.zoho.com (SSLError)
+2026-12-12T11:57:29 TLS-GAGAL port=465 dari=172.20.0.4 sni=smtp.zoho.com (SSLError)
+2026-12-12T11:57:30 TLS-GAGAL port=465 dari=172.20.0.4 sni=smtp.zoho.com (SSLError)
+2026-12-12T11:58:10 TLS-GAGAL port=465 dari=172.20.0.4 sni=smtp.zoho.com (SSLError)
+2026-12-12T11:58:14 TLS-GAGAL port=465 dari=172.20.0.4 sni=smtp.zoho.com (SSLError)
+2026-12-12T14:21:29 TLS-GAGAL port=443 dari=172.20.0.4 sni=wa.netter.my.id (SSLError)
+2026-12-12T14:21:29 TLS-GAGAL port=443 dari=172.20.0.4 sni=api.fonnte.com (SSLError)
+2026-12-12T14:30:23 TLS-GAGAL port=465 dari=172.20.0.4 sni=smtp.zoho.com (SSLError)
+2026-12-12T14:30:23 TLS-GAGAL port=465 dari=172.20.0.4 sni=smtp.zoho.com (SSLError)
+2026-12-12T14:30:34 TLS-GAGAL port=465 dari=172.20.0.4 sni=smtp.zoho.com (SSLError)
+2026-12-12T14:30:37 TLS-GAGAL port=465 dari=172.20.0.4 sni=smtp.zoho.com (SSLError)
+2026-12-12T14:30:40 TLS-GAGAL port=465 dari=172.20.0.4 sni=smtp.zoho.com (SSLError)
+2026-12-12T14:31:18 TLS-GAGAL port=465 dari=172.20.0.4 sni=smtp.zoho.com (SSLError)
+2026-12-12T14:31:24 TLS-GAGAL port=465 dari=172.20.0.4 sni=smtp.zoho.com (SSLError)
+2026-12-13T02:50:30 sink mendengarkan tcp/465
+2026-12-13T02:50:30 sink mendengarkan tcp/80
+2026-12-13T02:50:30 sink mendengarkan tcp/443
+2026-12-13T02:50:30 sink mendengarkan tcp/587
+2026-12-13T02:50:30 sink mendengarkan udp/53 (DNS tertutup)
+2026-12-13T02:50:30 sink mendengarkan tcp/53
+sink ip=172.20.0.250 status=running
+Created symlink /etc/systemd/system/multi-user.target.wants/dev2-egress-firewall.service → /etc/systemd/system/dev2-egress-firewall.service.
+enabled
+active
+-N DOCKER-USER
+-A DOCKER-USER -s 172.20.0.4/32 -m conntrack --ctstate RELATED,ESTABLISHED -m comment --comment dev2-egress-a45 -j ACCEPT
+-A DOCKER-USER -s 172.20.0.4/32 -d 172.20.0.1/32 -p tcp -m tcp --dport 3307 -m comment --comment dev2-egress-a45 -j ACCEPT
+-A DOCKER-USER -s 172.20.0.4/32 -d 172.20.0.5/32 -p tcp -m tcp --dport 3306 -m comment --comment dev2-egress-a45 -j ACCEPT
+-A DOCKER-USER -s 172.20.0.4/32 -d 172.20.0.250/32 -p tcp -m multiport --dports 80,443,465,587,53 -m comment --comment dev2-egress-a45 -j ACCEPT
+-A DOCKER-USER -s 172.20.0.4/32 -d 172.20.0.250/32 -p udp -m udp --dport 53 -m comment --comment dev2-egress-a45 -j ACCEPT
+-A DOCKER-USER -s 172.20.0.4/32 -m limit --limit 5/min --limit-burst 10 -m comment --comment dev2-egress-a45 -j LOG --log-prefix "DEV2-EGRESS-DENY: "
+-A DOCKER-USER -s 172.20.0.4/32 -m comment --comment dev2-egress-a45 -j REJECT --reject-with icmp-port-unreachable
+-A DOCKER-USER -j RETURN
+COMPOSE-CONFIG-OK
+container lama 7a38509fb05346a7f91811367ea4ab5a72939f72592fdb3d85b63d32d0deb635
+ Container deV2  Creating
+ Container deV2  Created
+ Container deV2  Starting
+ Container deV2  Started
+deV2 927b24aa931b Up 4 seconds 0.0.0.0:4600->80/tcp
+smoke root percobaan 1: 302
+A45-INSTALL-OK

@@ -1,0 +1,18 @@
+No syntax errors detected in /tmp/a42-lint-in.php
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 472614, host warganet, mode deploy)
+SPEC: 1 berkas (mode deploy)
+[A] finance/in.php: sha live cocok basis 6eda9d4ff656…
+[B] finance/in.php
+  [B1] backup /usr/local/app/deV2/backup-audit42a-20261212/in.php.bak-20261211-audit42a sha cocok live
+  [B2] stage /var/www/html/finance/.in.php.a35tmp sha cocok patch 93e3966b1de4… 644 www-data:www-data
+  [B3] preflight www-data OK: php -l + test -r (include di-skip: efek samping top-level)
+  [B5] rename atomik OK: live=93e3966b1de4… 644 www-data:www-data
+[C] smoke http://127.0.0.1:4600/bayar.php -> 200 OK
+[C] auth probe http://127.0.0.1:4600/bayarQR/notify.php POST {} -> 401 OK
+DEPLOY-OK: 1 berkas diubah, 0 sudah patch (idempotent)
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+singlewriter rc=0
+93e3966b1de4a5df377ab1463c315f44046d8f59fe5aa248b67116f86af75f2a  /var/www/html/finance/in.php
+total 28
+-rw-r--r-- 1 root root 27088 Dec 12 18:53 in.php.bak-20261211-audit42a
+deploy_rc=0

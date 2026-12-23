@@ -1,0 +1,51 @@
+AUDIT88 mulai waktu=2026-12-18T09:07:07+07:00 host=laptopgrt2
+TLS wg ca_fp=DF:B7:E1:FC:44:76:3F:54:C2:BC:A4:3D:03:25:7C:76:67:77:35:21:74:B9:3E:F3:7B:8C:E1:AC:0F:0C:1B:79
+TLS wg server_san=IPAddress:172.21.0.88,DNS:a88-db-wg
+TLS v2 ca_fp=DA:85:55:7B:51:58:11:71:74:73:7D:74:1F:0B:85:30:82:37:69:0F:B5:35:BE:57:D6:47:32:A1:23:74:F9:48
+TLS v2 server_san=IPAddress:172.21.0.89,DNS:a88-db-v2
+PASS DB wg iso hidup 172.21.0.88
+PASS DB v2 iso hidup 172.21.0.89
+GRANT wg:
+GRANT USAGE ON *.* TO `a88_ro_wg`@`172.%` IDENTIFIED BY PASSWORD 'REDACTED' REQUIRE SSL
+GRANT SELECT ON `a88_wg_iso`.* TO `a88_ro_wg`@`172.%`
+GRANT USAGE ON *.* TO `a88_writer_wg`@`172.%` IDENTIFIED BY PASSWORD 'REDACTED' REQUIRE SSL
+GRANT SELECT, INSERT, UPDATE, DELETE ON `a88_wg_iso`.* TO `a88_writer_wg`@`172.%`
+GRANT v2:
+GRANT USAGE ON *.* TO `a88_ro_v2`@`172.%` IDENTIFIED BY PASSWORD 'REDACTED' REQUIRE SSL
+GRANT SELECT ON `a88_v2_iso`.* TO `a88_ro_v2`@`172.%`
+GRANT USAGE ON *.* TO `a88_writer_v2`@`172.%` IDENTIFIED BY PASSWORD 'REDACTED' REQUIRE SSL
+GRANT SELECT, INSERT, UPDATE, DELETE ON `a88_v2_iso`.* TO `a88_writer_v2`@`172.%`
+mounts exec=[] nonexec=[]
+PASS setup host executor (tree audit87 + db_config 0640 grup)
+PASS setup host non-executor (tanpa config/journal/lock/CA)
+init: 
+Warning: require_once(/srv/a88/html/paylist/release_authority.php): Failed to open stream: Permission denied in /srv/a88/harness/audit88-harness.php on line 9
+
+Fatal error: Uncaught Error: Failed opening required '/srv/a88/html/paylist/release_authority.php' (include_path='.:/usr/local/lib/php') in /srv/a88/harness/audit88-harness.php:9
+Stack trace:
+#0 {main}
+  thrown in /srv/a88/harness/audit88-harness.php on line 9
+FAIL journal genesis init operator uid1000 (release_enabled=false)
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; d=json.load(sys.stdin); print(d["journal_identity"]["device"], d["journal_identity"]["inode"], d["journal_identity"]["genesis_sha256"], d["lock_identity"]["device"], d["lock_identity"]["inode"])
+                       ~~~~~~~~~^^^^^^^^^^^
+  File "/usr/lib/python3.13/json/__init__.py", line 293, in load
+    return loads(fp.read(),
+        cls=cls, object_hook=object_hook,
+        parse_float=parse_float, parse_int=parse_int,
+        parse_constant=parse_constant, object_pairs_hook=object_pairs_hook, **kw)
+  File "/usr/lib/python3.13/json/__init__.py", line 346, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/usr/lib/python3.13/json/decoder.py", line 345, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/json/decoder.py", line 363, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 2 column 1 (char 1)
+Traceback (most recent call last):
+  File "/root/audit88-work/audit88-gen-config.py", line 48, in <module>
+    "journal_identity": {"device": int(jdev), "inode": int(jino),
+                                   ~~~^^^^^^
+ValueError: invalid literal for int() with base 10: ''

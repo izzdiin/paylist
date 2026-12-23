@@ -1,0 +1,172 @@
+LOCK-OK singlewriter, fence absen, cron dilewati
+No syntax errors detected in /tmp/a41-harness-wg.php
+No syntax errors detected in /tmp/a41-runner-wg.php
+=== harness state ===
+918logged=3 outbox=0 prov=0 claims=61 nonfixture=[61,"115932722886"]
+
+Fatal error: Uncaught mysqli_sql_exception: Unknown column 'operation_key' in 'WHERE' in /tmp/a41-harness-wg.php:14
+Stack trace:
+#0 /tmp/a41-harness-wg.php(14): mysqli->query('SELECT COUNT(*)...')
+#1 /tmp/a41-harness-wg.php(116): qn(Object(mysqli), 'SELECT COUNT(*)...')
+#2 {main}
+  thrown in /tmp/a41-harness-wg.php on line 14
+rc=255
+=== harness setup ===
+
+Fatal error: Uncaught mysqli_sql_exception: Unknown column 'operation_key' in 'WHERE' in /tmp/a41-harness-wg.php:39
+Stack trace:
+#0 /tmp/a41-harness-wg.php(39): mysqli->query('DELETE FROM pay...')
+#1 /tmp/a41-harness-wg.php(125): cleanAll(Object(mysqli))
+#2 {main}
+  thrown in /tmp/a41-harness-wg.php on line 39
+rc=255
+=== harness legacy ===
+
+Fatal error: Uncaught mysqli_sql_exception: Cannot add or update a child row: a foreign key constraint fails (`warganet_staging`.`pemasukan`, CONSTRAINT `pemasukan_ibfk_1` FOREIGN KEY (`id_pelanggan`) REFERENCES `pelanggan` (`id_pelanggan`)) in /tmp/a41-harness-wg.php:69
+Stack trace:
+#0 /tmp/a41-harness-wg.php(69): mysqli->query('INSERT INTO pem...')
+#1 /tmp/a41-harness-wg.php(141): mkLedgerManual(Object(mysqli), 999999820, 'LEG1OLD', 1910000, 30)
+#2 {main}
+  thrown in /tmp/a41-harness-wg.php on line 69
+rc=255
+=== harness manual ===
+manual a41-finance pel=999999812 pay=3373 op=a41-man-0001 => {"success":false,"message":"forbidden_finance_role"} CODE=403
+FAIL manual dua UNPAID: invoice ditunjuk lunas
+manual a41-finance pel=999999812 pay=3373 op=a41-man-0001 => {"success":false,"message":"forbidden_finance_role"} CODE=403
+FAIL manual replay/response-loss: hasil lama, bukan invoice berikut
+manual a41-finance pel=999999812 pay=3374 op=a41-man-0001 => {"success":false,"message":"forbidden_finance_role"} CODE=403
+FAIL manual operation_key invoice lain ditolak 409
+manual a41-finance pel=999999812 pay=- op=a41-man-0002 => {"success":false,"message":"forbidden_finance_role"} CODE=403
+FAIL manual tanpa payment_id 400 (tanpa tebakan tertua)
+manual a41-finance pel=999999812 pay=3374 op=- => {"success":false,"message":"forbidden_finance_role"} CODE=403
+FAIL manual tanpa operation_key 400
+manual a41-operator pel=999999812 pay=3374 op=a41-man-0003 => {"success":false,"message":"forbidden_finance_role"} CODE=403
+PASS manual operator 403 izin finance
+manual a41-finance pel=999999812 pay=3374 op=a41-man-0004 => {"success":false,"message":"Method not allowed: pembayaran manual hanya via POST."} CODE=405
+PASS manual GET 405
+manual a41-finance pel=999999812 pay=3374 op=a41-man-0005 => {"success":false,"message":"csrf_invalid"} CODE=403
+PASS manual CSRF invalid 403
+dbl1 {"success":false,"message":"forbidden_finance_role"}
+CODE=403
+ dbl2 {"success":false,"message":"forbidden_finance_role"}
+CODE=403
+
+FAIL manual double submit konkuren: tepat satu ledger, invoice berikut utuh
+
+Fatal error: Uncaught mysqli_sql_exception: Unknown column 'operation_key' in 'INSERT INTO' in /tmp/a41-harness-wg.php:261
+Stack trace:
+#0 /tmp/a41-harness-wg.php(261): mysqli->query('INSERT INTO pay...')
+#1 {main}
+  thrown in /tmp/a41-harness-wg.php on line 261
+rc=255
+=== harness lockorder ===
+log LOCK id=5154 amount=2054531
+holder HOLDER-LOCKED
+HOLDER-COMMIT
+ apply {"applied":false,"note":"gagal: pelanggan tidak ditemukan","attempts":1} dt=1.6464409828186
+FAIL fix1020 kunci nominal lahir bersamaan: apply lunas tanpa 1020 macet
+log MIX id=5155 amount=2064601
+mix match {"status":"matched","candidates":1,"id_pelanggan":"999999806","payment":3380,"transitioned":true} target=3380
+mix manual {"success":false,"message":"forbidden_finance_role"}
+CODE=403
+ mix auto {"applied":false,"note":"gagal: pelanggan tidak ditemukan","attempts":1}
+
+FAIL contention campuran manual/auto: tepat satu settlement, tanpa retarget/ganda
+
+Fatal error: Uncaught mysqli_sql_exception: Unknown column 'operation_key' in 'WHERE' in /tmp/a41-harness-wg.php:13
+Stack trace:
+#0 /tmp/a41-harness-wg.php(13): mysqli->query('SELECT state FR...')
+#1 /tmp/a41-harness-wg.php(346): q1(Object(mysqli), 'SELECT state FR...')
+#2 {main}
+  thrown in /tmp/a41-harness-wg.php on line 13
+rc=255
+=== harness topup ===
+log TOP1 id=5156 amount=51041
+PASS topup sekuensial 1 lunas
+log TOP2 id=5157 amount=71041
+hist sekuensial [{"saldo_before":"100000.00","saldo_after":"151041.00","transaction_amount":"51041.00"},{"saldo_before":"151041.00","saldo_after":"222082.00","transaction_amount":"71041.00"}]
+PASS topup riwayat sekuensial persis berantai
+log TOP3 id=5158 amount=31041
+log TOP4 id=5159 amount=41041
+top conc1 {"applied":true,"note":"topup via Paylist (payment 3384, idtrx A41-TOP3)","attempts":2}
+ conc2 {"applied":true,"note":"topup via Paylist (payment 3385, idtrx A41-TOP4)","attempts":1}
+
+hist akhir saldo=294164 [{"saldo_before":"100000.00","saldo_after":"151041.00","transaction_amount":"51041.00"},{"saldo_before":"151041.00","saldo_after":"222082.00","transaction_amount":"71041.00"},{"saldo_before":"222082.00","saldo_after":"263123.00","transaction_amount":"41041.00"},{"saldo_before":"263123.00","saldo_after":"294164.00","transaction_amount":"31041.00"}]
+PASS topup konkuren: kedua kredit masuk, saldo + riwayat berantai persis
+HASIL TOPUP: 3 PASS, 0 FAIL
+rc=0
+=== harness source ===
+PASS source ID numerik sama manual vs QRIS hidup berdampingan
+PASS source payload tak cocok ditolak enqueue
+PASS prov qris dibuat
+prov race A PROV-OK qris id=1024 gen=2
+PROV-COMMIT qris
+ prov race B PROV-ERR manual konflik provisioning: generasi bertabrakan, source/log_id pemenang tidak terverifikasi dalam snapshot ini — rollback dan retry transaksi utuh
+
+prov conflict: PROV-ERR manual konflik provisioning: generasi bertabrakan, source/log_id pemenang tidak terverifikasi dalam snapshot ini — rollback dan retry transaksi utuh
+
+PASS prov duplicate fallback source berbeda ditolak
+requeue provisioning 1023 kembali pending (requeue ke-1, force=tidak), outbox mikrotik direset: 1 — dicatat audit oleh a41-harness
+PASS requeue hanya namespace qris direset, manual utuh
+requeue mismatch requeue ditolak: baris outbox 2114 source/log_id tidak cocok dengan provisioning 1026 (qris/777003 vs manual/777002) — periksa manual
+PASS requeue source/log tak cocok ditolak tanpa reset
+HASIL SOURCE: 6 PASS, 0 FAIL
+rc=0
+=== harness wa ===
+wa manual ok=1 mid=a41-stub-e4a33d00 err= hits=1
+PASS WA dedupe namespace: manual ID sama tidak tertahan kiriman qris
+PASS WA dedupe manual sendiri menahan kirim ulang
+PASS WA payload source tak cocok ditolak terminal
+wa env hilang err=gateway WA tidak dikonfigurasi eksplisit (PAYLIST_WA_GATEWAY_URL hilang/invalid) — fail-closed stub terisolasi, tidak ada kirim live hits=1
+PASS WA env hilang fail-closed tanpa kirim live
+PASS WA env invalid fail-closed tanpa kirim
+flush {"reaped":0,"reap_skipped_alive":0,"sent":1,"failed":0,"requeued":0,"skipped":0,"cancelled":1,"by_kind":{"mikrotik":0,"wa":1,"email":0}} hits=2
+PASS worker source kanonis: mismatch cancelled, benar sent via stub
+HASIL WA: 6 PASS, 0 FAIL
+rc=0
+=== HTTP stub/rute ===
+GET /finance/in.php?id=999999820 => 410 (harap 410) {"success":false,"message":"Jalur pembayaran manual lama dinonaktifkan untuk MVP (Audit39 P0)."}
+GET /cust/in.php?idPelanggan=999999820 => 410 (harap 410) {"success":false,"message":"Jalur pembayaran manual lama dinonaktifkan untuk MVP (Audit39 P0)."}
+GET /finance/manual_in.php => 405 (harap 405) {"success":false,"message":"Method not allowed: pembayaran manual hanya via POST."}
+POST manual tanpa sesi+override => 401 (harap 401) {"success":false,"message":"Unauthorized"}
+=== grep override + gateway live + urutan lock ===
+tidak ada pembacaan override/force klien
+tidak ada URL gateway live fallback di kode
+/var/www/html/finance/manual_in.php:190:        paylist_amount_lock_acquire($db, $lockAmount);
+/var/www/html/finance/manual_in.php:192:        $selOp = $db->prepare('SELECT account, actor, payment_id, id_pelanggan, state, result_code, result_json FROM paylist_manual_operations WHERE operation_key_hash = ? FOR UPDATE');
+/var/www/html/finance/manual_in.php:210:        $selPel = $db->prepare('SELECT id_pelanggan, nama_pelanggan, layanan, no_hp, status_pembayaran, router, masa_aktif, poin FROM pelanggan WHERE id_pelanggan = ? FOR UPDATE');
+/var/www/html/finance/manual_in.php:230:        $selPay = $db->prepare('SELECT id, idtrx, id_pelanggan, nama_pelanggan, layanan, tagihan, kode_unik, nama_mitra, status FROM payment WHERE id = ? FOR UPDATE');
+/var/www/html/finance/manual_in.php:280:        // bersama (FOR UPDATE di atas, urutan sama dengan apply)
+/var/www/html/finance/manual_in.php:365:                $selMitra = $db->prepare('SELECT saldo FROM mitra WHERE nama_mitra = ? FOR UPDATE');
+/var/www/html/paylist/paylist_apply.php:158:        // (baris kunci nominal FOR UPDATE + klaim unik + konsumsi
+/var/www/html/paylist/paylist_apply.php:199:        // dengan kunci baris (FOR UPDATE). Sebelumnya keduanya dibaca
+/var/www/html/paylist/paylist_apply.php:210:        $stmt = $db->prepare("SELECT status_pembayaran, no_hp, router, masa_aktif FROM pelanggan WHERE id_pelanggan = ? FOR UPDATE");
+/var/www/html/paylist/paylist_apply.php:222:        $stmt = $db->prepare("SELECT id, idtrx, id_pelanggan, tagihan, kode_unik, status FROM payment WHERE id = ? FOR UPDATE");
+/var/www/html/paylist/paylist_apply.php:309:                $stmt = $db->prepare("SELECT saldo FROM mitra WHERE nama_mitra = ? FOR UPDATE");
+/var/www/html/paylist/paylist_apply.php:360:            // dihitung di bawah kunci baris pelanggan (FOR UPDATE) yang
+/var/www/html/paylist/paylist_apply.php:363:            // A35-2: status PRA-BAYAR ($pel dibaca FOR UPDATE sebelum
+/var/www/html/paylist/paylist_apply.php:436:        // Urutan lock: nominal -> mitra (saldo FOR UPDATE) -> payment.
+/var/www/html/paylist/paylist_apply.php:445:        // Audit41 P1 riwayat topup: saldo mitra dikunci FOR UPDATE
+/var/www/html/paylist/paylist_apply.php:450:        $stmt = $db->prepare("SELECT id_mitra, nama_mitra, saldo FROM mitra WHERE no_hp = ? FOR UPDATE");
+/var/www/html/paylist/paylist_apply.php:456:        $stmt = $db->prepare("SELECT id, status FROM payment WHERE id = ? FOR UPDATE");
+=== harness cleanup ===
+
+Fatal error: Uncaught mysqli_sql_exception: Unknown column 'operation_key' in 'WHERE' in /tmp/a41-harness-wg.php:39
+Stack trace:
+#0 /tmp/a41-harness-wg.php(39): mysqli->query('DELETE FROM pay...')
+#1 /tmp/a41-harness-wg.php(529): cleanAll(Object(mysqli))
+#2 {main}
+  thrown in /tmp/a41-harness-wg.php on line 39
+rc=255
+=== harness state ===
+918logged=3 outbox=2 prov=3 claims=61 nonfixture=[61,"115932722886"]
+
+Fatal error: Uncaught mysqli_sql_exception: Unknown column 'operation_key' in 'WHERE' in /tmp/a41-harness-wg.php:14
+Stack trace:
+#0 /tmp/a41-harness-wg.php(14): mysqli->query('SELECT COUNT(*)...')
+#1 /tmp/a41-harness-wg.php(116): qn(Object(mysqli), 'SELECT COUNT(*)...')
+#2 {main}
+  thrown in /tmp/a41-harness-wg.php on line 14
+rc=255
+LOCK-LEPAS
+DRIVE-WG-SELESAI fail=1

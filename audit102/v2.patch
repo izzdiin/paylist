@@ -1,0 +1,800 @@
+--- a/bayarQR/qris_match.php
++++ b/bayarQR/qris_match.php
+@@ -2738,13 +2738,31 @@
+ }
+ 
+ function qris_evidence_watch_find(mysqli $db, $digits) {
+-    $sel = $db->prepare("SELECT digits, account, provider, log_id, target_id FROM qris_evidence_watch WHERE digits = ? AND account = ? LIMIT 1");
+     $acc = qris_evidence_account();
+-    $sel->bind_param('ss', $digits, $acc);
+-    $sel->execute();
++    $sel = $db->prepare("SELECT digits, account, provider, log_id, target_id FROM qris_evidence_watch WHERE digits = ? AND account = ? LIMIT 1");
++    if ($sel !== false) {
++        $sel->bind_param('ss', $digits, $acc);
++        if ($sel->execute()) {
++            $row = $sel->get_result()->fetch_assoc();
++            $sel->close();
++            return $row ?: null;
++        }
++        $sel->close();
++    }
++    // Audit102 paritas v2: digits mentah tidak ter-grant ke
++    // principal notify; baca status via view proyeksi hash.
++    // View absen/gagal = exception fail-closed (bukan
++    // "tidak ada watch").
++    $sel = $db->prepare("SELECT account, provider, log_id, target_id FROM qris_notify_watch_status WHERE digits_sha256 = ? AND account = ? LIMIT 1");
++    if ($sel === false) throw new RuntimeException('watch status tidak dapat disiapkan — fail-closed');
++    $dh = hash('sha256', (string)$digits);
++    $sel->bind_param('ss', $dh, $acc);
++    if (!$sel->execute()) { $sel->close(); throw new RuntimeException('watch status tidak terbaca — fail-closed'); }
+     $row = $sel->get_result()->fetch_assoc();
+     $sel->close();
+-    return $row ?: null;
++    if (!$row) return null;
++    $row['digits'] = null;
++    return $row;
+ }
+ 
+ function qris_evidence_fragmented($buktiRef) {
+@@ -4357,6 +4375,200 @@
+     }
+     return [true, '', $tuple, $op];
+ }
++// =====================================================================
++// Audit102 paritas v2: validasi tuple duplikat/ACK TANPA SELECT
++// ops/bindings/releases mentah (cermin audit101-A warganet).
++// Bila koneksi dapat membaca qris_release_operations
++// (operator/writer), validasi otoritatif lama
++// qris_release_tuple_validate berlaku persis termasuk hash
++// tuple penuh. Bila tidak (principal notify), validasi
++// proyeksi view hash: field tuple non-bukti +
++// evidence_sha256 + tuple_sha256 tersimpan disilangkan
++// dengan catatan log persis, proforma, ledger tepat satu,
++// ikatan bukti dan pelepasan via hash. Keterbatasan yang
++// sama dengan WG (re-audit101 R1, belum tertutup di sini):
++// hash tuple tidak dihitung ulang dari proyeksi
++// (evidence_key/kandidat/snapshot tidak diekspos);
++// mutasi hanya candidates/ledger_snapshot_ids dengan hash
++// tersimpan utuh tidak terlihat proyeksi. Keadaan tak
++// dikenal/view absen/DB gagal = fail-closed, bukan ack.
++// Jalur reservasi/apply operator tidak memakai fungsi ini.
++// =====================================================================
++function qris_notify_ops_readable(mysqli $db) {
++    static $cache = [];
++    $id = spl_object_id($db);
++    if (array_key_exists($id, $cache)) return $cache[$id];
++    try {
++        $res = $db->query("SELECT operation_key_hash FROM qris_release_operations LIMIT 0");
++        $ok = $res !== false;
++        if ($res) $res->free();
++    } catch (Throwable $e) { $ok = false; }
++    return $cache[$id] = $ok;
++}
++function qris_notify_tuple_validate(mysqli $db, $logId, $phase = 'reserved') {
++    $logId = (int)$logId;
++    if (qris_notify_ops_readable($db)) {
++        return qris_release_tuple_validate($db, $logId, null, $phase);
++    }
++    $fail = function ($msg) { return [false, $msg . ' — ditolak fail-closed, nol kredit kedua (audit102 v2)', null, null]; };
++    try {
++        $key = qris_release_tuple_operation_key($logId);
++        $sel = $db->prepare("SELECT operation_key_hash, account, actor, payment_id, id_pelanggan, state, result_code, idtrx, amount, tuple_kind, tuple_log_id, tuple_payment_id, tuple_target, tuple_amount, tuple_actor, tuple_provider, tuple_evidence_sha256, tuple_paid_at, tuple_action, tuple_sha256, settlement_idtrx FROM qris_notify_tuple_status WHERE operation_key_hash = ? LIMIT 1");
++        if ($sel === false) return $fail('proyeksi tuple tidak dapat disiapkan');
++        $sel->bind_param('s', $key);
++        if (!$sel->execute()) { $sel->close(); return $fail('proyeksi tuple tidak terbaca'); }
++        $op = $sel->get_result()->fetch_assoc(); $sel->close();
++    } catch (Throwable $e) {
++        return $fail('proyeksi tuple tidak terbaca (' . get_class($e) . ')');
++    }
++    if (!$op) return $fail('tuple pelepasan durabel tidak ada untuk log ini');
++    $tuple = [
++        'v' => 84, 'log_id' => (int)($op['tuple_log_id'] ?? 0),
++        'payment_id' => (int)($op['tuple_payment_id'] ?? 0),
++        'target' => (string)($op['tuple_target'] ?? ''),
++        'amount' => (int)($op['tuple_amount'] ?? 0),
++        'actor' => (string)($op['tuple_actor'] ?? ''),
++        'provider' => (string)($op['tuple_provider'] ?? ''),
++        'evidence_sha256' => (string)($op['tuple_evidence_sha256'] ?? ''),
++        'paid_at' => trim((string)($op['tuple_paid_at'] ?? '')),
++        'paid_at_tz' => 'Asia/Jakarta',
++        'action' => (string)($op['tuple_action'] ?? ''),
++    ];
++    $tupleSha = (string)($op['tuple_sha256'] ?? '');
++    if ((string)($op['tuple_kind'] ?? '') !== 'paylist-release84'
++        || $tuple['log_id'] !== $logId || $tuple['payment_id'] <= 0
++        || $tuple['target'] === '' || $tuple['amount'] <= 0
++        || $tuple['actor'] === '' || !qris_evidence_provider_ok($tuple['provider'])
++        || !preg_match('/^[0-9a-f]{64}$/', $tuple['evidence_sha256'])
++        || !preg_match('/^[0-9a-f]{64}$/', $tupleSha)
++        || !qris_release_paid_at_ok($tuple['paid_at'])
++        || !in_array($tuple['action'], ['resolve', 'forcematch', 'manual-release', 'containment'], true)) {
++        return $fail('field proyeksi tuple tidak lengkap/invalid');
++    }
++    $account = qris_evidence_account();
++    $targetInt = preg_match('/^\d+$/', $tuple['target']) && (float)$tuple['target'] <= 2147483647
++        ? (int)$tuple['target'] : 0;
++    if ((string)$op['account'] !== $account
++        || (string)$op['actor'] !== $tuple['actor']
++        || (int)$op['payment_id'] !== $tuple['payment_id']
++        || (int)($op['amount'] ?? 0) !== $tuple['amount']
++        || (int)$op['id_pelanggan'] !== $targetInt) {
++        return $fail('baris operasi proyeksi tidak persis tuple');
++    }
++    try {
++        $sel = $db->prepare("SELECT evidence_sha256, log_id, target_id, action, bound_by FROM qris_notify_binding_status WHERE log_id = ?");
++        if ($sel === false) return $fail('proyeksi ikatan bukti tidak dapat disiapkan');
++        $sel->bind_param('i', $logId);
++        if (!$sel->execute()) { $sel->close(); return $fail('proyeksi ikatan bukti tidak terbaca'); }
++        $res = $sel->get_result(); $binds = [];
++        while ($r = $res->fetch_assoc()) $binds[] = $r;
++        $sel->close();
++        $sel = $db->prepare("SELECT id, account, log_id, payment_id, evidence_sha256, bound_by, provider, amount, action, consumed_at, idtrx FROM qris_notify_release_status WHERE log_id = ? LIMIT 1");
++        if ($sel === false) return $fail('proyeksi pelepasan tidak dapat disiapkan');
++        $sel->bind_param('i', $logId);
++        if (!$sel->execute()) { $sel->close(); return $fail('proyeksi pelepasan tidak terbaca'); }
++        $rel = $sel->get_result()->fetch_assoc(); $sel->close();
++    } catch (Throwable $e) {
++        return $fail('proyeksi ikatan/pelepasan tidak terbaca (' . get_class($e) . ')');
++    }
++    if (count($binds) !== 1
++        || (string)$binds[0]['evidence_sha256'] !== $tuple['evidence_sha256']
++        || (int)$binds[0]['target_id'] !== $tuple['payment_id']
++        || (string)$binds[0]['bound_by'] !== $tuple['actor']
++        || (string)$binds[0]['action'] !== $tuple['action']) {
++        return $fail('ikatan bukti proyeksi tidak persis tuple');
++    }
++    if (!$rel || (string)$rel['account'] !== $account
++        || (int)$rel['payment_id'] !== $tuple['payment_id']
++        || (string)$rel['evidence_sha256'] !== $tuple['evidence_sha256']
++        || (string)$rel['bound_by'] !== $tuple['actor']
++        || (string)$rel['provider'] !== $tuple['provider']
++        || (int)$rel['amount'] !== $tuple['amount']
++        || (string)$rel['action'] !== $tuple['action']) {
++        return $fail('ikatan pelepasan proyeksi tidak persis tuple');
++    }
++    $note = 'release84 ' . $tuple['action'] . ': paid_at=' . $tuple['paid_at']
++        . '; provider=' . $tuple['provider']
++        . '; payment=' . $tuple['payment_id']
++        . '; amount=' . $tuple['amount']
++        . '; target=' . mb_substr($tuple['target'], 0, 32)
++        . '; aktor=' . mb_substr($tuple['actor'], 0, 32)
++        . '; bukti_sha256=' . $tuple['evidence_sha256']
++        . '; tuple_sha256=' . substr($tupleSha, 0, 32);
++    $note = mb_substr($note, 0, 255);
++    try {
++        $sel = $db->prepare("SELECT id, amount, match_status, matched_id_pelanggan, matched_id_proforma, applied_at, spent_of_log_id, apply_note FROM qris_notif_log WHERE id = ? LIMIT 1");
++        if ($sel === false) return $fail('baris log tuple tidak dapat disiapkan');
++        $sel->bind_param('i', $logId);
++        if (!$sel->execute()) { $sel->close(); return $fail('baris log tuple tidak terbaca'); }
++        $log = $sel->get_result()->fetch_assoc(); $sel->close();
++        $sel = $db->prepare("SELECT id, idtrx, id_pelanggan, layanan, tagihan, addon, biaya_instalasi, pajak, diskon, total_tagihan, kode_unik, status, tanggal_terbit AS waktu FROM proforma WHERE id = ? LIMIT 1");
++        if ($sel === false) return $fail('proforma tuple tidak dapat disiapkan');
++        $pid = $tuple['payment_id'];
++        $sel->bind_param('i', $pid);
++        if (!$sel->execute()) { $sel->close(); return $fail('proforma tuple tidak terbaca'); }
++        $pay = $sel->get_result()->fetch_assoc(); $sel->close();
++    } catch (Throwable $e) {
++        return $fail('log/proforma tuple tidak terbaca (' . get_class($e) . ')');
++    }
++    if (!$log || (int)($log['amount'] ?? 0) !== $tuple['amount']
++        || (string)$log['match_status'] !== 'matched'
++        || (int)($log['matched_id_proforma'] ?? 0) !== $tuple['payment_id']
++        || (string)($log['matched_id_pelanggan'] ?? '') !== $tuple['target']
++        || (string)($log['apply_note'] ?? '') !== $note) {
++        return $fail('baris log tidak persis tuple proyeksi');
++    }
++    if ($tuple['action'] === 'resolve' && empty($log['spent_of_log_id'])) {
++        return $fail('tuple resolve atas baris tidak spent');
++    }
++    if ($tuple['action'] !== 'resolve' && !empty($log['spent_of_log_id'])) {
++        return $fail('tuple non-resolve atas baris spent');
++    }
++    if (!$pay || (string)$pay['id_pelanggan'] !== $tuple['target']) {
++        return $fail('identitas target tuple tidak persis proforma');
++    }
++    if ($pay['kode_unik'] === null
++        || qris_expected_nominal(qris_base_from_proforma_row($pay), (int)$pay['kode_unik']) !== $tuple['amount']) {
++        return $fail('nominal tuple tidak persis nominal harapan proforma');
++    }
++    $ledgerIdtrx = str_replace('PRO-', 'INV-', (string)$pay['idtrx']);
++    $settlementIdtrx = $op['settlement_idtrx'] ?? null;
++    if ($settlementIdtrx === 'null' || $settlementIdtrx === '') $settlementIdtrx = null;
++    if ($phase === 'reserved') {
++        if ((string)$op['state'] !== 'bound' || $settlementIdtrx !== null
++            || $rel['consumed_at'] !== null || $log['applied_at'] !== null
++            || !in_array((string)$pay['status'], ['UNPAID', 'PENDING', 'EXPIRED'], true)) {
++            return $fail('keadaan reservasi tuple proyeksi tidak persis');
++        }
++    } elseif ($phase === 'applied') {
++        if ((string)$op['state'] !== 'settled' || (int)($op['result_code'] ?? 0) !== 200
++            || (string)($op['idtrx'] ?? '') !== $ledgerIdtrx
++            || (string)($settlementIdtrx ?? '') !== $ledgerIdtrx
++            || $rel['consumed_at'] === null
++            || (string)($rel['idtrx'] ?? '') !== $ledgerIdtrx
++            || $log['applied_at'] === null || (string)$pay['status'] !== 'PAID') {
++            return $fail('keadaan settlement tuple proyeksi tidak persis');
++        }
++        $isTopup = (string)$pay['layanan'] === 'TopUp-Saldo';
++        $sql = $isTopup
++            ? "SELECT COUNT(*) AS n FROM pemasukan_hotspot WHERE idtrx = ?"
++            : "SELECT COUNT(*) AS n FROM pemasukan WHERE idtrx = ? AND CAST(id_pelanggan AS CHAR) = ?";
++        try {
++            $sel = $db->prepare($sql);
++            if ($sel === false) return $fail('ledger settlement tuple tidak dapat disiapkan');
++            if ($isTopup) $sel->bind_param('s', $ledgerIdtrx);
++            else $sel->bind_param('ss', $ledgerIdtrx, $tuple['target']);
++            if (!$sel->execute()) { $sel->close(); return $fail('ledger settlement tuple tidak terbaca'); }
++            $n = (int)$sel->get_result()->fetch_assoc()['n']; $sel->close();
++        } catch (Throwable $e) {
++            return $fail('ledger settlement tuple tidak terbaca (' . get_class($e) . ')');
++        }
++        if ($n !== 1) return $fail('ledger settlement tuple tidak tepat satu baris');
++    } else {
++        return $fail('fase validasi tuple proyeksi tidak dikenal');
++    }
++    return [true, '', $tuple, $op];
++}
+ function qris_release_tuple_create(mysqli $db, array $tuple) {
+     $tuple = qris_release_tuple_canonical($tuple);
+     $doc = ['kind' => 'paylist-release84', 'tuple' => $tuple,
+@@ -4604,9 +4816,34 @@
+     // Audit84 C3: tabel ikatan tidak terbaca bukan "tidak ada
+     // ikatan" — lempar fail-closed agar tuple/ack tidak mengira
+     // keadaan legacy bersih.
+-    $sel = $db->prepare("SELECT id, account, log_id, payment_id, evidence_key, bound_by, provider, amount, action, consumed_at, idtrx FROM qris_manual_releases WHERE log_id = ? LIMIT 1" . ($lock ? " FOR UPDATE" : ""));
+-    if ($sel === false) throw new RuntimeException('ikatan pelepasan manual tidak dapat disiapkan — fail-closed');
+     $lid = (int)$logId;
++    if (!$lock) {
++        $sel = $db->prepare("SELECT id, account, log_id, payment_id, evidence_key, bound_by, provider, amount, action, consumed_at, idtrx FROM qris_manual_releases WHERE log_id = ? LIMIT 1");
++        if ($sel !== false) {
++            $sel->bind_param('i', $lid);
++            if ($sel->execute()) {
++                $row = $sel->get_result()->fetch_assoc();
++                $sel->close();
++                return $row ?: null;
++            }
++            $sel->close();
++        }
++        // Audit102 paritas v2: evidence_key mentah tidak
++        // ter-grant ke principal notify; status via view
++        // proyeksi hash. Pemanggil tulis/kunci ($lock) TIDAK
++        // memakai view.
++        $sel = $db->prepare("SELECT id, account, log_id, payment_id, evidence_sha256, bound_by, provider, amount, action, consumed_at, idtrx FROM qris_notify_release_status WHERE log_id = ? LIMIT 1");
++        if ($sel === false) throw new RuntimeException('ikatan pelepasan manual tidak dapat disiapkan — fail-closed');
++        $sel->bind_param('i', $lid);
++        if (!$sel->execute()) { $sel->close(); throw new RuntimeException('ikatan pelepasan manual tidak terbaca — fail-closed'); }
++        $row = $sel->get_result()->fetch_assoc();
++        $sel->close();
++        if (!$row) return null;
++        $row['evidence_key'] = null;
++        return $row;
++    }
++    $sel = $db->prepare("SELECT id, account, log_id, payment_id, evidence_key, bound_by, provider, amount, action, consumed_at, idtrx FROM qris_manual_releases WHERE log_id = ? LIMIT 1 FOR UPDATE");
++    if ($sel === false) throw new RuntimeException('ikatan pelepasan manual tidak dapat disiapkan — fail-closed');
+     $sel->bind_param('i', $lid);
+     if (!$sel->execute()) { $sel->close(); throw new RuntimeException('ikatan pelepasan manual tidak terbaca — fail-closed'); }
+     $row = $sel->get_result()->fetch_assoc();
+@@ -4619,6 +4856,408 @@
+ // baris log ter-apply lama (pra-migrasi A37 / klaim belum ter-backfill)
+ // dengan aturan konflik yang sama. Tabel klaim hilang = fail-closed
+ // (konflik semu -1) kecuali pelepasan manual untuk log ini ada.
++// =====================================================================
++// Audit102 paritas v2 duplicate-ACK (cermin audit84 C2 /
++// audit101-A warganet): duplikat hanya di-ack bersih bila
++// payload persis tersimpan DAN keputusan tersimpan valid
++// persis (status + pasangan pelanggan/proforma + alasan +
++// tuple/ledger terkait), atau keputusan aman direkonstruksi
++// CAS+baca-ulang persis. applied_at saja TIDAK pernah cukup:
++// baris applied ber-catatan operator wajib tuple terverifikasi
++// fase applied; baris applied lain wajib proforma PAID +
++// target persis + catatan dikenal + ledger tepat satu.
++// Payload beda/bentuk rusak/tuple tidak persis =
++// durable=false (notify 500 park rute sama, tidak forward,
++// tidak ack bersih).
++// =====================================================================
++function qris_duplicate_payload_exact(array $row, $payload) {
++    if (!is_array($payload)) return [false, 'payload duplikat tidak disajikan'];
++    $stored = json_decode((string)($row['payload_json'] ?? ''), true);
++    $storedType = is_array($stored) ? (string)($stored['type'] ?? '') : '';
++    if ($storedType === '' || $storedType !== (string)($payload['type'] ?? '')) {
++        return [false, 'type payload duplikat tidak persis tersimpan'];
++    }
++    $pairs = [
++        ['device', 'device'], ['pkg', 'source_pkg'], ['title', 'raw_title'],
++        ['text', 'raw_text'], ['notif_time', 'notif_time'],
++    ];
++    foreach ($pairs as [$pk, $ck]) {
++        if ((string)($payload[$pk] ?? '') !== (string)($row[$ck] ?? '')) {
++            return [false, $pk . ' payload duplikat tidak persis tersimpan'];
++        }
++    }
++    $payAmt = array_key_exists('amount', $payload) ? $payload['amount'] : null;
++    $rowAmt = $row['amount'] ?? null;
++    if (($payAmt === null) !== ($rowAmt === null)
++        || ($payAmt !== null && (int)$payAmt !== (int)$rowAmt)) {
++        return [false, 'nominal payload duplikat tidak persis tersimpan'];
++    }
++    return [true, ''];
++}
++function qris_hold_reason_recognized($note) {
++    $note = (string)$note;
++    if ($note === '') return false;
++    foreach ([
++        PAYLIST_FD_NOTE_PREFIX, PAYLIST_FD_ROUTE_HOLD_PREFIX,
++        'containment B:', 'containment B release:', 'release84 ', 'release83 ',
++        'force-match:', 'lepas-manual-a37:', 'resolve:',
++        'notifikasi pencairan dana', 'repost ', 'diduga ', 'event ini sudah terklaim',
++        'klaim per-event', 'klaim spent:', 'kalah berebut',
++        'duplikat nominal tidak konsisten', 'cocok ulang:', 'lunas via Paylist',
++        'topup via Paylist', 'gagal:', 'ledger manual',
++        'karantina ambiguitas legacy:', 'nominal sama dengan pembayaran log #',
++        'ambiguous: ',
++    ] as $pre) {
++        if (strpos($note, $pre) === 0) return true;
++    }
++    return false;
++}
++function qris_duplicate_repair_note(mysqli $db, array $row, $newNote) {
++    $newNote = mb_substr((string)$newNote, 0, 255);
++    if ((string)($row['apply_note'] ?? '') === $newNote) return true;
++    if (paylist_fd_is_operator_bind_note($row['apply_note'] ?? '')) return false;
++    try {
++        $upd = $db->prepare(
++            "UPDATE qris_notif_log SET apply_note = ? WHERE id = ? AND applied_at IS NULL "
++            . "AND match_status = ? AND amount <=> ? AND matched_id_proforma <=> ? "
++            . "AND matched_id_pelanggan <=> ? AND spent_of_log_id <=> ? AND apply_note <=> ? "
++            . "AND " . paylist_fd_protected_note_sql()
++        );
++        if ($upd === false) return false;
++        $lid = (int)$row['id'];
++        $status = (string)$row['match_status'];
++        $amt = isset($row['amount']) && $row['amount'] !== null ? (int)$row['amount'] : null;
++        $mpf = isset($row['matched_id_proforma']) && $row['matched_id_proforma'] !== null
++            ? (int)$row['matched_id_proforma'] : null;
++        $mid = isset($row['matched_id_pelanggan']) && $row['matched_id_pelanggan'] !== null
++            ? (int)$row['matched_id_pelanggan'] : null;
++        $spent = isset($row['spent_of_log_id']) && $row['spent_of_log_id'] !== null
++            ? (int)$row['spent_of_log_id'] : null;
++        $oldNote = $row['apply_note'] ?? null;
++        $upd->bind_param('sisiisis', $newNote, $lid, $status, $amt, $mpf, $mid, $spent, $oldNote);
++        if (!$upd->execute()) { $upd->close(); return false; }
++        $n = $upd->affected_rows; $upd->close();
++        if ($n !== 1) return false;
++        $sel = $db->prepare("SELECT match_status, amount, matched_id_proforma, matched_id_pelanggan, applied_at, spent_of_log_id, apply_note FROM qris_notif_log WHERE id = ?");
++        if ($sel === false) return false;
++        $sel->bind_param('i', $lid);
++        if (!$sel->execute()) { $sel->close(); return false; }
++        $fresh = $sel->get_result()->fetch_assoc(); $sel->close();
++    } catch (Throwable $e) {
++        return false;
++    }
++    return $fresh && (string)$fresh['match_status'] === $status
++        && $fresh['applied_at'] === null
++        && (($fresh['amount'] === null && $amt === null)
++            || (int)($fresh['amount'] ?? 0) === (int)$amt)
++        && (($fresh['matched_id_proforma'] === null && $mpf === null)
++            || (int)($fresh['matched_id_proforma'] ?? 0) === (int)$mpf)
++        && (($fresh['matched_id_pelanggan'] === null && $mid === null)
++            || (int)($fresh['matched_id_pelanggan'] ?? 0) === (int)$mid)
++        && (($fresh['spent_of_log_id'] === null && $spent === null)
++            || (int)($fresh['spent_of_log_id'] ?? 0) === (int)$spent)
++        && (string)($fresh['apply_note'] ?? '') === $newNote;
++}
++function qris_duplicate_proforma_row(mysqli $db, $proformaId) {
++    $sel = $db->prepare("SELECT id, idtrx, id_pelanggan, layanan, tagihan, addon, biaya_instalasi, pajak, diskon, total_tagihan, kode_unik, status, tanggal_terbit AS waktu FROM proforma WHERE id = ? LIMIT 1");
++    if ($sel === false) return null;
++    $pid = (int)$proformaId;
++    $sel->bind_param('i', $pid);
++    if (!$sel->execute()) { $sel->close(); return null; }
++    $row = $sel->get_result()->fetch_assoc(); $sel->close();
++    return $row ?: null;
++}
++function qris_duplicate_unbound_exact(array $row) {
++    if ((string)($row['match_status'] ?? '') !== 'ambiguous'
++        || ($row['matched_id_proforma'] ?? null) !== null
++        || ($row['matched_id_pelanggan'] ?? null) !== null
++        || ($row['applied_at'] ?? null) !== null
++        || !empty($row['spent_of_log_id'])) return null;
++    $note = (string)($row['apply_note'] ?? '');
++    if (paylist_fd_is_route_hold_note($note)) {
++        return ['valid' => true, 'status' => 'ambiguous', 'candidates' => 0,
++            'route_hold' => true, 'payment' => null, 'action' => 'ack'];
++    }
++    if (preg_match('/ (\d+) kandidat eligible;/', $note, $m)
++        && $note === paylist_fd_note(0, (int)$m[1]) && (int)$m[1] >= 2) {
++        return ['valid' => true, 'status' => 'ambiguous', 'candidates' => (int)$m[1],
++            'route_hold' => false, 'payment' => null, 'action' => 'ack'];
++    }
++    if (preg_match('/^ambiguous: (\d+) kandidat/', $note, $m) && (int)$m[1] >= 2) {
++        return ['valid' => true, 'status' => 'ambiguous', 'candidates' => (int)$m[1],
++            'route_hold' => false, 'payment' => null, 'action' => 'ack'];
++    }
++    return null;
++}
++// Kembali ['valid','status','candidates','route_hold','payment','action']
++// action: ack | matcher | unknown. payment = id proforma v2.
++function qris_duplicate_decision(mysqli $db, array $row) {
++    $unknown = ['valid' => false, 'status' => 'ambiguous', 'candidates' => 0,
++        'route_hold' => false, 'payment' => null, 'action' => 'unknown'];
++    $status = (string)($row['match_status'] ?? '');
++    $note = (string)($row['apply_note'] ?? '');
++    $mpf = $row['matched_id_proforma'] ?? null;
++    $mid = $row['matched_id_pelanggan'] ?? null;
++    $amount = $row['amount'] ?? null;
++    if (!in_array($status, ['logged', 'matched', 'ambiguous'], true)) return $unknown;
++    if (($mpf === null) !== ($mid === null)) return $unknown;
++    if (($row['applied_at'] ?? null) !== null) {
++        if ($status !== 'matched' || $mpf === null || $amount === null || (int)$amount <= 0) return $unknown;
++        if (paylist_fd_is_operator_bind_note($note)) {
++            [$vOk] = qris_notify_tuple_validate($db, (int)$row['id'], 'applied');
++            if (!$vOk) return $unknown;
++            return ['valid' => true, 'status' => 'matched', 'candidates' => 1,
++                'route_hold' => false, 'payment' => (int)$mpf, 'action' => 'ack'];
++        }
++        $pay = qris_duplicate_proforma_row($db, (int)$mpf);
++        if (!$pay || (string)$pay['id_pelanggan'] !== (string)$mid
++            || (string)$pay['status'] !== 'PAID'
++            || !qris_hold_reason_recognized($note)) return $unknown;
++        $isTopup = (string)$pay['layanan'] === 'TopUp-Saldo';
++        $sel = $db->prepare($isTopup
++            ? "SELECT COUNT(*) AS n FROM pemasukan_hotspot WHERE idtrx = ?"
++            : "SELECT COUNT(*) AS n FROM pemasukan WHERE idtrx = ? AND CAST(id_pelanggan AS CHAR) = ?");
++        if ($sel === false) return $unknown;
++        $idtrx = str_replace('PRO-', 'INV-', (string)$pay['idtrx']);
++        $midStr = (string)$mid;
++        if ($isTopup) $sel->bind_param('s', $idtrx);
++        else $sel->bind_param('ss', $idtrx, $midStr);
++        if (!$sel->execute()) { $sel->close(); return $unknown; }
++        $n = (int)$sel->get_result()->fetch_assoc()['n']; $sel->close();
++        if ($n !== 1) return $unknown;
++        return ['valid' => true, 'status' => 'matched', 'candidates' => 1,
++            'route_hold' => false, 'payment' => (int)$mpf, 'action' => 'ack'];
++    }
++    if (paylist_fd_is_origin_pending_note($note)) {
++        if (paylist_fd_origin_pending_hash($note) === null) return $unknown;
++        return ['valid' => true, 'status' => 'ambiguous', 'candidates' => 0,
++            'route_hold' => false,
++            'payment' => $mpf !== null ? (int)$mpf : null, 'action' => 'ack'];
++    }
++    if (paylist_fd_is_operator_bind_note($note)) {
++        // Baris tereservasi operator belum applied: status log
++        // matched + tuple fase reserved wajib persis.
++        if ($status !== 'matched' || $mpf === null) return $unknown;
++        [$vOk] = qris_notify_tuple_validate($db, (int)$row['id'], 'reserved');
++        if (!$vOk) return $unknown;
++        return ['valid' => true, 'status' => 'ambiguous', 'candidates' => 1,
++            'route_hold' => false, 'payment' => (int)$mpf, 'action' => 'ack'];
++    }
++    if ($mpf !== null) {
++        if ($amount === null || (int)$amount <= 0) return $unknown;
++        $pay = qris_duplicate_proforma_row($db, (int)$mpf);
++        if (!$pay || (string)$pay['id_pelanggan'] !== (string)$mid) return $unknown;
++        if ($pay['kode_unik'] !== null
++            && qris_expected_nominal(qris_base_from_proforma_row($pay), (int)$pay['kode_unik']) !== (int)$amount) {
++            return $unknown;
++        }
++        if (paylist_fd_is_quarantine_note($note) && !paylist_fd_is_route_hold_note($note)) {
++            $exact = paylist_fd_note((int)$mpf, 1);
++            if ($note !== $exact && !qris_duplicate_repair_note($db, $row, $exact)) return $unknown;
++        } elseif (strpos($note, 'containment B:') === 0 || strpos($note, 'kalah berebut') === 0) {
++            // Keputusan karantina/loser terikat yang sah apa adanya.
++        } else {
++            $exact = $status === 'ambiguous' ? paylist_fd_note((int)$mpf, 1)
++                : 'containment B: rematch otomatis dikarantina (pemicu duplikat-audit102) — pelepasan manual berbukti independen saja, SLA review <=24 jam';
++            if (!qris_duplicate_repair_note($db, $row, $exact)) return $unknown;
++        }
++        return ['valid' => true, 'status' => 'ambiguous', 'candidates' => 1,
++            'route_hold' => false, 'payment' => (int)$mpf, 'action' => 'ack'];
++    }
++    // Tak terikat.
++    if (!empty($row['spent_of_log_id'])) {
++        if ($amount === null || (int)$amount <= 0 || !qris_hold_reason_recognized($note)) return $unknown;
++        $sel = $db->prepare("SELECT id FROM qris_notif_log WHERE id = ? LIMIT 1");
++        if ($sel === false) return $unknown;
++        $spentId = (int)$row['spent_of_log_id'];
++        $sel->bind_param('i', $spentId);
++        if (!$sel->execute()) { $sel->close(); return $unknown; }
++        $src = $sel->get_result()->fetch_assoc(); $sel->close();
++        if (!$src) return $unknown;
++        return ['valid' => true, 'status' => 'ambiguous', 'candidates' => 0,
++            'route_hold' => false, 'payment' => null, 'action' => 'ack'];
++    }
++    if ($amount === null || (int)$amount <= 0) {
++        if (!in_array($status, ['logged', 'ambiguous'], true)) return $unknown;
++        $exact = paylist_fd_route_hold_note('tanpa nominal');
++        if ($status !== 'ambiguous') {
++            $held = paylist_fd_quarantine($db, (int)$row['id'], null, null, 0, $exact, $row);
++            if (!$held) return $unknown;
++        } elseif ($note !== $exact && !qris_duplicate_repair_note($db, $row, $exact)) {
++            return $unknown;
++        }
++        return ['valid' => true, 'status' => 'ambiguous', 'candidates' => 0,
++            'route_hold' => true, 'payment' => null, 'action' => 'ack'];
++    }
++    if ($status === 'logged'
++        && strpos($note, 'notifikasi pencairan dana') === 0
++        && qris_is_disbursement_notification($row['raw_title'] ?? '', $row['raw_text'] ?? '')) {
++        return ['valid' => true, 'status' => 'ambiguous', 'candidates' => 0,
++            'route_hold' => false, 'payment' => null, 'action' => 'ack'];
++    }
++    if ($status === 'logged'
++        && (strpos($note, 'karantina ambiguitas legacy:') === 0
++            || strpos($note, 'nominal sama dengan pembayaran log #') === 0
++            || strpos($note, 'diduga ') === 0
++            || strpos($note, 'event ini sudah terklaim') === 0
++            || strpos($note, 'klaim per-event') === 0
++            || strpos($note, 'klaim spent:') === 0
++            || strpos($note, 'repost ') === 0)) {
++        return ['valid' => true, 'status' => 'ambiguous', 'candidates' => 0,
++            'route_hold' => false, 'payment' => null, 'action' => 'ack'];
++    }
++    if ($status === 'ambiguous' && strpos($note, 'containment B:') === 0) {
++        return ['valid' => true, 'status' => 'ambiguous', 'candidates' => 0,
++            'route_hold' => false, 'payment' => null, 'action' => 'ack'];
++    }
++    $unbound = qris_duplicate_unbound_exact($row);
++    if ($unbound !== null) return $unbound;
++    if (in_array($status, ['logged', 'ambiguous'], true)) {
++        return ['valid' => false, 'status' => 'ambiguous', 'candidates' => 0,
++            'route_hold' => false, 'payment' => null, 'action' => 'matcher'];
++    }
++    return $unknown;
++}
++function qris_duplicate_notification(mysqli $db, $dedupeKey, $amount, $type = 'payment', $payload = null) {
++    $unknown = ['status' => 'ambiguous', 'quarantined' => true,
++        'durable' => false, 'candidates' => 0];
++    if (!is_array($payload)) return $unknown;
++    for ($attempt = 1; $attempt <= 3; $attempt++) {
++        try {
++            $sel = $db->prepare("SELECT id, device, source_pkg, amount, raw_title, raw_text, notif_time, match_status, matched_id_pelanggan, matched_id_proforma, applied_at, spent_of_log_id, apply_note, payload_json FROM qris_notif_log WHERE dedupe_key = ?");
++            if ($sel === false) return $unknown;
++            $dedupeKeyStr = (string)$dedupeKey;
++            $sel->bind_param('s', $dedupeKeyStr);
++            if (!$sel->execute()) { $sel->close(); return $unknown; }
++            $row = $sel->get_result()->fetch_assoc();
++            $sel->close();
++        } catch (Throwable $e) {
++            return $unknown;
++        }
++        if (!$row) return $unknown;
++        [$exactOk] = qris_duplicate_payload_exact($row, $payload);
++        if (!$exactOk) return $unknown;
++        if ((string)$type === 'payment'
++            && paylist_fd_is_handoff_closed_note($row['apply_note'] ?? '')
++            && (string)$row['match_status'] === 'ambiguous'
++            && $row['applied_at'] === null
++            && $row['matched_id_proforma'] === null
++            && $row['matched_id_pelanggan'] === null) {
++            return ['status' => 'ambiguous', 'candidates' => 0,
++                'quarantined' => true, 'handoff_closed' => true,
++                'durable' => true, 'rematch' => true];
++        }
++        if ((string)$type === 'payment'
++            && paylist_fd_is_origin_pending_note($row['apply_note'] ?? '')
++            && $row['applied_at'] === null
++            && paylist_fd_origin_pending_hash($row['apply_note'] ?? '') !== null) {
++            return ['status' => 'ambiguous', 'candidates' => 0,
++                'quarantined' => true, 'origin_pending' => true,
++                'durable' => true, 'rematch' => true];
++        }
++        if ((string)$type !== 'payment') {
++            if ((string)$row['match_status'] === 'logged'
++                && $row['applied_at'] === null
++                && $row['matched_id_proforma'] === null
++                && $row['matched_id_pelanggan'] === null
++                && empty($row['spent_of_log_id'])
++                && ($row['amount'] === null || (int)$row['amount'] <= 0)) {
++                return ['status' => 'logged', 'durable' => true, 'candidates' => 0];
++            }
++            return $unknown;
++        }
++        try {
++            $decision = qris_duplicate_decision($db, $row);
++        } catch (Throwable $e) {
++            return $unknown;
++        }
++        if (!empty($decision['valid']) && ($decision['action'] ?? '') === 'ack') {
++            $match = ['status' => (string)$decision['status'],
++                'candidates' => (int)$decision['candidates'],
++                'durable' => true, 'rematch' => true];
++            if ($match['status'] === 'ambiguous') $match['quarantined'] = true;
++            if (!empty($decision['route_hold'])) $match['route_hold'] = true;
++            if (($decision['payment'] ?? null) !== null) {
++                $match['payment'] = (int)$decision['payment'];
++                $match['proforma'] = (int)$decision['payment'];
++                if ($match['status'] === 'matched') {
++                    $match['id_pelanggan'] = (int)($row['matched_id_pelanggan'] ?? 0);
++                    $match['apply'] = 'ok';
++                }
++            }
++            return $match;
++        }
++        if (($decision['action'] ?? '') !== 'matcher') {
++            if ($attempt < 3) { usleep(50000 * $attempt); continue; }
++            return $unknown;
++        }
++        // Tak terikat logged/ambiguous bernominal: nilai ulang
++        // matcher + pasca-proses karantina yang sama dengan
++        // first-delivery notify (nol auto-apply), lalu validasi
++        // bentuk akhir persis.
++        try {
++            $mres = qris_match_notification($db, (int)$row['id']);
++            $stM = (string)($mres['status'] ?? '');
++            if ($stM === 'matched') {
++                $qOk = paylist_fd_quarantine($db, (int)$row['id'],
++                    $mres['id_pelanggan'] ?? null, $mres['proforma'] ?? null, 1);
++                if (!$qOk) throw new RuntimeException('karantina duplikat gagal');
++                try { paylist_fd_alert($db, (int)$row['id'], (int)$amount, 1, (int)($mres['proforma'] ?? 0)); } catch (Throwable $e) {}
++            } elseif ($stM === 'logged'
++                && empty($mres['disbursement']) && empty($mres['spent'])
++                && empty($mres['suspected'])) {
++                $qOk = paylist_fd_quarantine($db, (int)$row['id'], null, null, 0,
++                    paylist_fd_route_hold_note(''));
++                if (!$qOk) throw new RuntimeException('route-hold duplikat gagal');
++            } elseif (!in_array($stM, ['ambiguous', 'logged'], true)) {
++                throw new RuntimeException('status matcher duplikat tidak dikenal');
++            }
++        } catch (Throwable $e) {
++            if ($attempt < 3) { usleep(50000 * $attempt); continue; }
++            return $unknown;
++        }
++        try {
++            $sel = $db->prepare("SELECT id, device, source_pkg, amount, raw_title, raw_text, notif_time, match_status, matched_id_pelanggan, matched_id_proforma, applied_at, spent_of_log_id, apply_note, payload_json FROM qris_notif_log WHERE id = ?");
++            $lid = (int)$row['id'];
++            $sel->bind_param('i', $lid);
++            $sel->execute();
++            $fresh = $sel->get_result()->fetch_assoc();
++            $sel->close();
++            if (!$fresh) return $unknown;
++            [$exactOk2] = qris_duplicate_payload_exact($fresh, $payload);
++            if (!$exactOk2) return $unknown;
++            $final = qris_duplicate_decision($db, $fresh);
++            if (($final['action'] ?? '') === 'matcher') {
++                $unboundExact = qris_duplicate_unbound_exact($fresh);
++                if ($unboundExact !== null) $final = $unboundExact;
++            }
++        } catch (Throwable $e) {
++            return $unknown;
++        }
++        if (empty($final['valid']) || ($final['action'] ?? '') !== 'ack'
++            || (string)$final['status'] === 'logged') {
++            if ($attempt < 3) { usleep(50000 * $attempt); continue; }
++            return $unknown;
++        }
++        try {
++            $stDup = $db->prepare("UPDATE qris_notif_log SET rematch_count = rematch_count + 1, last_rematch_at = NOW(), rematched_by = 'dedupe-duplicate-audit102' WHERE id = ? AND applied_at IS NULL");
++            $lidDup = (int)$row['id'];
++            $stDup->bind_param('i', $lidDup);
++            $stDup->execute();
++            $stDup->close();
++        } catch (Throwable $e) { /* stempel audit best-effort */ }
++        $match = ['status' => (string)$final['status'], 'rematch' => true,
++            'candidates' => (int)$final['candidates'], 'durable' => true];
++        if ($match['status'] === 'ambiguous') $match['quarantined'] = true;
++        if (!empty($final['route_hold'])) $match['route_hold'] = true;
++        if (($final['payment'] ?? null) !== null) {
++            $match['payment'] = (int)$final['payment'];
++            $match['proforma'] = (int)$final['payment'];
++        }
++        return $match;
++    }
++    return $unknown;
++}
+ function qris_manual_release_create(mysqli $db, $logId, $paymentId, $evidenceKey, $oleh, $provider, $amount, $action) {
+     $account = qris_evidence_account();
+     $ins = $db->prepare("INSERT INTO qris_manual_releases (account, log_id, payment_id, evidence_key, bound_by, provider, amount, action) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+--- a/bayarQR/notify.php
++++ b/bayarQR/notify.php
+@@ -171,7 +171,7 @@
+ // berhenti; pelepasan hanya manual berbukti lewat otoritas
+ // release eksekutor. Pencairan/spent/dugaan tetap tertahan.
+ if ($type === 'payment' && paylist_legacy_pause_active()) {
+-    $selP = $db->prepare("SELECT id, match_status, matched_id_pelanggan, matched_id_proforma, applied_at, spent_of_log_id, apply_note, payload_json FROM qris_notif_log WHERE dedupe_key = ?");
++    $selP = $db->prepare("SELECT id, device, source_pkg, amount, raw_title, raw_text, notif_time, match_status, matched_id_pelanggan, matched_id_proforma, applied_at, spent_of_log_id, apply_note, payload_json FROM qris_notif_log WHERE dedupe_key = ?");
+     $selP->bind_param('s', $dedupeKey); $selP->execute();
+     $rowP = $selP->get_result()->fetch_assoc(); $selP->close();
+     if (!$rowP) { http_response_code(500); echo json_encode(['ok' => false, 'error' => 'quarantine_failed_retry']); exit; }
+@@ -188,7 +188,23 @@
+         if (!$exactP) { http_response_code(500); echo json_encode(['ok' => false, 'error' => 'quarantine_failed_retry']); exit; }
+     }
+     if (!empty($rowP['applied_at'])) {
+-        $match = ['status' => 'matched', 'quarantined' => false, 'legacy_pause' => true];
++        // Audit102 paritas v2: ACK matched jeda legacy hanya
++        // atas keputusan duplikat terverifikasi (tuple fase
++        // applied / proforma PAID+ledger tepat satu), bukan
++        // applied_at saja. Gagal = 500 park rute sama.
++        try {
++            require_once __DIR__ . '/qris_match.php';
++            $decP = qris_duplicate_decision($db, $rowP);
++        } catch (Throwable $e) { $decP = null; }
++        if (!is_array($decP) || empty($decP['valid'])
++            || ($decP['action'] ?? '') !== 'ack'
++            || ($decP['status'] ?? '') !== 'matched') {
++            http_response_code(500); echo json_encode(['ok' => false, 'error' => 'quarantine_failed_retry']); exit;
++        }
++        $match = ['status' => 'matched', 'candidates' => 1, 'quarantined' => false,
++            'legacy_pause' => true,
++            'id_pelanggan' => (int)$rowP['matched_id_pelanggan'],
++            'proforma' => (int)$rowP['matched_id_proforma'], 'apply' => 'ok'];
+     } elseif (qris_is_disbursement_notification($title, $text)
+         && in_array($rowP['match_status'], ['logged', 'matched'], true)
+         && $rowP['matched_id_proforma'] === null) {
+@@ -200,8 +216,27 @@
+         $match = ['status' => 'ambiguous', 'candidates' => 0, 'quarantined' => true,
+             'legacy_pause' => true, 'disbursement' => true];
+     } elseif (in_array($rowP['match_status'], ['ambiguous', 'matched'], true)) {
+-        $match = ['status' => 'ambiguous', 'candidates' => 0, 'quarantined' => true,
+-            'route_hold' => true, 'legacy_pause' => true];
++        // Audit102: ikatan/karantina yang ada dinilai persis;
++        // tuple operator rusak = 500, bukan ACK ambiguous
++        // generik. Keputusan matcher ditahan jeda (route-hold).
++        try {
++            require_once __DIR__ . '/qris_match.php';
++            $decP2 = qris_duplicate_decision($db, $rowP);
++        } catch (Throwable $e) { $decP2 = null; }
++        if (is_array($decP2) && !empty($decP2['valid']) && ($decP2['action'] ?? '') === 'ack') {
++            $match = ['status' => 'ambiguous',
++                'candidates' => (int)$decP2['candidates'], 'quarantined' => true,
++                'route_hold' => !empty($decP2['route_hold']), 'legacy_pause' => true];
++            if (($decP2['payment'] ?? null) !== null) {
++                $match['payment'] = (int)$decP2['payment'];
++                $match['proforma'] = (int)$decP2['payment'];
++            }
++        } elseif (is_array($decP2) && ($decP2['action'] ?? '') === 'matcher') {
++            $match = ['status' => 'ambiguous', 'candidates' => 0, 'quarantined' => true,
++                'route_hold' => true, 'legacy_pause' => true];
++        } else {
++            http_response_code(500); echo json_encode(['ok' => false, 'error' => 'quarantine_failed_retry']); exit;
++        }
+     } elseif ($rowP['match_status'] === 'logged') {
+         $qOk = paylist_fd_quarantine($db, (int)$rowP['id'], null, null, 0,
+             paylist_fd_legacy_pause_note($amount === null || $amount <= 0 ? 'tanpa nominal' : ''));
+@@ -257,29 +292,25 @@
+     }
+ }
+ if ($match === null && !$inserted && $type === 'payment') {
+-    // Duplikat: payload wajib persis; belum applied = tetap
+-    // karantina ambiguous (containment: tanpa rematch apply),
+-    // sudah applied = idempoten matched nol kredit kedua.
+-    $selD = $db->prepare("SELECT id, match_status, matched_id_pelanggan, matched_id_proforma, applied_at, apply_note, payload_json FROM qris_notif_log WHERE dedupe_key = ?");
+-    $selD->bind_param('s', $dedupeKey); $selD->execute();
+-    $rowD = $selD->get_result()->fetch_assoc(); $selD->close();
+-    if (!$rowD) { http_response_code(500); echo json_encode(['ok' => false, 'error' => 'quarantine_failed_retry']); exit; }
+-    $storedD = json_decode((string)($rowD['payload_json'] ?? ''), true);
+-    $exactD = is_array($storedD)
+-        && (string)($storedD['type'] ?? '') === $type
+-        && (string)($storedD['device'] ?? '') === $device
+-        && (string)($storedD['pkg'] ?? '') === $pkg
+-        && (string)($storedD['title'] ?? '') === $title
+-        && (string)($storedD['text'] ?? '') === $text
+-        && (($storedD['amount'] ?? null) === $amount)
+-        && (string)($storedD['notif_time'] ?? '') === $notifTime;
+-    if (!$exactD) { http_response_code(500); echo json_encode(['ok' => false, 'error' => 'quarantine_failed_retry']); exit; }
+-    if (!empty($rowD['applied_at'])) {
+-        $match = ['status' => 'matched', 'id_pelanggan' => (int)$rowD['matched_id_pelanggan'],
+-            'proforma' => (int)$rowD['matched_id_proforma'], 'apply' => 'ok'];
+-    } else {
+-        $match = ['status' => 'ambiguous', 'candidates' => 0, 'quarantined' => true,
+-            'route_hold' => paylist_fd_is_route_hold_note($rowD['apply_note'] ?? '')];
++    // Audit102 paritas v2 duplicate-ACK: payload persis +
++    // keputusan tersimpan valid persis (tuple terverifikasi
++    // sesudah settlement, karantina terikat sebelum release)
++    // atau rekonstruksi matcher+karantina CAS. applied_at
++    // saja tidak pernah ACK; tak dikenal/rusak = 500 park
++    // rute sama, tidak forward, nol kredit kedua.
++    try {
++        require_once __DIR__ . '/qris_match.php';
++        $match = qris_duplicate_notification($db, $dedupeKey, $amount, $type, [
++            'type' => $type, 'device' => $device, 'pkg' => $pkg,
++            'title' => $title, 'text' => $text, 'amount' => $amount,
++            'notif_time' => $notifTime,
++        ]);
++    } catch (Throwable $e) {
++        http_response_code(500); echo json_encode(['ok' => false, 'error' => 'quarantine_failed_retry']); exit;
++    }
++    if (!is_array($match) || empty($match['durable'])
++        || (($match['status'] ?? '') === 'logged')) {
++        http_response_code(500); echo json_encode(['ok' => false, 'error' => 'quarantine_failed_retry']); exit;
+     }
+ }
+ if ($match === null && $inserted && $type !== 'payment') {

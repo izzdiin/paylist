@@ -1,0 +1,68 @@
+host=laptopgrt2 start=2026-12-18T21:55:36+07:00
+drwxr-xr-x 2 root root 4096 Dec 18 21:30 /var/tmp/sync
+-rw-r--r-- 1 root root    0 Dec 18 21:30 /var/tmp/sync/sync.lock
+[2026-12-18 21:30:57] restore OK: 39 tabel di warganet
+[2026-12-18 21:30:57] === sync DB warganet SELESAI ===
+--- baseline standby warganet (sebelum dump) ---
+tables=39
+triggers=0
+paylist_log_total=4203 max_id=4307 last_received=2026-12-18 21:23:41
+hb_route=354c3ec1-d858-458b-9cac-117969935002 device=g57 total=4125 last=2026-12-18 21:23:41
+ambiguous_unapplied=0 matched_unapplied=0
+inv_918 status=logged amount=NULL applied=NULL device=g57
+inv_919 status=logged amount=NULL applied=NULL device=g57
+inv_920 status=logged amount=NULL applied=NULL device=g57
+kohort49_total=49 null=35 empty=14
+payment_total=1103 pemasukan_total=1254 pelanggan_total=63
+dudin_payment1288=1 status=PAID processed=0 metode=qris
+dudin_pemasukan1591=0 1592=1
+dudin_pelanggan89049=1 status=PAID masa=28 poin=82
+dudin_log4115=1 status=matched
+baseline_rc=0
+flock_sync=acquired dump_start=2026-12-18T21:55:36+07:00
+dump_rc=0 dump_dur_s=2 dump_end=2026-12-18T21:55:38+07:00
+flock_sync=released
+mysqldump_stderr=empty
+gzip_test=OK size_bytes=264372 mode=600 dir_mode=700
+b246a952e83595e627467de493928b9f1f43d26bab15a4afd64c7ce43a6ff98a  mariadb-warganet-audit93-20261218.sql.gz
+create_table_count=39
+-- MariaDB dump 10.20-11.8.9-MariaDB, for debian-linux-gnu (x86_64)
+-- Host: localhost    Database: warganet
+-- Dump completed on 2026-12-18 21:55:38
+image=mariadb:10.11.14 local
+container_started=2026-12-18T21:55:41+07:00 network=none ports={}
+ready=1 wait_s=38
+iso_version=10.11.14-MariaDB-ubu2204
+restore_rc=0 restore_dur_s=25 done=2026-12-18T21:56:41+07:00
+--- invarian iso ---
+tables=39
+triggers=0
+paylist_log_total=4203 max_id=4307 last_received=2026-12-18 21:23:41
+hb_route=354c3ec1-d858-458b-9cac-117969935002 device=g57 total=4125 last=2026-12-18 21:23:41
+ambiguous_unapplied=0 matched_unapplied=0
+inv_918 status=logged amount=NULL applied=NULL device=g57
+inv_919 status=logged amount=NULL applied=NULL device=g57
+inv_920 status=logged amount=NULL applied=NULL device=g57
+kohort49_total=49 null=35 empty=14
+payment_total=1103 pemasukan_total=1254 pelanggan_total=63
+dudin_payment1288=1 status=PAID processed=0 metode=qris
+dudin_pemasukan1591=0 1592=1
+dudin_pelanggan89049=1 status=PAID masa=28 poin=82
+dudin_log4115=1 status=matched
+invariants_rc=0
+--- check table ---
+a93_restore_iso.paylist_log	check	status	OK
+a93_restore_iso.payment	check	status	OK
+a93_restore_iso.pemasukan	check	status	OK
+a93_restore_iso.pelanggan	check	status	OK
+--- diff baseline vs iso ---
+diff_baseline_iso=IDENTIK
+iso_container_sisa=0
+mariadb-warganet-audit93-20261218.sql.gz: OK
+backup_sha256_after=OK
+sync_log_tail:
+[2026-12-18 21:30:01] === sync DB warganet dimulai ===
+[2026-12-18 21:30:12] dump OK: 2.9M, 39 tabel
+[2026-12-18 21:30:57] restore OK: 39 tabel di warganet
+[2026-12-18 21:30:57] === sync DB warganet SELESAI ===
+end=2026-12-18T21:56:44+07:00

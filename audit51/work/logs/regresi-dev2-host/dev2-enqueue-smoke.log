@@ -1,0 +1,10 @@
+== grep flush di entrypoint web dev2 ==
+tidak ada flush inline di notify/rematch dev2
+== flush langsung container utama (harap FENCE-REFUSED) ==
+FLUSH-LANGSUNG-DITOLAK: FENCE-REFUSED label=qris_effect_flush: efek kedua ditolak di luar job container terkelola host (boundary cgroup + token/generasi fence wajib; jalur stub-only tidak boleh efek nyata)
+smoke_root=302
+smoke_notify_get=405
+smoke_fence_web=403
+ls: cannot access '/var/lock/paylist-staging-fence.host': No such file or directory
+ls: cannot access '/var/lock/paylist-staging-deploy-intent': No such file or directory
+tidak ada sisa job container

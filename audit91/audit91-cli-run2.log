@@ -1,0 +1,73 @@
+dev2-schema sha256=6337f236556cb077ca16cc6623c24fd56982251c6a165630b50ec38dd04be98a
+final bayarQR/release_authority.php sha256=3a507f5afec0dd690435afd857b1fe5a921bf97e3809831bc1bd0d1b88a1d3e2
+final paylist/release_authority.php sha256=3a507f5afec0dd690435afd857b1fe5a921bf97e3809831bc1bd0d1b88a1d3e2
+final bayarQR/containment_release.php sha256=ac383020d2d38edfc2624dccd79fe0142d84a685071155752065c2251f8642a4
+final paylist/containment_release.php sha256=8679518557f894eb94c6632a3c4d88afff0d1a9c2e121521804bd6c24c0ac119
+final bayarQR/containment_b.php sha256=398465c2ff6aea496a37a4d89a650e5cdb8843bd5c27003cf37c22ccd0c36b68
+final paylist/containment_b.php sha256=2a860ef51575c191cf9eaa9d81323dc7ee88e666c3a91a40aabdc099f25f32d2
+final bayarQR/qris_apply.php sha256=07fcb6d45ed4b49957c24b4d46bc49da0ad9c613bb012d3a205d08e1dcc92285
+helper poin asli deV2 sha256=5cb9090b0d51e37055246e9d1ce4aa2064933bd292a75a8172f48bd6877d73a2
+helper kontak asli deV2 sha256=0c40a4d256db3ca7d88bf9e1baf5150424229927f89b54487d130a440dc3dbc8
+network iso a91-net 172.26.0.0/16 dibuat (staging-net tidak diubah)
+AUDIT91 CLI mulai waktu=2026-12-18T19:09:04+07:00 host=laptopgrt2
+TLS wg ca_fp=3B:82:2B:B9:75:63:2F:1D:42:06:CD:8A:FC:C5:D6:7C:2A:32:7D:38:61:CC:0A:7E:7C:68:21:89:F6:B1:71:79
+TLS wg server_san=IPAddress:172.26.0.98,DNS:a91-db-wg
+TLS v2 ca_fp=D6:D5:1E:34:45:DF:F8:CC:E0:B8:12:E1:0A:38:F0:4C:6C:31:5A:16:18:0B:A2:3C:5F:70:DD:5C:4C:E0:BD:88
+TLS v2 server_san=IPAddress:172.26.0.99,DNS:a91-db-v2
+FAIL DB wg iso hidup 172.26.0.98
+PASS DB v2 iso hidup 172.26.0.99
+user DB scoped dibuat (RO SELECT REQUIRE SSL, writer DML REQUIRE SSL, admin per-skema; tanpa user primer web)
+grants wg (hash redaksi): GRANT USAGE ON *.* TO `a91_ro_wg`@`172.%` IDENTIFIED BY PASSWORD '<redacted>' REQUIRE SSL
+GRANT SELECT ON `a91_wg_iso`.* TO `a91_ro_wg`@`172.%`
+GRANT USAGE ON *.* TO `a91_writer_wg`@`172.%` IDENTIFIED BY PASSWORD '<redacted>' REQUIRE SSL
+GRANT SELECT, INSERT, UPDATE, DELETE ON `a91_wg_iso`.* TO `a91_writer_wg`@`172.%`
+PASS grant RO/writer wg scoped skema saja (USAGE *.* saja)
+grants v2 (hash redaksi): GRANT USAGE ON *.* TO `a91_ro_v2`@`172.%` IDENTIFIED BY PASSWORD '<redacted>' REQUIRE SSL
+GRANT SELECT ON `a91_v2_iso`.* TO `a91_ro_v2`@`172.%`
+GRANT USAGE ON *.* TO `a91_writer_v2`@`172.%` IDENTIFIED BY PASSWORD '<redacted>' REQUIRE SSL
+GRANT SELECT, INSERT, UPDATE, DELETE ON `a91_v2_iso`.* TO `a91_writer_v2`@`172.%`
+PASS grant RO/writer v2 scoped skema saja (USAGE *.* saja)
+skema wg (staging schema-only) + v2 (deV2) + DDL tuple qris terimpor waktu=2026-12-18T19:13:50+07:00
+mounts exec=[] nonexec=[]
+PASS setup executor kedua tree final db_config salah 0640 grup web
+PASS setup non-executor kedua tree final tanpa provisi otoritas
+lint PHP final kedua tree+helper+harness+probe:
+lint_fail=0
+PASS lint PHP tree final kedua+harness
+PASS non-executor tanpa config/journal/lock/CA
+nonexec bayarQR release: {"ok":false,"applied":false,"authority_decision":"BLOCK_DISABLED","note":"config otoritas release tidak ada di path tetap luar webroot \u2014 release QRIS manual disabled fail-closed (audit86)"}
+PASS wrong host non-executor bayarQR release BLOCK_DISABLED nol kredit
+nonexec bayarQR list: {"ok":false,"applied":false,"authority_decision":"BLOCK_DISABLED","note":"config otoritas release tidak ada di path tetap luar webroot \u2014 release QRIS manual disabled fail-closed (audit86)"}
+PASS wrong host non-executor bayarQR list BLOCK
+nonexec paylist release: {"ok":false,"applied":false,"authority_decision":"BLOCK_DISABLED","note":"config otoritas release tidak ada di path tetap luar webroot \u2014 release QRIS manual disabled fail-closed (audit86)"}
+PASS wrong host non-executor paylist release BLOCK_DISABLED nol kredit
+nonexec paylist list: {"ok":false,"applied":false,"authority_decision":"BLOCK_DISABLED","note":"config otoritas release tidak ada di path tetap luar webroot \u2014 release QRIS manual disabled fail-closed (audit86)"}
+PASS wrong host non-executor paylist list BLOCK
+init-journal bayarQR (release_enabled=false): {"ok":true,"applied":false,"note":"genesis journal+anchor terprovisi; owner pin journal_identity+lock_identity+journal_anchor_provisioned=true ke config + reconcile read-only lulus sebelum keputusan enable terpisah (audit91)","journal_identity":{"device":130,"inode":11142747,"genesis_sha256":"9a67a660fbe909f14fcf9b02763a651893c485a30b997ac92d84c6e91c62a899"},"lock_identity":{"device":130,"inode":11142738}}
+PASS genesis journal operator uid1000 via bayarQR config disabled
+stat provisi executor (mode uid gid path):
+751 1000 1005 /srv/a91
+770 1000 1005 /srv/a91/authority
+640 1000 1005 /srv/a91/paylist-release-authority.json
+660 1000 1005 /srv/a91/authority/release.lock
+660 1000 1005 /srv/a91/authority/cross-audit.jsonl
+644 1000 1005 /srv/a91/authority/ca-wg.pem
+644 1000 1005 /srv/a91/authority/ca-v2.pem
+640 0 1006 /srv/a91/html/db_config.php
+AUDIT91 CLI harness waktu=2026-12-18T19:14:05+07:00
+PASS setup seed 918/919/920 kedua DB iso + 2 host server_id/hostname beda
+PASS setup db_config web tidak terbaca operator+backup (mode/grup web, host salah) [mode=640 gid=1006]
+PASS setup journal-identity operator executor=warganet [{"ok":true,"applied":false,"read_only":true,"anchor_status":"exact","anchor_seq":0,"anchor_head_sha256":"9a67a660fbe909f14fcf9b02763a651893c485a30b997ac92d84c6e91c62a899","anchor_provisioned":true,"release_enabled":true,"authority_id":"audit91-cli-staging-executor-host-only","executor_billing":"warganet","journal_identity":{"device":130,"inode":11142747,"genesis_sha256":"9a67a660fbe909f14fcf9b02763a651893c485a30b997ac92d84c6e91c62a899"},"lock_identity":{"device":130,"inode":11142738},"seq":0,"head_sha256":"9a67a660fbe909f14fcf9b02763a651893c485a30b997ac92d84c6e91c62a899","note":"journal berantai+anchor exact terverifikasi read-only; catat seq\/head off-host terpisah sebagai trusted record saat sehat (audit91)","_rc":0,"_raw":"{\"ok\":true,\"applied\":false,\"read_only\":true,\"anchor_status\":\"exact\",\"anchor_seq\":0,\"anchor_head_sha256\":\"9a67a660fbe909f14fcf9b02763a651893c485a30b997ac92d84c6e91c62a899\",\"anchor_provisioned\":true,\"release_enabled\":true,\"authority_id\":\"audit91-cli-staging-executor-host-only\",\"executor_billing\":\"warganet\",\"journal_identity\":{\"device\":130,\"inode\":11142747,\"genesis_sha256\":\"9a67a660fbe909f14fcf9b02763a651893c485a30b997ac92d84c6e91c62a899\"},\"lock_identity\":{\"device\":130,\"inode\":11142738},\"seq\":0,\"head_sha256\":\"9a67a660fbe909f14fcf9b02763a651893c485a30b997ac92d84c6e91c62a899\",\"note\":\"journal berantai+anchor exact terverifikasi read-only; catat seq\/head off-host terpisah sebagai trusted record saat sehat (audit91)\"}"}]
+
+Fatal error: Uncaught mysqli_sql_exception: Column count doesn't match value count at row 1 in /srv/a91/harness/audit91-cli-harness.php:108
+Stack trace:
+#0 /srv/a91/harness/audit91-cli-harness.php(108): mysqli->prepare('INSERT INTO qri...')
+#1 /srv/a91/harness/audit91-cli-harness.php(214): insertLog('v2new', 'A91-LIST-V2', 112688, 999991801, 8479)
+#2 {main}
+  thrown in /srv/a91/harness/audit91-cli-harness.php on line 108
+FAIL harness CLI audit91
+harness PASS=0 FAIL=1
+PASS non-executor tetap tanpa provisi akhir
+container iso sisa=0 network iso sisa=0 berkas secret/tls sisa=0 (wajib 0)
+PASS cleanup container+secret iso terverifikasi
+AUDIT91 CLI PASS=14 FAIL=3 (runner=14/2 harness=0/1) waktu=2026-12-18T19:14:17+07:00

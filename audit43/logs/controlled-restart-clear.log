@@ -1,0 +1,25 @@
+OLD_ID=41d6fc896001a90adf06ce50c76013b884622039efff3f8424d73f9bf3352009 NEW_ID=694a33fd370d3d6d48816e2e8b20126bfa84afd6f1bb7ffe093c944d25af6caa
+FENCING-GAGAL restart: ID lama/baru tidak terikat persis fence/container kini (target salah?) — TIDAK dibersihkan
+PASS: clear restart new-id salah ditolak 125
+FENCING-GAGAL restart: ID lama/baru tidak terikat persis fence/container kini (target salah?) — TIDAK dibersihkan
+PASS: clear restart old-id salah ditolak 125
+PASS: fence host tetap kotor sesudah negatif
+FENCE-ABSENT scan lengkap, tidak ada writer hidup
+FENCE-CLEARED generation=789 label=a43restart isolasi/restart+rekonsiliasi terverifikasi
+clear-verify restart rc=0
+PASS: clear-verify restart old/new persis + rekonsiliasi
+FENCE-ABSENT host
+FENCE-ABSENT
+PASS: fence host+container bersih sesudah clear
+smoke http=302
+PASS: smoke sesudah clear 302
+FENCE-ACQUIRED label=watchdog generation=790 (hash token host)
+2026-12-13T03:42:07+07:00 RUN label=watchdog generation=790 job=paylist-job-790-772f33 container=warganet-staging start_by=1797108145
+2026-12-13T03:42:07+07:00 a34_watchdog {"reaped":0,"reaped_skipped_alive":0,"outbox_cancelled_mikrotik":0,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-13 03:40:04","heartbeat_stale":false,"anomaly":[]}
+2026-12-12T20:42:08+00:00 supervisor label=watchdog script=mikrotik_watchdog.php leader_pid=8 leader_pgid=8 observed_pids=1 observed_pgids=1 observed_sids=1 deadline_s=25 dur_s=0.115 timed_out=0 child_exit=0 fencing_event=- generation=790 verified_quiescence=1
+2026-12-12T20:42:08+00:00 ACK label=watchdog generation=790 exit=0 verified_quiescence=1 job=paylist-job-790-772f33
+FENCE-CLEARED clear-host ack terverifikasi generation=790
+2026-12-13T03:42:09+07:00 ACK-OK label=watchdog generation=790 exit=0 fence dibersihkan sesudah ack cocok
+PASS: watchdog nyata jalan lagi sesudah restart+clear
+HASIL CLEAR-RESTART: PASS=7 FAIL=0
+clear_rc=0

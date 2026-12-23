@@ -1,0 +1,51 @@
+== verify log ekor ==
+EGRESS-NOT-VERIFIED: aturan firewall tidak persis
+dev2-egress: rantai DOCKER-USER tidak ada, apply GAGAL fail-closed
+EGRESS-RECONCILE-GAGAL: apply gagal, fail-closed 2026-12-13T11:20:46+07:00
+EGRESS-NOT-VERIFIED: aturan firewall tidak persis
+EGRESS-NOT-VERIFIED: aturan firewall tidak persis
+dev2-egress: rantai DOCKER-USER tidak ada, apply GAGAL fail-closed
+EGRESS-RECONCILE-GAGAL: apply gagal, fail-closed 2026-12-13T11:21:02+07:00
+EGRESS-NOT-VERIFIED: aturan firewall tidak persis
+EGRESS-NOT-VERIFIED: aturan firewall tidak persis
+dev2-egress: rantai DOCKER-USER tidak ada, apply GAGAL fail-closed
+EGRESS-RECONCILE-GAGAL: apply gagal, fail-closed 2026-12-13T11:21:32+07:00
+EGRESS-NOT-VERIFIED: aturan firewall tidak persis
+EGRESS-NOT-VERIFIED: aturan firewall tidak persis
+dev2-egress: rantai DOCKER-USER tidak ada, apply GAGAL fail-closed
+EGRESS-RECONCILE-GAGAL: apply gagal, fail-closed 2026-12-13T11:22:32+07:00
+EGRESS-NOT-VERIFIED: aturan firewall tidak persis
+EGRESS-NOT-VERIFIED: aturan firewall tidak persis
+simulasi kegagalan rekonsiliasi
+EGRESS-RECONCILE-GAGAL: apply gagal, fail-closed 2026-12-13T11:23:04+07:00
+EGRESS-NOT-VERIFIED: aturan firewall tidak persis
+EGRESS-VERIFIED 2026-12-13T11:23:12+07:00 rules_sha256=f3b6ea8163d7b06b3f40d7bbb7146ee02c1a5be7f3b59f4183538a023731e00a
+EGRESS-NOT-VERIFIED: aturan firewall tidak persis
+dev2-egress: rantai DOCKER-USER tidak ada, apply GAGAL fail-closed
+EGRESS-RECONCILE-GAGAL: apply gagal, fail-closed 2026-12-13T11:23:32+07:00
+EGRESS-NOT-VERIFIED: aturan firewall tidak persis
+== tunggu tick watchdog+worker berikutnya ==
+2026-12-13T11:24:01+07:00 worker: EGRESS-NOT-VERIFIED, rekonsiliasi dicoba
+2026-12-13T11:24:02+07:00 worker dilewati: EGRESS-NOT-VERIFIED fail-closed, worker tidak diterima
+2026-12-13T11:25:01+07:00 worker: EGRESS-NOT-VERIFIED, rekonsiliasi dicoba
+2026-12-13T11:25:01+07:00 worker dilewati: EGRESS-NOT-VERIFIED fail-closed, worker tidak diterima
+2026-12-13T11:23:32+07:00 watchdog: EGRESS-NOT-VERIFIED, rekonsiliasi dicoba
+2026-12-13T11:23:32+07:00 watchdog dilewati: EGRESS-NOT-VERIFIED fail-closed, worker tidak diterima
+2026-12-13T11:24:31+07:00 watchdog: EGRESS-NOT-VERIFIED, rekonsiliasi dicoba
+2026-12-13T11:24:32+07:00 watchdog dilewati: EGRESS-NOT-VERIFIED fail-closed, worker tidak diterima
+generasi=2595
+EGRESS-VERIFIED 2026-12-13T11:25:15+07:00 rules_sha256=f3b6ea8163d7b06b3f40d7bbb7146ee02c1a5be7f3b59f4183538a023731e00a
+verify-exit=0
+NEXT                        LEFT     LAST                        PASSED  UNIT                        ACTIVATES
+Sun 2026-12-13 11:25:46 WIB 30s left Sun 2026-12-13 11:24:46 WIB 29s ago dev2-egress-reconcile.timer dev2-egress-reconcile.service
+
+1 timers listed.
+Pass --all to see loaded but inactive timers, too.
+Dec 13 11:23:43 warganet systemd[1]: Starting Audit46 rekonsiliasi berkala egress deV2 staging...
+Dec 13 11:23:49 warganet dev2-egress-reconcile.sh[1107828]: EGRESS-VERIFIED 2026-12-13T11:23:49+07:00 rules_sha256=f3b6ea8163d7b06b3f40d7bbb7146ee02c1a5be7f3b59f4183538a023731e00a
+Dec 13 11:23:49 warganet dev2-egress-reconcile.sh[1107774]: EGRESS-RECONCILE-OK: sudah persis, no-op 2026-12-13T11:23:49+07:00
+Dec 13 11:23:49 warganet systemd[1]: Finished Audit46 rekonsiliasi berkala egress deV2 staging.
+Dec 13 11:24:46 warganet systemd[1]: Starting Audit46 rekonsiliasi berkala egress deV2 staging...
+Dec 13 11:24:47 warganet dev2-egress-reconcile.sh[1108357]: EGRESS-VERIFIED 2026-12-13T11:24:47+07:00 rules_sha256=f3b6ea8163d7b06b3f40d7bbb7146ee02c1a5be7f3b59f4183538a023731e00a
+Dec 13 11:24:47 warganet dev2-egress-reconcile.sh[1108325]: EGRESS-RECONCILE-OK: sudah persis, no-op 2026-12-13T11:24:47+07:00
+Dec 13 11:24:47 warganet systemd[1]: Finished Audit46 rekonsiliasi berkala egress deV2 staging.

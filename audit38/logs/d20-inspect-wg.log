@@ -1,0 +1,20 @@
+== spent claims ddl ==
+{"Table":"paylist_spent_claims","Create Table":"CREATE TABLE `paylist_spent_claims` (\n  `account` varchar(64) NOT NULL,\n  `amount` bigint(20) NOT NULL,\n  `identity_key` varchar(191) NOT NULL,\n  `receipt_ref` varchar(64) DEFAULT NULL,\n  `fingerprint_hash` char(64) NOT NULL,\n  `log_id` bigint(20) NOT NULL,\n  `payment_id` int(11) DEFAULT NULL,\n  `idtrx` varchar(255) DEFAULT NULL,\n  `claimed_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  PRIMARY KEY (`account`,`amount`,`identity_key`),\n  KEY `idx_spent_claim_log` (`log_id`),\n  KEY `idx_spent_claim_idtrx` (`idtrx`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci"}
+== amount locks ddl ==
+{"Table":"paylist_spent_amount_locks","Create Table":"CREATE TABLE `paylist_spent_amount_locks` (\n  `account` varchar(64) NOT NULL,\n  `amount` bigint(20) NOT NULL,\n  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  PRIMARY KEY (`account`,`amount`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci"}
+== manual releases ddl ==
+{"Table":"paylist_manual_releases","Create Table":"CREATE TABLE `paylist_manual_releases` (\n  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,\n  `account` varchar(64) NOT NULL,\n  `log_id` bigint(20) NOT NULL,\n  `payment_id` int(11) NOT NULL,\n  `evidence_key` varchar(191) NOT NULL,\n  `bound_by` varchar(64) NOT NULL DEFAULT '',\n  `provider` varchar(16) NOT NULL DEFAULT '',\n  `amount` bigint(20) NOT NULL,\n  `action` varchar(24) NOT NULL DEFAULT 'manual-release',\n  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),\n  `consumed_at` timestamp NULL DEFAULT NULL,\n  `idtrx` varchar(255) DEFAULT NULL,\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `uq_manual_release_log` (`log_id`),\n  UNIQUE KEY `uq_manual_release_evidence` (`evidence_key`)\n) ENGINE=InnoDB AUTO_INCREMENT=12 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci"}
+== applied ==
+{"applied_logs":"56","distinct_amount":"42"}
+== applied any status ==
+{"match_status":"matched","n":"56"}
+== claims by identity ==
+{"kind":"noref","n":"42","da":"42"}
+== uncovered amount noref/ref ==
+
+Fatal error: Uncaught mysqli_sql_exception: Illegal mix of collations (utf8mb4_uca1400_ai_ci,IMPLICIT) and (utf8mb4_general_ci,IMPLICIT) for operation '=' in Standard input code:3
+Stack trace:
+#0 Standard input code(3): mysqli->query('SELECT COUNT(*)...')
+#1 Standard input code(10): show(Object(mysqli), 'uncovered amoun...', 'SELECT COUNT(*)...')
+#2 {main}
+  thrown in Standard input code on line 3

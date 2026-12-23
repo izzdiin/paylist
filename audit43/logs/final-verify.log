@@ -1,0 +1,41 @@
+waktu 2026-12-13T03:47:06+07:00 host laptopgrt2
+container=/warganet-staging id=694a33fd370d3d6d48816e2e8b20126bfa84afd6f1bb7ffe093c944d25af6caa status=running started=2026-12-12T20:42:48.636733034Z restart=0 image=html-v2-php8:latest
+--- state akhir ---
+918logged=3 outbox=0 prov=0 nonfixture={"spent":[61,"115932722886"],"old_amb":[0,"0"],"log918":"c4134a045b0e3887d630fa9f5b4caf0f3f83f15197b092497c11fb18603b7c19"}
+fixture payment=0 log=0 pelanggan=0 quarantine=0
+legacy_nyata >7hari total=19 terjoin-berkode=0 terjoin-kodeNULL=0 tanpa-join=19
+legacy_nyata <=7hari total=0 terjoin-berkode= terjoin-kodeNULL= tanpa-join=
+legacy_nyata semua total=19 terjoin-berkode=0 terjoin-kodeNULL=0 tanpa-join=19
+ops cols=account,operation_key_hash,actor,payment_id,id_pelanggan,state,result_code,result_json,idtrx,amount,created_at,updated_at
+ops pk=operation_key_hash quarantine pk=account,log_id,legacy_pemasukan_id quarantine rows=0 old_amb rows=0
+--- fence ---
+FENCE-ABSENT host
+FENCE-ABSENT
+fence_status_rc=0
+ls: cannot access '/var/lock/paylist-staging-fence.host': No such file or directory
+--- sha live ---
+23c1555d107c3d9686c68afdc88313b82039d0d71934f260f42f81ac1b7caf94  /var/www/html/paylist/worker_supervisor.php
+0f817d2d1c39babad9622e09a9ba7397131d755d31cb2f5b8be0a22449aefbb9  /var/www/html/paylist/paylist_fence.php
+716ff7172fb6a78c33f2cee3b949a9e4a7415f391b0ba3557c1c20385589d4de  /var/www/html/paylist/paylist_match.php
+286b8d4a65b208850c54088d4e9924da86f2451527cbb8e7705b81d327ab5168  /var/www/html/paylist/paylist_apply.php
+0a9990b7fd945abde994c84fc37e3f55cfd4e25eec60e67de4a63c73cdac8b52  /var/www/html/finance/manual_in.php
+c7881ba1da5cd9f811b7720b15dd4368f1e5c2ea4bd9f23902800eaf6545f2bc  /var/www/html/finance/history_proforma.php
+tidak ada proses stub tersisa
+smoke http=302
+--- hapus container lama rollback persis ID ---
+old=41d6fc896001a90adf06ce50c76013b884622039efff3f8424d73f9bf3352009 exited
+41d6fc896001a90adf06ce50c76013b884622039efff3f8424d73f9bf3352009
+container lama dihapus persis ID
+ls: cannot access '/var/lock/paylist-staging-deploy-intent': No such file or directory
+--- tick watchdog nyata akhir ---
+FENCE-ACQUIRED label=watchdog generation=806 (hash token host)
+2026-12-13T03:47:11+07:00 RUN label=watchdog generation=806 job=paylist-job-806-f9edea container=warganet-staging start_by=1797108449
+2026-12-13T03:47:11+07:00 a34_watchdog {"reaped":0,"reaped_skipped_alive":0,"outbox_cancelled_mikrotik":0,"stuck_pending_mikrotik":0,"provisioning_overridden":0,"provisioning_failed":0,"heartbeat_at":"2026-12-13 03:47:05","heartbeat_stale":false,"anomaly":[]}
+2026-12-12T20:47:11+00:00 supervisor label=watchdog script=mikrotik_watchdog.php leader_pid=7 leader_pgid=7 observed_pids=1 observed_pgids=1 observed_sids=1 deadline_s=25 dur_s=0.124 timed_out=0 child_exit=0 fencing_event=- generation=806 verified_quiescence=1
+2026-12-12T20:47:11+00:00 ACK label=watchdog generation=806 exit=0 verified_quiescence=1 job=paylist-job-806-f9edea
+FENCE-CLEARED clear-host ack terverifikasi generation=806
+2026-12-13T03:47:13+07:00 ACK-OK label=watchdog generation=806 exit=0 fence dibersihkan sesudah ack cocok
+WATCHDOG-AKHIR OK
+FENCE-ABSENT host
+FENCE-ABSENT
+fence_akhir_rc=0

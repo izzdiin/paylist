@@ -1,0 +1,25 @@
+MULAI DEPLOY WG 2026-12-13T18:53:50+07:00 host=laptopgrt2
+4684eca420cb667cd175dadd28c9e9605712438e5da12b03947e52983ddaf885  paylist-run-lib.a49.sh
+6d39ec83a07a8fa96165747706992ea4b40470165c569bf79ffa2f69f7c2df1e  effect_outbox.a49.php
+bash -n run-lib OK
+No syntax errors detected in /tmp/a49-effect_outbox.php
+flock singlewriter dipegang
+fence host+container absen
+4dbff76ef4592eabac113b645e52fe2715e79f6c69e7f69775451cafa90f53d5  /usr/local/app/app-warganet-staging/backup-audit49-20261213/effect_outbox.php.bak
+02785f7156e0f64eb516aaa51ad95f39fe226e4f4b499fd3edc869c72cc05ac2  /usr/local/app/app-warganet-staging/backup-audit49-20261213/paylist-run-lib.sh.bak
+total 96
+drwx------  2 root     root      4096 Dec 13 18:53 .
+drwxr-xr-x 40 root     root      4096 Dec 13 18:53 ..
+-rw-r--r--  1 www-data www-data 72013 Dec 13 09:02 effect_outbox.php.bak
+-rwxr-xr-x  1 root     root     14661 Dec 13 12:47 paylist-run-lib.sh.bak
+4684eca420cb667cd175dadd28c9e9605712438e5da12b03947e52983ddaf885  /usr/local/bin/paylist-run-lib.sh
+6d39ec83a07a8fa96165747706992ea4b40470165c569bf79ffa2f69f7c2df1e  /usr/local/app/app-warganet-staging/html/paylist/effect_outbox.php
+755 root:root /usr/local/bin/paylist-run-lib.sh
+644 www-data:www-data /usr/local/app/app-warganet-staging/html/paylist/effect_outbox.php
+No syntax errors detected in /var/www/html/paylist/effect_outbox.php
+bash -n run-lib live OK
+smoke_root=302
+smoke_notify_get=405
+ls: cannot access '/var/lock/paylist-staging-fence.host': No such file or directory
+ls: cannot access '/var/lock/paylist-staging-deploy-intent': No such file or directory
+SELESAI DEPLOY WG 2026-12-13T18:53:52+07:00

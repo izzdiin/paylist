@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import org.json.JSONObject
@@ -19,7 +21,13 @@ import java.util.regex.Pattern
  * Privasi: isi notifikasi hanya dibaca untuk paket yang terdaftar di rute
  * aktif DAN lolos kata kunci rute itu. Paket lain hanya dicatat NAMANYA di
  * log lokal (untuk menemukan nama paket aplikasi baru), isinya tidak pernah
- * dibaca untuk dikirim.
+ * dibaca untuk dikirim. MVP-03: notifikasi yang mengandung penanda OTP
+ * eksplisit tidak pernah diantrekan, meskipun mengandung kata kunci
+ * pembayaran dan nominal — keyword mismatch saja bukan perlindungan.
+ * Audit 02: judul notifikasi tidak pernah masuk log lokal (OTP/nonpayment/
+ * tanpa-nominal dicatat hanya paket + alasan); payload title/text tetap
+ * dikirim sesuai kontrak legacy backend (bukti manual) — perubahan ke
+ * mode structured-only butuh keputusan eksplisit owner + backend.
  *
  * Parser nominal umum: pola "Rp" + angka (pemisah ribuan titik/koma/spasi),
  * atau pola "IDR" + angka ala bank (format Inggris "36,000.00" maupun format
@@ -51,19 +59,36 @@ class PaylistListenerService : NotificationListenerService() {
         )
 
     private var rescanReceiver: BroadcastReceiver? = null
+    private val healthHandler = Handler(Looper.getMainLooper())
+    private val healthRefresh = object : Runnable {
+        override fun run() {
+            // Refresh hanya berjalan selama service ini masih hidup dan
+            // ter-bind; listener sehat yang sepi tidak menjadi basi hanya
+            // karena tidak ada notifikasi.
+            Store(this@PaylistListenerService).markListenerConnected()
+            healthHandler.postDelayed(this, 15L * 60L * 1000L)
+        }
+    }
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        Store(this).markListenerConnected()
+        healthHandler.removeCallbacks(healthRefresh)
+        healthHandler.postDelayed(healthRefresh, 15L * 60L * 1000L)
         registerRescanReceiver()
         Thread { rescanActive("otomatis") }.start()
     }
 
     override fun onListenerDisconnected() {
+        healthHandler.removeCallbacks(healthRefresh)
+        Store(this).markListenerDisconnected()
         unregisterRescanReceiver()
         super.onListenerDisconnected()
     }
 
     override fun onDestroy() {
+        healthHandler.removeCallbacks(healthRefresh)
+        Store(this).markListenerDisconnected()
         unregisterRescanReceiver()
         super.onDestroy()
     }
@@ -133,6 +158,8 @@ class PaylistListenerService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val pkg = sbn.packageName ?: return
         val store = Store(this)
+        // Audit 11: timestamp kesehatan saja; isi notifikasi tidak disimpan.
+        store.markListenerEvent()
         val routes = store.routes().filter { it.enabled && pkg in it.packages }
         if (routes.isEmpty()) {
             // Observasi paket: simpan nama paket saja, bukan isi notifikasi.
@@ -158,16 +185,23 @@ class PaylistListenerService : NotificationListenerService() {
         val bigText = extras.getCharSequence("android.bigText")?.toString().orEmpty()
         val combined = "$title $text $bigText"
         val lower = combined.lowercase()
+        // MVP-03: guard OTP eksplisit — notifikasi yang mengandung penanda
+        // OTP tidak pernah diantrekan, meskipun mengandung kata kunci
+        // pembayaran dan nominal. Berlaku juga untuk pindai ulang.
+        if (looksLikeOtp(lower)) {
+            store.logEvent(pkg, "otp-dilewati: $pkg")
+            return false
+        }
         // Kata kunci dinilai per rute: rantai hanya berisi rute yang
         // kata kuncinya cocok dengan isi notifikasi ini.
         val matched = routes.filter { r -> r.keywords.any { it in lower } }
         if (matched.isEmpty()) {
-            store.logEvent(pkg, "target-lain: $pkg - ${title.take(40)}")
+            store.logEvent(pkg, "target-lain: $pkg")
             return false
         }
         val amount = parseAmount(combined)
         if (amount == null) {
-            store.logEvent(pkg, "target-tanpa-nominal: $pkg - ${title.take(40)}")
+            store.logEvent(pkg, "target-tanpa-nominal: $pkg")
             return false
         }
 
@@ -181,13 +215,35 @@ class PaylistListenerService : NotificationListenerService() {
             put("notif_time", java.time.Instant.ofEpochMilli(sbn.postTime).toString())
             put("dedupe_key", "$pkg|${sbn.postTime}|$amount|${combined.take(40).hashCode()}")
         }
+        // Audit 02 (MVP-01): catat pembayaran HANYA sesudah enqueue durable
+        // berhasil. Bila tulis gagal, kembalikan false supaya notifikasi
+        // tidak dianggap selesai — pindai ulang akan mencoba lagi.
+        // Audit 03 (MVP-02): rute tujuan dibekukan sebagai snapshot saat
+        // enqueue — teruskan objek rutenya, bukan sekadar id.
+        val enqueued = Sender(this).enqueueChain(payload, matched)
+        if (!enqueued) return false
         store.logEvent(
             pkg,
             "payment: Rp$amount dari $pkg -> " +
                 matched.joinToString(" > ") { it.name }
         )
-        Sender(this).enqueueChain(payload, matched.map { it.id })
         return true
+    }
+
+    /**
+     * Penanda OTP eksplisit (MVP-03): "otp", "kode verifikasi",
+     * "verification code", "one-time", "kode otentikasi" — pencocokan
+     * substring pada teks yang sudah di-lowercase. OTP biasanya berisi
+     * digit, tetapi digit saja bukan penanda (notifikasi pembayaran juga
+     * berisi nominal); yang dicek adalah KATA penandanya. "otp" saja sudah
+     * mencakup "kode otp".
+     */
+    private fun looksLikeOtp(lower: String): Boolean {
+        val markers = listOf(
+            "otp", "kode verifikasi", "verification code",
+            "one-time", "kode otentikasi"
+        )
+        return markers.any { it in lower }
     }
 
     /**

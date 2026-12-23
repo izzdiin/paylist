@@ -1,0 +1,112 @@
+No syntax errors detected in /tmp/a39-harness-dev2.php
+No syntax errors detected in /tmp/a39-runner-dev2.php
+=== state ===
+P998={"status_pembayaran":"PAID","masa_aktif":"330","poin":"10","jatuhTempo":"2027-11-06"}
+918logged=3 outbox=0 prov=0
+fixture prof=0 log=0 pemasukan=0 pelanggan=0 users=0
+rc=0
+=== setup ===
+PASS setup 918/919/920 logged 3
+PASS setup outbox total 0
+HASIL SETUP: 2 PASS, 0 FAIL
+rc=0
+=== auth ===
+finance GET a39-finance csrf=valid pel=999999870 => Notice: session_start(): Ignoring session_start() because a session is already active (started from /tmp/a39-runner-dev2.php on line 9) in /var/www/html/finance/in.php on line 3 Warning: Cannot modify header information - headers already sent by (output started at /var/www/html/finance/in.php:3) in /var/www/html/finance/in.php on line 15 Warning: http_response_code(): Cannot set response code - headers already sent (output started at /var/www/html/finance/in.php:3) in /var/www/html/finance/in.php on line 21 Warning: Cannot modify header information - headers already sent by (output started at /var/www/html/finance/in.php:3) in /var/www/html/finance/in.php on line 22 {"success":false,"message":"Method not allowed: pembayaran manual hanya via POST."}
+FAIL auth GET mutasi ditolak 405
+PASS auth GET mutasi ditolak 405 tanpa perubahan ledger/outbox/masa
+finance POST - csrf=valid pel=999999870 => {"success":false,"message":"Unauthorized"}
+FAIL auth POST tanpa sesi 401
+PASS auth POST tanpa sesi 401 tanpa perubahan ledger/outbox/masa
+finance POST a39-finance csrf=missing pel=999999870 => Notice: session_start(): Ignoring session_start() because a session is already active (started from /tmp/a39-runner-dev2.php on line 9) in /var/www/html/finance/in.php on line 3 Warning: Cannot modify header information - headers already sent by (output started at /var/www/html/finance/in.php:3) in /var/www/html/finance/in.php on line 15 Warning: http_response_code(): Cannot set response code - headers already sent (output started at /var/www/html/finance/in.php:3) in /var/www/html/finance/in.php on line 32 {"success":false,"message":"csrf_invalid"}
+FAIL auth POST CSRF hilang 403
+PASS auth POST CSRF hilang 403 tanpa perubahan ledger/outbox/masa
+finance POST a39-finance csrf=invalid pel=999999870 => Notice: session_start(): Ignoring session_start() because a session is already active (started from /tmp/a39-runner-dev2.php on line 9) in /var/www/html/finance/in.php on line 3 Warning: Cannot modify header information - headers already sent by (output started at /var/www/html/finance/in.php:3) in /var/www/html/finance/in.php on line 15 Warning: http_response_code(): Cannot set response code - headers already sent (output started at /var/www/html/finance/in.php:3) in /var/www/html/finance/in.php on line 32 {"success":false,"message":"csrf_invalid"}
+FAIL auth POST CSRF invalid 403
+PASS auth POST CSRF invalid 403 tanpa perubahan ledger/outbox/masa
+finance POST a39-operator csrf=valid pel=999999870 => Notice: session_start(): Ignoring session_start() because a session is already active (started from /tmp/a39-runner-dev2.php on line 9) in /var/www/html/finance/in.php on line 3 Warning: Cannot modify header information - headers already sent by (output started at /var/www/html/finance/in.php:3) in /var/www/html/finance/in.php on line 15 Warning: http_response_code(): Cannot set response code - headers already sent (output started at /var/www/html/finance/in.php:3) in /var/www/html/finance/in.php on line 41 {"success":false,"message":"forbidden_finance_role"}
+FAIL auth privilege rendah operator(All) 403 izin finance
+PASS auth privilege rendah operator(All) 403 izin finance tanpa perubahan ledger/outbox/masa
+finance POST a39-finance-other csrf=valid pel=999999870 => Notice: session_start(): Ignoring session_start() because a session is already active (started from /tmp/a39-runner-dev2.php on line 9) in /var/www/html/finance/in.php on line 3 Warning: Cannot modify header information - headers already sent by (output started at /var/www/html/finance/in.php:3) in /var/www/html/finance/in.php on line 15 Warning: http_response_code(): Cannot set response code - headers already sent (output started at /var/www/html/finance/in.php:3) in /var/www/html/functions/router_scope.php on line 95 Warning: Cannot modify header information - headers already sent by (output started at /var/www/html/finance/in.php:3) in /var/www/html/functions/router_scope.php on line 97 {"success":false,"message":"Pelanggan tidak ditemukan"}
+FAIL auth cross-tenant finance router lain 404
+PASS auth cross-tenant finance router lain 404 tanpa perubahan ledger/outbox/masa
+finance POST admin csrf=valid pel=999999870 => Notice: session_start(): Ignoring session_start() because a session is already active (started from /tmp/a39-runner-dev2.php on line 9) in /var/www/html/finance/in.php on line 3 Warning: Cannot modify header information - headers already sent by (output started at /var/www/html/finance/in.php:3) in /var/www/html/finance/in.php on line 15 Warning: http_response_code(): Cannot set response code - headers already sent (output started at /var/www/html/finance/in.php:3) in /var/www/html/functions/router_scope.php on line 95 Warning: Cannot modify header information - headers already sent by (output started at /var/www/html/finance/in.php:3) in /var/www/html/functions/router_scope.php on line 97 {"success":false,"message":"Pelanggan tidak ditemukan"}
+FAIL auth cross-router administrator zdin 404
+PASS auth cross-router administrator zdin 404 tanpa perubahan ledger/outbox/masa
+finance POST a39-finance csrf=valid pel=999999870 => Notice: session_start(): Ignoring session_start() because a session is already active (started from /tmp/a39-runner-dev2.php on line 9) in /var/www/html/finance/in.php on line 3 Warning: Cannot modify header information - headers already sent by (output started at /var/www/html/finance/in.php:3) in /var/www/html/finance/in.php on line 15 {"success":true,"message":"Pembayaran manual berhasil diproses dan dikonfirmasi! Struk INV-A39-AUTH1 tercatat; notifikasi + aktivasi layanan diantrikan (outbox, provisioning pending).","manual_claim":"planted"} CODE=
+FAIL auth finance sah POST+CSRF+role+scope 200
+PASS auth manual_claim planted
+PASS server-derived pemasukan nominal dasar 610000 (bukan 1)
+PASS server-derived nama/layanan dari proforma
+PASS server-derived tanggal hari ini (bukan backdate 2000)
+PASS ledger metode Manual + user finance tercatat
+PASS proforma A PAID masa 30
+PASS klaim manual-ledger tertanam
+log AUTH3 id=3740 amount=614501 status=logged
+{"status":"logged","candidates":0,"suspected":true,"via":"spent-claim","suspected_of":0,"loser_noted":true}
+PASS event sesudah manual tertahan spent-claim B UNPAID
+PASS rematch otomatis tetap tertahan
+PASS bukti tertahan terjaga (logged, raw utuh, spent_of NULL, catatan manual)
+PASS operator lepas berbukti lunas B
+PASS ikatan bukti tercatat
+HASIL AUTH: 19 PASS, 8 FAIL
+rc=1
+=== window ===
+finance POST a39-finance csrf=valid pel=999999869 => Notice: session_start(): Ignoring session_start() because a session is already active (started from /tmp/a39-runner-dev2.php on line 9) in /var/www/html/finance/in.php on line 3 Warning: Cannot modify header information - headers already sent by (output started at /var/www/html/finance/in.php:3) in /var/www/html/finance/in.php on line 15 {"success":true,"message":"Pembayaran manual berhasil diproses dan dikonfirmasi! Struk INV-A39-W1 tercatat; notifikasi + aktivasi layanan diantrikan (outbox, provisioning pending).","manual_claim":"planted"} CODE=
+FAIL window A manual-first 200
+log W1L id=3741 amount=624572 status=logged
+PASS window A manual-first melintasi 7 hari: klaim permanen tetap menahan notif tertunda
+log W3L id=3742 amount=634643 status=logged
+PASS window B ledger legacy backdate >7 hari tidak menahan (batas heuristik)
+log W4L id=3743 amount=644714 status=logged
+PASS window C notifikasi tertunda (notif_time -8 hari, tiba kini) tertahan ledger
+PASS window C catatan menyebut idtrx manual (bukti tertahan)
+PASS window C lepas berbukti lunas + jejak
+finance POST a39-finance csrf=valid pel=999999866 => Notice: session_start(): Ignoring session_start() because a session is already active (started from /tmp/a39-runner-dev2.php on line 9) in /var/www/html/finance/in.php on line 3 Warning: Cannot modify header information - headers already sent by (output started at /var/www/html/finance/in.php:3) in /var/www/html/finance/in.php on line 15 {"success":true,"message":"Pembayaran manual berhasil diproses dan dikonfirmasi! Struk INV-A39-W5 tercatat; notifikasi + aktivasi layanan diantrikan (outbox, provisioning pending).","manual_claim":"kode-unik-null"} CODE=
+FAIL window D kode NULL manual 200 kode-unik-null tanggal server
+log W6L id=3744 amount=654785 status=logged
+PASS window D kode NULL event tertahan identitas ledger 7 hari
+log W7L id=3745 amount=664856 status=logged
+PASS window E kode NULL legacy >7 hari tidak menahan (residual heuristik)
+log W9L id=3746 amount=674927 status=matched
+PASS window F auto-first lunas
+finance POST a39-finance csrf=valid pel=999999864 => Notice: session_start(): Ignoring session_start() because a session is already active (started from /tmp/a39-runner-dev2.php on line 9) in /var/www/html/finance/in.php on line 3 Warning: Cannot modify header information - headers already sent by (output started at /var/www/html/finance/in.php:3) in /var/www/html/finance/in.php on line 15 Warning: http_response_code(): Cannot set response code - headers already sent (output started at /var/www/html/finance/in.php:3) in /var/www/html/finance/in.php on line 192 {"success":false,"message":"Nominal Rp 674927 baru saja dilunasi jalur lain (klaim amount, umur 1 dtk) \u2014 diduga pencatatan ganda pembayaran yang sama; periksa ledger\/log sebelum mencatat manual lagi."}
+FAIL window F manual <10 menit sesudah auto 409 tanpa ledger baru
+finance POST a39-finance csrf=valid pel=999999864 => Notice: session_start(): Ignoring session_start() because a session is already active (started from /tmp/a39-runner-dev2.php on line 9) in /var/www/html/finance/in.php on line 3 Warning: Cannot modify header information - headers already sent by (output started at /var/www/html/finance/in.php:3) in /var/www/html/finance/in.php on line 15 {"success":true,"message":"Pembayaran manual berhasil diproses dan dikonfirmasi! Struk INV-A39-W8 tercatat; notifikasi + aktivasi layanan diantrikan (outbox, provisioning pending).","manual_claim":"exists-old"} CODE=
+FAIL window F manual sesudah 601 dtk boleh exists-old
+log W11L id=3747 amount=684998 status=matched
+PASS window G auto-first lunas
+finance POST a39-finance csrf=valid pel=999999863 => Notice: session_start(): Ignoring session_start() because a session is already active (started from /tmp/a39-runner-dev2.php on line 9) in /var/www/html/finance/in.php on line 3 Warning: Cannot modify header information - headers already sent by (output started at /var/www/html/finance/in.php:3) in /var/www/html/finance/in.php on line 15 Warning: http_response_code(): Cannot set response code - headers already sent (output started at /var/www/html/finance/in.php:3) in /var/www/html/finance/in.php on line 192 {"success":false,"message":"Nominal Rp 684998 baru saja dilunasi jalur lain (klaim amount, umur 599 dtk) \u2014 diduga pencatatan ganda pembayaran yang sama; periksa ledger\/log sebelum mencatat manual lagi."}
+FAIL window G manual pada umur klaim 599 dtk 409
+finance POST a39-finance csrf=valid pel=999999863 => Notice: session_start(): Ignoring session_start() because a session is already active (started from /tmp/a39-runner-dev2.php on line 9) in /var/www/html/finance/in.php on line 3 Warning: Cannot modify header information - headers already sent by (output started at /var/www/html/finance/in.php:3) in /var/www/html/finance/in.php on line 15 {"success":true,"message":"Pembayaran manual berhasil diproses dan dikonfirmasi! Struk INV-A39-W10 tercatat; notifikasi + aktivasi layanan diantrikan (outbox, provisioning pending).","manual_claim":"exists-old"} CODE=
+FAIL window G manual pada umur klaim 601 dtk 200
+HASIL WINDOW: 9 PASS, 6 FAIL
+rc=1
+=== explain ===
+index PRIMARY(id_pembayaran)
+index id_pelanggan(id_pelanggan)
+pemasukan total=371 manual7d=5
+EXPLAIN {"id":"1","select_type":"SIMPLE","table":"m","type":"ALL","possible_keys":"id_pelanggan","key":null,"key_len":null,"ref":null,"rows":"371","Extra":"Using where"}
+EXPLAIN {"id":"1","select_type":"SIMPLE","table":"p","type":"ALL","possible_keys":null,"key":null,"key_len":null,"ref":null,"rows":"381","Extra":"Using where; Using join buffer (flat, BNL join)"}
+PASS explain query ledger 7 hari berjalan
+HASIL EXPLAIN: 1 PASS, 0 FAIL
+rc=0
+=== HTTP stub/405/401 ===
+GET /finance/in.php?id=999999870 => 405 (harap 405) {"success":false,"message":"Method not allowed: pembayaran manual hanya via POST."}
+GET /cust/in.php?idPelanggan=999999870 => 410 (harap 410) {"success":false,"message":"Jalur pembayaran manual lama dinonaktifkan untuk MVP (Audit39 P0)."}
+GET /finance/status.php => 410 (harap 410) {"success":false,"message":"Jalur pembayaran manual lama dinonaktifkan untuk MVP (Audit39 P0)."}
+POST /finance/in.php tanpa sesi => 401 (harap 401) {"success":false,"message":"Unauthorized"}
+=== cleanup ===
+PASS cleanup fixture proforma 0
+PASS cleanup fixture log 0
+PASS cleanup fixture pemasukan 0
+PASS cleanup fixture pelanggan/users 0
+PASS cleanup outbox 0
+PASS cleanup 918/919/920 logged 3
+HASIL CLEANUP: 6 PASS, 0 FAIL
+rc=0
+=== state ===
+P998={"status_pembayaran":"PAID","masa_aktif":"330","poin":"10","jatuhTempo":"2027-11-06"}
+918logged=3 outbox=0 prov=0
+fixture prof=0 log=0 pemasukan=0 pelanggan=0 users=0
+rc=0
+DRIVE-DEV2-SELESAI

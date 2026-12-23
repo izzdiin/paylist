@@ -1,0 +1,164 @@
+drive-a39 ctr=warganet-staging id=41d6fc896001a90adf06ce50c76013b884622039efff3f8424d73f9bf3352009 style=wg 2026-12-12T16:22:04+07:00
+PASS awal fence host+container absen
+generasi awal=13
+FENCE-ACQUIRED label=test-a39 generation=14 (hash token host)
+2026-12-12T16:22:08+07:00 RUN label=test-a39 generation=14 job=paylist-job-14-5e65d5 container=warganet-staging start_by=1797067347
+stub-ok generation=14
+2026-12-12T09:22:09+00:00 supervisor label=test-a39 script=a39-stub-ok.php leader_pid=7 leader_pgid=1 observed_pids=1 observed_pgids=0 observed_sids=1 deadline_s=10 dur_s=0.112 timed_out=0 child_exit=0 fencing_event=- generation=14 verified_quiescence=1
+2026-12-12T09:22:09+00:00 ACK label=test-a39 generation=14 exit=0 verified_quiescence=1 job=paylist-job-14-5e65d5
+FENCE-CLEARED clear-host ack terverifikasi generation=14
+2026-12-12T16:22:10+07:00 ACK-OK label=test-a39 generation=14 exit=0 fence dibersihkan sesudah ack cocok
+PASS stub normal rc0 (dapat=0 harap=0)
+PASS stub normal fence dibersihkan sesudah ack
+PASS generasi monotonik naik 13->14
+FENCE-ACQUIRED label=test-a39 generation=15 (hash token host)
+2026-12-12T16:22:13+07:00 RUN label=test-a39 generation=15 job=paylist-job-15-000243 container=warganet-staging start_by=1797067351
+stub-exit7 normal-bukan-nol
+2026-12-12T09:22:13+00:00 supervisor label=test-a39 script=a39-stub-exit7.php leader_pid=7 leader_pgid=7 observed_pids=1 observed_pgids=1 observed_sids=1 deadline_s=10 dur_s=0.111 timed_out=0 child_exit=7 fencing_event=- generation=15 verified_quiescence=1
+2026-12-12T09:22:13+00:00 ACK label=test-a39 generation=15 exit=7 verified_quiescence=1 job=paylist-job-15-000243
+FENCE-CLEARED clear-host ack terverifikasi generation=15
+2026-12-12T16:22:14+07:00 ACK-OK label=test-a39 generation=15 exit=7 fence dibersihkan sesudah ack cocok
+PASS stub exit7 rc diteruskan (dapat=7 harap=7)
+PASS stub exit7 fence dibersihkan sesudah ack
+FENCE-ACQUIRED label=test-a39 generation=16 (hash token host)
+2026-12-12T16:22:16+07:00 RUN label=test-a39 generation=16 job=paylist-job-16-508cfb container=warganet-staging start_by=1797067355
+leader-exit orphan-spawned marker=/run/paylist-job/orphan-marker
+2026-12-12T09:22:17+00:00 supervisor label=test-a39 leader exit normal tetapi descendant masih hidup — TERM descendant/pgid teramati
+2026-12-12T09:22:17+00:00 supervisor label=test-a39 script=a39-stub-orphan.php leader_pid=7 leader_pgid=1 observed_pids=1 observed_pgids=0 observed_sids=1 deadline_s=10 dur_s=0.173 timed_out=0 child_exit=0 fencing_event=descendant-sesudah-leader-exit generation=16 verified_quiescence=1
+2026-12-12T09:22:17+00:00 FENCING-EVENT label=test-a39 descendant-sesudah-leader-exit terkandung, quiescence terverifikasi, fence container dibersihkan
+FENCING label=test-a39 generation=16 exit abnormal=125 — tanpa ack positif, fence host+container ditinggalkan kotor sampai clear-verify
+PASS orphan cepat rc125 (dapat=125 harap=125)
+PASS orphan fence host kotor (tanpa clear ketiadaan)
+PASS orphan marker tidak tertulis sesudah 9dtk
+PASS orphan tanpa ack positif
+FENCE-REFUSED requeue: fence host ok generation=16 label=test-a39 — clear-verify dulu
+PASS bypass requeue wrapper saat kotor rc126 (dapat=126 harap=126)
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1649121, host laptopgrt2, mode deploy)
+FENCE-REFUSED deploy: fence host ok generation=16 label=test-a39 — tidak ada yang ditulis; clear-verify dulu
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS bypass deploy saat kotor rc6 (dapat=6 harap=6)
+PASS deploy ditolak tanpa tulis SHA tetap (dapat=0f817d2d1c39babad9622e09a9ba7397131d755d31cb2f5b8be0a22449aefbb9 harap=0f817d2d1c39babad9622e09a9ba7397131d755d31cb2f5b8be0a22449aefbb9)
+PASS requeue langsung container rc126 (dapat=126 harap=126)
+PASS worker langsung rc126 (dapat=126 harap=126)
+PASS supervisor langsung tanpa konteks host rc126 (dapat=126 harap=126)
+2026-12-12T16:22:28+07:00 worker dilewati: FENCE-ACTIVE host state=ok generation=16 label=test-a39 — clear-verify operator diperlukan
+PASS cron tick saat kotor dilewati rc0 (dapat=0 harap=0)
+PASS cron tick FENCE-ACTIVE
+FENCING-GAGAL --expect-container-id tidak cocok fence/container kini (target salah?) — TIDAK dibersihkan
+PASS clear-verify target salah rc125 (dapat=125 harap=125)
+PASS target salah fence tetap kotor
+FENCING-GAGAL ack absen/tidak cocok/abnormal generation=16 — wajib --reconcile-uncertain-effects=... sesudah rekonsiliasi efek tak pasti; TIDAK dibersihkan dari ketiadaan
+PASS clear-verify tanpa ack/rekonsiliasi rc125 (dapat=125 harap=125)
+PASS tanpa rekonsiliasi fence tetap kotor
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=9bf07953c362
+FENCE-CLEARED generation=16 label=test-a39 isolasi/restart+rekonsiliasi terverifikasi
+PASS clear-verify isolasi+rekonsiliasi rc0 (dapat=0 harap=0)
+PASS pemulihan fence bersih
+FENCE-ACQUIRED label=test-a39 generation=17 (hash token host)
+2026-12-12T16:22:33+07:00 RUN label=test-a39 generation=17 job=paylist-job-17-68a9f1 container=warganet-staging start_by=1797067371
+stub-exit125 abnormal tanpa ack
+2026-12-12T09:22:33+00:00 supervisor label=test-a39 script=a39-stub-exit125.php leader_pid=7 leader_pgid=1 observed_pids=1 observed_pgids=0 observed_sids=1 deadline_s=10 dur_s=0.112 timed_out=0 child_exit=125 fencing_event=- generation=17 verified_quiescence=1
+2026-12-12T09:22:33+00:00 TANPA-ACK label=test-a39 child_exit=125 abnormal — host tidak boleh clear, fence host kotor sampai clear-verify
+FENCING label=test-a39 generation=17 exit abnormal=125 — tanpa ack positif, fence host+container ditinggalkan kotor sampai clear-verify
+PASS stub exit125 rc125 (dapat=125 harap=125)
+PASS exit abnormal fence kotor
+PASS exit abnormal tanpa ack
+FENCING-GAGAL ack absen/tidak cocok/abnormal generation=17 — wajib --reconcile-uncertain-effects=... sesudah rekonsiliasi efek tak pasti; TIDAK dibersihkan dari ketiadaan
+PASS ack token/generasi salah recovery rc125 (dapat=125 harap=125)
+PASS ack salah fence tetap kotor
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=d4653ee1d999
+FENCE-CLEARED generation=17 label=test-a39 isolasi/restart+rekonsiliasi terverifikasi
+PASS exit abnormal isolasi+rekonsiliasi rc0 (dapat=0 harap=0)
+PASS pemulihan sesudah exit abnormal
+PASS unit ack cocok diterima
+PASS unit ack token_hash salah ditolak
+PASS unit ack generation salah ditolak
+PASS unit ack label salah ditolak
+PASS unit ack exit salah ditolak
+PASS unit ack container_id salah ditolak
+PASS unit ack job_name salah ditolak
+PASS unit ack verified_quiescence salah ditolak
+FENCE-ACQUIRED label=test-a39 generation=18 (hash token host)
+2026-12-12T16:22:38+07:00 RUN label=test-a39 generation=18 job=paylist-job-18-0e847f container=warganet-staging start_by=1797067352
+2026-12-12T09:22:39+00:00 LATE-START-REFUSED label=test-a39 generation=18 start_by=1797067352 now=1797067359 — anak tidak dimulai, tanpa ack
+FENCING label=test-a39 generation=18 exit abnormal=125 — tanpa ack positif, fence host+container ditinggalkan kotor sampai clear-verify
+PASS start terlambat rc125 (dapat=125 harap=125)
+PASS start terlambat log LATE-START-REFUSED
+PASS start terlambat fence kotor tanpa ack
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=641c6fe8dbc9
+FENCE-CLEARED generation=18 label=test-a39 isolasi/restart+rekonsiliasi terverifikasi
+PASS start terlambat pemulihan rc0 (dapat=0 harap=0)
+FENCE-ACQUIRED label=test-a39 generation=19 (hash token host)
+2026-12-12T16:22:42+07:00 RUN label=test-a39 generation=19 job=paylist-job-19-a2eef2 container=warganet-staging start_by=1797067381
+2026-12-12T09:22:43+00:00 FENCING-GAGAL label=test-a39 bukti hilang: scan /proc tidak lengkap (visibilitas parsial): pid=999 stat rusak/tidak utuh — anak tidak dimulai, fence kotor
+FENCING label=test-a39 generation=19 exit abnormal=125 — tanpa ack positif, fence host+container ditinggalkan kotor sampai clear-verify
+PASS proc parsial rc125 anak tidak dimulai (dapat=125 harap=125)
+PASS proc parsial fence kotor
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=e99401522f6c
+FENCE-CLEARED generation=19 label=test-a39 isolasi/restart+rekonsiliasi terverifikasi
+PASS proc parsial pemulihan rc0 (dapat=0 harap=0)
+PASS fence ENOENT status rc0 (dapat=0 harap=0)
+PASS fence rusak status rc125 bukan absen (dapat=125 harap=125)
+PASS fence tak terbaca status rc125 bukan absen (dapat=125 harap=125)
+job state sebelum client dibunuh: running
+/root/a39-p1/drive-a39.sh: line 238: 1650591 Killed                  setsid /tmp/a39-client.sh > /tmp/a39-client.log 2>&1
+client wrapper dibunuh; log:
+FENCE-ACQUIRED label=test-a39 generation=20 (hash token host)
+2026-12-12T16:22:47+07:00 RUN label=test-a39 generation=20 job=paylist-job-20-52e20a container=warganet-staging start_by=1797067386
+PASS client mati fence tetap kotor sesudah job selesai
+FAIL client mati ack positif tertulis job
+PASS client mati stub selesai di job
+FENCE-CLEARED clear-verify mode=ack-recovery scan lengkap, tidak ada writer/survivor
+FENCE-CLEARED ack-recovery generation=20 label=test-a39 job isolasi terverifikasi
+PASS pemulihan ack-recovery rc0 tanpa rekonsiliasi (dapat=0 harap=0)
+PASS ack-recovery fence bersih
+FENCE-ACQUIRED label=test-a39 generation=21 (hash token host)
+2026-12-12T16:22:58+07:00 RUN label=test-a39 generation=21 job=paylist-job-21-d247af container=warganet-staging start_by=1797067396
+FENCING-GAGAL label=test-a39 generation=21 timeout host 3dtk — kill job persis ID, fence kotor, tanpa clear dari ketiadaan
+stub-sleep 20
+PASS timeout host rc125 (dapat=125 harap=125)
+PASS timeout fence kotor tanpa clear ketiadaan
+PASS timeout marker tidak tertulis
+PASS timeout job persis ID exited (dapat=exited harap=exited)
+FENCE-CLEARED clear-verify mode=isolasi+rekonsiliasi scan lengkap, tidak ada writer/survivor reconcile_sha=5aa2c9650644
+FENCE-CLEARED generation=21 label=test-a39 isolasi/restart+rekonsiliasi terverifikasi
+PASS timeout pemulihan isolasi+rekonsiliasi rc0 (dapat=0 harap=0)
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1651288, host laptopgrt2, mode deploy)
+FENCE-ACQUIRED label=deploy generation=22 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=22
+SPEC: 1 berkas (mode deploy)
+[A] paylist/paylist_fence.php: live SUDAH patch 0f817d2d1c39… (idempotent, dilewati)
+[C] smoke DILEWATI (--no-smoke, simulasi lokal)
+DEPLOY-OK: 0 berkas diubah, 1 sudah patch (idempotent)
+FENCE-CLEARED clear-host ack terverifikasi generation=22
+FENCE-CLEARED deploy ack terverifikasi generation=22 exit=0
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS deploy idempotent rc0 (dapat=0 harap=0)
+PASS deploy idempotent fence dibersihkan ack
+INTENT-OK: /var/lock/paylist-staging-deploy-intent dipasang (tick cron dilewati selagi deploy menunggu)
+LOCK-OK: /var/lock/paylist-staging-singlewriter.lock dipegang (pid 1651500, host laptopgrt2, mode deploy)
+FENCE-ACQUIRED label=deploy generation=23 (hash token host)
+FENCE-OK: fence host+container dipegang deploy generation=23
+SPEC: 1 berkas (mode deploy)
+SHA-MISMATCH: paylist/effect_worker.php sha live 17619aeaac7492950e31699acc80e53dce54e197c99dd3dd8199728f6ab2ecd3 != basis yang diharapkan 0000000000000000000000000000000000000000000000000000000000000000 (kemungkinan penulis lain sudah mendarat) — ABORT, live tidak tersentuh
+FENCE-CLEARED clear-host ack terverifikasi generation=23
+FENCE-CLEARED deploy ack terverifikasi generation=23 exit=4
+LOCK-LEPAS: /var/lock/paylist-staging-singlewriter.lock
+PASS deploy SHA mismatch rc4 (dapat=4 harap=4)
+PASS deploy mismatch tanpa tulis fence dibersihkan ack
+PASS generasi rusak rc125 (dapat=125 harap=125)
+PASS generasi rusak tidak di-reset (dapat=rusak harap=rusak)
+FENCE-ACQUIRED label=test-a39 generation=24 (hash token host)
+2026-12-12T16:23:08+07:00 RUN label=test-a39 generation=24 job=paylist-job-24-2c816d container=warganet-staging start_by=1797067407
+stub-ok generation=24
+2026-12-12T09:23:08+00:00 supervisor label=test-a39 script=a39-stub-ok.php leader_pid=8 leader_pgid=1 observed_pids=1 observed_pgids=0 observed_sids=1 deadline_s=10 dur_s=0.135 timed_out=0 child_exit=0 fencing_event=- generation=24 verified_quiescence=1
+2026-12-12T09:23:08+00:00 ACK label=test-a39 generation=24 exit=0 verified_quiescence=1 job=paylist-job-24-2c816d
+FENCE-CLEARED clear-host ack terverifikasi generation=24
+2026-12-12T16:23:10+07:00 ACK-OK label=test-a39 generation=24 exit=0 fence dibersihkan sesudah ack cocok
+PASS pemulihan akhir stub normal rc0 (dapat=0 harap=0)
+PASS keadaan akhir fence absen
+PASS generasi akhir monotonik 14->24
+PASS tidak ada sisa job container
+HASIL drive-a39 warganet-staging PASS=68 FAIL=1 generasi=13->24

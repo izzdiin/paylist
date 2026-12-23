@@ -1,0 +1,3 @@
+dcb73137104dc3fc801a9de0c72f7b247d18facdcee6fff791f00c53a6dff599  /usr/local/sbin/dev2-egress-firewall.sh
+dev2-egress: check OK prefix kontigu persis (mode=check, rantai: FORWARD DOCKER-USER INPUT)
+SIM-FAIL lock

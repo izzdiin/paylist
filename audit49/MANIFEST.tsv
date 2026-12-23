@@ -1,0 +1,53 @@
+# Manifest freeze audit49 — snapshot 13 Des 2026 19:13 WIB
+## warganet staging (laptopgrt2)
+host	laptopgrt2	waktu	2026-12-13T19:13:46+07:00
+container	/warganet-staging	042a49af4abfe4de2b6a2f926d5b52f3ec745881ce1f8bd4c84e555f4198c050	sha256:faae0a736491f9cb33547d9204632f9b67a903966ceaf3bf2743d7d6c4f3fb96	running
+env	PAYLIST_WA_GATEWAY_URL=http://127.0.0.1:18099/send
+extra_hosts	["wa.netter.my.id:127.0.0.1","wawarga.netter.my.id:127.0.0.1"]
+restart	unless-stopped
+c9c8487c397c73a15fdbd584d558c589cf5b51c7f4d5d84e2f3eb9897f6f0339  /usr/local/app/app-warganet-staging/html/paylist/paylist_fence.php
+da9a808b313ec8c6db82f9a611a98f67d1842d7aff600e77642257b1004f1fcb  /usr/local/app/app-warganet-staging/html/paylist/worker_supervisor.php
+28b3b36fc98e75dff252caf3ae4bccc7d1044b5cfb7187537cb8f71b643d17eb  /usr/local/app/app-warganet-staging/html/paylist/effect_outbox.php
+17619aeaac7492950e31699acc80e53dce54e197c99dd3dd8199728f6ab2ecd3  /usr/local/app/app-warganet-staging/html/paylist/effect_worker.php
+08b8ffa93f80528013dc0b4553d82dda0f645501b62b35ea0f83fd4b14ee940e  /usr/local/app/app-warganet-staging/html/paylist/alert_worker.php
+69c7a42ec0af7b4bd1c973e2e7e28c0b39ed15c8bd24014d81ab4fba7818fb7a  /usr/local/app/app-warganet-staging/html/paylist/paylist_match.php
+286b8d4a65b208850c54088d4e9924da86f2451527cbb8e7705b81d327ab5168  /usr/local/app/app-warganet-staging/html/paylist/paylist_apply.php
+410a4e37193417add95d3799da3c823714b86700a04db20406c500accaa0a6e5  /usr/local/app/app-warganet-staging/html/paylist/notify.php
+875d85fb62d6dfd76ddd43a64e5909388ab838cbfe83f395608f033ba82a9a6a  /usr/local/app/app-warganet-staging/html/paylist/paylist_rematch.php
+bdee908e8ee576f80aaad24573da09306fdafb991c931b1fc956c92999e5634b  /usr/local/app/app-warganet-staging/html/paylist/mikrotik_watchdog.php
+6f4b696ca9e5c2191a5dac4cf456b2b22965d30bed4601b0a04c7f2097e36f49  /usr/local/app/app-warganet-staging/html/paylist/mikrotik_requeue.php
+0a9990b7fd945abde994c84fc37e3f55cfd4e25eec60e67de4a63c73cdac8b52  /usr/local/app/app-warganet-staging/html/finance/manual_in.php
+c7881ba1da5cd9f811b7720b15dd4368f1e5c2ea4bd9f23902800eaf6545f2bc  /usr/local/app/app-warganet-staging/html/finance/history_proforma.php
+4684eca420cb667cd175dadd28c9e9605712438e5da12b03947e52983ddaf885  /usr/local/bin/paylist-run-lib.sh
+84a916fc5f22fa1bae1e44e118730aa55db0b26dfc3ad37e844106afb44354d5  /usr/local/bin/paylist-wg-cron.sh
+6532918561f88e38105d6c284e91734afbfe4712513802d3d73841422c898bdc  /usr/local/bin/paylist-staging-fence.sh
+8960a6b9b47699d986b70ceca428aa66dee7d88ea58146e78f2f73abb6dec4aa  /usr/local/bin/paylist-staging-deploy.sh
+3edfa9b1f4224fe5c468f9c8efbd0bad65b2383b963f6ac90cfdf817899eae5c  /usr/local/bin/paylist-staging-requeue.sh
+mode 755 root:root /usr/local/bin/paylist-run-lib.sh
+mode 644 www-data:www-data /usr/local/app/app-warganet-staging/html/paylist/effect_outbox.php
+## deV2 staging (stbjkt)
+host	warganet	waktu	2026-12-13T19:13:45+07:00
+container	/deV2	927b24aa931bae79b05d5d46b7274b73d940243f9052a2ab143708cb1eab41bc	sha256:5670c236aa853639ff994fc3ba5a06149f435b2d99d4e8bda62df7a9eab28988	running
+extra_hosts	["bill.netterhome.net:172.20.0.250","web.whatsapp.com:172.20.0.250","wa.netter.my.id:172.20.0.250","api.fonnte.com:172.20.0.250","app.sandbox.midtrans.com:172.20.0.250","app.midtrans.com:172.20.0.250","assets.tripay.co.id:172.20.0.250","wawarga.netter.my.id:172.20.0.250","tripay.co.id:172.20.0.250","api.sandbox.midtrans.com:172.20.0.250","nominatim.openstreetmap.org:172.20.0.250","router.project-osrm.org:172.20.0.250","api.midtrans.com:172.20.0.250","www.google.com:172.20.0.250","smtp.zoho.com:172.20.0.250"]
+restart	no
+c9c8487c397c73a15fdbd584d558c589cf5b51c7f4d5d84e2f3eb9897f6f0339  /usr/local/app/deV2/html/bayarQR/paylist_fence.php
+a992300f95aa8785af5de3dc865b63d774c7500d45feda23b9f084cc52f5b4a9  /usr/local/app/deV2/html/bayarQR/run_bounded.php
+c20dcb0108e95f0f5fdef1de0a014621ca28b7ce1ee871870dd6971268d0d79d  /usr/local/app/deV2/html/bayarQR/effect_outbox.php
+82f8fee7c5ed373ee5af47b84b379c9688b814ac30b468b8575effca4e32e519  /usr/local/app/deV2/html/bayarQR/effect_worker.php
+00131207d23997e9b7538f2bde5d8c621e217a5290de91499ed36bed9fbe7881  /usr/local/app/deV2/html/bayarQR/alert_worker.php
+ceedfaf6d8cb306163999a169e3dde3c447189395c63e9b907e350090447c56a  /usr/local/app/deV2/html/bayarQR/qris_match.php
+2786a2a9eb47130a74d5a717fd97e1171d653ad6df1507d89f0270a2fd7ec834  /usr/local/app/deV2/html/bayarQR/qris_apply.php
+6f6fc006320400956258cceb3ad4be3cdf1469dbc64cc62c6edaaa1335b744ce  /usr/local/app/deV2/html/bayarQR/notify.php
+140aca7c279900479cf250b03836788433aac9eebd8a87992182f747748b20c3  /usr/local/app/deV2/html/bayarQR/qris_rematch.php
+91dd3cfc8df1f72421efbb8bc6dab9c9853c20cc83e88d574edba35c0b4aee7a  /usr/local/app/deV2/html/bayarQR/mikrotik_watchdog.php
+7ac2d3b1270085e0216a99f23b18d2393dfa0f13fa677d2ec8ab944a47130e63  /usr/local/app/deV2/html/bayarQR/mikrotik_requeue.php
+93e3966b1de4a5df377ab1463c315f44046d8f59fe5aa248b67116f86af75f2a  /usr/local/app/deV2/html/finance/in.php
+74ac039f02637e0eef4e3e3fcf8272ec089c7e2087a2630cc133f80c785c3f7f  /usr/local/app/deV2/html/functions/kontak.php
+4684eca420cb667cd175dadd28c9e9605712438e5da12b03947e52983ddaf885  /usr/local/bin/paylist-run-lib.sh
+e648d92e7986c3d0e33870522b90fff63a8bc5527072866e6bbf5156b069d9cd  /usr/local/bin/paylist-dev2-cron.sh
+6532918561f88e38105d6c284e91734afbfe4712513802d3d73841422c898bdc  /usr/local/bin/paylist-staging-fence.sh
+12d5ea956a484222981a5cd17e1f8d4337553d26eee9bc2115f1c754e8b0ee02  /usr/local/bin/paylist-staging-deploy.sh
+3edfa9b1f4224fe5c468f9c8efbd0bad65b2383b963f6ac90cfdf817899eae5c  /usr/local/bin/paylist-staging-requeue.sh
+mode 755 root:root /usr/local/bin/paylist-run-lib.sh
+mode 644 www-data:www-data /usr/local/app/deV2/html/bayarQR/effect_outbox.php
+mode 644 root:nogroup /usr/local/app/deV2/html/functions/kontak.php

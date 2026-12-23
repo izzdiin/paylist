@@ -1,0 +1,84 @@
+marker_guard_trigger.sql sha256=4e5fa24d70d3d262f41a03b38515d2911f86785c861032b18cfecb7e0ab9f21f
+marker_guard_trigger-audit94.sql sha256=bc2726174940ba8d498c63a2cc339786eaae8a553f9132d4c8ba28c91191f7b5
+marker-iso-harness.py sha256=546e185d0b67627a09f16ba05a0de2211255d6e9f709d721dd9dcf120bad3323
+AUDIT95-C marker iso mulai waktu=2026-12-19T06:42:58+07:00 host=laptopgrt2
+PASS TLS iso dibuat
+PASS DB iso TLS hidup 172.31.95.10 versi=10.11.14-MariaDB-ubu2204
+warganet	9101	777	a95-ev-wg	Izzudin	gopay	151059
+warganet	9101	777	a95-ev-wg	Izzudin	gopay	151059
+netter-shopeepay	9101	777	a95-ev-v2	Izzudin	shopeepay	151059
+netter-shopeepay	9101	777	a95-ev-v2	Izzudin	shopeepay	151059
+PASS skema dua dialek collation terpin + principal audit94 terpasang
+--------------
+CREATE TRIGGER `a95_wg_iso`.paylist_marker_guard_upd
+BEFORE UPDATE ON `a95_wg_iso`.`paylist_log`
+FOR EACH ROW
+BEGIN
+  
+  
+  
+  IF SUBSTRING_INDEX(USER(), '@', 1) <> 'a95_writer_wg'
+     AND NOT (NEW.id <=> OLD.id
+       AND NEW.received_at <=> OLD.received_at
+       AND NEW.device <=> OLD.device
+       AND NEW.source_pkg <=> OLD.source_pkg
+       AND NEW.amount <=> OLD.amount
+       AND NEW.raw_title <=> OLD.raw_title
+       AND NEW.raw_text <=> OLD.raw_text
+       AND NEW.notif_time <=> OLD.notif_time
+       AND NEW.dedupe_key <=> OLD.dedupe_key
+       AND NEW.payload_json <=> OLD.payload_json) THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'identitas log immutable non-writer (audit94)';
+  END IF;
+  
+  
+  
+  IF SUBSTRING_INDEX(USER(), '@', 1) <> 'a95_writer_wg'
+     AND (OLD.dedupe_key LIKE 'audit85-handoff:%'
+       OR OLD.dedupe_key LIKE 'audit86-handoff:%'
+       OR OLD.dedupe_key LIKE 'audit87-handoff:%'
+       OR OLD.apply_note LIKE 'audit87 origin-pending:%'
+       OR OLD.apply_note LIKE 'audit87 handoff-closed:%'
+       OR OLD.apply_note LIKE 'audit86 handoff-closed:%'
+       OR OLD.apply_note LIKE 'audit85 handoff-closed:%'
+       OR OLD.payload_json LIKE '%audit85_handoff%'
+       OR OLD.payload_json LIKE '%audit86_handoff%'
+       OR OLD.payload_json LIKE '%audit87_handoff%'
+       OR NEW.dedupe_key LIKE 'audit85-handoff:%'
+       OR NEW.dedupe_key LIKE 'audit86-handoff:%'
+       OR NEW.dedupe_key LIKE 'audit87-handoff:%'
+       OR NEW.apply_note LIKE 'audit87 origin-pending:%'
+       OR NEW.apply_note LIKE 'audit87 handoff-closed:%'
+       OR NEW.apply_note LIKE 'audit86 handoff-closed:%'
+       OR NEW.apply_note LIKE 'audit85 handoff-closed:%'
+       OR NEW.payload_json LIKE '%audit85_handoff%'
+       OR NEW.payload_json LIKE '%audit86_handoff%'
+       OR NEW.payload_json LIKE '%audit87_handoff%')
+     AND NOT (NEW.id <=> OLD.id
+       AND NEW.received_at <=> OLD.received_at
+       AND NEW.device <=> OLD.device
+       AND NEW.source_pkg <=> OLD.source_pkg
+       AND NEW.amount <=> OLD.amount
+       AND NEW.raw_title <=> OLD.raw_title
+       AND NEW.raw_text <=> OLD.raw_text
+       AND NEW.notif_time <=> OLD.notif_time
+       AND NEW.dedupe_key <=> OLD.dedupe_key
+       AND NEW.match_status <=> OLD.match_status
+       AND NEW.matched_id_pelanggan <=> OLD.matched_id_pelanggan
+       AND NEW.`<matched_id>` <=> OLD.`<matched_id>`
+       AND NEW.applied_at <=> OLD.applied_at
+       AND NEW.spent_of_log_id <=> OLD.spent_of_log_id
+       AND NEW.apply_note <=> OLD.apply_note
+       AND NEW.payload_json <=> OLD.payload_json
+       AND NEW.rematch_count <=> OLD.rematch_count
+       AND NEW.last_rematch_at <=> OLD.last_rematch_at
+       AND NEW.rematched_by <=> OLD.rematched_by
+       AND NEW.receipt_ref <=> OLD.receipt_ref) THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'marker handoff hanya writer otoritas (audit94)';
+  END IF;
+END
+--------------
+
+ERROR 1054 (42S22) at line 64: Unknown column '<matched_id>' in 'NEW'

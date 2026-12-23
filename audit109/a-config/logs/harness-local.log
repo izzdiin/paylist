@@ -1,0 +1,35 @@
+PASS probe valid rc0+parse_ok_format
+PASS probe valid literal disetujui keluar
+PASS probe valid secret tidak keluar
+PASS probe valid boolean target/fase
+PASS probe redacted format-valid DB_NAME
+PASS probe redacted format-valid DB_USERNAME
+PASS probe redacted format-valid APP_ENV
+PASS probe redacted format-valid DB_HOST
+PASS probe redacted format-valid DB_TLS_MODE
+PASS probe redacted format-valid DB_ROLE
+PASS probe redacted format-valid PAYLIST_MIDTRANS_CHECKOUT_ENABLED
+PASS probe marker tidak keluar secret-key
+PASS probe marker tidak keluar comment
+PASS probe marker tidak keluar json-line
+PASS probe tanpa --format ditolak rc!=0
+PASS probe define eksplisit field+secret aman
+PASS probe define-text sbg env tidak infer
+PASS probe define duplikat flag
+PASS probe missing aman
+PASS probe legacy di phase2 boolean false
+PASS static db_config require env_loader.php persis
+PASS static tidak ada nama *_failclosed
+PASS static tidak ada die(
+PASS static CLI exit(1) di config_fail
+PASS static web 503 generik
+PASS static tepat satu mysqli_real_connect
+PASS static connect/query ditekan warning + report off
+PASS static tanpa getenv/process-env
+PASS static tanpa literal produksi lama
+PASS static dua fase + legacy hanya phase1
+PASS static phase2 tls hanya require-verify (map)
+PASS static pin override ditolak
+PASS static probe tanpa regex bentuk _safe
+PASS static probe format eksplisit wajib
+RESULT PASS=34 FAIL=0

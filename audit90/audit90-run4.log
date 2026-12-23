@@ -1,0 +1,146 @@
+AUDIT90-A mulai waktu=2026-12-18T14:18:51+07:00 host=laptopgrt2
+network iso a90a-net 172.25.0.0/16 dibuat (staging-net tidak diubah)
+TLS ca_fp=8F:25:B6:CF:04:67:7B:66:20:D0:98:55:32:D5:D2:6D:CE:3D:3B:9C:43:48:24:1F:FF:18:7B:CE:D3:BC:D7:33
+PASS DB iso TLS hidup 172.25.0.90 server_id9001
+PASS skema iso sintetis + user scoped RO/writer REQUIRE SSL + web primer tabel notify saja
+mounts exec=[] db=[{"Type":"bind","Source":"/root/audit90-work/tls","Destination":"/tls","Mode":"ro","RW":false,"Propagation":"rprivate"},{"Type":"volume","Name":"b5c64dcaa6bc9ed3b6cf147b766bbc46f18d6047e04593f44141a3a9a70447cb","Source":"/var/lib/docker/volumes/b5c64dcaa6bc9ed3b6cf147b766bbc46f18d6047e04593f44141a3a9a70447cb/_data","Destination":"/var/lib/mysql","Driver":"local","Mode":"","RW":true,"Propagation":""}]
+PASS provisi OS web1002/1006 operator1000 backup1001 grup authority1005 perms strict
+lint PHP tree+harness:
+lint_fail=0
+PASS lint PHP tree audit90+harness
+init-journal operator uid1000 (release_enabled=false): {"ok":true,"applied":false,"note":"genesis journal terprovisi; owner pin identitas ini ke config sebelum release_enabled=true (audit87)","journal_identity":{"device":106,"inode":10749342,"genesis_sha256":"2f2be0a63a7531b6be787ddfdd358646bff0fd7cfe49bf1ed241603fd06aed1f"},"lock_identity":{"device":106,"inode":10749341}}
+PASS genesis journal+anchor operator config disabled web_identity terpin
+stat provisi (mode uid gid path):
+751 1000 1005 /srv/a90
+750 1000 1005 /srv/a90/authority
+640 1000 1005 /srv/a90/paylist-release-authority.json
+660 1000 1005 /srv/a90/authority/release.lock
+660 1000 1005 /srv/a90/authority/cross-audit.jsonl
+660 1000 1005 /srv/a90/authority/cross-audit.jsonl.head-anchor.json
+644 1000 1005 /srv/a90/authority/ca.pem
+640 1000 1006 /srv/a90/html/db_config.php
+PASS web SAPI hidup uid1002 gid1006 NoNewPrivs
+== OS identitas ==
+PASS web uid1002 gid1006 grup hanya 1006 (di luar authority 1005)
+PASS operator uid1000 grup authority 1005
+PASS backup uid1001 grup authority 1005 terpisah operator
+passwd: a90op:x:1000:1005::/home/a90op:/usr/sbin/nologin
+passwd: a90backup:x:1001:1005::/home/a90backup:/usr/sbin/nologin
+passwd: a90web:x:1002:1006::/home/a90web:/usr/sbin/nologin
+PASS web tidak bisa setpriv/run-as operator
+PASS web tidak punya sudo (absen/ditolak)
+PASS tidak ada entri sudoers untuk web
+PASS proses web SAPI aktual uid1002
+web-proc pid=150 gid=1006 groups=NStgid:	150 CapEff=0000000000000000 NoNewPrivs=1
+PASS web proc gid1006 tanpa grup 1005, CapEff nol, NoNewPrivs=1
+stat provisi (mode uid gid path):
+751 1000 1005 /srv/a90
+755 1000 1005 /srv/a90/html
+640 1000 1005 /srv/a90/paylist-release-authority.json
+750 1000 1005 /srv/a90/authority
+660 1000 1005 /srv/a90/authority/cross-audit.jsonl
+660 1000 1005 /srv/a90/authority/release.lock
+660 1000 1005 /srv/a90/authority/cross-audit.jsonl.head-anchor.json
+644 1000 1005 /srv/a90/authority/ca.pem
+640 1000 1006 /srv/a90/html/db_config.php
+644 1000 1005 /srv/a90/html/bayarQR/release_authority.php
+644 1000 1005 /srv/a90/html/bayarQR/containment_release.php
+644 1000 1005 /srv/a90/html/bayarQR/notify.php
+== OS negatif web: path terlindungi ==
+PASS web tidak bisa baca /srv/a90/paylist-release-authority.json
+PASS web php file_get_contents ditolak /srv/a90/paylist-release-authority.json
+PASS web tidak bisa baca /srv/a90/authority/cross-audit.jsonl
+PASS web php file_get_contents ditolak /srv/a90/authority/cross-audit.jsonl
+PASS web tidak bisa baca /srv/a90/authority/release.lock
+PASS web php file_get_contents ditolak /srv/a90/authority/release.lock
+PASS web tidak bisa baca /srv/a90/authority/cross-audit.jsonl.head-anchor.json
+PASS web php file_get_contents ditolak /srv/a90/authority/cross-audit.jsonl.head-anchor.json
+PASS web tidak bisa baca /srv/a90/authority/ca.pem
+PASS web php file_get_contents ditolak /srv/a90/authority/ca.pem
+PASS web tidak bisa list direktori authority
+PASS web tidak bisa buat berkas di authority
+PASS web tidak writable /srv/a90/html/bayarQR/release_authority.php
+PASS web tidak writable /srv/a90/html/paylist/release_authority.php
+PASS web tidak writable /srv/a90/html/bayarQR/containment_release.php
+PASS web tidak writable /srv/a90/html/bayarQR/notify.php
+PASS web tidak writable /srv/a90/html/db_config.php
+PASS web tidak writable /srv/a90/paylist-release-authority.json
+PASS web tidak writable /srv/a90/authority/cross-audit.jsonl
+PASS web tidak bisa buat berkas di webroot tree otoritas
+PASS db_config web tanpa user writer/RO authority
+== Notify karantina web + direct CLI web ditolak ==
+PASS heartbeat terautentikasi web ok logged
+PASS notify payment web dikarantina ambiguous route-hold
+PASS karantina notify durabel di DB nol applied
+PASS duplikat notify idempoten karantina nol kredit kedua
+PASS notify tanpa secret sah 401
+PASS direct CLI release uid web ditolak nol kredit
+PASS direct CLI web ditolak: --list
+PASS direct CLI web ditolak: --journal-identity
+PASS direct CLI web ditolak: --journal-reconcile --actor=Izzudin
+PASS direct CLI web ditolak: --journal-backup=/srv/a90/authority/backups/web.jsonl --actor=Izzudin
+PASS direct CLI web ditolak: --journal-restore=/srv/a90/authority/backups/web.jsonl --actor=Izzudin
+PASS direct CLI web ditolak: --init-journal --actor=Izzudin
+PASS journal tidak bergerak sesudah semua direct CLI web
+PASS operator CLI --list jalan antrean karantina
+PASS backup CLI --list jalan
+PASS backup tidak bisa baca db_config primer web (CLI otoritas tanpa db_config)
+PASS operator journal-reconcile awal PASS
+PASS backup journal-reconcile PASS
+PASS koneksi DB primer web (db_config) jalan
+grant web primer: GRANT USAGE ON *.* TO `a90_web_v2`@`172.%` IDENTIFIED BY PASSWORD '<redacted>' | GRANT SELECT ON `a90_v2_iso`.`paylist_config` TO `a90_web_v2`@`172.%` | GRANT SELECT, INSERT, UPDATE ON `a90_v2_iso`.`qris_notif_log` TO `a90_web_v2`@`172.%`
+PASS grant web hanya tabel notify/config, tanpa skema wg/ops/proforma
+PASS web primer ditolak tulis ops tuple
+PASS web primer ditolak baca skema billing lain
+== Journal scan tuntas >500 histori ==
+FAIL seed 520 reservasi journal operator CLI :: rc=1 Could not open input file: /srv/a90/harness/audit90-seed.php
+FAIL reconcile PASS scan tuntas >500 log+ops berkorespondensi :: {"ok":false,"applied":false,"note":"marker DB billing 'warganet' log 10001 origin_hash=590130048cced45e628a913a344f4c96f1fbc6f67ace228bdcec8fcf7a02c3ee tanpa reservasi journal (journal rollback\/hilang\/tail-loss) \u2014 BLOCK, rekonsiliasi journal+DB owner SLA <=24 jam, nol kredit baru (audit90)","journal_scan":{"reservations":0,"scanned_log":1,"scanned_ops":0,"page_size":200},"authority_decision":"BLOCK_JOURNAL_DIVERGED"}
+scan={"reservations":0,"scanned_log":1,"scanned_ops":0,"page_size":200}
+FAIL orphan marker log di luar halaman pertama BLOCK diverged :: {"ok":false,"applied":false,"note":"marker DB billing 'warganet' log 10001 origin_hash=590130048cced45e628a913a344f4c96f1fbc6f67ace228bdcec8fcf7a02c3ee tanpa reservasi journal (journal rollback\/hilang\/tail-loss) \u2014 BLOCK, rekonsiliasi journal+DB owner SLA <=24 jam, nol kredit baru (audit90)","journal_scan":{"reservations":0,"scanned_log":1,"scanned_ops":0,"page_size":200},"authority_decision":"BLOCK_JOURNAL_DIVERGED"}
+FAIL orphan tuple ops di luar halaman pertama BLOCK diverged :: {"ok":false,"applied":false,"note":"marker DB billing 'warganet' log 10001 origin_hash=590130048cced45e628a913a344f4c96f1fbc6f67ace228bdcec8fcf7a02c3ee tanpa reservasi journal (journal rollback\/hilang\/tail-loss) \u2014 BLOCK, rekonsiliasi journal+DB owner SLA <=24 jam, nol kredit baru (audit90)","journal_scan":{"reservations":0,"scanned_log":1,"scanned_ops":0,"page_size":200},"authority_decision":"BLOCK_JOURNAL_DIVERGED"}
+FAIL reconcile PASS lagi sesudah orphan dibuang fixture :: {"ok":false,"applied":false,"note":"marker DB billing 'warganet' log 10001 origin_hash=590130048cced45e628a913a344f4c96f1fbc6f67ace228bdcec8fcf7a02c3ee tanpa reservasi journal (journal rollback\/hilang\/tail-loss) \u2014 BLOCK, rekonsiliasi journal+DB owner SLA <=24 jam, nol kredit baru (audit90)","journal_scan":{"reservations":0,"scanned_log":1,"scanned_ops":0,"page_size":200},"authority_decision":"BLOCK_JOURNAL_DIVERGED"}
+== Marker korup + korespondensi ==
+PASS marker korup BLOCK bukan skip: note origin-pending korup
+PASS marker korup BLOCK bukan skip: payload handoff JSON korup
+PASS marker korup BLOCK bukan skip: ops result_json korup ber-origin_hash
+PASS marker korup BLOCK bukan skip: ops origin_hash kosong
+PASS marker korup BLOCK bukan skip: handoff-closed legacy tak terparse
+FAIL korespondensi marker payment mismatch BLOCK :: {"ok":false,"applied":false,"note":"marker DB billing 'warganet' log 10001 origin_hash=590130048cced45e628a913a344f4c96f1fbc6f67ace228bdcec8fcf7a02c3ee tanpa reservasi journal (journal rollback\/hilang\/tail-loss) \u2014 BLOCK, rekonsiliasi journal+DB owner SLA <=24 jam, nol kredit baru (audit90)","journal_scan":{"reservations":0,"scanned_log":1,"scanned_ops":0,"page_size":200},"authority_decision":"BLOCK_JOURNAL_DIVERGED"}
+PASS korespondensi tuple ops amount mismatch BLOCK
+PASS korespondensi payload handoff evidence mismatch BLOCK
+FAIL payload handoff berkorespondensi PASS :: {"ok":false,"applied":false,"note":"marker DB billing 'warganet' log 10001 origin_hash=590130048cced45e628a913a344f4c96f1fbc6f67ace228bdcec8fcf7a02c3ee tanpa reservasi journal (journal rollback\/hilang\/tail-loss) \u2014 BLOCK, rekonsiliasi journal+DB owner SLA <=24 jam, nol kredit baru (audit90)","journal_scan":{"reservations":0,"scanned_log":1,"scanned_ops":0,"page_size":200},"authority_decision":"BLOCK_JOURNAL_DIVERGED"}
+FAIL handoff-closed berkorespondensi PASS :: {"ok":false,"applied":false,"note":"marker DB billing 'warganet' log 10001 origin_hash=590130048cced45e628a913a344f4c96f1fbc6f67ace228bdcec8fcf7a02c3ee tanpa reservasi journal (journal rollback\/hilang\/tail-loss) \u2014 BLOCK, rekonsiliasi journal+DB owner SLA <=24 jam, nol kredit baru (audit90)","journal_scan":{"reservations":0,"scanned_log":1,"scanned_ops":0,"page_size":200},"authority_decision":"BLOCK_JOURNAL_DIVERGED"}
+FAIL reconcile PASS sesudah semua fixture korup/mismatch dibersihkan :: {"ok":false,"applied":false,"note":"marker DB billing 'warganet' log 10001 origin_hash=590130048cced45e628a913a344f4c96f1fbc6f67ace228bdcec8fcf7a02c3ee tanpa reservasi journal (journal rollback\/hilang\/tail-loss) \u2014 BLOCK, rekonsiliasi journal+DB owner SLA <=24 jam, nol kredit baru (audit90)","journal_scan":{"reservations":0,"scanned_log":1,"scanned_ops":0,"page_size":200},"authority_decision":"BLOCK_JOURNAL_DIVERGED"}
+== Config web_identity negatif ==
+PASS config web uid=operator BLOCK
+PASS config web gid=grup authority BLOCK
+PASS config pulih persis digest
+FAIL reconcile PASS sesudah config pulih
+== Backup / tail-loss / restore freshness ==
+PASS backup journal operator PASS manifest+anchor head persis
+FAIL backup journal aktor backup Ridwan uid1001 PASS :: {"ok":false,"applied":false,"note":"backup journal gagal dibuat eksklusif \u2014 BLOCK (audit89)","authority_decision":"BLOCK_JOURNAL_BACKUP"}
+PASS restore saat release_enabled=true BLOCK journal utuh
+FAIL tail reservasi journal-only tertulis anchor maju :: rc=1 Could not open input file: /srv/a90/harness/audit90-seed.php
+PASS backup segar sesudah tail PASS head=anchor
+FAIL restore backup stale vs journal aktif valid BLOCK_JOURNAL_STALE utuh :: {"ok":false,"applied":false,"note":"marker DB billing 'warganet' log 10001 origin_hash=590130048cced45e628a913a344f4c96f1fbc6f67ace228bdcec8fcf7a02c3ee tanpa reservasi journal (journal rollback\/hilang\/tail-loss) \u2014 BLOCK, rekonsiliasi journal+DB owner SLA <=24 jam, nol kredit baru (audit90) \u2014 restore backup stale\/divergen ditolak sebelum swap, journal aktif tidak disentuh (audit89)","journal_scan":{"reservations":0,"scanned_log":1,"scanned_ops":0,"page_size":200},"authority_decision":"BLOCK_JOURNAL_DIVERGED"}
+PASS restore aktor backup ditolak operator-only
+PASS journal aktif dihapus fixture (anchor tetap ada)
+FAIL missing active + backup lama tail-loss BLOCK freshness journal tetap absen :: {"ok":false,"applied":false,"note":"marker DB billing 'warganet' log 10001 origin_hash=590130048cced45e628a913a344f4c96f1fbc6f67ace228bdcec8fcf7a02c3ee tanpa reservasi journal (journal rollback\/hilang\/tail-loss) \u2014 BLOCK, rekonsiliasi journal+DB owner SLA <=24 jam, nol kredit baru (audit90) \u2014 restore backup stale\/divergen ditolak sebelum swap, journal aktif tidak disentuh (audit89)","journal_scan":{"reservations":0,"scanned_log":1,"scanned_ops":0,"page_size":200},"authority_decision":"BLOCK_JOURNAL_DIVERGED"}
+PASS restore manifest head tamper BLOCK journal tetap absen
+PASS restore manifest symlink BLOCK journal tetap absen
+FAIL missing active + restore segar persis anchor PASS head/hash terverifikasi :: {"ok":false,"applied":false,"note":"marker DB billing 'warganet' log 10001 origin_hash=590130048cced45e628a913a344f4c96f1fbc6f67ace228bdcec8fcf7a02c3ee tanpa reservasi journal (journal rollback\/hilang\/tail-loss) \u2014 BLOCK, rekonsiliasi journal+DB owner SLA <=24 jam, nol kredit baru (audit90) \u2014 restore backup stale\/divergen ditolak sebelum swap, journal aktif tidak disentuh (audit89)","journal_scan":{"reservations":0,"scanned_log":1,"scanned_ops":0,"page_size":200},"authority_decision":"BLOCK_JOURNAL_DIVERGED"}
+FAIL re-pin inode baru + reconcile PASS sesudah restore :: {"ok":false,"applied":false,"note":"journal_identity config wajib device\/inode terpin pra-provisi \u2014 release disabled fail-closed (audit87)","authority_decision":"BLOCK_DISABLED"}
+FAIL backup b3 sebelum uji truncasi PASS
+
+Warning: file(/srv/a90/authority/cross-audit.jsonl): Failed to open stream: No such file or directory in /srv/a90/harness/audit90-harness.php on line 588
+
+Fatal error: Uncaught TypeError: array_slice(): Argument #1 ($array) must be of type array, false given in /srv/a90/harness/audit90-harness.php:589
+Stack trace:
+#0 /srv/a90/harness/audit90-harness.php(589): array_slice(false, 0, 10)
+#1 {main}
+  thrown in /srv/a90/harness/audit90-harness.php on line 589
+harness_rc=255 waktu=2026-12-18T14:19:51+07:00
+container iso sisa=0 network iso sisa=0 berkas secret/tls sisa=0 (wajib 0)
+PASS cleanup container+network+secret iso terverifikasi
+AUDIT90-A runner PASS=7 FAIL=0 harness_rc=255 waktu=2026-12-18T14:19:54+07:00
+RUNNER_EXIT=1

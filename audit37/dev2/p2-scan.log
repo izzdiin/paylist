@@ -1,0 +1,14 @@
+tabel nyata qris_notif_log rows=1765 nominal_terpadat= count=1628
+sampel ter-apply amount=124571 pkg=com.netter.poster
+EXPLAIN spent_source-like:
+{"id":"1","select_type":"SIMPLE","table":"qris_notif_log","type":"ref","possible_keys":"idx_amount","key":"idx_amount","key_len":"9","ref":"const","rows":"1","Extra":"Using where; Using filesort"}
+EXPLAIN klaim PK:
+{"id":"1","select_type":"SIMPLE","table":"qris_spent_claims","type":"const","possible_keys":"PRIMARY,idx_spent_amount","key":"PRIMARY","key_len":"514","ref":"const,const","rows":"1","Extra":""}
+nyata durable_spent_source iters=200 total_ms=777.44 per_call_ms=3.887 hasil=null
+nyata spent_source_72jam iters=200 total_ms=807.85 per_call_ms=4.039 hasil=null
+nyata spent_claim_lookup iters=200 total_ms=736.51 per_call_ms=3.683 hasil={"account":"qris-pool","claim_key":"3cfa6d92bf5fe071f9e4bd23c676c8c227b6341e14f12ee7d75e8999c9e917aa","amount":124571,"log_id":2748,"proforma_id":4158,"claim_kind":"backfill","created_at":"2026-12-11 00:06:13"}
+sintetis rows=100000 senominal_target=500
+EXPLAIN sintetis spent-like:
+{"id":"1","select_type":"SIMPLE","table":"a37_scan_synth","type":"ref","possible_keys":"idx_amount","key":"idx_amount","key_len":"9","ref":"const","rows":"500","Extra":"Using where; Using filesort"}
+sintetis scan senominal iters=200 total_ms=2002.65 per_call_ms=10.013 hasil={"id":"1"}
+tabel temporary di-drop, sesi selesai

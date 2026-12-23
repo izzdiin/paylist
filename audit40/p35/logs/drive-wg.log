@@ -1,0 +1,172 @@
+backup dir: /usr/local/app/app-warganet-staging/backup-audit40-20261212
+No syntax errors detected in /tmp/a40-backup-tables.php
+No syntax errors detected in /tmp/a40-backfill-wg.php
+No syntax errors detected in /tmp/a40-index-wg.php
+No syntax errors detected in /tmp/a40-harness-wg.php
+sha paylist_match live: 94c261fbfe0a91e1c3f4eb2a0e27436a360654b8ddf7d2a6137adbab60474929  /var/www/html/paylist/paylist_match.php
+=== /tmp/a40-harness-wg.php state ===
+P997={"status_pembayaran":"ISOLIR","masa_aktif":"0","poin":"0"}
+918logged=3 outbox=0 klaim=42
+rc=0
+=== /tmp/a40-backfill-wg.php map ===
+PETA wg ledger-manual>7hari baris=19 nominal-turunan-unik=4 baris-uncovered=19 klaim-total=42 klaim-backfill-manual=0 account=warganet
+MAP-OK
+rc=0
+=== backup skema+data tabel terkait ===
+backup pemasukan baris=1270
+backup payment baris=1150
+backup paylist_spent_claims baris=42
+backup paylist_spent_amount_locks baris=60
+backup berkas=/tmp/a40-backup-wg.sql bytes=390989 sha256=ae036d63c50004a1de7b27f23c295a1cf3e700b9697f13352762315ea43bd333
+rc=0
+ae036d63c50004a1de7b27f23c295a1cf3e700b9697f13352762315ea43bd333  /usr/local/app/app-warganet-staging/backup-audit40-20261212/a40-backup-wg.sql
+total 612
+drwxr-xr-x  2 root root   4096 Dec 12 17:17 .
+drwxr-xr-x 32 root root   4096 Dec 12 17:17 ..
+-rw-r--r--  1 root root 390989 Dec 12 17:17 a40-backup-wg.sql
+-rw-r--r--  1 root root  66079 Dec 12 11:08 effect_outbox.php.bak-20261212-audit40
+-rw-r--r--  1 root root  10355 Dec 12 15:59 history_proforma.php.bak-20261212-audit40
+-rw-r--r--  1 root root   1661 Dec 12 17:17 outbox-source-migration.log
+-rw-r--r--  1 root root  22277 Dec 12 15:59 paylist_apply.php.bak-20261212-audit40
+-rw-r--r--  1 root root 113542 Dec 12 15:59 paylist_match.php.bak-20261212-audit40
+=== /tmp/a40-index-wg.php explain sebelum ===
+EXPLAIN[sebelum] SELECT m.id_pembayaran, m.idtrx, m.id_pelanggan, m.tagihan, m.tanggal_pembayaran, p.id AS payment_id, p.tagihan AS p_tagihan, p.kode_unik FROM pemasukan m LEFT JOIN payment p ON p.idtrx = m.idtrx WHERE m.tipe_payment = 'manual' AND m.tanggal_pembayaran BETWEEN DATE_SUB(CURDATE(), INTERVAL 7 DAY) AND DATE_ADD(CURDATE(), INTERVAL 1 DAY) AND (CAST(m.tagihan AS DECIMAL(14,2)) = 614501 OR CAST(m.tagihan AS DECIMAL(14,2)) = 610000 OR m.id_pelanggan = 999999870 OR p.kode_unik IS NOT NULL) ORDER BY m.tanggal_pembayaran DESC, m.id_pembayaran DESC
+EXPLAIN[sebelum] table=m type=ALL possible_keys=id_pelanggan key=NULL key_len=NULL rows=1270 Extra=Using where; Using temporary; Using filesort
+EXPLAIN[sebelum] table=p type=ALL possible_keys=NULL key=NULL key_len=NULL rows=1150 Extra=Using where; Using join buffer (flat, BNL join)
+EXPLAIN[sebelum-idtrx] SELECT COUNT(*) AS n FROM pemasukan WHERE idtrx = 'INV-A40-TIDAK-ADA'
+EXPLAIN[sebelum-idtrx] table=pemasukan type=ALL possible_keys=NULL key=NULL key_len=NULL rows=1270 Extra=Using where
+index pemasukan PRIMARY(id_pembayaran)
+index pemasukan id_pelanggan(id_pelanggan)
+index payment PRIMARY(id)
+index payment idx_kode_unik(kode_unik)
+rc=0
+=== /tmp/a40-index-wg.php timing sebelum ===
+TIMING[sebelum] query-ledger-analog iterasi=200 total=383.2ms per-query=1.916ms baris-per-query=0
+rc=0
+=== /tmp/a40-backfill-wg.php backfill ===
+PETA wg ledger-manual>7hari baris=19 nominal-turunan-unik=4 baris-uncovered=19 klaim-total=42 klaim-backfill-manual=0 account=warganet
+BACKFILL wg klaim-sebelum=42 klaim-baru=19 dilewati-sudah-ada=0 kunci-nominal-baru=4 klaim-sesudah=61 uncovered-sebelum=19
+PETA wg ledger-manual>7hari baris=19 nominal-turunan-unik=4 baris-uncovered=0 klaim-total=61 klaim-backfill-manual=19 account=warganet
+BACKFILL uncovered-sesudah=0 PASS
+rc=0
+=== backfill jalan kedua (idempoten) ===
+=== /tmp/a40-backfill-wg.php backfill ===
+PETA wg ledger-manual>7hari baris=19 nominal-turunan-unik=4 baris-uncovered=0 klaim-total=61 klaim-backfill-manual=19 account=warganet
+BACKFILL wg klaim-sebelum=61 klaim-baru=0 dilewati-sudah-ada=19 kunci-nominal-baru=0 klaim-sesudah=61 uncovered-sebelum=0
+PETA wg ledger-manual>7hari baris=19 nominal-turunan-unik=4 baris-uncovered=0 klaim-total=61 klaim-backfill-manual=19 account=warganet
+BACKFILL uncovered-sesudah=0 PASS
+rc=0
+=== /tmp/a40-backfill-wg.php verify ===
+PETA wg ledger-manual>7hari baris=19 nominal-turunan-unik=4 baris-uncovered=0 klaim-total=61 klaim-backfill-manual=19 account=warganet
+VERIFY uncovered=0 PASS
+rc=0
+=== /tmp/a40-index-wg.php step1 ===
+INDEKS idx_a40_ledger_manual DIBUAT 474.4ms DDL: ALTER TABLE pemasukan ADD INDEX idx_a40_ledger_manual (tipe_payment, tanggal_pembayaran, id_pelanggan)
+rc=0
+=== /tmp/a40-index-wg.php explain sesudah-step1 ===
+EXPLAIN[sesudah-step1] SELECT m.id_pembayaran, m.idtrx, m.id_pelanggan, m.tagihan, m.tanggal_pembayaran, p.id AS payment_id, p.tagihan AS p_tagihan, p.kode_unik FROM pemasukan m LEFT JOIN payment p ON p.idtrx = m.idtrx WHERE m.tipe_payment = 'manual' AND m.tanggal_pembayaran BETWEEN DATE_SUB(CURDATE(), INTERVAL 7 DAY) AND DATE_ADD(CURDATE(), INTERVAL 1 DAY) AND (CAST(m.tagihan AS DECIMAL(14,2)) = 614501 OR CAST(m.tagihan AS DECIMAL(14,2)) = 610000 OR m.id_pelanggan = 999999870 OR p.kode_unik IS NOT NULL) ORDER BY m.tanggal_pembayaran DESC, m.id_pembayaran DESC
+EXPLAIN[sesudah-step1] table=m type=range possible_keys=id_pelanggan,idx_a40_ledger_manual key=idx_a40_ledger_manual key_len=206 rows=1 Extra=Using index condition; Using temporary; Using filesort
+EXPLAIN[sesudah-step1] table=p type=ALL possible_keys=NULL key=NULL key_len=NULL rows=1150 Extra=Using where; Using join buffer (flat, BNL join)
+EXPLAIN[sesudah-step1-idtrx] SELECT COUNT(*) AS n FROM pemasukan WHERE idtrx = 'INV-A40-TIDAK-ADA'
+EXPLAIN[sesudah-step1-idtrx] table=pemasukan type=ALL possible_keys=NULL key=NULL key_len=NULL rows=1270 Extra=Using where
+index pemasukan PRIMARY(id_pembayaran)
+index pemasukan id_pelanggan(id_pelanggan)
+index pemasukan idx_a40_ledger_manual(tipe_payment)
+index pemasukan idx_a40_ledger_manual(tanggal_pembayaran)
+index pemasukan idx_a40_ledger_manual(id_pelanggan)
+index payment PRIMARY(id)
+index payment idx_kode_unik(kode_unik)
+rc=0
+=== /tmp/a40-index-wg.php step2 ===
+INDEKS idx_a40_payment_idtrx DIBUAT 376.7ms DDL: ALTER TABLE payment ADD INDEX idx_a40_payment_idtrx (idtrx)
+rc=0
+=== /tmp/a40-index-wg.php explain sesudah-step2 ===
+EXPLAIN[sesudah-step2] SELECT m.id_pembayaran, m.idtrx, m.id_pelanggan, m.tagihan, m.tanggal_pembayaran, p.id AS payment_id, p.tagihan AS p_tagihan, p.kode_unik FROM pemasukan m LEFT JOIN payment p ON p.idtrx = m.idtrx WHERE m.tipe_payment = 'manual' AND m.tanggal_pembayaran BETWEEN DATE_SUB(CURDATE(), INTERVAL 7 DAY) AND DATE_ADD(CURDATE(), INTERVAL 1 DAY) AND (CAST(m.tagihan AS DECIMAL(14,2)) = 614501 OR CAST(m.tagihan AS DECIMAL(14,2)) = 610000 OR m.id_pelanggan = 999999870 OR p.kode_unik IS NOT NULL) ORDER BY m.tanggal_pembayaran DESC, m.id_pembayaran DESC
+EXPLAIN[sesudah-step2] table=m type=range possible_keys=id_pelanggan,idx_a40_ledger_manual key=idx_a40_ledger_manual key_len=206 rows=1 Extra=Using index condition; Using filesort
+EXPLAIN[sesudah-step2] table=p type=ref possible_keys=idx_a40_payment_idtrx key=idx_a40_payment_idtrx key_len=1022 rows=1 Extra=Using where
+EXPLAIN[sesudah-step2-idtrx] SELECT COUNT(*) AS n FROM pemasukan WHERE idtrx = 'INV-A40-TIDAK-ADA'
+EXPLAIN[sesudah-step2-idtrx] table=pemasukan type=ALL possible_keys=NULL key=NULL key_len=NULL rows=1270 Extra=Using where
+index pemasukan PRIMARY(id_pembayaran)
+index pemasukan id_pelanggan(id_pelanggan)
+index pemasukan idx_a40_ledger_manual(tipe_payment)
+index pemasukan idx_a40_ledger_manual(tanggal_pembayaran)
+index pemasukan idx_a40_ledger_manual(id_pelanggan)
+index payment PRIMARY(id)
+index payment idx_kode_unik(kode_unik)
+index payment idx_a40_payment_idtrx(idtrx)
+rc=0
+=== /tmp/a40-index-wg.php step3 ===
+INDEKS idx_a40_pemasukan_idtrx DIBUAT 409.6ms DDL: ALTER TABLE pemasukan ADD INDEX idx_a40_pemasukan_idtrx (idtrx)
+rc=0
+=== /tmp/a40-index-wg.php explain sesudah ===
+EXPLAIN[sesudah] SELECT m.id_pembayaran, m.idtrx, m.id_pelanggan, m.tagihan, m.tanggal_pembayaran, p.id AS payment_id, p.tagihan AS p_tagihan, p.kode_unik FROM pemasukan m LEFT JOIN payment p ON p.idtrx = m.idtrx WHERE m.tipe_payment = 'manual' AND m.tanggal_pembayaran BETWEEN DATE_SUB(CURDATE(), INTERVAL 7 DAY) AND DATE_ADD(CURDATE(), INTERVAL 1 DAY) AND (CAST(m.tagihan AS DECIMAL(14,2)) = 614501 OR CAST(m.tagihan AS DECIMAL(14,2)) = 610000 OR m.id_pelanggan = 999999870 OR p.kode_unik IS NOT NULL) ORDER BY m.tanggal_pembayaran DESC, m.id_pembayaran DESC
+EXPLAIN[sesudah] table=m type=range possible_keys=id_pelanggan,idx_a40_ledger_manual key=idx_a40_ledger_manual key_len=206 rows=1 Extra=Using index condition; Using filesort
+EXPLAIN[sesudah] table=p type=ref possible_keys=idx_a40_payment_idtrx key=idx_a40_payment_idtrx key_len=1022 rows=1 Extra=Using where
+EXPLAIN[sesudah-idtrx] SELECT COUNT(*) AS n FROM pemasukan WHERE idtrx = 'INV-A40-TIDAK-ADA'
+EXPLAIN[sesudah-idtrx] table=pemasukan type=ref possible_keys=idx_a40_pemasukan_idtrx key=idx_a40_pemasukan_idtrx key_len=1023 rows=1 Extra=Using where; Using index
+index pemasukan PRIMARY(id_pembayaran)
+index pemasukan id_pelanggan(id_pelanggan)
+index pemasukan idx_a40_ledger_manual(tipe_payment)
+index pemasukan idx_a40_ledger_manual(tanggal_pembayaran)
+index pemasukan idx_a40_ledger_manual(id_pelanggan)
+index pemasukan idx_a40_pemasukan_idtrx(idtrx)
+index payment PRIMARY(id)
+index payment idx_kode_unik(kode_unik)
+index payment idx_a40_payment_idtrx(idtrx)
+rc=0
+=== /tmp/a40-index-wg.php timing sesudah ===
+TIMING[sesudah] query-ledger-analog iterasi=200 total=178.3ms per-query=0.892ms baris-per-query=0
+rc=0
+=== /tmp/a40-harness-wg.php setup ===
+PASS setup nominal fixture 916511 belum terklaim
+PASS setup nominal fixture 930000 belum terklaim
+PASS setup nominal fixture 936653 belum terklaim
+PASS setup nominal fixture 956794 belum terklaim
+PASS setup 918/919/920 logged 3
+HASIL SETUP: 5 PASS, 0 FAIL
+rc=0
+=== backfill fixture legacy (run ketiga) ===
+=== /tmp/a40-backfill-wg.php backfill ===
+PETA wg ledger-manual>7hari baris=21 nominal-turunan-unik=6 baris-uncovered=2 klaim-total=61 klaim-backfill-manual=19 account=warganet
+BACKFILL wg klaim-sebelum=61 klaim-baru=2 dilewati-sudah-ada=19 kunci-nominal-baru=2 klaim-sesudah=63 uncovered-sebelum=2
+PETA wg ledger-manual>7hari baris=21 nominal-turunan-unik=6 baris-uncovered=0 klaim-total=63 klaim-backfill-manual=21 account=warganet
+BACKFILL uncovered-sesudah=0 PASS
+rc=0
+=== /tmp/a40-harness-wg.php replay ===
+PASS replay B klaim backfill tertanam
+log B1 id=4609 amount=916511
+{"status":"logged","candidates":0,"suspected":true,"via":"a37-spent-claim","suspected_of":null,"loser_noted":true}
+PASS replay B legacy>7hari tertahan karantina, kandidat UNPAID
+{"ok":true,"log_id":4609,"before":"logged","after":"logged","applied":false,"note":"tetap logged \u2014 tidak ada kandidat yang cocok","candidates":0,"applied_at":null,"apply_note":"diduga pembayaran ganda (A37 klaim spent): nominal sama sudah diklaim pembayaran sebelumnya pada akun yang sama \u2014 ditahan untuk tinjauan operator; lepas manual berbukti bila memang pembayaran berbeda","rematch_count":1,"last_rematch_at":"2026-12-12 17:18:01","rematched_by":"a40-operator"}
+PASS replay B rematch otomatis tetap tertahan
+{"ok":true,"log_id":4609,"mode":"manual-release","before":"logged","after":"matched","applied":true,"note":"lepas-manual + dilunasi","id_pelanggan":"999999840","payment":2753,"applied_at":"2026-12-12 17:18:01","apply_note":"lepas-manual-a37: bukti BUKTI-A40-B-00000001; provider gopay; oleh a40-operator \u2014 lunas via Paylist (payment 2753, idtrx A40-B1)","rematch_count":2,"last_rematch_at":"2026-12-12 17:18:01","rematched_by":"a40-operator"}
+PASS replay B pembayaran asli berbeda lepas berbukti lunas
+log B2 id=4610 amount=916511
+{"status":"logged","candidates":0,"spent":true,"spent_of":4609}
+PASS replay B kedua sesudah lepas tetap tertahan, B2 UNPAID (tidak lunas ganda)
+PASS residual E klaim tagihan-dasar tertanam
+log E1 id=4611 amount=936653
+{"status":"matched","candidates":1,"id_pelanggan":"999999839","payment":2755,"transitioned":true}
+RESIDUAL-E hasil match={"status":"matched","candidates":1,"id_pelanggan":"999999839","payment":2755,"transitioned":true} applied={"applied":true,"note":"lunas via Paylist (payment 2755, idtrx A40-E1)","attempts":1} payment=PAID
+PASS RESIDUAL-E-TERBUKTI dasar-saja>7hari event nominal-harapan lunas (wg tanpa pindai identitas ledger)
+log L1 id=4612 amount=956794
+{"status":"matched","candidates":1,"id_pelanggan":"999999838","payment":2756,"transitioned":true}
+PASS sah L nominal berbeda tanpa klaim lunas normal
+HASIL REPLAY: 8 PASS, 0 FAIL
+rc=0
+=== /tmp/a40-harness-wg.php cleanup ===
+PASS cleanup fixture payment/log/pemasukan/pelanggan 0
+PASS cleanup klaim fixture 0
+PASS cleanup outbox 0
+PASS cleanup 918/919/920 logged 3
+HASIL CLEANUP: 4 PASS, 0 FAIL
+rc=0
+=== /tmp/a40-backfill-wg.php verify ===
+PETA wg ledger-manual>7hari baris=19 nominal-turunan-unik=4 baris-uncovered=0 klaim-total=61 klaim-backfill-manual=19 account=warganet
+VERIFY uncovered=0 PASS
+rc=0
+=== /tmp/a40-harness-wg.php state ===
+P997={"status_pembayaran":"ISOLIR","masa_aktif":"0","poin":"0"}
+918logged=3 outbox=0 klaim=61
+rc=0
+DRIVE-WG-SELESAI

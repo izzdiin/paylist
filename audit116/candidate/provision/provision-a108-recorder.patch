@@ -1,0 +1,26 @@
+# Audit114 leg B - integrasi provision-a108 (BELUM diterapkan
+# ke kandidat; apply + re-pin manifest 28->29 entri +
+# PIN_RENDERED_DELTA/fingerprint = GO owner terpisah
+# sebelum GO3). grants_for() mengalir otomatis ke
+# expected_grants(), checker exact-state ikut memverifikasi
+# 10 grant kolom recorder append-only. v2New tidak
+# disentuh (rute myBCA recorder hanya WG, audit113 rute 4).
+--- a/provision-a108.py
++++ b/provision-a108.py
+@@ -163,6 +163,16 @@
+             ("SELECT", "paylist_alert_config", None),
+             ("SELECT", "paylist_alert_outbox", None),
+             ("INSERT", "paylist_alert_outbox", ALERT_INS),
++            # Audit114-B recorder myBCA catat.php terpatch
++            # INSERT IGNORE (delta recorder-grant-delta
++            # v1): append-only, SELECT config kolom query
++            # + INSERT 8 kolom. Tanpa SELECT/UPDATE/DELETE
++            # catat_uang, tanpa tulis config, nol
++            # settlement. Kopling kode dulu baru grant.
++            ("SELECT", "catat_config", "id,secret_hash"),
++            ("INSERT", "catat_uang",
++             "device,source_pkg,direction,amount,"
++             "raw_title,raw_text,notif_time,dedupe_key"),
+         ]
+         writer_tables_rw = [
+             "paylist_log", "payment", "pelanggan", "mitra",

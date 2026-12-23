@@ -1,0 +1,22 @@
+CA fixture dibuat waktu=2026-12-18T09:08:52+07:00
+GAGAL DB iso tidak hidup
+2026-12-18  2:09:43 0 [Note] Starting MariaDB 10.11.14-MariaDB-ubu2204 source revision 053f9bcb5b147bf00edb99e1310bae9125b7f125 server_uid YaRyCdhetgiQSJPzGM6Z/XDxpmo= as process 336
+2026-12-18  2:09:43 0 [Note] InnoDB: Compressed tables use zlib 1.2.11
+2026-12-18  2:09:43 0 [Note] InnoDB: Number of transaction pools: 1
+2026-12-18  2:09:43 0 [Note] InnoDB: Using crc32 + pclmulqdq instructions
+2026-12-18  2:09:43 0 [Warning] mariadbd: io_uring_queue_init() failed with EPERM: sysctl kernel.io_uring_disabled has the value 2, or 1 and the user of the process is not a member of sysctl kernel.io_uring_group. (see man 2 io_uring_setup).
+create_uring failed: falling back to libaio
+2026-12-18  2:09:43 0 [Note] InnoDB: Using Linux native AIO
+2026-12-18  2:09:43 0 [Note] InnoDB: innodb_buffer_pool_size_max=128m, innodb_buffer_pool_size=128m
+2026-12-18  2:09:43 0 [Note] InnoDB: Completed initialization of buffer pool
+2026-12-18  2:09:43 0 [Note] InnoDB: File system buffers for log disabled (block size=4096 bytes)
+2026-12-18  2:09:43 0 [Note] InnoDB: End of log at LSN=46846
+2026-12-18  2:09:43 0 [Note] InnoDB: 128 rollback segments are active.
+2026-12-18  2:09:43 0 [Note] InnoDB: Setting file './ibtmp1' size to 12.000MiB. Physically writing the file full; Please wait ...
+2026-12-18  2:09:43 0 [Note] InnoDB: File './ibtmp1' size is now 12.000MiB.
+2026-12-18  2:09:43 0 [Note] InnoDB: log sequence number 46846; transaction id 14
+2026-12-18  2:09:43 0 [Note] Plugin 'FEEDBACK' is disabled.
+2026-12-18  2:09:43 0 [ERROR] Failed to setup SSL
+2026-12-18  2:09:43 0 [ERROR] SSL error: SSL_CTX_set_default_verify_paths failed
+2026-12-18  2:09:43 0 [ERROR] Aborting
+2026-12-18 02:10:14+00:00 [ERROR] [Entrypoint]: Unable to start server.

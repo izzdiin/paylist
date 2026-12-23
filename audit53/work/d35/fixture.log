@@ -1,0 +1,35 @@
+No syntax errors detected in /tmp/a53-d35-fixture.php
+ts=2026-12-14T07:09:07+07:00
+SEBELUM-FIXTURE enabled=0 total=38 counts={"failed":6,"cancelled":32} digest=eb966e505a506c54293989cd7f3831f4cac8f1db788a46d6f23e0b20ed863d86 synthetic_rows=0
+SESUDAH-ENQUEUE-SINTETIS-2X enabled=0 total=38 counts={"failed":6,"cancelled":32} digest=eb966e505a506c54293989cd7f3831f4cac8f1db788a46d6f23e0b20ed863d86 synthetic_rows=0
+FLUSH-LANGSUNG stats={"reaped":0,"sent":0,"failed":0,"requeued":0,"cancelled":0,"disabled":1}
+SESUDAH-FLUSH-LANGSUNG enabled=0 total=38 counts={"failed":6,"cancelled":32} digest=eb966e505a506c54293989cd7f3831f4cac8f1db788a46d6f23e0b20ed863d86 synthetic_rows=0
+fixture_rc=0
+---WORKER-VIA-WRAPPER-MANUAL---
+2026-12-14T07:09:07+07:00
+FENCE-ACQUIRED label=alert generation=4549 (hash token host)
+2026-12-14T07:09:10+07:00 RUN label=alert generation=4549 job=paylist-job-4549-e78ca8 container=warganet-staging start_by=1797206968
+2026-12-14T07:09:10+07:00 alert nonaktif, lewati
+2026-12-14T00:09:10+00:00 supervisor label=alert script=alert_worker.php leader_pid=7 leader_pgid=7 observed_pids=1 observed_pgids=1 observed_sids=1 deadline_s=50 dur_s=0.123 timed_out=0 child_exit=0 fencing_event=- generation=4549 verified_quiescence=1
+2026-12-14T00:09:10+00:00 ACK label=alert generation=4549 exit=0 verified_quiescence=1 job=paylist-job-4549-e78ca8
+FENCE-CLEARED clear-host ack terverifikasi generation=4549
+2026-12-14T07:09:11+07:00 ACK-OK label=alert generation=4549 exit=0 fence dibersihkan sesudah ack cocok
+wrapper_alert_rc=0
+2026-12-14T07:09:11+07:00
+---CRON-D---
+wg-staging-a34-watchdog
+wg-staging-effect-worker
+cron_alert=ABSENT
+---LOG-ALERT-TERAKHIR---
+2026-12-14T00:00:49+00:00 supervisor label=alert script=alert_worker.php leader_pid=7 leader_pgid=7 observed_pids=1 observed_pgids=1 observed_sids=1 deadline_s=50 dur_s=0.126 timed_out=0 child_exit=0 fencing_event=- generation=4529 verified_quiescence=1
+2026-12-14T00:00:49+00:00 ACK label=alert generation=4529 exit=0 verified_quiescence=1 job=paylist-job-4529-11ed3f
+FENCE-CLEARED clear-host ack terverifikasi generation=4529
+2026-12-14T07:00:50+07:00 ACK-OK label=alert generation=4529 exit=0 fence dibersihkan sesudah ack cocok
+STUB-IDENTITAS-GAGAL label=alert listener http://127.0.0.1:18099/identity di container warganet-staging tidak membuktikan penanda stub (listener salah/hilang) — env WA tidak diteruskan ke job, WA fail-closed requeue, tanpa kirim ke listener tak terbukti
+FENCE-ACQUIRED label=alert generation=4540 (hash token host)
+2026-12-14T07:05:48+07:00 RUN label=alert generation=4540 job=paylist-job-4540-b73f5c container=warganet-staging start_by=1797206766
+2026-12-14T07:05:49+07:00 flush {"reaped":0,"sent":0,"failed":0,"requeued":0,"cancelled":0} failed_total=6
+2026-12-14T00:05:49+00:00 supervisor label=alert script=alert_worker.php leader_pid=7 leader_pgid=7 observed_pids=1 observed_pgids=1 observed_sids=1 deadline_s=50 dur_s=0.124 timed_out=0 child_exit=0 fencing_event=- generation=4540 verified_quiescence=1
+2026-12-14T00:05:49+00:00 ACK label=alert generation=4540 exit=0 verified_quiescence=1 job=paylist-job-4540-b73f5c
+FENCE-CLEARED clear-host ack terverifikasi generation=4540
+2026-12-14T07:05:50+07:00 ACK-OK label=alert generation=4540 exit=0 fence dibersihkan sesudah ack cocok

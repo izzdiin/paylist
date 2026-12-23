@@ -1,0 +1,1 @@
+finance/manual_in.php||089208682be8df6fefc2dc308f36f195f7181d6dccdeb16538be440a1cf835fc|/root/a40-deploy/patched-wg/finance/manual_in.php|0
