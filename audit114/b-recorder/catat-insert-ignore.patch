@@ -1,0 +1,32 @@
+# Audit114 leg B - patch kode recorder INSERT IGNORE.
+# Kopling WAJIB satu jendela: kode ini dulu, baru delta
+# grant recorder-grant-delta.sql v1 (10 grant kolom).
+# Delta grant tanpa kode = catat.php lama prepare_failed
+# 500 (fail-closed, nol catatan/settlement, terbukti iso
+# S2b). Kode tanpa delta di atas grant lebar lama tetap
+# jalan. Rollback: cabut grant dulu (401), baru revert
+# kode; jangan revert kode selagi grant sempit aktif.
+--- a/paylist/catat.php (staging WG 531fedda)
++++ b/paylist/catat.php (audit114-B)
+@@ -106,10 +106,18 @@
+     foreach ($inWords as $w) { if (mb_strpos($hay, $w) !== false) { $direction = 'in'; break; } }
+ }
+ 
+-$stmt = $db->prepare("INSERT INTO catat_uang
++// Audit114-B: INSERT IGNORE (bukan ON DUPLICATE KEY UPDATE
++// id=id) agar principal recorder cukup INSERT 8 kolom saja.
++// Klausa duplikat lama memaksa grant UPDATE 9 kolom +
++// SELECT(id) di MariaDB (cek privilege), yang membuka
++// blind mass-UPDATE isi catatan. Semantik sama: duplikat
++// dedupe_key tidak menyisipkan baris, affected_rows 0;
++// baris baru affected_rows 1. Field sudah dibatasi PHP
++// persis lebar kolom + amount/direction tervalidasi,
++// sehingga IGNORE tidak menutupi error data lain.
++$stmt = $db->prepare("INSERT IGNORE INTO catat_uang
+         (device, source_pkg, direction, amount, raw_title, raw_text, notif_time, dedupe_key)
+-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+-        ON DUPLICATE KEY UPDATE id = id");
++        VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+ if ($stmt === false) {
+     http_response_code(500);
+     echo json_encode(['ok' => false, 'error' => 'prepare_failed']);
