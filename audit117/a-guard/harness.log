@@ -1,0 +1,10 @@
+PASS 1-utuh: exit=0 ['PASS verify-composed: 71/71 berkas exact, manifest digest be0ad5f2faea23bd0ca22641b4646f1a24ad20cf69df73b1d95e26c9bdc05843, parser paylist_match+qris_match cocok pin']
+PASS 2-missing-file: exit=1
+PASS 3-extra-file: exit=1
+PASS 4-drift-1-byte: exit=1
+PASS 5-manifest-tamper: exit=1
+PASS 6-parser-input-absent: exit=1 sentinel_utuh=True manifest_terbit=False
+PASS 7-parser-hash-salah: exit=1 sentinel_utuh=True manifest_terbit=False
+PASS 8-subset-28-bukan-71: exit=1
+PASS 9-parser-kandidat-drift: exit=1
+harness audit117-a-guard: 9/9 PASS, 0 FAIL; full re-assembly NOT RUN (base audit116 tidak dipublish)
