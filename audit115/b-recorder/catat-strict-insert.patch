@@ -1,0 +1,82 @@
+# Audit115 leg B - patch kode recorder INSERT strict.
+# Menggantikan catat-insert-ignore.patch audit114 (blanket
+# INSERT IGNORE ditolak re-audit 7977886126: bisa menelan
+# error data nonduplikat / mengoersi nilai jadi sukses
+# semu). Basis: catat.php staging WG 531fedda (ON
+# DUPLICATE KEY UPDATE id=id). Hasil: INSERT strict biasa;
+# hanya error 1062 pada unique key uq_catat_dedupe persis
+# yang idempoten (recorded=false), kegagalan persistensi
+# lain 500 insert_failed nol baris parsial.
+# Kopling WAJIB satu jendela dgn recorder-grant-delta.sql
+# (10 grant kolom append-only, tidak berubah dari
+# audit114): kode ini dulu, baru delta grant. Delta tanpa
+# kode = catat.php lama prepare_failed 500 (fail-closed).
+# Rollback: cabut grant dulu (401), baru revert kode;
+# jangan revert kode selagi grant sempit aktif.
+--- a/paylist/catat.php
++++ b/paylist/catat.php
+@@ -106,23 +106,59 @@
+     foreach ($inWords as $w) { if (mb_strpos($hay, $w) !== false) { $direction = 'in'; break; } }
+ }
+ 
++// Audit115-B: INSERT strict biasa (bukan INSERT IGNORE
++// audit114, bukan ON DUPLICATE KEY UPDATE id=id) agar
++// principal recorder cukup INSERT 8 kolom saja tanpa
++// grant UPDATE/SELECT catat_uang, dan kegagalan
++// persistensi nonduplikat tidak ditelan/dikoersi jadi
++// sukses semu. Satu-satunya kegagalan yang diperlakukan
++// idempoten: error 1062 yang pesan servernya menunjuk
++// persis unique key dedupe uq_catat_dedupe (duplikat
++// dedupe_key terverifikasi; principal tidak punya SELECT
++// catat_uang untuk baca-balik). 1062 pada unique key
++// lain dan semua error lain = 500 insert_failed, nol
++// baris parsial, pengirim boleh retry data yang sama.
+ $stmt = $db->prepare("INSERT INTO catat_uang
+         (device, source_pkg, direction, amount, raw_title, raw_text, notif_time, dedupe_key)
+-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+-        ON DUPLICATE KEY UPDATE id = id");
++        VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+ if ($stmt === false) {
+     http_response_code(500);
+     echo json_encode(['ok' => false, 'error' => 'prepare_failed']);
+     exit;
+ }
+ $stmt->bind_param('sssissss', $device, $pkg, $direction, $amount, $title, $text, $notifTime, $dedupeKey);
+-if (!$stmt->execute()) {
++$inserted = false;
++try {
++    $okInsert = $stmt->execute();
++    $errnoInsert = $okInsert ? 0 : $stmt->errno;
++    $errorInsert = $okInsert ? '' : $stmt->error;
++} catch (mysqli_sql_exception $e) {
++    // Bila db_config menyalakan MYSQLI_REPORT_STRICT,
++    // kegagalan execute melempar exception, bukan false.
++    $okInsert = false;
++    $errnoInsert = (int)$e->getCode();
++    $errorInsert = $e->getMessage();
++}
++if (!$okInsert) {
++    $isDedupeDup = $errnoInsert === 1062
++        && preg_match("/for key '(?:[^']*\\.)?uq_catat_dedupe'\\z/", trim($errorInsert)) === 1;
++    $stmt->close();
++    if (!$isDedupeDup) {
++        http_response_code(500);
++        echo json_encode(['ok' => false, 'error' => 'insert_failed']);
++        exit;
++    }
++    // Duplikat dedupe terverifikasi: baris asli utuh,
++    // tidak ada sisipan baru, jawab idempoten sukses.
++} elseif ($stmt->affected_rows !== 1) {
++    $stmt->close();
+     http_response_code(500);
+     echo json_encode(['ok' => false, 'error' => 'insert_failed']);
+     exit;
++} else {
++    $inserted = true;
++    $stmt->close();
+ }
+-$inserted = $stmt->affected_rows > 0;
+-$stmt->close();
+ 
+ echo json_encode([
+     'ok' => true,
