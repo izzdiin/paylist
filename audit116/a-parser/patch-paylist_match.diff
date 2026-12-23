@@ -1,0 +1,15 @@
+--- candidate/final/paylist/paylist_match.php
++++ audit116/final/paylist/paylist_match.php
+@@ -189,7 +189,11 @@
+     // D20, bukan menebak deretan pertama). Deretan yang sama yang
+     // muncul dua kali (judul + teks mengulang nomor yang sama) tetap
+     // satu identitas — dihitung unik, seperti paylist_evidence_runs.
+-    if (stripos((string)$pkg, 'shopeepay') !== false) {
++    // Audit116: package exact disetujui saja (case-sensitive;
++    // trim whitespace tepi). Consumer com.shopeepay.id dan
++    // spoof substring (mis. evil.shopeepay.merchant.id,
++    // com.shopeepay.merchant.id.evil) TIDAK melahirkan ref.
++    if (trim((string)$pkg) === 'com.shopeepay.merchant.id') {
+         $hay = (string)$title . ' ' . (string)$text;
+         if (preg_match_all('/transaksi\s+(\d{12,})/', $hay, $all)) {
+             $uniq = array_values(array_unique($all[1]));
